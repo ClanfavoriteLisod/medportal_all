@@ -24,7 +24,7 @@ $documentLabel = $policyLabels['document.expiry_policy']['options'][$documentPol
 <div class="medadmin-retention-index ma-page">
     <div class="card ma-head mb-3"><div class="card-body">
     <h1><?= Html::encode($this->title) ?></h1>
-    <p class="text-muted"><?= Yii::t('medadmin', 'Когда срок хранения истекает, воркер {worker} действует по настройке: архивы — «{archives}», документы — «{documents}».', ['worker' => '<code>retention</code>', 'archives' => Html::encode($archiveLabel), 'documents' => Html::encode($documentLabel)]) ?>
+    <p class="text-muted">
         <?= Yii::t('medadmin', 'Здесь можно продлить срок, задать дату, закрепить бессрочно или вернуть скрытое пациенту (то же есть в карточке пациента). Все действия записываются в журнал аудита.') ?></p>
     <div class="ma-pills">
         <?php foreach ($filters as $code => $label): ?>

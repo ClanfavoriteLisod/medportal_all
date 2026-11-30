@@ -167,6 +167,7 @@ return [
     'Выдать новый временный пароль? Прежний перестанет работать.' => 'Issue a new temporary password? The previous one will stop working.',
     'Выдать новый пароль' => 'Issue a new password',
     'Выдать ссылку' => 'Issue a link',
+    'Выдать новую ссылку для входа на портал' => 'Provide a new link for accessing the portal',
     'Выдать ссылку для входа на портал?' => 'Issue a sign-in link for the portal?',
     'Выйти' => 'Sign out',
     'Выписка' => 'Discharge summary',
