@@ -24,7 +24,7 @@
 ## Сборка и файлы
 - **Источник правды — git-репозиторий `ClanfavoriteLisod/medportal_all`** (ветка `main`; 2026-11-30 перенесён с учётной записи `neonatee`; push работает — GitHub App Claude установлен на все репозитории). В начале сессии: `add_repo` (owner `ClanfavoriteLisod`, access push) → `git clone --depth 1 https://github.com/ClanfavoriteLisod/medportal_all /home/claude/medportal_all` → `register_repo_root` → прочитать `STATE.md`. Если GitHub не привязан или клон не получился — читать копию STATE в Project, взять последние `medportal-install.zip` / `patient-portal-install.zip` / `medadmin-spa.zip` из файлов Project и править в них напрямую.
 - После каждой задачи: коммит с понятным сообщением по-русски (вместе с обновлённым `STATE.md`) + push в `main` (`git -c push.negotiate=true push origin HEAD:main`); затем та же STATE — в Project (`project_write` с `local_path`). Архивы — только по просьбе.
-- Структура репозитория: `STATE.md` (этот файл), `shared/overlay` (общее), `clinic/overlay`, `patient-portal/overlay` (перекрывают общее по тому же пути), `clinic/scripts`, `patient-portal/scripts` (собранные установщики и README), `core/` (скрипты, `tools/patch-project.php`, `yii2-core.zip` — Core не менять), `spa/medadmin-spa`, `build.sh`.
+- Структура репозитория: `README.md` (обзор для GitHub), `STATE.md` (этот файл), `shared/overlay` (общее), `clinic/overlay`, `patient-portal/overlay` (перекрывают общее по тому же пути), `clinic/scripts`, `patient-portal/scripts` (собранные установщики и README), `core/` (скрипты, `tools/patch-project.php`, `yii2-core.zip` — Core не менять), `spa/medadmin-spa`, `build.sh`.
 - Не восстановлено: шаблон установщика `install-project.sh.tpl` (установщики правятся как готовые файлы) и скрипты `tools/gen-codes.py`, `tools/i18n-check.py` (при необходимости написать заново).
 - Сборка: `cd <репозиторий> && bash build.sh` (у `build.sh` в git нет бита исполнения; или `bash build.sh /путь/yii2-core.zip`; путь внутрь dist не передавать) → `dist/medportal-install.zip`, `dist/patient-portal-install.zip`. `dist/` в git не коммитится.
 - SPA: `cd spa/medadmin-spa && npm ci && npx ng build`, затем `cd spa && zip -qr /tmp/o/medadmin-spa.zip medadmin-spa -x 'medadmin-spa/node_modules/*' 'medadmin-spa/dist/*' 'medadmin-spa/.angular/*'`.
@@ -57,6 +57,7 @@
 - 2026-11-30: автоматическая выдача пароля при первом сохранении телефона для входа (кабинет, SPA, API, подсказка в форме, словари, руководство). Коммит 8c31e1c.
 - 2026-11-30: слита ветка Максима `max/change-text` (0eec391): кнопка «Выдать новую ссылку для входа на портал», со страницы «Сроки хранения» убрана фраза о воркере; дописано в SPA, удалены неиспользуемые переменные политики (вьюха, `RetentionController`, SPA `policy`) и ключи словаря «Выдать ссылку», «Когда срок хранения истекает…». API meta `archive_policy*` оставлены.
 - 2026-11-30: `STATE.md` добавлен в корень репозитория (главная копия), Project — запасная.
+- 2026-11-30: новый `README.md` (состав, сборка, выкладка, порядок работы с ветками, правила кода, ссылки на документацию); `README-SRC.md` удалён — его содержимое в README.
 
 ## Открытые задачи / хвосты
 - Кэш проверки доступности файлов в R2 (предложено, ответа нет).
