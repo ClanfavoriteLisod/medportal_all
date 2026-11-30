@@ -71,7 +71,7 @@ export interface Pipeline {
 
 export interface Study {
   study_iuid: string; study_datetime: string | null; modality: string | null; description: string | null;
-  created_time: string | null; institution: string[]; pat_id: string | null; pat_name: string | null; pat_birthdate: string | null;
+  created_time: string | null; added_by?: string[]; institution: string[]; pat_id: string | null; pat_name: string | null; pat_birthdate: string | null;
   dob_state: string | null; external: boolean; body_part: string | null; num_series: number; num_instances: number; servers?: string[];
   decision: string | null; decided_at: number | null; events_count?: number;
   guest?: { url: string | null } | null;

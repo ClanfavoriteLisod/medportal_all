@@ -27,6 +27,7 @@
         <dl class="pv-kv">
           <dt>{{ 'Дата исследования' | t }}</dt><dd>{{ s.study_datetime | mis }}</dd>
           <dt>{{ 'Добавлено в PACS' | t }}</dt><dd>{{ s.created_time | mis }}</dd>
+          @if (s.added_by?.length) { <dt>{{ 'Кем добавлено' | t }}</dt><dd>{{ s.added_by!.join(', ') }}</dd> }
           @if (s.institution?.length) { <dt>{{ 'Учреждение' | t }}</dt><dd>{{ s.institution.join('; ') }}</dd> }
           <dt>{{ 'ИД в PACS' | t }}</dt><dd><code>{{ s.pat_id }}</code>@if (s.external) { <span class="badge text-bg-secondary ms-1" [title]="'Сделано не в нашей клинике' | t">{{ 'чужое' | t }}</span> }</dd>
           <dt>{{ 'ФИО в PACS' | t }}</dt><dd>

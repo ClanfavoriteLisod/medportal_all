@@ -14,6 +14,7 @@ $mis = static fn ($v): string => preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d
                         <dl class="pv-kv">
                             <dt><?= Yii::t('medadmin', 'Дата исследования') ?></dt><dd><?= Html::encode($mis($st['study_datetime'] ?? null)) ?></dd>
                             <dt><?= Yii::t('medadmin', 'Добавлено в PACS') ?></dt><dd><?= Html::encode($mis($st['created_time'] ?? null)) ?></dd>
+                            <?php if (!empty($st['added_by'])): ?><dt><?= Yii::t('medadmin', 'Кем добавлено') ?></dt><dd><?= Html::encode(implode(', ', $st['added_by'])) ?></dd><?php endif; ?>
                             <?php if (!empty($st['institution'])): ?><dt><?= Yii::t('medadmin', 'Учреждение') ?></dt><dd><?= Html::encode(implode('; ', $st['institution'])) ?></dd><?php endif; ?>
                             <dt><?= Yii::t('medadmin', 'ИД в PACS') ?></dt><dd><code><?= Html::encode($st['pat_id']) ?></code><?= !empty($st['external']) ? ' <span class="badge text-bg-secondary" title="' . Yii::t('medadmin', 'Сделано не в нашей клинике: принесено пациентом на диске или прислано') . '">' . Yii::t('medadmin', 'чужое') . '</span>' : '' ?></dd>
                             <dt><?= Yii::t('medadmin', 'ФИО в PACS') ?></dt><dd>

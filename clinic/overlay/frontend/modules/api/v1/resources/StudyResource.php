@@ -23,6 +23,7 @@ final class StudyResource
             'description' => $st['study_desc'] ?? null,
             'created_time' => $st['created_time'] ?? null,
             'institution' => array_values((array) ($st['institution'] ?? [])),
+            'added_by' => array_values((array) ($st['added_by'] ?? [])),
             'pat_id' => isset($st['pat_id']) ? (string) $st['pat_id'] : null,
             'pat_name' => isset($st['pat_name']) ? trim((string) $st['pat_name']) : null,
             'pat_birthdate' => $st['pat_birthdate'] ?? null,

@@ -730,6 +730,7 @@ components:
         modality: {type: string, nullable: true}
         description: {type: string, nullable: true}
         created_time: {type: string, nullable: true, description: "Когда исследование добавлено в PACS"}
+        added_by: {type: array, items: {type: string}, description: "Кем добавлено в PACS: AE Title аппарата или станции, приславших серии"}
         institution: {type: array, items: {type: string}}
         pat_id: {type: string, nullable: true, description: "ИД пациента в PACS"}
         pat_name: {type: string, nullable: true, description: "ПІБ в PACS"}

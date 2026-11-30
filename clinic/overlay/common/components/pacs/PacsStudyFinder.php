@@ -193,7 +193,7 @@ class PacsStudyFinder
      * Каждое поле читается отдельным запросом по индексу: если в этой версии PACS столбца нет, пропускается только оно, карточка не страдает.
      *
      * @param array<int,array{pk:mixed,server_id:mixed}> $studies строки исследований (pk у каждого сервера свой)
-     * @return array<string,array<string,mixed>> «server_id:pk» исследования => institution[], body_part[]
+     * @return array<string,array<string,mixed>> «server_id:pk» исследования => institution[], body_part[], added_by[] (AE Title отправителя)
      */
     public static function extras(array $studies): array
     {
@@ -224,15 +224,17 @@ class PacsStudyFinder
         };
         $out = [];
         try {
-            $db = (PacsServer::activeById($serverId) ?? throw new \RuntimeException('PACS выключен'))->db();
+            $srv = PacsServer::activeById($serverId) ?? throw new \RuntimeException('PACS выключен');
+            $db = $srv->db();
         } catch (\Throwable $e) {
             return [];
         }
         $cols = self::seriesColumns($db);
         $queries = [];
-        foreach (['institution', 'body_part'] as $col) {
+        // added_by — «кем добавлено»: AE Title аппарата или станции, приславших серии (как в списке «Исследования в PACS»)
+        foreach (['institution' => 'institution', 'body_part' => 'body_part', 'added_by' => PacsSchema::sourceColumn($srv)] as $key => $col) {
             if (in_array($col, $cols, true)) {
-                $queries[$col] = (new Query())->select(['study_fk', 'v' => $col])->distinct()->from('series')->where(['study_fk' => $pks]);
+                $queries[$key] = (new Query())->select(['study_fk', 'v' => $col])->distinct()->from('series')->where(['study_fk' => $pks]);
             }
         }
         foreach ($queries as $key => $q) {
