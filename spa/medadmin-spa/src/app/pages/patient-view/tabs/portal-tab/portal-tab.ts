@@ -113,8 +113,10 @@ export class PortalTab {
       const r = await this.api.patch<Cabinet | null>(`/patients/${this.pid}/cabinet`, {
         phone: this.phone, notify_phone: this.notifyPhone, notify_email: this.notifyEmail, sms_enabled: this.sms, email_enabled: this.email,
       });
+      const hadPassword = !!this.cabinet()?.password_issued_at;
       this.apply(r.data);
-      this.toasts.ok(this.i18n.t('Сохранено.'));
+      await this.showCreds(true); // при первом номере пароль выдаётся автоматически — показать его
+      this.toasts.ok(this.i18n.t(!hadPassword && r.data?.password_issued_at ? 'Телефон сохранён, пароль для входа выдан автоматически.' : 'Сохранено.'));
     } catch (e) {
       if (e instanceof ApiError && Object.keys(e.fields).length) { this.fields.set(e.fields); }
       this.toasts.error(errText(e));

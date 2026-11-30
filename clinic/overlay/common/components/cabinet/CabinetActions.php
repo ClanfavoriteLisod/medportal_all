@@ -60,7 +60,11 @@ final class CabinetActions
         return Yii::t('medadmin', 'Кабинет удалён. Стёрто: архивов исследований {archives}, документов {documents}, файлов от пациента {uploads}. История, записи и выполненные задания оставлены. На портале данные кабинета будут удалены следом.', ['archives' => $r['archives'], 'documents' => $r['documents'], 'uploads' => $r['uploads']]);
     }
 
-    /** Телефон кабинета (логин); пустое значение убирает номер. */
+    /**
+     * Телефон кабинета (логин); пустое значение убирает номер.
+     * Если номер внесён, а пароль кабинету ещё ни разу не выдавался, временный пароль выдаётся сразу (как кнопкой «Выдать новый пароль»);
+     * сбой выдачи сохранение номера не отменяет.
+     */
     public static function savePhone(Patient $patient, ?string $raw): string
     {
         $cabinet = self::cabinet($patient);
@@ -69,6 +73,15 @@ final class CabinetActions
         $cabinet->updateAttributes(['phone' => $phone, 'updated_at' => time()]);
         self::publishCabinet($patient, $cabinet);
         PatientEvent::cabinet((int) $patient->id, 'phone', Tr::fmt('телефон кабинета: {old} → {new}', ['old' => ($old ?? '') !== '' ? $old : '—', 'new' => $phone !== '' && $phone !== null ? $phone : '—']));
+        if ($cabinet->password_at === null && PortalPassword::phoneOk($cabinet->phone)) {
+            try {
+                self::issuePassword($patient);
+
+                return Yii::t('medadmin', 'Телефон сохранён, пароль для входа выдан автоматически.');
+            } catch (CabinetActionException $e) {
+                return Yii::t('medadmin', 'Телефон сохранён. Пароль автоматически выдать не удалось: {error}', ['error' => $e->getMessage()]);
+            }
+        }
 
         return Yii::t('medadmin', 'Телефон сохранён.');
     }

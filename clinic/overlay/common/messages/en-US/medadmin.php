@@ -1197,4 +1197,7 @@ return [
     'У вас не указан адрес электронной почты: он берётся из каталога пользователей.' => 'You have no email address set: it comes from the user directory.',
     'Письмо с буклетом отправлено вам: {email}.' => 'The booklet email has been sent to you: {email}.',
     'локальный оригинал удалён после выгрузки в хранилище' => 'local original deleted after upload to storage',
+    'Телефон сохранён, пароль для входа выдан автоматически.' => 'Phone saved; a sign-in password was issued automatically.',
+    'Телефон сохранён. Пароль автоматически выдать не удалось: {error}' => 'Phone saved. The password could not be issued automatically: {error}',
+    'Если пароль ещё не выдавался, он создаётся автоматически при сохранении номера.' => 'If no password has been issued yet, one is created automatically when the number is saved.',
 ];
