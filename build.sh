@@ -21,8 +21,12 @@ build() { # имя_проекта каталог_проекта
   cp -a "$here/core/tools/." "$out/tools/"
   cp -a "$core_zip" "$out/yii2-core.zip"
   find "$out" -name '*.sh' -exec chmod +x {} +
-  (cd "$here/dist" && zip -qr -y "$name.zip" "$name")
-  echo "собран $here/dist/$name.zip"
+  if command -v zip >/dev/null 2>&1; then
+    (cd "$here/dist" && zip -qr -y "$name.zip" "$name")
+    echo "собран $here/dist/$name.zip"
+  else
+    echo "собран $here/dist/$name (zip не найден: архив не создан; для deploy.sh он не нужен)"
+  fi
 }
 build medportal-install clinic
 build patient-portal-install patient-portal
