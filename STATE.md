@@ -12,7 +12,7 @@
 - Backend-вьюхи начинаются с закомментированной строки `// namespace backend\views\<папка>`; frontend — `// namespace frontend\views\...`. Контроллеры без своего `behaviors()` (доступ и глаголы в общем SecuredController).
 - Текст backend — обычный русский (без Yii::t). Текст кабинета и SPA — `Yii::t('medadmin', …)` + записи uk-UA и en-US в `clinic/overlay/common/messages/{uk-UA,en-US}/medadmin.php`. Тексты БД/событий — через `Tr::src` + `shared/overlay/common/messages/codes.php` (`tools/gen-codes.py`).
 - Любое изменение кабинета делается и в SPA.
-- Проверки: `tools/gen-codes.py --check`, `tools/i18n-check.py` (скрипты пока не восстановлены).
+- Проверки: `python3 tools/i18n-check.py` (переводы; `--unused` — список неиспользуемых ключей) и `python3 tools/gen-codes.py --check` (коды текстов БД); обе запускает `build.sh` и останавливает сборку при ошибке (`SKIP_CHECKS=1` — без них). Новый текст `Tr::src`/`Tr::fmt`: сначала переводы, потом `python3 tools/gen-codes.py`.
 - **Сборки (`medportal-install.zip`, `patient-portal-install.zip`, `medadmin-spa.zip`) НЕ отдавать, пока Максим отдельно не попросит.** После задачи достаточно коммита и push в git. Проверочная сборка (`bash build.sh`, `npx ng build`) для контроля — можно, но без SendUserFile.
 
 ## Ветки Максима
@@ -24,8 +24,8 @@
 ## Сборка и файлы
 - **Источник правды — git-репозиторий `ClanfavoriteLisod/medportal_all`** (ветка `main`; 2026-11-30 перенесён с учётной записи `neonatee`; push работает — GitHub App Claude установлен на все репозитории). В начале сессии: `add_repo` (owner `ClanfavoriteLisod`, access push) → `git clone --depth 1 https://github.com/ClanfavoriteLisod/medportal_all /home/claude/medportal_all` → `register_repo_root` → прочитать `STATE.md`. Если GitHub не привязан или клон не получился — читать копию STATE в Project, взять последние `medportal-install.zip` / `patient-portal-install.zip` / `medadmin-spa.zip` из файлов Project и править в них напрямую.
 - После каждой задачи: коммит с понятным сообщением по-русски (вместе с обновлённым `STATE.md`) + push в `main` (`git -c push.negotiate=true push origin HEAD:main`); затем та же STATE — в Project (`project_write` с `local_path`). Архивы — только по просьбе.
-- Структура репозитория: `README.md` (обзор для GitHub), `STATE.md` (этот файл), `shared/overlay` (общее), `clinic/overlay`, `patient-portal/overlay` (перекрывают общее по тому же пути), `clinic/scripts`, `patient-portal/scripts` (собранные установщики и README), `core/` (скрипты, `tools/patch-project.php`, `yii2-core.zip` — Core не менять), `spa/medadmin-spa`, `build.sh`.
-- Не восстановлено: шаблон установщика `install-project.sh.tpl` (установщики правятся как готовые файлы) и скрипты `tools/gen-codes.py`, `tools/i18n-check.py` (при необходимости написать заново).
+- Структура репозитория: `README.md` (обзор для GitHub), `STATE.md` (этот файл), `tools/` (i18n-check.py, gen-codes.py), `shared/install-project.sh.tpl`, `shared/overlay` (общее), `clinic/overlay`, `patient-portal/overlay` (перекрывают общее по тому же пути), `clinic/scripts`, `patient-portal/scripts` (собранные установщики и README), `core/` (скрипты, `tools/patch-project.php`, `yii2-core.zip` — Core не менять), `spa/medadmin-spa`, `build.sh`.
+- Установщики `install-medportal.sh` / `install-patient-portal.sh` собирает `build.sh` из шаблона `shared/install-project.sh.tpl` + `<проект>/installer.conf` (SCRIPT, TITLE, PROJECT, NAME, ENV_PREFIX, DB_NAME, DB_USER; строки `#@` шаблона удаляются). В `*/scripts/` готовых копий нет — правка установщика только в шаблоне. `install-patient-portal-hosting.sh` — отдельный файл в `patient-portal/scripts/`.
 - Сборка: `cd <репозиторий> && bash build.sh` (у `build.sh` в git нет бита исполнения; или `bash build.sh /путь/yii2-core.zip`; путь внутрь dist не передавать) → `dist/medportal-install.zip`, `dist/patient-portal-install.zip`. `dist/` в git не коммитится.
 - SPA: `cd spa/medadmin-spa && npm ci && npx ng build`, затем `cd spa && zip -qr /tmp/o/medadmin-spa.zip medadmin-spa -x 'medadmin-spa/node_modules/*' 'medadmin-spa/dist/*' 'medadmin-spa/.angular/*'`.
 - Руководство мед.администратора — два файла: `docs/MEDADMIN-GUIDE.md` и `docs/MEDADMIN-GUIDE.html` (HTML с картинками base64; правки вносить в оба, большой HTML не выводить в консоль целиком).
@@ -57,6 +57,7 @@
 - 2026-11-30: автоматическая выдача пароля при первом сохранении телефона для входа (кабинет, SPA, API, подсказка в форме, словари, руководство). Коммит 8c31e1c.
 - 2026-11-30: слита ветка Максима `max/change-text` (0eec391): кнопка «Выдать новую ссылку для входа на портал», со страницы «Сроки хранения» убрана фраза о воркере; дописано в SPA, удалены неиспользуемые переменные политики (вьюха, `RetentionController`, SPA `policy`) и ключи словаря «Выдать ссылку», «Когда срок хранения истекает…». API meta `archive_policy*` оставлены.
 - 2026-11-30: `STATE.md` добавлен в корень репозитория (главная копия), Project — запасная.
+- 2026-11-30: восстановлены `tools/i18n-check.py`, `tools/gen-codes.py` (новые коды — из английского перевода, ≤36 символов; старые не меняются) и шаблон `shared/install-project.sh.tpl` + `installer.conf` (результат побайтно равен прежним установщикам); проверки встроены в `build.sh`.
 - 2026-11-30: новый `README.md` (состав, сборка, выкладка, порядок работы с ветками, правила кода, ссылки на документацию); `README-SRC.md` удалён — его содержимое в README.
 
 ## Открытые задачи / хвосты
@@ -68,5 +69,4 @@
 - Остатки русского/технического текста в админских страницах.
 - `email.text_study` не используется, когда можно собрать буклет.
 - «После отклонения статус не правильный» — не уточнено (вероятно, исправлено `DECISIONS`).
-- Лишний неиспользуемый ключ словаря «Отправить на почту».
-- Написать заново `tools/gen-codes.py` и `tools/i18n-check.py`, если нужны проверки.
+- Неиспользуемые ключи словаря medadmin: 29 (`python3 tools/i18n-check.py --unused`), в т.ч. «Отправить на почту» — можно удалить после просмотра.

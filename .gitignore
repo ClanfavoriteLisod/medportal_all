@@ -4,3 +4,4 @@ node_modules/
 spa/medadmin-spa/dist/
 .idea/
 .ide/
+__pycache__/

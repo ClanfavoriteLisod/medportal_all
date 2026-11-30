@@ -19,11 +19,13 @@
 | `shared/overlay/` | общие файлы клиники и портала |
 | `clinic/overlay/` | клиника: заменяет файлы `shared/` с тем же путём |
 | `patient-portal/overlay/` | портал пациента: заменяет файлы `shared/` с тем же путём |
-| `clinic/scripts/`, `patient-portal/scripts/` | установщики и README пакетов |
+| `shared/install-project.sh.tpl` | общий шаблон установщика; значения проекта — в `clinic/installer.conf`, `patient-portal/installer.conf` |
+| `clinic/scripts/`, `patient-portal/scripts/` | прочие файлы пакета: README, `setup-data-disk.sh`, установщик портала для хостинга |
 | `core/` | `yii2-core.zip`, `core-install.sh`, `fix-permissions.sh`, `tools/patch-project.php` (не править) |
 | `spa/medadmin-spa/` | Angular SPA кабинета мед.администратора |
 | `deploy/` | настройки окружений `dev.conf`, `prod.conf` для `deploy.sh` |
-| `build.sh` | сборка установщиков |
+| `build.sh` | проверки и сборка установщиков |
+| `tools/` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД) |
 | `deploy.sh` | сборка и выкладка на сервер |
 | `ide-setup.sh` | Core для индексации в PhpStorm |
 | `STATE.md` | состояние проекта, правила, журнал |
@@ -35,6 +37,8 @@
 ```bash
 bash build.sh                  # или: bash build.sh /путь/к/yii2-core.zip
 ```
+Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `shared/install-project.sh.tpl`.
+
 Результат:
 - `dist/medportal-install.zip` — клиника;
 - `dist/patient-portal-install.zip` — портал.
@@ -65,6 +69,26 @@ cd spa/medadmin-spa && npm ci && npx ng build
 ```
 Скрипт распаковывает Core в `.ide/core` (папка не коммитится), чтобы IDE видела классы Core. Если IDE по-прежнему ругается на классы, один раз выполните File → Invalidate Caches → Invalidate and Restart.
 
+## Инструменты
+
+Нужен Python 3.
+
+```bash
+python3 tools/i18n-check.py            # переводы: всё ли есть в uk-UA и en-US
+python3 tools/i18n-check.py --unused   # + список неиспользуемых ключей словаря
+python3 tools/gen-codes.py             # дописать коды новым текстам Tr::src / Tr::fmt в codes.php
+python3 tools/gen-codes.py --check     # только проверить
+```
+- **i18n-check** находит:
+  - тексты без перевода;
+  - разные `{параметры}` в ключе и переводе;
+  - кириллицу в английском переводе;
+  - украинский текст в коде портала мимо словаря;
+  - повторы ключей;
+  - неиспользуемые ключи (это только предупреждение).
+- **gen-codes**: тексты, которые пишутся в БД, хранятся кодами (`common/components/i18n/Tr.php`). Скрипт только дописывает новые коды, а выданные не меняет и не удаляет, потому что они уже лежат в БД. Сначала добавьте переводы: код строится из английского перевода.
+- **Шаблон установщика**: общие правки делаются в `shared/install-project.sh.tpl`, значения проекта — в `<проект>/installer.conf`.
+
 ## Как вносить изменения
 
 ```bash
@@ -84,7 +108,7 @@ git push -u origin max/<тема>
   - кабинет и SPA: `Yii::t('medadmin', …)` и перевод в `clinic/overlay/common/messages/{uk-UA,en-US}/medadmin.php`;
   - тексты в БД и событиях: через `Tr::src` и `codes.php`.
 - Любое изменение кабинета повторяется в SPA.
-- После изменений обязательно проверить: `php -l` для изменённых PHP-файлов и сборку SPA.
+- После изменений обязательно проверить: `php -l` для изменённых PHP-файлов, `python3 tools/i18n-check.py` и сборку SPA.
 
 ## Документация
 
@@ -104,9 +128,3 @@ git push -u origin max/<тема>
 **Портал** (`patient-portal/overlay/docs/`): [PORTAL-INSTALL](patient-portal/overlay/docs/PORTAL-INSTALL.md).
 
 **SPA**: [spa/medadmin-spa/README.md](spa/medadmin-spa/README.md).
-
-## Не восстановлено
-
-Дерево исходников восстановлено 2026-11-30 из собранных установщиков. Пока отсутствуют:
-- шаблон установщика `install-project.sh.tpl`: установщики в `*/scripts/` правятся как готовые файлы;
-- генераторы и проверки `tools/gen-codes.py`, `tools/i18n-check.py`.

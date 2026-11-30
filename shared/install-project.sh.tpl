@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
+#@ ШАБЛОН установщика проекта на Yii2 Core — не запускать. build.sh подставляет значения из <проект>/installer.conf
+#@ (@@SCRIPT@@ @@TITLE@@ @@PROJECT@@ @@NAME@@ @@ENV_PREFIX@@ @@DB_NAME@@ @@DB_USER@@), строки «#@» удаляет и кладёт готовый установщик в набор.
 #
-# install-patient-portal.sh — установка проекта «Портал пациента» на базе Yii2 Core.
+# @@SCRIPT@@ — установка проекта «@@TITLE@@» на базе Yii2 Core.
 #
 # Рядом со скриптом лежат:
 #   yii2-core.zip   архив проекта Yii2 Core (как есть, «из коробки»)
@@ -9,9 +11,9 @@
 #
 # Запуск от root:
 #
-#   sudo ./install-patient-portal.sh                      вопросы по очереди
-#   sudo ./install-patient-portal.sh --name patient-portal --domain example.local --env prod --yes
-#   sudo ./install-patient-portal.sh --skip-core          надстройка на уже установленный проект
+#   sudo ./@@SCRIPT@@                      вопросы по очереди
+#   sudo ./@@SCRIPT@@ --name @@NAME@@ --domain example.local --env prod --yes
+#   sudo ./@@SCRIPT@@ --skip-core          надстройка на уже установленный проект
 #
 # Что делает:
 #   1. распаковывает Core во временный каталог и вносит изменения надстройки
@@ -24,7 +26,7 @@
 # /var/www/<имя>/public (миграции выполняются, недостающие пакеты ставит composer) и выполнить шаг 3.
 #
 # Параметры надстройки:
-#   --name ИМЯ              имя проекта = имя сайта (a-z, 0-9, дефис; по умолчанию patient-portal)
+#   --name ИМЯ              имя проекта = имя сайта (a-z, 0-9, дефис; по умолчанию @@NAME@@)
 #   --core-archive ФАЙЛ     архив Core (по умолчанию yii2-core*.zip рядом со скриптом)
 #   --skip-core             проект уже установлен
 #   --no-service            не ставить шаблон unit-а systemd для воркеров
@@ -39,20 +41,20 @@
 #   --help-core             справка штатного install.sh Core
 # Остальные параметры (--domain, --ip, --env prod|dev, --tls create|existing|none, --db-mode create|existing,
 # --http-port, --yes, --dry-run и др.) передаются штатному install.sh Core как есть: см. его справку
-# (sudo ./install-patient-portal.sh --help-core). Про окружение, HTTPS и базу данных Core спрашивает сам.
+# (sudo ./@@SCRIPT@@ --help-core). Про окружение, HTTPS и базу данных Core спрашивает сам.
 # Режим разработки (debug, gii): --env dev; позже переключается scripts/switch-env.sh dev|prod.
 #
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT="patient-portal"
-TITLE="Портал пациента"
+PROJECT="@@PROJECT@@"
+TITLE="@@TITLE@@"
 WEB_ROOT="${WEB_ROOT:-/var/www}"
 WEB_USER="${WEB_USER:-www-data}"
 WEB_GROUP="${WEB_GROUP:-www-data}"
-# Параметры БД по умолчанию для установщика Core (в вопросе их можно изменить; переопределяются переменными PATIENT_PORTAL_DB_*).
-export DEF_DB_HOST="${PATIENT_PORTAL_DB_HOST:-localhost}" DEF_DB_PORT="${PATIENT_PORTAL_DB_PORT:-}" DEF_DB_NAME="${PATIENT_PORTAL_DB_NAME:-portal}"
-export DEF_DB_USER="${PATIENT_PORTAL_DB_USER:-portal_user}" DEF_DB_PASS="${PATIENT_PORTAL_DB_PASS:-}"
+# Параметры БД по умолчанию для установщика Core (в вопросе их можно изменить; переопределяются переменными @@ENV_PREFIX@@_DB_*).
+export DEF_DB_HOST="${@@ENV_PREFIX@@_DB_HOST:-localhost}" DEF_DB_PORT="${@@ENV_PREFIX@@_DB_PORT:-}" DEF_DB_NAME="${@@ENV_PREFIX@@_DB_NAME:-@@DB_NAME@@}"
+export DEF_DB_USER="${@@ENV_PREFIX@@_DB_USER:-@@DB_USER@@}" DEF_DB_PASS="${@@ENV_PREFIX@@_DB_PASS:-}"
 
 DB_ADMIN_USER="${DB_ADMIN_USER:-}" DB_ADMIN_HOST="${DB_ADMIN_HOST:-}" DB_ADMIN_PORT="${DB_ADMIN_PORT:-}" DB_ADMIN_PASSWORD="${DB_ADMIN_PASSWORD:-}" DB_APP_HOST="${DB_APP_HOST:-}"
 NAME="" CORE_ARCHIVE="" SKIP_CORE=0 DO_SERVICE=1 DO_COMPOSER=1 DRY_RUN=0 ASSUME_YES=0 HELP_CORE=0
@@ -504,7 +506,7 @@ restore_writable_dirs() {
 
 # ----------------------------------------------------------------------------- параметры
 step "Параметры"
-ask NAME "Название проекта (= имя сайта, латиница/цифры/дефис)" "patient-portal"
+ask NAME "Название проекта (= имя сайта, латиница/цифры/дефис)" "@@NAME@@"
 [[ "$NAME" =~ ^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$ ]] || die "Имя «$NAME» не подходит: строчные a-z, цифры, дефис."
 [[ " ${CORE_ARGS[*]} " == *" --name "* ]] || CORE_ARGS+=(--name "$NAME")
 if [[ "$PROJECT" == "patient-portal" && " ${CORE_ARGS[*]} " != *" --sso "* && " ${CORE_ARGS[*]} " != *" --no-sso "* ]]; then
