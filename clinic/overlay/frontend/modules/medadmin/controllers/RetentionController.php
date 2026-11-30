@@ -24,8 +24,7 @@ class RetentionController extends SecuredController
         $ids = array_unique(array_merge(array_column($rows, 'patient_id'), array_map(static fn ($r) => (int) $r->patient_id, $requests)));
         $names = $ids === [] ? [] : Patient::namesOf($ids);
 
-        return $this->render('index', ['filter' => $filter, 'filters' => RetentionAdmin::FILTERS, 'rows' => $rows, 'requests' => $requests, 'names' => $names, 'counts' => RetentionAdmin::counts($now),
-            'archivePolicy' => (string) Yii::$app->settings->get('storage.expiry_policy'), 'documentPolicy' => (string) Yii::$app->settings->get('document.expiry_policy')]);
+        return $this->render('index', ['filter' => $filter, 'filters' => RetentionAdmin::FILTERS, 'rows' => $rows, 'requests' => $requests, 'names' => $names, 'counts' => RetentionAdmin::counts($now)]);
     }
 
     /** Продлить / задать дату / бессрочно / вернуть скрытое. */

@@ -21,7 +21,6 @@ export class RetentionPage {
   items = signal<RetentionItem[]>([]);
   requests = signal<RetentionRequest[]>([]);
   counts = signal<Record<string, number>>({});
-  policy = signal<Record<string, string>>({});
   soonDays = signal(14);
   loading = signal(false);
   days = signal(30);
@@ -68,7 +67,6 @@ export class RetentionPage {
       const iso = (n: number): string => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
       this.date.set(iso(ext));
       this.minDate = iso(1);
-      this.policy.set({ archive: r.meta['archive_policy_label'] || r.meta['archive_policy'], document: r.meta['document_policy_label'] || r.meta['document_policy'] });
     } catch (e) {
       this.toasts.error(errText(e));
     } finally {
