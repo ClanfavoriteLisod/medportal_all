@@ -25,7 +25,7 @@
 | `spa/medadmin-spa/` | Angular SPA кабинета мед.администратора |
 | `deploy/` | настройки окружений `dev.conf`, `prod.conf` для `deploy.sh` |
 | `build.sh` | проверки и сборка установщиков |
-| `tools/` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД) |
+| `tools/` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД), `venv.sh` (Python из `.venv`) |
 | `deploy.sh` | сборка и выкладка на сервер |
 | `ide-setup.sh` | Core для индексации в PhpStorm |
 | `STATE.md` | состояние проекта, правила, журнал |
@@ -71,7 +71,12 @@ cd spa/medadmin-spa && npm ci && npx ng build
 
 ## Инструменты
 
-Нужен Python 3.
+Нужен Python 3.6 или новее, сторонние пакеты не требуются. Инструменты запускаются из виртуальной среды `.venv` в корне репозитория (в git она не попадает).
+- `build.sh` создаёт `.venv` сам при первом запуске. Python он ищет так: `py -3` (Windows), затем `python3`, затем `python`.
+- Создать среду вручную или проверить, какой Python используется: `bash tools/venv.sh`. Пересоздать: `bash tools/venv.sh --reset`.
+- Если Python не установлен (Windows): `winget install -e --id Python.Python.3.12` или установщик с python.org с галочкой «Add python.exe to PATH».
+
+Из Git Bash на Windows запускайте через Python среды, например `.venv/Scripts/python tools/i18n-check.py`. Команды ниже — для Linux.
 
 ```bash
 python3 tools/i18n-check.py            # переводы: всё ли есть в uk-UA и en-US

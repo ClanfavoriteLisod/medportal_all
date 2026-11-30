@@ -15,12 +15,14 @@ mkdir -p "$here/dist"
 # Проверки перед сборкой: переводы (tools/i18n-check.py) и коды текстов БД (tools/gen-codes.py --check).
 # Ошибка останавливает сборку. Пропустить: SKIP_CHECKS=1 bash build.sh
 if [ "${SKIP_CHECKS:-0}" != 1 ]; then
-  py="$(command -v python3 || command -v python || true)"
-  if [ -n "$py" ] && "$py" -c 'import sys; sys.exit(sys.version_info < (3, 6))' 2>/dev/null; then
-    "$py" "$here/tools/i18n-check.py" || { echo "сборка остановлена: исправьте переводы (подробно: $py tools/i18n-check.py --unused)" >&2; exit 1; }
-    "$py" "$here/tools/gen-codes.py" --check >/dev/null || { "$py" "$here/tools/gen-codes.py" --check >&2; echo "сборка остановлена: у текстов Tr::src/Tr::fmt нет кодов — запустите $py tools/gen-codes.py" >&2; exit 1; }
+  # shellcheck source=tools/venv.sh
+  source "$here/tools/venv.sh"   # Python из .venv проекта (создаётся при первом запуске)
+  if venv_python; then
+    "${PY[@]}" "$here/tools/i18n-check.py" || { echo "сборка остановлена: исправьте переводы (подробно: python tools/i18n-check.py --unused)" >&2; exit 1; }
+    "${PY[@]}" "$here/tools/gen-codes.py" --check >/dev/null || { "${PY[@]}" "$here/tools/gen-codes.py" --check >&2; echo "сборка остановлена: у текстов Tr::src/Tr::fmt нет кодов — запустите python tools/gen-codes.py" >&2; exit 1; }
   else
-    echo "внимание: python 3 не найден — проверки переводов и кодов пропущены" >&2
+    echo "внимание: Python 3 не найден — проверки переводов и кодов пропущены." >&2
+    echo "  Установите: winget install -e --id Python.Python.3.12 (или python.org, «Add python.exe to PATH»), затем bash tools/venv.sh" >&2
   fi
 fi
 

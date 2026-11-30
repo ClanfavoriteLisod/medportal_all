@@ -5,3 +5,4 @@ spa/medadmin-spa/dist/
 .idea/
 .ide/
 __pycache__/
+.venv/
