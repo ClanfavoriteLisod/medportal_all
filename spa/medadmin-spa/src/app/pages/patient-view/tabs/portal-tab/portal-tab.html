@@ -1,0 +1,133 @@
+@if (loading()) { <div class="card mb-3"><div class="card-body text-muted">{{ 'Загрузка…' | t }}</div></div> }
+@else if (!cabinet()) {
+  <div class="card ma-intro mb-3"><div class="card-body">
+    <h2 class="h6">{{ 'Кабинет на портале' | t }}</h2>
+    <p class="mb-2 small text-muted">{{ 'Кабинет не зарегистрирован. Подтверждённые исследования уже выгружаются, а для каждого создаётся ссылка для пациента (она в блоке исследования); после регистрации кабинета они появятся в нём. После регистрации можно внести телефон (необязательный: он же логин для входа по паролю и номер для SMS) и выдать пароль или ссылку для входа.' | t }}</p>
+    <button class="btn btn-primary" (click)="register()">{{ 'Зарегистрировать кабинет' | t }}</button>
+  </div></div>
+} @else {
+  @let c = cabinet()!;
+  <div class="card mb-3"><div class="card-body"><div class="row g-3">
+    <div class="col-xl-4 col-md-6"><div class="pv-sub">
+      <div class="pv-cap">{{ 'Кабинет' | t }}</div>
+      <div class="mb-2"><span class="badge text-bg-{{ c.status === 'active' ? 'success' : 'danger' }}">{{ c.status === 'active' ? ('Открыт' | t) : ('Закрыт' | t) }}</span></div>
+      <dl class="pv-kv">
+        <dt>{{ 'Зарегистрирован' | t }}</dt><dd>{{ c.registered_at | dt }}</dd>
+        <dt>{{ 'Пароль выдан' | t }}</dt><dd>{{ c.password_issued_at | dt }}</dd>
+        <dt>{{ 'Пациент сменил пароль' | t }}</dt><dd>{{ c.password_changed_at | dt }}</dd>
+        <dt>{{ 'Ссылка выдана' | t }}</dt><dd>{{ c.link_issued_at | dt }}</dd>
+      </dl>
+      <div class="form-text mb-2">{{ 'Закрытый кабинет не пускает пациента: открытые сеансы закрываются. Удаление убирает кабинет, архивы, документы и отправки пациента из хранилищ и с портала; PACS и МИС не затрагиваются.' | t }}</div>
+      <div class="pv-foot">
+        <button class="btn btn-sm btn-outline-primary" (click)="openAsPatient()">{{ 'Открыть как пациент' | t }}</button>
+        <button class="btn btn-sm btn-outline-warning" (click)="setStatus(c.status === 'active' ? 'blocked' : 'active')">{{ c.status === 'active' ? ('Закрыть кабинет' | t) : ('Открыть кабинет' | t) }}</button>
+        <button class="btn btn-sm btn-outline-danger" (click)="removeCabinet()">{{ 'Удалить' | t }}</button>
+      </div>
+    </div></div>
+
+    <div class="col-xl-4 col-md-6"><div class="pv-sub">
+      <div class="pv-cap">{{ 'Контакты и уведомления' | t }}</div>
+      <form (ngSubmit)="saveContacts()">
+        <label class="form-label">{{ 'Телефон для входа' | t }}</label>
+        <input class="form-control form-control-sm mb-2" name="phone" [(ngModel)]="phone" />
+        <div class="form-text mb-2">{{ 'Это логин для входа по паролю и привязка кабинета; SMS на него не отправляются (номер для SMS — ниже). Один номер может быть в нескольких кабинетах (семья).' | t }}</div>
+        @if (fields()['phone']) { <div class="text-danger small mb-2">{{ fields()['phone'] }}</div> }
+        <label class="form-label">{{ 'Телефон для SMS' | t }}</label>
+        <input class="form-control form-control-sm mb-2" name="np" [(ngModel)]="notifyPhone" />
+        <div class="form-text mb-2">{{ 'Отдельный номер только для уведомлений; его также может указать сам пациент на портале.' | t }}</div>
+        @if (fields()['notify_phone']) { <div class="text-danger small mb-2">{{ fields()['notify_phone'] }}</div> }
+        <label class="form-label">{{ 'E-mail' | t }}</label>
+        <input class="form-control form-control-sm mb-2" name="ne" [(ngModel)]="notifyEmail" />
+        <div class="form-text mb-2">{{ 'Адрес только для уведомлений (не логин); пациент видит его на портале и может изменить сам.' | t }}</div>
+        @if (fields()['notify_email']) { <div class="text-danger small mb-2">{{ fields()['notify_email'] }}</div> }
+        <div class="form-check"><input type="checkbox" class="form-check-input" id="sms" name="sms" [(ngModel)]="sms" /><label class="form-check-label" for="sms">{{ 'Отправлять пациенту SMS («исследование готово», «новый документ»)' | t }}</label></div>
+        <div class="form-text mb-2">{{ 'Индивидуальный выключатель; SMS отправляются, если включён и общий (Настройки системы → SMS), и указан номер для SMS.' | t }}</div>
+        <div class="form-check"><input type="checkbox" class="form-check-input" id="em" name="em" [(ngModel)]="email" /><label class="form-check-label" for="em">{{ 'Отправлять пациенту email («исследование готово», «новый документ»)' | t }}</label></div>
+        <div class="form-text">{{ 'Индивидуальный выключатель; письма отправляются, если включён и общий (Настройки системы → Email), и в кабинете указан адрес.' | t }}</div>
+        <div class="pv-foot"><button class="btn btn-sm btn-primary">{{ 'Сохранить' | t }}</button></div>
+      </form>
+    </div></div>
+
+    <div class="col-xl-4 col-md-12"><div class="pv-sub">
+      <div class="pv-cap">{{ 'Доступ пациента' | t }}</div>
+      @if (creds(); as k) {
+        <div class="pv-cred">
+          <div class="pv-cred-title">{{ 'Пароль' | t }}</div>
+          <div class="pv-cred-val">@if (k.password) { <code class="user-select-all">{{ k.password }}</code> } @else { <span class="text-muted">{{ c.password_changed_at ? ('пациент изменил пароль' | t) : ('не выдавался' | t) }}</span> }</div>
+          <div class="pv-foot">
+            <button class="btn btn-sm btn-outline-secondary" (click)="issue('password')">{{ 'Выдать новый пароль' | t }}</button>
+          </div>
+        </div>
+        <div class="pv-cred">
+          <div class="pv-cred-title">{{ 'Ссылка' | t }}</div>
+          <div class="pv-cred-body">
+            <div class="pv-cred-main pv-cred-val">@if (k.link_url) { <code class="small user-select-all">{{ k.link_url }}</code> } @else { <span class="text-muted">{{ c.link_issued_at ? ('ключ клинике неизвестен' | t) : ('не выдана' | t) }}</span> }</div>
+            @if (k.link_url) { <app-qr-code [value]="k.link_url" [label]="'QR-код ссылки для входа' | t" [title]="'QR-код ссылки для входа' | t" /> }
+          </div>
+          @if (k.link_url) { <div class="form-text">{{ 'QR-код ссылки для входа' | t }}: {{ 'наведите камеру телефона — пациент войдёт без пароля' | t }}</div> }
+          <div class="pv-foot">
+            <button class="btn btn-sm btn-outline-secondary" (click)="issue('link')">{{ 'Выдать ссылку' | t }}</button>
+          </div>
+        </div>
+      }
+      <div class="pv-foot pv-foot-line">
+        <button class="btn btn-sm btn-outline-primary" [disabled]="!(creds()?.password || creds()?.link_url)" [title]="(creds()?.password || creds()?.link_url ? 'Листок для пациента: логотип, QR-код и ссылка входа, логин и пароль; язык выбирается на странице предпросмотра' : 'Сначала выдайте пароль или ссылку') | t" (click)="printBooklet()">{{ 'Печать буклета' | t }}</button>
+      </div>
+      @if (c.locked_until) {
+        <div class="alert alert-warning py-2 small mb-0 mt-3">
+          {{ 'Вход пациента заблокирован до {time} после неудачных попыток.' | t: { time: lockTime(c.locked_until) } }}
+          <div class="mt-2"><button class="btn btn-warning btn-sm" [title]="'Снимает блокировку входа после неудачных попыток' | t" (click)="unlock()">{{ 'Снять блокировку входа' | t }}</button></div>
+        </div>
+      }
+    </div></div>
+  </div></div></div>
+}
+
+@for (kind of kinds; track kind) {
+  @if (byKind(kind).length > 0) {
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">{{ kind === 'clinic' ? ('Ссылки клиники на исследования' | t) : ('Ссылки, которыми пациент поделился' | t) }}</h2>
+      <div class="row g-3">
+        @for (s of byKind(kind); track s.tag) {
+          @if (kind === 'clinic') {
+            <div class="col-xxl-4 col-lg-6"><div class="pv-sub"><div class="row g-3"><div class="col-sm-6">
+              <div class="mb-1">@if (s.active && cabinet() && cabinet()!.status !== 'active') { <span class="badge text-bg-warning">{{ 'не работает: кабинет закрыт' | t }}</span> } @else { <span class="badge text-bg-{{ s.active ? 'success' : 'secondary' }}">{{ s.active ? ('действует' | t) : s.state === 'expired' ? ('срок хранения истёк' | t) : ('закрыта' | t) }}</span> }&ngsp;<span class="small text-muted">{{ 'открыто {n}' | t: { n: s.opens } }}</span></div>
+              <div class="text-break mb-2"><strong>{{ studyTitle(s) }}</strong></div>
+              <dl class="pv-kv">
+                <dt>{{ 'Дата исследования' | t }}</dt><dd>{{ studyDate(s) }}</dd>
+                <dt>{{ 'Серий / снимков' | t }}</dt><dd>{{ s.info?.series ?? '—' }} / {{ s.info?.images ?? '—' }}</dd>
+                <dt>{{ 'Размер архива' | t }}</dt><dd>@if (s.info?.archive_size) { {{ s.info!.archive_size! | bytes }} } @else { — }</dd>
+                <dt>{{ 'Срок' | t }}</dt><dd>@if (s.expires_at) { {{ s.expires_at | dt: false }} } @else { — }</dd>
+                <dt>{{ 'Документы' | t }}</dt><dd>@if (s.info?.docs?.length) { @for (d of s.info!.docs; track $index) { <div>{{ d.filename }}</div> } } @else { <span class="text-muted">{{ 'нет' | t }}</span> }</dd>
+              </dl>
+            </div>
+            <div class="col-sm-6">
+              @if (s.url) {
+                <div class="pv-cred">
+                  <div class="d-flex justify-content-center mb-2"><app-qr-code [value]="s.url" [label]="'QR-код ссылки на исследование' | t" [title]="'QR-код ссылки на исследование' | t" /></div>
+                  <div class="pv-cred-main pv-cred-val"><code class="small user-select-all">{{ s.url }}</code></div>
+                  <div class="form-text text-center mt-2">{{ 'QR-код ссылки на исследование' | t }}: {{ 'наведите камеру телефона — исследование откроется без регистрации' | t }}</div>
+                  <div class="pv-foot">
+                    <button class="btn btn-outline-secondary btn-sm" (click)="copy(s.url)">{{ 'Копировать' | t }}</button>
+                    <button class="btn btn-outline-primary btn-sm" (click)="printStudyBooklet(s.study_uid)">{{ 'Печать буклета' | t }}</button>
+                  </div>
+                </div>
+              }
+            </div></div></div></div>
+          } @else {
+          <div class="col-xl-4 col-md-6"><div class="pv-sub">
+              <div class="mb-1"><span class="badge text-bg-{{ s.active ? 'success' : 'secondary' }}">{{ s.active ? ('действует' | t) : s.state === 'expired' ? ('срок хранения истёк' | t) : s.revoked_at ? ('закрыта' | t) : ('истёк срок' | t) }}</span>&ngsp;<span class="small text-muted">{{ 'открыто {n}' | t: { n: s.opens } }}</span></div>
+              @if (kind === 'patient') { <div class="small">{{ 'Создано {date}' | t: { date: (s.created_at | dt) } }}<br />{{ 'До {date}' | t: { date: (s.expires_at | dt) } }}</div> }
+              @else if (s.expires_at) { <div class="small">{{ 'До {date}' | t: { date: (s.expires_at | dt) } }}</div> }
+              <div class="small text-break mt-1"><strong>{{ s.study_label }}</strong></div>
+              <div class="pv-foot">
+                @if (s.url) { <button class="btn btn-sm btn-outline-secondary" (click)="copy(s.url)">{{ 'Копировать' | t }}</button> }
+                @if (s.active && kind === 'patient') { <button class="btn btn-sm btn-outline-danger" (click)="close(s)">{{ 'Закрыть' | t }}</button> }
+              </div>
+            </div></div>
+            }
+        }
+      </div>
+    </div></div>
+  }
+}

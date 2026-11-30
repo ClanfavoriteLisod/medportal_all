@@ -1,0 +1,4 @@
+{
+  "apiUrl": "https://clinic.example.local/api/v1",
+  "appName": "MedPortal"
+}

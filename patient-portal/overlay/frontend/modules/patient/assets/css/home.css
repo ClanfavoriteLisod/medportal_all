@@ -1,0 +1,14 @@
+/* Стили страницы. Подключается через ViewScript::css(). */
+/* блок 1 */
+.pw-box{display:inline-flex;align-items:center}
+.pw-box code{font-size:1.05rem;padding:.2rem .5rem;background:#f4efe9;border-radius:.25rem;color:#3a2a1f}
+.pw-box.pw-error{color:#8a2a2a;font-size:.9rem}
+/* блок 2 */
+.sh-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1080;display:flex;align-items:center;justify-content:center;padding:1rem}
+.sh-md{background:#fff;border-radius:.5rem;padding:1.25rem;max-width:30rem;width:100%;box-shadow:0 .5rem 2rem rgba(0,0,0,.3)}
+.sh-t{margin:0 0 .25rem}
+.sh-s{margin-bottom:1rem;word-break:break-word}
+.sh-st{margin-bottom:.75rem}
+.sh-in{margin-bottom:.75rem}
+.sh-row{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.sh-err{color:#8a2a2a;font-size:.9rem;margin-bottom:.75rem}

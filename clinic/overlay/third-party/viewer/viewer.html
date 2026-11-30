@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image viewer · Перегляд знімків</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0d0e; color: #e8eceb;
+    font: 14px/1.4 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  button { font: inherit; }
+  .notice { background: #3a2a0c; color: #ffe2a8; border-bottom: 1px solid #6b4e17; padding: 8px 14px; font-size: 13px; }
+  .notice b { color: #fff0cc; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid #22292c; flex-wrap: wrap; }
+  .title { display: flex; flex-direction: column; min-width: 0; }
+  .title strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title span { font-size: 13px; color: #9aa8ab; font-variant-numeric: tabular-nums; }
+  .tools { display: flex; gap: 10px; padding: 8px 14px; border-bottom: 1px solid #22292c; overflow-x: auto; }
+  .group { display: flex; gap: 4px; flex: 0 0 auto; }
+  .group + .group { padding-left: 10px; border-left: 1px solid #22292c; }
+  .b { background: #1a2124; color: #e8eceb; border: 1px solid #2d3a3e; border-radius: 8px; padding: 6px 10px; cursor: pointer; min-width: 36px; white-space: nowrap; }
+  .b:hover { border-color: #4fb3aa; }
+  .b.on { background: #1d3533; border-color: #4fb3aa; }
+  .b:disabled { opacity: .4; cursor: default; }
+  .tone { display: none; gap: 20px; padding: 8px 14px; font-size: 13px; color: #9aa8ab; border-bottom: 1px solid #22292c; flex-wrap: wrap; }
+  .tone.show { display: flex; }
+  .tone label { display: flex; align-items: center; gap: 8px; }
+  .tone input { width: 160px; accent-color: #4fb3aa; }
+  .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; user-select: none; }
+  .stage img { position: absolute; left: 50%; top: 50%; transform-origin: center; max-width: none; }
+  svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  svg polyline { fill: none; stroke: #ffd24a; stroke-width: 2; }
+  svg circle { fill: #ffd24a; }
+  svg .live polyline { stroke-dasharray: 6 4; }
+  svg text { fill: #ffd24a; font-size: 14px; font-weight: 600; paint-order: stroke; stroke: rgba(0,0,0,.85); stroke-width: 3px; }
+  .corner { position: absolute; font-size: 12px; line-height: 1.45; color: #d7dfde; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; max-width: 45%; }
+  .tl { top: 8px; left: 10px; } .tr { top: 8px; right: 10px; text-align: right; }
+  .bl { bottom: 8px; left: 10px; } .br { bottom: 8px; right: 10px; text-align: right; }
+  .warn { color: #e2a64a; }
+  .scale { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .scale i { display: inline-block; height: 6px; border: 2px solid #d7dfde; border-top: 0; }
+  .hint { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.6); font-size: 12px; padding: 4px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
+  .slider { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
+  .slider input { flex: 1; accent-color: #4fb3aa; }
+  .series { display: flex; gap: 8px; overflow-x: auto; padding: 8px 14px; border-top: 1px solid #22292c; }
+  .series button { flex: 0 0 auto; width: 112px; background: #12181a; border: 1px solid #22292c; border-radius: 8px; padding: 4px; color: #c9d3d2; cursor: pointer; text-align: left; }
+  .series button.on { border-color: #4fb3aa; }
+  .series img { width: 100%; height: 72px; object-fit: contain; background: #000; border-radius: 4px; display: block; }
+  .series small { display: block; font-size: 11px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: #c9d3d2; }
+  .msg div { max-width: 560px; }
+  .msg h2 { color: #fff; }
+  .hidden { display: none !important; }
+  @media (max-width: 600px) { .corner { font-size: 11px; } .hint { top: auto; bottom: 8px; white-space: normal; text-align: center; max-width: 90%; } }
+</style>
+</head>
+<body>
+<div class="notice" id="notice"></div>
+<header class="bar">
+  <div class="title"><strong id="title"></strong><span id="sub"></span></div>
+  <div class="group">
+    <button class="b" id="lang" title="Мова / Language"></button>
+  </div>
+</header>
+<div class="tools" id="tools">
+  <div class="group" id="toolGroup"></div>
+  <div class="group">
+    <button class="b" data-act="zoomOut">−</button>
+    <button class="b" data-act="zoomIn">+</button>
+    <button class="b" data-act="rotate">↻ 90°</button>
+    <button class="b" data-act="flip" id="flipBtn">⇋</button>
+    <button class="b" data-act="invert" id="invBtn"></button>
+  </div>
+  <div class="group" id="cineGroup">
+    <button class="b" data-act="play" id="playBtn">▶</button>
+    <button class="b" data-act="fps" id="fpsBtn"></button>
+  </div>
+  <div class="group">
+    <button class="b on" data-act="info" id="infoBtn"></button>
+    <button class="b" data-act="clear" id="clearBtn"></button>
+    <button class="b" data-act="reset" id="resetBtn"></button>
+    <button class="b" data-act="full" id="fullBtn">⛶</button>
+  </div>
+</div>
+<div class="tone" id="tone">
+  <label><span id="lb"></span> <input type="range" id="bright" min="40" max="200" value="100"></label>
+  <label><span id="lc"></span> <input type="range" id="contr" min="40" max="300" value="100"></label>
+</div>
+<div class="stage" id="stage">
+  <img id="img" alt="" draggable="false">
+  <svg id="svg"></svg>
+  <div class="corner tl" id="ctl"></div>
+  <div class="corner tr" id="ctr"></div>
+  <div class="corner bl" id="cbl"></div>
+  <div class="corner br" id="cbr"></div>
+  <div class="hint hidden" id="hint"></div>
+  <div class="msg hidden" id="msg"></div>
+</div>
+<div class="slider" id="sliderRow">
+  <button class="b" data-act="prev">▲</button>
+  <input type="range" id="slider" min="0" value="0">
+  <button class="b" data-act="next">▼</button>
+</div>
+<nav class="series" id="series"></nav>
+
+<script src="viewer/data.js"></script>
+<script>
+(function () {
+  'use strict'
+  var T = {
+    uk: {
+      notice: '<b>Лише для попереднього перегляду.</b> Зображення зменшені й стиснені, виміри орієнтовні. ' +
+        'Для діагностики та оцінки лікарем-радіологом використовуйте оригінальні DICOM-файли з цього архіву ' +
+        'в медичній програмі для перегляду DICOM, наприклад Weasis (безкоштовно, weasis.org). Інструкція — у файлі README в архіві дослідження.',
+      lang: 'English', stack: 'Гортати', pan: 'Зсув', wl: 'Яскравість', length: 'Лінійка', angle: 'Кут',
+      invert: 'Інверсія', info: 'Інфо', clear: 'Стерти', reset: 'Скинути', fps: 'к/с',
+      bright: 'Яскравість', contrast: 'Контраст', series: 'Серія', slice: 'зріз', of: 'з',
+      image: 'Знімок №', position: 'Положення', thickness: 'Товщина', mm: 'мм', cm: 'см', px: 'пікс.',
+      noScale: 'Без масштабу — виміри в пікселях', approx: 'Розміри приблизні (рентген)', zoom: 'Масштаб', mirrored: 'дзеркально',
+      hAngle0: 'Позначте перший кінець кута', hAngle1: 'Позначте вершину кута', hAngle2: 'Позначте другий кінець',
+      hLength: 'Протягніть лінію між двома точками', hWl: 'Тягніть: вліво-вправо — контраст, вгору-вниз — яскравість',
+      unpackTitle: 'Спершу розпакуйте архів',
+      unpack: 'Переглядач не бачить файлів зі знімками — схоже, його відкрито просто з ZIP-архіву.<br><br>' +
+        '<b>Windows:</b> правою кнопкою на ZIP-файлі → «Видобути все…» → «Видобути», потім відкрийте VIEWER.html у розпакованій папці.<br>' +
+        '<b>Mac:</b> двічі клацніть ZIP-файл (він розпакується поруч), потім відкрийте VIEWER.html у новій папці.',
+      empty: 'У цьому архіві немає кадрів для перегляду. Відкрийте DICOM-файли в медичній програмі (див. README.html).',
+      loadFailed: 'Не вдалося завантажити знімки. Оновіть сторінку або спробуйте пізніше.'
+    },
+    en: {
+      notice: '<b>For preview only.</b> Images are downscaled and compressed; measurements are approximate. ' +
+        'For diagnosis and radiologist review, open the original DICOM files from this archive in a medical ' +
+        'DICOM viewer, for example Weasis (free, weasis.org). Instructions are in the README file inside the study archive.',
+      lang: 'Українська', stack: 'Scroll', pan: 'Pan', wl: 'Brightness', length: 'Ruler', angle: 'Angle',
+      invert: 'Invert', info: 'Info', clear: 'Clear', reset: 'Reset', fps: 'fps',
+      bright: 'Brightness', contrast: 'Contrast', series: 'Series', slice: 'slice', of: 'of',
+      image: 'Image #', position: 'Position', thickness: 'Thickness', mm: 'mm', cm: 'cm', px: 'px',
+      noScale: 'No scale — measurements in pixels', approx: 'Approximate size (X-ray)', zoom: 'Zoom', mirrored: 'mirrored',
+      hAngle0: 'Click the first end of the angle', hAngle1: 'Click the vertex', hAngle2: 'Click the second end',
+      hLength: 'Drag a line between two points', hWl: 'Drag: left/right — contrast, up/down — brightness',
+      unpackTitle: 'Please extract the archive first',
+      unpack: 'The viewer cannot find the image files — it looks like it was opened directly from the ZIP archive.<br><br>' +
+        '<b>Windows:</b> right-click the ZIP file → “Extract All…” → “Extract”, then open VIEWER.html in the extracted folder.<br>' +
+        '<b>Mac:</b> double-click the ZIP file (it extracts next to it), then open VIEWER.html in the new folder.',
+      empty: 'This archive has no preview frames. Open the DICOM files in a medical viewer (see README.html).',
+      loadFailed: 'Could not load the images. Refresh the page or try again later.'
+    }
+  }
+  var TOOLS = [['stack', 'S'], ['pan', 'P'], ['wl', 'W'], ['length', 'L'], ['angle', 'A']]
+  var FPS = [5, 10, 20]
+  var NICE = [1, 2, 5, 10, 20, 50, 100, 200]
+  var $ = function (id) { return document.getElementById(id) }
+
+  var lang = 'en'
+  try { lang = localStorage.getItem('viewer-lang') || '' } catch (e) { lang = '' }
+  if (!lang) lang = /^(uk|ru)/i.test(navigator.language || '') ? 'uk' : 'en'
+  var t = function (k) { return T[lang][k] }
+
+  var S = window.STUDY
+  var st = { si: 0, idx: 0, tool: 'stack', info: true, playing: false, fps: 10, timer: null,
+    view: { scale: 1, x: 0, y: 0, rot: 0, flip: false }, tone: { b: 100, c: 100, inv: false },
+    measures: {}, draft: null, nat: null, stage: { w: 0, h: 0 } }
+  var pointers = {}, gesture = null
+
+  function fmt(v, d) { d = d == null ? 1 : d; var p = Math.pow(10, d); return (Math.round(v * p) / p).toLocaleString(lang === 'uk' ? 'uk-UA' : 'en-US') }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] }) }
+  function ser() { return S.series[st.si] }
+  function frame() { return ser().frames[st.idx] }
+  function meta() { return frame().m || null }
+  function key() { return st.si + ':' + st.idx }
+
+  function spacing() {
+    var m = meta(), n = st.nat
+    if (!m || !m.ps || !n || !m.r || !m.c) return null
+    return { x: m.ps[1] * m.c / n.w, y: m.ps[0] * m.r / n.h, det: !!m.det }
+  }
+
+  function geo() {
+    var n = st.nat, sg = st.stage, v = st.view
+    if (!n || !sg.w) return null
+    var turned = v.rot % 180 !== 0
+    var base = Math.min(sg.w / (turned ? n.h : n.w), sg.h / (turned ? n.w : n.h))
+    var dw = n.w * base, dh = n.h * base, rad = v.rot * Math.PI / 180
+    var cos = Math.cos(rad), sin = Math.sin(rad), fx = v.flip ? -1 : 1
+    return {
+      dw: dw, dh: dh, base: base,
+      toScreen: function (p) {
+        var bx = (p[0] / n.w - 0.5) * dw * v.scale * fx, by = (p[1] / n.h - 0.5) * dh * v.scale
+        return [sg.w / 2 + v.x + bx * cos - by * sin, sg.h / 2 + v.y + bx * sin + by * cos]
+      },
+      toImage: function (p) {
+        var dx = p[0] - sg.w / 2 - v.x, dy = p[1] - sg.h / 2 - v.y
+        var bx = (dx * cos + dy * sin) / (v.scale * fx), by = (-dx * sin + dy * cos) / v.scale
+        return [(bx / dw + 0.5) * n.w, (by / dh + 0.5) * n.h]
+      }
+    }
+  }
+
+  function measureText(m, sp) {
+    var a = m.pts[0], b = m.pts[1], c = m.pts[2]
+    if (m.type === 'length') {
+      if (sp) return (sp.det ? '≈' : '') + fmt(Math.hypot((b[0] - a[0]) * sp.x, (b[1] - a[1]) * sp.y)) + ' ' + t('mm')
+      var mt = meta(), k = mt && mt.c && st.nat ? mt.c / st.nat.w : 1
+      return Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * k) + ' ' + t('px')
+    }
+    if (!c) return ''
+    var sx = sp ? sp.x : 1, sy = sp ? sp.y : 1
+    var v1 = [(a[0] - b[0]) * sx, (a[1] - b[1]) * sy], v2 = [(c[0] - b[0]) * sx, (c[1] - b[1]) * sy]
+    var cs = (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(v1[0], v1[1]) * Math.hypot(v2[0], v2[1]) || 1)
+    return fmt(Math.acos(Math.max(-1, Math.min(1, cs))) * 180 / Math.PI) + '°'
+  }
+
+  // ---------- малювання ----------
+  function texts() {
+    document.documentElement.lang = lang
+    $('notice').innerHTML = t('notice')
+    $('lang').textContent = t('lang')
+    $('toolGroup').innerHTML = TOOLS.map(function (x) {
+      return '<button class="b' + (st.tool === x[0] ? ' on' : '') + '" data-tool="' + x[0] + '" title="' + t(x[0]) + ' (' + x[1] + ')">' + t(x[0]) + '</button>'
+    }).join('')
+    $('invBtn').textContent = t('invert'); $('infoBtn').textContent = t('info')
+    $('clearBtn').textContent = t('clear'); $('resetBtn').textContent = t('reset')
+    $('lb').textContent = t('bright'); $('lc').textContent = t('contrast')
+    $('fpsBtn').textContent = st.fps + ' ' + t('fps')
+    if (S) {
+      $('title').textContent = [S.title, S.date].filter(Boolean).join(' · ')
+      seriesNav()
+    }
+  }
+
+  function seriesNav() {
+    var nav = $('series')
+    if (S.series.length < 2) { nav.classList.add('hidden'); return }
+    nav.innerHTML = S.series.map(function (s, i) {
+      var mid = s.frames[Math.floor(s.frames.length / 2)]
+      return '<button data-series="' + i + '" class="' + (i === st.si ? 'on' : '') + '" title="' + esc(s.label) + '">' +
+        '<img src="' + esc(mid.f) + '" alt="" loading="lazy"><small>' + esc(s.label || t('series')) + ' · ' + s.frames.length + '</small></button>'
+    }).join('')
+  }
+
+  function draw() {
+    var s = ser(), f = frame(), img = $('img')
+    if (img.getAttribute('src') !== f.f) img.setAttribute('src', f.f)
+    $('sub').textContent = (s.label || t('series')) + ' · ' + t('slice') + ' ' + (st.idx + 1) + ' ' + t('of') + ' ' + s.frames.length
+    $('slider').max = s.frames.length - 1
+    $('slider').value = st.idx
+    $('sliderRow').classList.toggle('hidden', s.frames.length < 2)
+    $('cineGroup').classList.toggle('hidden', s.frames.length < 2)
+    $('flipBtn').classList.toggle('on', st.view.flip)
+    $('invBtn').classList.toggle('on', st.tone.inv)
+    $('infoBtn').classList.toggle('on', st.info)
+    $('playBtn').textContent = st.playing ? '⏸' : '▶'
+    $('playBtn').classList.toggle('on', st.playing)
+    $('tone').classList.toggle('show', st.tool === 'wl')
+    $('bright').value = st.tone.b; $('contr').value = st.tone.c
+    var g = geo(), v = st.view
+    img.style.filter = 'brightness(' + st.tone.b + '%) contrast(' + st.tone.c + '%)' + (st.tone.inv ? ' invert(1)' : '')
+    if (g) {
+      img.style.visibility = ''
+      img.style.width = g.dw + 'px'; img.style.height = g.dh + 'px'
+      img.style.transform = 'translate(-50%, -50%) translate(' + v.x + 'px, ' + v.y + 'px) rotate(' + v.rot + 'deg) scale(' + (v.scale * (v.flip ? -1 : 1)) + ', ' + v.scale + ')'
+    } else img.style.visibility = 'hidden'
+    $('stage').style.cursor = { stack: 'ns-resize', pan: 'grab', wl: 'move', length: 'crosshair', angle: 'crosshair' }[st.tool]
+    overlay(g)
+    corners(g)
+    var h = st.tool === 'angle' ? (st.draft ? (st.draft.pts.length === 1 ? t('hAngle1') : t('hAngle2')) : t('hAngle0'))
+      : st.tool === 'length' ? t('hLength') : st.tool === 'wl' ? t('hWl') : ''
+    $('hint').textContent = h
+    $('hint').classList.toggle('hidden', !h)
+    $('clearBtn').disabled = !((st.measures[key()] || []).length || st.draft)
+  }
+
+  function overlay(g) {
+    var svg = $('svg'), sp = spacing()
+    svg.setAttribute('width', st.stage.w); svg.setAttribute('height', st.stage.h)
+    if (!g) { svg.innerHTML = ''; return }
+    var list = (st.measures[key()] || []).slice()
+    if (st.draft) list.push(st.draft)
+    svg.innerHTML = list.map(function (m) {
+      var raw = m.type === 'angle' && m.hover && m.pts.length < 3 ? m.pts.concat([m.hover]) : m.pts
+      var pts = raw.map(g.toScreen)
+      var txt = measureText({ type: m.type, pts: raw }, sp)
+      var anchor = m.type === 'angle' ? (pts[1] || pts[0]) : pts[1]
+      return '<g class="' + (m === st.draft ? 'live' : '') + '"><polyline points="' + pts.map(function (p) { return p.join(',') }).join(' ') + '"/>' +
+        pts.map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.5"/>' }).join('') +
+        (txt && anchor ? '<text x="' + (anchor[0] + 8) + '" y="' + (anchor[1] - 8) + '">' + esc(txt) + '</text>' : '') + '</g>'
+    }).join('')
+  }
+
+  function corners(g) {
+    var show = st.info && st.nat
+    ;['ctl', 'ctr', 'cbl', 'cbr'].forEach(function (id) { $(id).classList.toggle('hidden', !show) })
+    if (!show) return
+    var s = ser(), m = meta(), sp = spacing(), v = st.view
+    $('ctl').innerHTML = '<div>' + esc(s.label || t('series')) + '</div>' + (S.modality ? '<div>' + esc(S.modality) + '</div>' : '')
+    $('ctr').innerHTML = '<div>' + (st.idx + 1) + ' / ' + s.frames.length + '</div>' + (m && m.n != null ? '<div>' + t('image') + ' ' + m.n + '</div>' : '')
+    $('cbl').innerHTML = (m && m.sl != null ? '<div>' + t('position') + ' ' + fmt(m.sl) + ' ' + t('mm') + '</div>' : '') +
+      (m && m.st != null ? '<div>' + t('thickness') + ' ' + fmt(m.st, 2) + ' ' + t('mm') + '</div>' : '') +
+      (!sp ? '<div class="warn">' + t('noScale') + '</div>' : '') + (sp && sp.det ? '<div class="warn">' + t('approx') + '</div>' : '')
+    var bar = ''
+    if (g && sp) {
+      var pxPerMm = g.base * v.scale / sp.x
+      var mm = NICE.filter(function (n) { return n * pxPerMm >= 60 })[0] || NICE[NICE.length - 1]
+      bar = '<div class="scale"><i style="width:' + (mm * pxPerMm) + 'px"></i>' + (mm >= 10 ? (mm / 10) + ' ' + t('cm') : mm + ' ' + t('mm')) + '</div>'
+    }
+    $('cbr').innerHTML = bar + '<div>' + t('zoom') + ' ' + Math.round(v.scale * 100) + '%' + (v.rot ? ' · ' + v.rot + '°' : '') + (v.flip ? ' · ' + t('mirrored') : '') + '</div>'
+  }
+
+  // ---------- дії ----------
+  function step(d) { st.idx = Math.max(0, Math.min(ser().frames.length - 1, st.idx + d)); st.draft = null; draw(); preload() }
+  function zoom(f) {
+    var v = st.view, sc = Math.max(1, Math.min(10, v.scale * f))
+    if (sc === 1) { v.x = 0; v.y = 0 }
+    v.scale = sc; draw()
+  }
+  function reset() { st.view = { scale: 1, x: 0, y: 0, rot: 0, flip: false }; st.tone = { b: 100, c: 100, inv: false }; st.draft = null; draw() }
+  function setSeries(i) {
+    st.si = i; st.idx = Math.floor(ser().frames.length / 2); st.nat = null; st.draft = null
+    play(false); st.view = { scale: 1, x: 0, y: 0, rot: 0, flip: false }
+    seriesNav(); draw(); preload()
+  }
+  function play(on) {
+    st.playing = on
+    clearInterval(st.timer)
+    if (on) st.timer = setInterval(function () { st.idx = (st.idx + 1) % ser().frames.length; draw() }, 1000 / st.fps)
+    draw()
+  }
+  var cache = {}
+  function preload() {
+    var fr = ser().frames
+    for (var d = -6; d <= 6; d++) {
+      var j = st.idx + d
+      if (j < 0 || j >= fr.length || cache[fr[j].f]) continue
+      var im = new Image(); im.src = fr[j].f; cache[fr[j].f] = im
+    }
+  }
+  function toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen()
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen()
+  }
+
+  var ACTS = {
+    zoomOut: function () { zoom(0.8) }, zoomIn: function () { zoom(1.25) },
+    rotate: function () { st.view.rot = (st.view.rot + 90) % 360; draw() },
+    flip: function () { st.view.flip = !st.view.flip; draw() },
+    invert: function () { st.tone.inv = !st.tone.inv; draw() },
+    play: function () { play(!st.playing) },
+    fps: function () { st.fps = FPS[(FPS.indexOf(st.fps) + 1) % FPS.length]; texts(); if (st.playing) play(true) },
+    info: function () { st.info = !st.info; draw() },
+    clear: function () { st.measures[key()] = []; st.draft = null; draw() },
+    reset: reset, full: toggleFull, prev: function () { step(-1) }, next: function () { step(1) }
+  }
+
+  function local(e) { var r = $('stage').getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
+  function commit(m) { (st.measures[key()] = st.measures[key()] || []).push(m) }
+
+  function bind() {
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('button')
+      if (!b) return
+      if (b.dataset.act) ACTS[b.dataset.act]()
+      else if (b.dataset.tool) { st.tool = b.dataset.tool; st.draft = null; texts(); draw() }
+      else if (b.dataset.series) setSeries(Number(b.dataset.series))
+      else if (b.id === 'lang') {
+        lang = lang === 'uk' ? 'en' : 'uk'
+        try { localStorage.setItem('viewer-lang', lang) } catch (err) { /* ignore */ }
+        texts(); draw()
+      }
+    })
+    $('slider').addEventListener('input', function (e) { st.idx = Number(e.target.value); st.draft = null; draw(); preload() })
+    $('bright').addEventListener('input', function (e) { st.tone.b = Number(e.target.value); draw() })
+    $('contr').addEventListener('input', function (e) { st.tone.c = Number(e.target.value); draw() })
+    $('img').addEventListener('load', function (e) {
+      var w = e.target.naturalWidth, h = e.target.naturalHeight
+      if (!st.nat || st.nat.w !== w || st.nat.h !== h) { st.nat = { w: w, h: h }; draw() }
+    })
+    $('img').addEventListener('error', function () { if (!st.nat) unpackMessage() })
+    var stage = $('stage')
+    var resize = function () { st.stage = { w: stage.clientWidth, h: stage.clientHeight }; draw() }
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(stage)
+    else window.addEventListener('resize', resize)
+    resize()
+
+    stage.addEventListener('wheel', function (e) {
+      e.preventDefault()
+      if (e.ctrlKey || e.metaKey) zoom(e.deltaY < 0 ? 1.1 : 0.9)
+      else step(e.deltaY > 0 ? 1 : -1)
+    }, { passive: false })
+    stage.addEventListener('dblclick', function () { if (st.tool === 'stack' || st.tool === 'pan') zoom(st.view.scale > 1 ? 0 : 2) })
+    stage.addEventListener('pointerdown', function (e) {
+      stage.setPointerCapture(e.pointerId)
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY }
+      var pts = Object.keys(pointers).map(function (k) { return pointers[k] })
+      if (pts.length === 2) {
+        gesture = { kind: 'pinch', dist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) }
+        if (st.draft && st.draft.type === 'length') st.draft = null
+        return
+      }
+      gesture = { kind: 'drag', x: e.clientX, y: e.clientY, acc: 0, moved: 0 }
+      var g = geo()
+      if (st.tool === 'length' && g) { var p = g.toImage(local(e)); st.draft = { type: 'length', pts: [p, p] }; draw() }
+    })
+    stage.addEventListener('pointermove', function (e) {
+      var g = geo()
+      if (st.tool === 'angle' && st.draft && g) { st.draft.hover = g.toImage(local(e)); draw() }
+      if (!pointers[e.pointerId] || !gesture) return
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY }
+      if (gesture.kind === 'pinch') {
+        var pts = Object.keys(pointers).map(function (k) { return pointers[k] })
+        if (pts.length === 2) {
+          var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)
+          if (gesture.dist) zoom(dist / gesture.dist)
+          gesture.dist = dist
+        }
+        return
+      }
+      var dx = e.clientX - gesture.x, dy = e.clientY - gesture.y
+      gesture.x = e.clientX; gesture.y = e.clientY
+      gesture.moved += Math.abs(dx) + Math.abs(dy)
+      if (st.tool === 'pan' || (st.tool === 'stack' && e.buttons === 4)) { st.view.x += dx; st.view.y += dy; draw() }
+      else if (st.tool === 'stack') {
+        gesture.acc += dy
+        while (Math.abs(gesture.acc) >= 12) { step(gesture.acc > 0 ? 1 : -1); gesture.acc -= Math.sign(gesture.acc) * 12 }
+      } else if (st.tool === 'wl') {
+        st.tone.c = Math.max(40, Math.min(300, st.tone.c + dx * 0.6))
+        st.tone.b = Math.max(40, Math.min(200, st.tone.b - dy * 0.4))
+        draw()
+      } else if (st.tool === 'length' && g && st.draft) { st.draft.pts = [st.draft.pts[0], g.toImage(local(e))]; draw() }
+    })
+    var up = function (e) {
+      var g0 = gesture, wasPinch = g0 && g0.kind === 'pinch'
+      delete pointers[e.pointerId]
+      var rest = Object.keys(pointers)
+      gesture = rest.length === 1 ? { kind: 'drag', x: pointers[rest[0]].x, y: pointers[rest[0]].y, acc: 0, moved: 0 } : null
+      var g = geo()
+      if (wasPinch || !g) return
+      if (st.tool === 'length' && st.draft && st.draft.type === 'length') {
+        var a = g.toScreen(st.draft.pts[0]), b = g.toScreen(st.draft.pts[1])
+        if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 6) commit({ type: 'length', pts: st.draft.pts })
+        st.draft = null; draw()
+      } else if (st.tool === 'angle' && (g0 ? g0.moved : 0) < 10) {
+        var p = g.toImage(local(e))
+        if (!st.draft) st.draft = { type: 'angle', pts: [p], hover: p }
+        else if (st.draft.pts.length === 1) st.draft.pts.push(p)
+        else { commit({ type: 'angle', pts: st.draft.pts.concat([p]) }); st.draft = null }
+        draw()
+      }
+    }
+    stage.addEventListener('pointerup', up)
+    stage.addEventListener('pointercancel', up)
+
+    window.addEventListener('keydown', function (e) {
+      if (e.target.tagName === 'INPUT') return
+      var k = e.key.toLowerCase()
+      if (e.key === 'Escape') { st.draft = null; draw() }
+      else if (['arrowup', 'arrowleft', 'pageup'].indexOf(k) >= 0) { e.preventDefault(); step(-1) }
+      else if (['arrowdown', 'arrowright', 'pagedown'].indexOf(k) >= 0) { e.preventDefault(); step(1) }
+      else if (k === '+' || k === '=') zoom(1.25)
+      else if (k === '-') zoom(0.8)
+      else if (k === '0') reset()
+      else if (k === 'r') ACTS.rotate()
+      else if (k === 'h') ACTS.flip()
+      else if (k === 'i') ACTS.invert()
+      else if (k === 'f') toggleFull()
+      else if (k === ' ') { e.preventDefault(); play(!st.playing) }
+      else if (k === 'delete' || k === 'backspace') ACTS.clear()
+      else TOOLS.forEach(function (x) { if (x[1].toLowerCase() === k) { st.tool = x[0]; st.draft = null; texts(); draw() } })
+    })
+  }
+
+  function showMsg(html) {
+    $('msg').innerHTML = '<div>' + html + '</div>'
+    $('msg').classList.remove('hidden')
+    ;['tools', 'sliderRow', 'series'].forEach(function (id) { $(id).classList.add('hidden') })
+  }
+  function unpackMessage() { showMsg('<h2>' + t('unpackTitle') + '</h2><p>' + t('unpack') + '</p>') }
+
+  function start() {
+    S.series = (S.series || []).filter(function (s) { return s.frames && s.frames.length })
+    if (!S.series.length) { texts(); showMsg(t('empty')); return }
+    st.idx = Math.floor(ser().frames.length / 2)
+    texts()
+    bind()
+    draw()
+    preload()
+  }
+
+  // Онлайн-режим (кабінет пацієнта): viewer.html?manifest=<адреса JSON> — той самий формат, що
+  // window.STUDY в архіві, але з повними адресами кадрів (напр. підписаними посиланнями S3).
+  var manifest = null
+  try { manifest = new URLSearchParams(location.search).get('manifest') } catch (e) { manifest = null }
+  if (!S && manifest) {
+    texts()
+    fetch(manifest, { credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json() })
+      .then(function (data) { S = data; start() })
+      .catch(function () { showMsg(t('loadFailed')) })
+    return
+  }
+  if (!S) {
+    texts()
+    $('lang').onclick = function () { lang = lang === 'uk' ? 'en' : 'uk'; texts(); unpackMessage() }
+    unpackMessage()
+    return
+  }
+  start()
+})()
+</script>
+</body>
+</html>

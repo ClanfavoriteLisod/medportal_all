@@ -1,0 +1,280 @@
+/*
+ * Стили Frontend: каркас (шапка, боковое меню, карточка контента) и тёмная
+ * тема. Подключаются через AppAsset (frontend/assets/AppAsset.php) после
+ * Bootstrap, поэтому выигрывают каскад.
+ */
+
+
+:root {
+            --fe-accent: #0f9d78;
+            --fe-accent-dark: #0b7a5d;
+            --fe-bg: #f6f9f8;
+            --fe-side-w: 236px;
+            --fe-top-h: 56px;
+        }
+        html { font-size: 14px; }
+        body { background: var(--fe-bg); }
+
+        /* --- верхняя панель --- */
+        .fe-topbar {
+            position: fixed; top: 0; left: 0; right: 0;
+            height: var(--fe-top-h);
+            background: #fff;
+            border-bottom: 1px solid #e3ece9;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 20px 0 12px;
+            z-index: 1030;
+        }
+        .fe-topbar-left { display: flex; align-items: center; gap: 10px; }
+        .fe-toggle {
+            border: 1px solid #d5e3df; background: #fff; color: var(--fe-accent-dark);
+            border-radius: 6px; width: 36px; height: 36px; font-size: 18px; line-height: 1; cursor: pointer;
+        }
+        .fe-toggle:hover { background: #eef7f4; }
+        .fe-brand { font-weight: 700; font-size: 18px; color: var(--fe-accent-dark); text-decoration: none; }
+        .fe-brand:hover { color: var(--fe-accent-dark); text-decoration: none; }
+        .fe-brand .dot { color: var(--fe-accent); }
+        .fe-user { font-size: 13px; color: #6b7a76; }
+        .fe-user a { color: var(--fe-accent-dark); }
+
+        /* --- боковое меню --- */
+        .fe-sidebar {
+            position: fixed; top: var(--fe-top-h); bottom: 0; left: 0;
+            width: var(--fe-side-w);
+            background: #ffffff;
+            border-right: 1px solid #e3ece9;
+            padding: 14px 0;
+            overflow-y: auto;
+            transition: transform .2s ease;
+            z-index: 1020;
+        }
+        .fe-side-title {
+            text-transform: uppercase; font-size: 11px; font-weight: 700; letter-spacing: .05em;
+            color: #8fa39d; padding: 10px 20px 6px;
+        }
+        .fe-side-link {
+            display: block; padding: 9px 20px; color: #3d4f4a; text-decoration: none;
+            border-left: 3px solid transparent;
+        }
+        .fe-side-link:hover { background: #f1f8f6; color: var(--fe-accent-dark); text-decoration: none; }
+        .fe-side-link.active {
+            background: #e6f5f0; color: var(--fe-accent-dark); font-weight: 600;
+            border-left-color: var(--fe-accent);
+        }
+
+        /* --- контент --- */
+        .fe-main {
+            margin-left: var(--fe-side-w);
+            padding: calc(var(--fe-top-h) + 24px) 28px 20px;
+            transition: margin-left .2s ease;
+        }
+        body.fe-collapsed .fe-sidebar { transform: translateX(-100%); }
+        body.fe-collapsed .fe-main { margin-left: 0; }
+
+        @media (max-width: 767.98px) {
+            .fe-main { margin-left: 0; padding-left: 14px; padding-right: 14px; }
+            .fe-sidebar { transform: translateX(-100%); box-shadow: 0 0 20px rgba(0,0,0,.12); }
+            body.fe-open .fe-sidebar { transform: translateX(0); }
+        }
+
+        .fe-content-card {
+            background: #fff;
+            border: 1px solid #e3ece9;
+            border-radius: 6px;
+            padding: 20px 24px;
+            box-shadow: 0 1px 2px rgba(0,0,0,.03);
+        }
+        .card { border: 1px solid #e3ece9; }
+        .card-header { background: #fff; border-bottom: 1px solid #e3ece9; }
+        .btn-primary, .btn-success { background-color: var(--fe-accent); border-color: var(--fe-accent); }
+        .btn-primary:hover, .btn-success:hover { background-color: var(--fe-accent-dark); border-color: var(--fe-accent-dark); }
+        .breadcrumb { background: transparent; padding: 0 0 16px; }
+        h1 { font-size: 21px; }
+
+
+        /* --- печать: только контент, без меню и шапки; тёмная тема на бумагу не попадает --- */
+        @media print {
+            body { background: #fff !important; }
+            .fe-topbar, .fe-sidebar, .breadcrumb, .alert, .d-print-none { display: none !important; }
+            .fe-main { margin-left: 0 !important; padding: 0 !important; }
+            .fe-content-card { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+        }
+
+        /* ======================================================================
+           ТЁМНАЯ ТЕМА (frontend)
+           Выбор хранится в профиле пользователя (БД, user_profile.theme — как и
+           язык), поэтому одинаков в любом браузере. Сервер сам ставит на <html>
+           атрибут data-bs-theme="dark" при отрисовке страницы
+           (User::currentTheme() в layouts/main.php) — без мигания светлой темой
+           и без JS; кнопка в верхней панели переключает тему сразу на экране и
+           сохраняет выбор запросом site/set-theme. Светлая тема выше не тронута:
+           всё ниже действует только при этом атрибуте.
+
+           Bootstrap 5.3.8 имеет собственные цветовые режимы — на тот же атрибут
+           реагируют и они. Явные правила ниже поверх них нужны для палитры
+           Frontend (тёмно-зелёная вместо серо-синей) и для контраста там, где
+           Bootstrap его не обеспечивает (text-success/danger/warning, белый текст
+           на зелёных кнопках, светлые бейджи).
+
+           Весь блок в @media screen: при печати тёмная тема не применяется
+           (печать — на белом; перед печатью скрипт layouts/main.php
+           дополнительно переключает атрибут на light).
+           Палитра — тёмно-зелёная, под акцент Frontend. ====================================================================== */
+
+        /* кнопка переключения темы в верхней панели (светлая тема + общие размеры) */
+        .fe-theme-toggle {
+            border: 1px solid #d5e3df; background: #fff; color: var(--fe-accent-dark);
+            border-radius: 6px; width: 28px; height: 28px; padding: 0; line-height: 1;
+            cursor: pointer; vertical-align: middle;
+        }
+        .fe-theme-toggle:hover { background: #eef7f4; }
+        .fe-theme-toggle svg { width: 16px; height: 16px; fill: currentColor; display: block; margin: 0 auto; }
+        .fe-theme-toggle .fe-icon-sun { display: none; }
+
+        @media screen {
+            html[data-bs-theme="dark"] .fe-theme-toggle .fe-icon-sun { display: block; }
+            html[data-bs-theme="dark"] .fe-theme-toggle .fe-icon-moon { display: none; }
+
+            html[data-bs-theme="dark"] {
+                color-scheme: dark;                 /* родные полосы прокрутки, календарь date-полей и т.п. */
+                --fe-bg: #0d1411;
+                --fe-surface: #141d19;
+                --fe-surface-2: #1b2722;
+                --fe-border: #26352f;
+                --fe-border-strong: #34463e;
+                --fe-text: #e3ebe8;
+                --fe-muted: #8fa39d;
+                --fe-link: #79b4ff;
+                --fe-link-hover: #a5cdff;
+                --fe-accent: #0b7a5d;               /* фон кнопок и отмеченных чекбоксов: белый текст на нём — 5.3:1 */
+                --fe-accent-dark: #3fd0aa;          /* в тёмной теме это СВЕТЛЫЙ акцент: бренд, активный пункт, ссылки в шапке */
+                --bs-body-bg: var(--fe-bg);
+                --bs-body-color: var(--fe-text);
+                --bs-border-color: var(--fe-border);
+                --bs-secondary-color: var(--fe-muted);
+            }
+            html[data-bs-theme="dark"] body { background: var(--fe-bg); color: var(--fe-text); }
+
+            /* --- каркас --- */
+            html[data-bs-theme="dark"] .fe-topbar { background: var(--fe-surface); border-bottom-color: var(--fe-border); }
+            html[data-bs-theme="dark"] .fe-toggle,
+            html[data-bs-theme="dark"] .fe-theme-toggle { background: var(--fe-surface-2); border-color: var(--fe-border-strong); color: var(--fe-accent-dark); }
+            html[data-bs-theme="dark"] .fe-toggle:hover,
+            html[data-bs-theme="dark"] .fe-theme-toggle:hover { background: #22322b; }
+            html[data-bs-theme="dark"] .fe-user { color: var(--fe-muted); }
+            html[data-bs-theme="dark"] .fe-user a:not([class]) { color: var(--fe-accent-dark); }   
+            html[data-bs-theme="dark"] .fe-sidebar { background: var(--fe-surface); border-right-color: var(--fe-border); }
+            html[data-bs-theme="dark"] .fe-side-title { color: #7f958d; }
+            html[data-bs-theme="dark"] .fe-side-link { color: #b9c9c3; }
+            html[data-bs-theme="dark"] .fe-side-link:hover { background: var(--fe-surface-2); color: var(--fe-accent-dark); }
+            html[data-bs-theme="dark"] .fe-side-link.active { background: #18332b; color: var(--fe-accent-dark); border-left-color: var(--fe-accent-dark); }
+            html[data-bs-theme="dark"] .fe-content-card { background: var(--fe-surface); border-color: var(--fe-border); box-shadow: none; }
+            html[data-bs-theme="dark"] .breadcrumb-item.active,
+            html[data-bs-theme="dark"] .breadcrumb-item + .breadcrumb-item::before { color: var(--fe-muted); }
+
+            /* --- текст и ссылки (ссылки БЕЗ класса: у кнопок/вкладок/пунктов меню свои цвета) --- */
+            html[data-bs-theme="dark"] a:not([class]) { color: var(--fe-link); }
+            html[data-bs-theme="dark"] a:not([class]):hover { color: var(--fe-link-hover); }
+            html[data-bs-theme="dark"] .text-muted,
+            html[data-bs-theme="dark"] .form-text { color: var(--fe-muted) !important; }
+            html[data-bs-theme="dark"] .text-success { color: #4cd9a0 !important; }
+            html[data-bs-theme="dark"] .text-danger { color: #ff8b95 !important; }
+            html[data-bs-theme="dark"] .text-warning { color: #ffc94d !important; }
+            html[data-bs-theme="dark"] hr { border-color: var(--fe-border-strong); opacity: 1; }
+            html[data-bs-theme="dark"] .border,
+            html[data-bs-theme="dark"] .border-top { border-color: var(--fe-border) !important; }
+
+            /* --- карточки --- */
+            html[data-bs-theme="dark"] .card { background-color: var(--fe-surface); border-color: var(--fe-border); color: var(--fe-text); }
+            html[data-bs-theme="dark"] .card-header,
+            html[data-bs-theme="dark"] .bg-white { background-color: var(--fe-surface-2) !important; border-bottom-color: var(--fe-border); }
+
+            /* --- таблицы --- */
+            html[data-bs-theme="dark"] .table {
+                --bs-table-color: var(--fe-text);
+                --bs-table-bg: transparent;
+                --bs-table-border-color: var(--fe-border);
+                --bs-table-striped-color: var(--fe-text);
+                --bs-table-striped-bg: rgba(255, 255, 255, .035);
+                --bs-table-hover-color: var(--fe-text);
+                --bs-table-hover-bg: rgba(255, 255, 255, .06);
+                color: var(--fe-text);
+                border-color: var(--fe-border);
+            }
+            /* цвет ячеек задаём напрямую из --bs-table-color: Bootstrap 5.3 берёт его из цепочки
+               var(--bs-table-color-state, var(--bs-table-color-type, ...)) со значениями `initial`,
+               и на тёмном фоне текст оставался тёмным (полосатые/наведённые/предупреждающие
+               строки свой цвет уже получили через --bs-table-*-color выше) */
+            html[data-bs-theme="dark"] .table > :not(caption) > * > * { color: var(--bs-table-color); border-color: var(--fe-border); }
+            html[data-bs-theme="dark"] .table-warning {
+                --bs-table-bg: #3a2f12;
+                --bs-table-color: #ffe69c;
+                --bs-table-border-color: #5c4a1b;
+                --bs-table-striped-bg: #3a2f12;
+                --bs-table-striped-color: #ffe69c;
+            }
+
+            /* --- вкладки --- */
+            html[data-bs-theme="dark"] .nav-tabs { border-bottom-color: var(--fe-border); }
+            html[data-bs-theme="dark"] .nav-tabs .nav-link { color: var(--fe-link); }
+            html[data-bs-theme="dark"] .nav-tabs .nav-link:hover { color: var(--fe-link-hover); border-color: var(--fe-border) var(--fe-border) transparent; }
+            html[data-bs-theme="dark"] .nav-tabs .nav-link.active {
+                color: var(--fe-text); background-color: var(--fe-surface);
+                border-color: var(--fe-border) var(--fe-border) var(--fe-surface);
+            }
+
+            /* --- формы --- */
+            html[data-bs-theme="dark"] .form-control,
+            html[data-bs-theme="dark"] .form-select {
+                background-color: var(--fe-surface-2); border-color: var(--fe-border-strong); color: var(--fe-text);
+            }
+            html[data-bs-theme="dark"] .form-control:focus,
+            html[data-bs-theme="dark"] .form-select:focus {
+                background-color: var(--fe-surface-2); color: var(--fe-text);
+                border-color: var(--fe-accent-dark); box-shadow: 0 0 0 .2rem rgba(63, 208, 170, .28);
+            }
+            html[data-bs-theme="dark"] .form-control::placeholder { color: #6f857d; }
+            html[data-bs-theme="dark"] .form-control:disabled,
+            html[data-bs-theme="dark"] .form-control[readonly] { background-color: #161f1b; color: var(--fe-muted); }
+            /* стрелка выпадающего списка: у Bootstrap она тёмная и на тёмном фоне не видна */
+            html[data-bs-theme="dark"] .form-select {
+                background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23b9c9c3' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+            }
+            html[data-bs-theme="dark"] .form-check-input { background-color: var(--fe-surface-2); border-color: #4a5f56; }
+            html[data-bs-theme="dark"] .form-check-input:checked { background-color: var(--fe-accent); border-color: var(--fe-accent); }
+            html[data-bs-theme="dark"] .form-check-input:focus { border-color: var(--fe-accent-dark); box-shadow: 0 0 0 .2rem rgba(63, 208, 170, .28); }
+
+            /* --- кнопки --- */
+            html[data-bs-theme="dark"] .btn-primary:hover,
+            html[data-bs-theme="dark"] .btn-success:hover { background-color: #0d8465; border-color: #0d8465; }
+            html[data-bs-theme="dark"] .btn-outline-secondary { color: #c0cdc8; border-color: #4a5f56; }
+            html[data-bs-theme="dark"] .btn-outline-secondary:hover { background-color: #2a3a33; border-color: #5a7167; color: #fff; }
+            html[data-bs-theme="dark"] .btn-outline-success { color: #4cd9a0; border-color: #2a8f6e; }
+            html[data-bs-theme="dark"] .btn-outline-success:hover { background-color: var(--fe-accent); border-color: var(--fe-accent); color: #fff; }
+            html[data-bs-theme="dark"] .btn-close { filter: invert(1) grayscale(100%) brightness(200%); }
+
+            /* --- бейджи: светлый бейдж приглушаем --- */
+            html[data-bs-theme="dark"] .badge.bg-light { background-color: #2a3832 !important; color: #d7e4df !important; }
+            html[data-bs-theme="dark"] .badge.border { border-color: var(--fe-border-strong) !important; }
+
+            /* --- алерты (flash-сообщения и предупреждения) --- */
+            html[data-bs-theme="dark"] .alert-success { background-color: #12332a; border-color: #1f5a49; color: #a6e9d5; }
+            html[data-bs-theme="dark"] .alert-danger  { background-color: #3a1c20; border-color: #5c2a31; color: #f1aeb5; }
+            html[data-bs-theme="dark"] .alert-warning { background-color: #3a2f12; border-color: #5c4a1b; color: #ffda6a; }
+            html[data-bs-theme="dark"] .alert-info    { background-color: #0f2f3a; border-color: #1b5566; color: #9eeaf9; }
+
+            /* --- пагинация (LinkPager) --- */
+            html[data-bs-theme="dark"] .page-link { background-color: var(--fe-surface); border-color: var(--fe-border); color: var(--fe-link); }
+            html[data-bs-theme="dark"] .page-link:hover { background-color: var(--fe-surface-2); border-color: var(--fe-border-strong); color: var(--fe-link-hover); }
+            html[data-bs-theme="dark"] .page-item.active .page-link { background-color: var(--fe-accent); border-color: var(--fe-accent); color: #fff; }
+            html[data-bs-theme="dark"] .page-item.disabled .page-link { background-color: var(--fe-surface); border-color: var(--fe-border); color: #5f736b; }
+
+            /* --- модальные окна: по умолчанию берут цвет страницы и сливаются с фоном --- */
+            html[data-bs-theme="dark"] .modal-content { background-color: var(--fe-surface); border-color: var(--fe-border); color: var(--fe-text); }
+            html[data-bs-theme="dark"] .modal-header,
+            html[data-bs-theme="dark"] .modal-footer { border-color: var(--fe-border); }
+        }
+
+.fe-bell { position: relative; display: inline-flex; align-items: center; vertical-align: middle; margin-right: 10px; color: inherit; }
+.fe-bell svg { width: 20px; height: 20px; fill: currentColor; }
+.fe-bell-badge { position: absolute; top: -6px; right: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #dc3545; color: #fff; font-size: 10px; line-height: 16px; text-align: center; }

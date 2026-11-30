@@ -1,0 +1,885 @@
+openapi: 3.0.3
+info:
+  title: API кабинетов (мед.администратор и врач)
+  version: v1
+  description: JSON API для SPA-приложений. Описание и правила — docs/API.md.
+servers:
+  - url: https://clinic.local/api/v1
+security:
+  - bearer: []
+paths:
+  /auth/login:
+    post:
+      summary: Вход (логин и пароль)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string}
+                device: {type: string, description: Название устройства или приложения}
+      responses:
+        '200': {description: Токены и сотрудник, content: {application/json: {schema: {$ref: '#/components/schemas/LoginResponse'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /auth/refresh:
+    post:
+      summary: Новая пара токенов по refresh-токену
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token: {type: string}
+      responses:
+        '200': {description: Новая пара токенов, content: {application/json: {schema: {$ref: '#/components/schemas/TokensResponse'}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /auth/logout:
+    post:
+      summary: Закрыть этот вход
+      responses:
+        '200': {description: Готово}
+        '401': {$ref: '#/components/responses/Error'}
+  /auth/sso:
+    get:
+      summary: 'Вход через домен (Kerberos): браузер переходит сюда с SPA; ответ — 302 на redirect#code=…&state=… или #error=…'
+      description: 'Адрес закрыт Apache auth_gssapi (docs/API-SSO.md). redirect — адрес SPA из api.cors_origins, state — случайная строка 16–128 символов.'
+      security: []
+      parameters:
+        - {name: redirect, in: query, required: true, schema: {type: string, format: uri}}
+        - {name: state, in: query, required: true, schema: {type: string, minLength: 16, maxLength: 128}}
+      responses:
+        '302': {description: 'Возврат на SPA: во фрагменте code и state, либо error (sso_disabled, sso_failed, forbidden), error_description и state'}
+        '400': {$ref: '#/components/responses/Error'}
+  /auth/exchange:
+    post:
+      summary: Обменять одноразовый код входа через домен на токены
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [code], properties: {code: {type: string}, device: {type: string}}}
+      responses:
+        '200': {description: Токены и сотрудник, content: {application/json: {schema: {type: object}}}}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /auth/logout-all:
+    post:
+      summary: Закрыть все входы сотрудника
+      responses:
+        '200': {description: 'Готово: {closed: N}', content: {application/json: {schema: {type: object}}}}
+  /auth/me:
+    get:
+      summary: Кто я и что мне доступно
+      responses:
+        '200': {description: Сотрудник, content: {application/json: {schema: {type: object, properties: {data: {$ref: '#/components/schemas/User'}}}}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /meta:
+    get:
+      summary: Версия API, время сервера, справочники
+      responses:
+        '200': {description: Сведения}
+        '401': {$ref: '#/components/responses/Error'}
+  /patients:
+    get:
+      summary: Список пациентов с поиском
+      parameters:
+        - {name: q, in: query, schema: {type: string}}
+        - {name: admin, in: query, schema: {type: string, enum: [mine, none, all], default: all}}
+        - {name: adminId, in: query, schema: {type: integer}}
+        - {name: branch, in: query, schema: {type: integer}}
+        - {name: deceased, in: query, schema: {type: integer, enum: [0, 1]}}
+        - {name: test, in: query, schema: {type: integer, enum: [0, 1]}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: per_page, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        '200':
+          description: Страница пациентов
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {type: array, items: {$ref: '#/components/schemas/Patient'}}
+                  meta: {$ref: '#/components/schemas/Page'}
+        '401': {$ref: '#/components/responses/Error'}
+  /live/ticket:
+    post:
+      summary: Билет подключения к потоку живых событий (SSE)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [topics]
+              properties:
+                topics:
+                  type: array
+                  maxItems: 50
+                  items: {type: string, example: "study:5:1.2.840.1"}
+      responses:
+        '200':
+          description: "Билет на 60 секунд, одноразовый; поток — GET <сервер API><path>?ticket=… (text/event-stream, события update)"
+          content: {application/json: {schema: {type: object, properties: {data: {type: object, properties: {ticket: {type: string}, path: {type: string}, expires_in: {type: integer}}}}}}}
+        '422': {$ref: '#/components/responses/Error'}
+  /patients/recent:
+    get:
+      summary: Последние открытые пациенты сотрудника (журнал), новые первыми
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, default: 5, maximum: 30}}
+      responses:
+        '200': {description: 'Список {id, name, dob, branches, flags, opened_at}'}
+  /patients/{id}/opened:
+    post:
+      summary: Отметить открытие карточки пациента в журнале сотрудника
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: "{opened: true}"}
+  /patients/suggest:
+    get:
+      summary: Подсказки при вводе в поиск (от 2 знаков, до 8 пациентов)
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string}}
+        - {name: admin, in: query, schema: {type: string, enum: [mine, none, all], default: all}}
+        - {name: adminId, in: query, schema: {type: integer}}
+        - {name: branch, in: query, schema: {type: integer}}
+        - {name: deceased, in: query, schema: {type: integer, enum: [0, 1]}}
+        - {name: test, in: query, schema: {type: integer, enum: [0, 1]}}
+      responses:
+        '200':
+          description: "Подсказки: id, name, dob, why (по чему найден), text, branches, flags; в meta — total и q"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties: {id: {type: integer}, name: {type: string}, dob: {type: string}, why: {type: string}, text: {type: string}, branches: {type: string}, flags: {type: string}}
+                  meta: {type: object, properties: {total: {type: integer}, q: {type: string}}}
+        '401': {$ref: '#/components/responses/Error'}
+  /patients/{id}:
+    get:
+      summary: Карточка пациента
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: Карточка, content: {application/json: {schema: {type: object, properties: {data: {$ref: '#/components/schemas/PatientCard'}}}}}}
+        '404': {$ref: '#/components/responses/Error'}
+  /patients/{id}/studies:
+    get:
+      summary: Исследования пациента из PACS
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200':
+          description: Исследования; meta.configured и meta.error — состояние PACS
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {type: array, items: {$ref: '#/components/schemas/Study'}}
+                  meta: {type: object, properties: {configured: {type: boolean}, error: {type: string, nullable: true}}}
+        '404': {$ref: '#/components/responses/Error'}
+  /patients/{id}/studies/progress:
+    get:
+      summary: Ход подготовки исследований (лёгкий запрос для частого опроса)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: uids, in: query, required: true, description: "study_iuid через запятую (до 50)", schema: {type: string}}
+      responses:
+        '200': {description: "Для каждого исследования: study_iuid, job, pipeline, archive (как в списке исследований)", content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {type: object}}}}}}}
+        '404': {$ref: '#/components/responses/Error'}
+  /patients/{id}/studies/{uid}/decision:
+    post:
+      summary: Решение по исследованию (только мед.администратор)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: uid, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: {type: string, enum: [approved, hidden, pending]}
+      responses:
+        '200':
+          description: Решение применено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      level: {type: string, enum: [success, warning]}
+                      message: {type: string}
+                      study: {$ref: '#/components/schemas/Study'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /patients/{id}/shares:
+    get:
+      summary: Ссылки «поделиться» пациента (только мед.администратор)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: Ссылки, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/Share'}}}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+  /patients/{id}/shares/close:
+    post:
+      summary: Закрыть ссылку или все действующие ссылки на исследование (только мед.администратор)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [study_uid]
+              properties:
+                study_uid: {type: string}
+                tag: {type: string, description: Метка одной ссылки (8 hex); без неё — все действующие}
+      responses:
+        '200': {description: Сколько ссылок закрыто, content: {application/json: {schema: {type: object, properties: {data: {type: object, properties: {closed: {type: integer}}}}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+  /patients/{id}/cabinet:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    get:
+      summary: Кабинет пациента на портале (только мед.администратор)
+      responses:
+        '200': {description: Кабинет или null, content: {application/json: {schema: {type: object, properties: {data: {$ref: '#/components/schemas/Cabinet'}}}}}}
+        '403': {$ref: '#/components/responses/Error'}
+    post:
+      summary: Зарегистрировать кабинет
+      responses:
+        '201': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+    patch:
+      summary: Изменить поля кабинета
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone: {type: string, description: "+380…; пустая строка убирает номер"}
+                notify_phone: {type: string}
+                notify_email: {type: string}
+                status: {type: string, enum: [active, blocked]}
+                sms_enabled: {type: boolean}
+                email_enabled: {type: boolean}
+      responses:
+        '200': {description: Кабинет после изменений, content: {application/json: {schema: {type: object, properties: {data: {$ref: '#/components/schemas/Cabinet'}}}}}}
+        '404': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+    delete:
+      summary: Удалить кабинет
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /patients/{id}/cabinet/credentials:
+    get:
+      summary: Выданный пароль и ссылка входа (Cache-Control no-store)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: Данные входа, content: {application/json: {schema: {type: object, properties: {data: {$ref: '#/components/schemas/Credentials'}}}}}}
+        '404': {$ref: '#/components/responses/Error'}
+  /patients/{id}/cabinet/password:
+    post:
+      summary: Выдать временный пароль
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: Пароль выдан, content: {application/json: {schema: {$ref: '#/components/schemas/CredentialsResult'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /patients/{id}/cabinet/link:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    post:
+      summary: Выдать ссылку входа (заменяет прежнюю)
+      responses:
+        '200': {description: Ссылка выдана, content: {application/json: {schema: {$ref: '#/components/schemas/CredentialsResult'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /patients/{id}/cabinet/unlock:
+    post:
+      summary: Снять блокировку входа пациента
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /patients/{id}/cabinet/open:
+    post:
+      summary: Адрес входа в кабинет глазами пациента
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: Адрес, content: {application/json: {schema: {type: object, properties: {data: {type: object, properties: {url: {type: string}}}}}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /patients/{id}/studies/{uid}/size:
+    post:
+      summary: Посчитать размер исследования в PACS
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}, {name: uid, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/StudyActionResult'}}}}
+        '502': {$ref: '#/components/responses/Error'}
+  /patients/{id}/studies/{uid}/notify:
+    post:
+      summary: Повторное уведомление пациенту о готовом исследовании
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}, {name: uid, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Результат, content: {application/json: {schema: {$ref: '#/components/schemas/LevelMessage'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /patients/{id}/studies/{uid}/archive/download-link:
+    post:
+      summary: Подписанная ссылка на скачивание архива
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}, {name: uid, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Ссылка, content: {application/json: {schema: {type: object, properties: {data: {type: object, properties: {url: {type: string}}}}}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /patients/{id}/studies/{uid}/booklet:
+    get:
+      summary: Буклет исследования для печати (QR-код и ссылка), самодостаточная HTML-страница
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}, {name: uid, in: path, required: true, schema: {type: string}}, {name: lang, in: query, schema: {type: string, enum: [uk-UA, ru-RU, en-US]}}]
+      responses:
+        '200': {description: Страница, content: {application/json: {schema: {type: object, properties: {data: {type: object, properties: {html: {type: string}}}}}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /patients/{id}/studies/{uid}/archive/reupload:
+    post:
+      summary: Выгрузить архив в хранилище заново
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}, {name: uid, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/StudyActionResult'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /patients/{id}/studies/{uid}/archive/rebuild:
+    post:
+      summary: Создать архив заново из PACS
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}, {name: uid, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/StudyActionResult'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /patients/{id}/studies/{uid}/archive:
+    delete:
+      summary: Удалить архив (только manageSystem)
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}, {name: uid, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/StudyActionResult'}}}}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /patients/{id}/events:
+    get:
+      summary: Журнал действий по пациенту (сотрудники и система)
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: События, новые первыми, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/PatientEvent'}}}}}}}
+  /patients/{id}/activity:
+    get:
+      summary: Действия пациента на портале
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: group, in: query, schema: {type: string, enum: [logins, failures, files, account, share, views]}}
+      responses:
+        '200': {description: События, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/PortalActivity'}}}}}}}
+  /activity:
+    get:
+      summary: Действия пациентов на портале (все)
+      parameters:
+        - {name: group, in: query, schema: {type: string, enum: [logins, failures, files, account, share, views]}}
+        - {name: patient, in: query, schema: {type: integer}}
+      responses:
+        '200': {description: События, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/PortalActivity'}}}}}}}
+  /patients/{id}/documents:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      summary: Документы пациента
+      parameters:
+        - {name: dtype, in: query, schema: {type: string}}
+        - {name: dstatus, in: query, schema: {type: string}}
+        - {name: dfrom, in: query, schema: {type: string}}
+        - {name: dto, in: query, schema: {type: string}}
+      responses:
+        '200': {description: Документы, content: {application/json: {schema: {type: object, properties: {data: {type: array, items: {$ref: '#/components/schemas/Document'}}}}}}}
+    post:
+      summary: Загрузить документ(ы)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: {type: array, items: {type: string, format: binary}}
+                doc_type: {type: string}
+                doc_date: {type: string}
+                comment: {type: string}
+                publish: {type: boolean}
+                iuid: {type: string, description: Сразу прикрепить к исследованию}
+                merge: {type: boolean, description: Фото JPG/PNG одним PDF}
+      responses:
+        '201': {description: Загружено, content: {application/json: {schema: {type: object, properties: {data: {type: object, properties: {message: {type: string}, level: {type: string}, errors: {type: array, items: {type: string}}, document: {$ref: '#/components/schemas/Document'}}}}}}}}
+        '422': {$ref: '#/components/responses/Error'}
+  /documents/{id}:
+    delete:
+      summary: Удалить документ
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+  /documents/{id}/replace:
+    post:
+      summary: Заменить файл новой версией
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {type: object, properties: {file: {type: string, format: binary}}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/DocumentActionResult'}}}}
+        '422': {$ref: '#/components/responses/Error'}
+  /documents/{id}/publish:
+    post:
+      summary: Опубликовать для пациента
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/DocumentActionResult'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /documents/{id}/hide:
+    post:
+      summary: Скрыть от пациента
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/DocumentActionResult'}}}}
+  /documents/{id}/reupload:
+    post:
+      summary: Выгрузить копию в хмару заново
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/DocumentActionResult'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+        '502': {$ref: '#/components/responses/Error'}
+  /documents/{id}/notify:
+    post:
+      summary: Повторное уведомление пациенту о документе
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: Результат, content: {application/json: {schema: {$ref: '#/components/schemas/LevelMessage'}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /documents/{id}/studies:
+    post:
+      summary: Прикрепить к исследованию
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [iuid], properties: {iuid: {type: string}}}
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/DocumentActionResult'}}}}
+        '422': {$ref: '#/components/responses/Error'}
+  /documents/{id}/studies/{uid}:
+    delete:
+      summary: Открепить от исследования
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}, {name: uid, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/DocumentActionResult'}}}}
+  /documents/{id}/file:
+    get:
+      summary: Файл документа (просмотр или скачивание; пишется в журнал)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: integer}}
+        - {name: v, in: query, schema: {type: integer}}
+        - {name: download, in: query, schema: {type: integer, enum: [0, 1]}}
+      responses:
+        '200': {description: Файл, content: {application/octet-stream: {schema: {type: string, format: binary}}}}
+        '404': {$ref: '#/components/responses/Error'}
+  /uploads:
+    get:
+      summary: Отправки пациентов (исследования ZIP и документы после проверки)
+      parameters:
+        - {name: filter, in: query, schema: {type: string, enum: [open, review, accepted, closed], default: open}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1}}
+        - {name: per_page, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        '200': {description: 'Список; meta.counts — число отправок в каждом фильтре', content: {application/json: {schema: {type: object}}}}
+  /uploads/{id}:
+    get:
+      summary: Карточка отправки (с паролем архива; не кэшируется)
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: Отправка, content: {application/json: {schema: {type: object}}}}
+        '404': {$ref: '#/components/responses/Error'}
+    delete:
+      summary: Убрать рассмотренную отправку вместе с сохранёнными файлами
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: Готово, content: {application/json: {schema: {$ref: '#/components/schemas/Message'}}}}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /uploads/{id}/accept:
+    post:
+      summary: Принять отправку, ожидающую решения
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: 'Готово: {message, upload}', content: {application/json: {schema: {type: object}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /uploads/{id}/reject:
+    post:
+      summary: Отклонить отправку (причину увидит пациент)
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {reason: {type: string, maxLength: 300}}}
+      responses:
+        '200': {description: 'Готово: {message, upload}', content: {application/json: {schema: {type: object}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /uploads/{id}/restore:
+    post:
+      summary: Вернуть отклонённую медадмином отправку на рассмотрение
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: 'Готово: {message, upload}', content: {application/json: {schema: {type: object}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /uploads/{id}/done:
+    post:
+      summary: Отметить «Перенесено» (файл удаляется из буфера)
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: 'Готово: {message, upload}', content: {application/json: {schema: {type: object}}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /uploads/{id}/file:
+    get:
+      summary: Файл отправки (с сервера клиники или 302 на ссылку хранилища на 15 минут)
+      parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+      responses:
+        '200': {description: Файл, content: {application/octet-stream: {schema: {type: string, format: binary}}}}
+        '302': {description: Ссылка хранилища}
+        '409': {$ref: '#/components/responses/Error'}
+  /pacs-studies:
+    get:
+      summary: Поиск исследований в PACS (только чтение)
+      parameters:
+        - {name: name, in: query, schema: {type: string}, description: 'Часть ФИО, например «Иванов Иван»'}
+        - {name: pid, in: query, schema: {type: string}, description: 'ИД пациента в PACS, по началу'}
+        - {name: study_date, in: query, schema: {type: string, format: date}, description: 'Дата исследования (один день)'}
+        - {name: added_from, in: query, schema: {type: string, format: date}, description: 'Дата добавления в PACS'}
+        - {name: added_to, in: query, schema: {type: string, format: date}}
+        - {name: modality, in: query, schema: {type: string, enum: [CT, MR, CR, DX, US, MG, XA, RF, NM, PT, OT]}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+      responses:
+        '200': {description: 'Список; meta: filters, page, per_page, has_more, server_errors', content: {application/json: {schema: {type: object}}}}
+        '502': {$ref: '#/components/responses/Error'}
+  /retention:
+    get:
+      summary: Сроки хранения (архивы и документы) или заявки пациентов
+      parameters:
+        - {name: filter, in: query, schema: {type: string, enum: [soon, overdue, hidden, requests], default: soon}}
+      responses:
+        '200': {description: 'Список; meta: counts, soon_days, archive_policy, document_policy', content: {application/json: {schema: {type: object}}}}
+  /retention/expiry:
+    post:
+      summary: Продлить, задать дату, закрепить бессрочно или вернуть скрытое пациенту
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, id, mode]
+              properties:
+                kind: {type: string, enum: [archive, document]}
+                id: {type: integer}
+                mode: {type: string, enum: [extend, date, unlimited, restore]}
+                value: {type: string, description: 'extend — число дней; date — РРРР-ММ-ДД'}
+      responses:
+        '200': {description: 'Готово: {message, expires_at, state}', content: {application/json: {schema: {type: object}}}}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  responses:
+    Error:
+      description: Ошибка
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+            fields: {type: object, additionalProperties: {type: string}}
+    Page:
+      type: object
+      properties: {page: {type: integer}, per_page: {type: integer}, total: {type: integer}, pages: {type: integer}}
+    User:
+      type: object
+      properties:
+        id: {type: integer}
+        username: {type: string}
+        display_name: {type: string}
+        permissions:
+          type: object
+          properties: {medadmin: {type: boolean}, doctor: {type: boolean}, system: {type: boolean}}
+    Tokens:
+      type: object
+      properties:
+        access_token: {type: string}
+        token_type: {type: string, example: Bearer}
+        expires_in: {type: integer}
+        refresh_token: {type: string}
+        refresh_expires_in: {type: integer}
+    TokensResponse:
+      type: object
+      properties: {data: {$ref: '#/components/schemas/Tokens'}}
+    LoginResponse:
+      type: object
+      properties:
+        data:
+          allOf:
+            - {$ref: '#/components/schemas/Tokens'}
+            - type: object
+              properties: {user: {$ref: '#/components/schemas/User'}}
+    Patient:
+      type: object
+      properties:
+        id: {type: integer}
+        moid: {type: string}
+        fullname: {type: string, nullable: true}
+        dob: {type: string, nullable: true}
+        sex: {type: string, nullable: true}
+        deceased: {type: boolean}
+        test: {type: boolean}
+        cabinet:
+          type: object
+          nullable: true
+          description: Только для мед.администратора
+          properties: {status: {type: string}}
+    PatientCard:
+      allOf:
+        - {$ref: '#/components/schemas/Patient'}
+        - type: object
+          properties:
+            cards:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: {type: integer}
+                  branch_id: {type: integer}
+                  mis_pt_id: {type: string}
+                  mis_moid: {type: string}
+                  fullname: {type: string, nullable: true}
+                  dob: {type: string, nullable: true}
+                  sex: {type: string, nullable: true}
+                  city: {type: string, nullable: true}
+            study_decisions:
+              type: array
+              items:
+                type: object
+                properties:
+                  study_iuid: {type: string}
+                  decision: {type: string, enum: [approved, hidden]}
+                  modality: {type: string, nullable: true}
+                  description: {type: string, nullable: true}
+                  study_datetime: {type: string, nullable: true}
+                  decided_at: {type: integer}
+    Study:
+      type: object
+      properties:
+        study_uid: {type: string}
+        study_datetime: {type: string, nullable: true}
+        modality: {type: string, nullable: true}
+        description: {type: string, nullable: true}
+        created_time: {type: string, nullable: true, description: "Когда исследование добавлено в PACS"}
+        institution: {type: array, items: {type: string}}
+        pat_id: {type: string, nullable: true, description: "ИД пациента в PACS"}
+        pat_name: {type: string, nullable: true, description: "ПІБ в PACS"}
+        pat_birthdate: {type: string, nullable: true}
+        dob_state: {type: string, nullable: true, description: "Сверка даты рождения: ok, diff, unknown"}
+        external: {type: boolean, description: "Сделано не в нашей клинике"}
+        body_part: {type: string, nullable: true}
+        num_series: {type: integer}
+        num_instances: {type: integer}
+        decision: {type: string, enum: [approved, hidden], nullable: true}
+        decided_at: {type: integer, nullable: true}
+        size:
+          type: object
+          nullable: true
+          properties: {bytes: {type: integer}, files: {type: integer}, instances: {type: integer}}
+        job:
+          type: object
+          nullable: true
+          properties: {status: {type: string}, error: {type: string, nullable: true}}
+        pipeline:
+          type: object
+          description: "Ход подготовки для пациента: пять шагов (скачивание из PACS, обработка, пакование, выгрузка, портал); пока state = active или wait, клиент обновляет список"
+          properties:
+            overall: {type: string}
+            state: {type: string, enum: [active, wait, done, error, skip, idle]}
+            percent: {type: integer}
+            steps:
+              type: array
+              items:
+                type: object
+                properties: {name: {type: string}, state: {type: string}, note: {type: string}}
+            current:
+              type: object
+              nullable: true
+              properties: {name: {type: string}, count: {type: string, nullable: true}, percent: {type: integer, nullable: true}}
+            error: {type: string, nullable: true}
+        archive:
+          type: object
+          nullable: true
+          properties:
+            status: {type: string}
+            upload_status: {type: string}
+            progress: {type: integer, nullable: true}
+            upload_progress: {type: integer, nullable: true}
+            size: {type: integer, nullable: true}
+            expires_at: {type: integer, nullable: true}
+            retention_state: {type: string, nullable: true}
+            open_count: {type: integer}
+            error: {type: string, nullable: true}
+    Share:
+      type: object
+      properties:
+        tag: {type: string}
+        study_uid: {type: string}
+        created_at: {type: integer}
+        expires_at: {type: integer}
+        revoked_at: {type: integer, nullable: true}
+        active: {type: boolean}
+        opens: {type: integer}
+        url: {type: string, nullable: true}
+    Message:
+      type: object
+      properties:
+        data: {type: object, properties: {message: {type: string}}}
+    Cabinet:
+      type: object
+      nullable: true
+      properties:
+        status: {type: string, enum: [active, blocked]}
+        phone: {type: string, nullable: true}
+        notify_phone: {type: string, nullable: true}
+        notify_email: {type: string, nullable: true}
+        sms_enabled: {type: boolean}
+        email_enabled: {type: boolean}
+        password_issued_at: {type: integer, nullable: true}
+        password_changed_at: {type: integer, nullable: true}
+        link_issued_at: {type: integer, nullable: true}
+        registered_at: {type: integer}
+    Credentials:
+      type: object
+      properties:
+        password: {type: string, nullable: true, description: Выданный администратором пароль; null — не выдан или пациент его сменил}
+        password_issued_at: {type: integer, nullable: true}
+        password_changed_at: {type: integer, nullable: true}
+        link_url: {type: string, nullable: true}
+        link_issued_at: {type: integer, nullable: true}
+    CredentialsResult:
+      type: object
+      properties:
+        data:
+          allOf:
+            - {$ref: '#/components/schemas/Credentials'}
+            - type: object
+              properties: {message: {type: string}}
+    LevelMessage:
+      type: object
+      properties:
+        data: {type: object, properties: {level: {type: string, enum: [success, warning]}, message: {type: string}}}
+    StudyActionResult:
+      type: object
+      properties:
+        data: {type: object, properties: {message: {type: string}, study: {$ref: '#/components/schemas/Study'}}}
+    DocumentActionResult:
+      type: object
+      properties:
+        data: {type: object, properties: {message: {type: string}, document: {$ref: '#/components/schemas/Document'}}}
+    PatientEvent:
+      type: object
+      properties:
+        id: {type: integer}
+        entity: {type: string}
+        entity_key: {type: string}
+        action: {type: string}
+        detail: {type: string, nullable: true}
+        user: {type: object, nullable: true, properties: {id: {type: integer}, name: {type: string, nullable: true}}}
+        created_at: {type: integer}
+    PortalActivity:
+      type: object
+      properties:
+        id: {type: integer}
+        type: {type: string}
+        label: {type: string}
+        warning: {type: boolean}
+        patient_id: {type: integer, nullable: true}
+        uid: {type: string, nullable: true}
+        created_at: {type: integer}
+    Document:
+      type: object
+      properties:
+        id: {type: integer}
+        uid: {type: string}
+        patient_id: {type: integer}
+        doc_type: {type: string}
+        doc_date: {type: string}
+        comment: {type: string, nullable: true}
+        filename: {type: string}
+        mime: {type: string}
+        size: {type: integer}
+        version: {type: integer}
+        published: {type: boolean}
+        status: {type: object, properties: {code: {type: string}, label: {type: string}}}
+        cloud_current: {type: boolean}
+        source: {type: string}
+        studies: {type: array, items: {type: string}}
+        uploaded_at: {type: integer}
+        expires_at: {type: integer, nullable: true}
+        open_count: {type: integer}
+        last_open_at: {type: integer, nullable: true}
+        versions:
+          type: array
+          items:
+            type: object
+            properties: {version: {type: integer}, filename: {type: string}, mime: {type: string}, size: {type: integer}, uploaded_at: {type: integer}}

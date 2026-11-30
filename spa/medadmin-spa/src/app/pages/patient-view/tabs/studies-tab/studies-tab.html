@@ -1,0 +1,168 @@
+<div class="card ma-intro mb-3"><div class="card-body">
+  <h2 class="h6">{{ 'Исследования в PACS' | t }}</h2>
+  <div class="form-text mb-1">{{ 'Пациент в кабинете видит только подтверждённые исследования (исследование целиком).' | t }}</div>
+  <div class="form-text mb-2">{{ 'Поиск по началу ИД:' | t }} {{ pacsIds().length ? pacsIdsText() : '—' }} (12345, 12345-P, 12345a …)</div>
+</div></div>
+@if (!configured()) { <div class="card"><div class="card-body text-muted">{{ 'Подключение к PACS не настроено (backend → Интеграции → PACS).' | t }}</div></div> }
+@else if (info()) { <div class="card"><div class="card-body text-danger">{{ info() }}</div></div> }
+@for (w of warnings(); track w) { <div class="alert alert-warning py-2">{{ w }}</div> }
+@if (studies().length > 1) {
+  <div class="card mb-3"><div class="card-body"><div class="row g-3 align-items-end">
+    <div class="col-12"><span class="pv-cap mb-0">{{ 'Фильтр списка исследований' | t }}</span></div>
+    <div class="col-xl-4 col-lg-6"><label class="form-label small mb-1">{{ 'Дата исследования' | t }}</label>
+      <div class="input-group"><span class="input-group-text">{{ 'с' | t }}</span><input type="date" class="form-control" [ngModel]="fStudyFrom()" (ngModelChange)="fStudyFrom.set($event)"><span class="input-group-text">{{ 'по' | t }}</span><input type="date" class="form-control" [ngModel]="fStudyTo()" (ngModelChange)="fStudyTo.set($event)"></div></div>
+    <div class="col-xl-4 col-lg-6"><label class="form-label small mb-1">{{ 'Добавлено в PACS' | t }}</label>
+      <div class="input-group"><span class="input-group-text">{{ 'с' | t }}</span><input type="date" class="form-control" [ngModel]="fAddedFrom()" (ngModelChange)="fAddedFrom.set($event)"><span class="input-group-text">{{ 'по' | t }}</span><input type="date" class="form-control" [ngModel]="fAddedTo()" (ngModelChange)="fAddedTo.set($event)"></div></div>
+    <div class="col-lg-2 col-md-6"><label class="form-label small mb-1">{{ 'Модальность' | t }}</label>
+      <select class="form-select" [ngModel]="fMod()" (ngModelChange)="fMod.set($event)"><option value="">{{ 'Все' | t }}</option>@for (m of modalities(); track m) { <option [value]="m">{{ m }}</option> }</select></div>
+    <div class="col-xl-2 col-lg-6 d-flex align-items-center gap-2"><span class="small text-muted">{{ 'Показано {n} из {total}' | t: { n: filtered().length, total: studies().length } }}</span>@if (filterOn()) { <button class="btn btn-outline-secondary" (click)="resetFilter()">{{ 'Сбросить' | t }}</button> }</div>
+  </div></div></div>
+}
+<div class="ma-rows">
+  @for (s of filtered(); track s.study_iuid) {
+    <div class="card pv-study" [id]="'study-' + s.study_iuid" [class.ma-spin]="busy() === s.study_iuid"><div class="card-body"><div class="row g-3">
+      <div class="col-xl-3 col-md-6"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Исследование' | t }}</div>
+        <div class="pv-study-title">{{ s.modality }} {{ s.description }}</div>
+        <dl class="pv-kv">
+          <dt>{{ 'Дата исследования' | t }}</dt><dd>{{ s.study_datetime | mis }}</dd>
+          <dt>{{ 'Добавлено в PACS' | t }}</dt><dd>{{ s.created_time | mis }}</dd>
+          @if (s.institution?.length) { <dt>{{ 'Учреждение' | t }}</dt><dd>{{ s.institution.join('; ') }}</dd> }
+          <dt>{{ 'ИД в PACS' | t }}</dt><dd><code>{{ s.pat_id }}</code>@if (s.external) { <span class="badge text-bg-secondary ms-1" [title]="'Сделано не в нашей клинике' | t">{{ 'чужое' | t }}</span> }</dd>
+          <dt>{{ 'ФИО в PACS' | t }}</dt><dd>
+            {{ s.pat_name || '—' }}, {{ s.pat_birthdate || '—' }}
+            @if (s.dob_state === 'diff') { <div><span class="badge text-bg-warning">{{ 'дата рождения не совпадает — возможно, чужое исследование' | t }}</span></div> }
+            @else if (s.dob_state === 'unknown') { <div><span class="badge text-bg-light border">{{ 'дата рождения не сверена' | t }}</span></div> }
+          </dd>
+          @if (s.body_part) { <dt>{{ 'Область' | t }}</dt><dd>{{ s.body_part }}</dd> }
+          @if (s.servers?.length) { <dt>{{ 'Сервер PACS' | t }}</dt><dd>{{ s.servers!.join(', ') }}</dd> }
+          <dt>{{ 'Серий / снимков' | t }}</dt><dd>{{ s.num_series }} / {{ s.num_instances }}</dd>
+          @if (s.size) { <dt>{{ 'Размер' | t }}</dt><dd>{{ s.size.bytes | bytes }} · {{ 'файлов {n}' | t: { n: s.size.files } }}</dd> }
+          <dt>UID</dt><dd><code class="small">{{ s.study_iuid }}</code></dd>
+        </dl>
+      </div></div>
+
+      <div class="col-xl-3 col-md-6"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Решение' | t }}</div>
+        <div class="mb-2">
+          @switch (s.decision) {
+            @case ('approved') { <span class="badge text-bg-success">{{ 'Подтверждено для пациента' | t }}</span> }
+            @case ('hidden') { <span class="badge text-bg-secondary">{{ 'Скрыто от пациента' | t }}</span> }
+            @default { <span class="badge text-bg-warning">{{ 'Ожидает решения' | t }}</span> }
+          }
+          @if (s.decided_at) { <div class="small text-muted mt-1">{{ s.decided_at | dt }}</div> }
+        </div>
+        <div class="pv-foot">
+          @if (s.decision !== 'approved') { <button class="btn btn-sm btn-success" (click)="decide(s, 'approved')">{{ 'Подтвердить' | t }}</button> }
+          @if (s.decision) { <button class="btn btn-sm btn-outline-secondary" (click)="decide(s, 'pending')">{{ 'Отменить решение' | t }}</button> }
+          @if (s.decision === 'approved' && !s.from_patient) { <button class="btn btn-sm btn-outline-primary" (click)="act(s, 'notify')">{{ 'Повторно уведомить' | t }}</button> }
+          <app-history [patientId]="patientId()" [title]="'История исследования' | t" [label]="'история ({n})' | t: { n: s.events_count ?? 0 }" entity="study" [key]="s.study_iuid" />
+        </div>
+      </div></div>
+
+      <div class="col-xl-3 col-md-6"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Архив для пациента' | t }}</div>
+        @if (s.pipeline.state !== 'skip' && (s.pipeline.state !== 'done' || s.pipeline.error)) {
+          <div class="mb-2" [title]="'Ход подготовки: загрузка из PACS, упаковка, выгрузка в хранилище, передача на портал' | t">
+            @if (s.pipeline.state === 'active' || s.pipeline.state === 'wait') {
+              <div class="pv-barcap"><span>{{ 'Всего' | t }}</span><span>{{ s.pipeline.percent }}%</span></div>
+              <div class="progress pv-bar mb-2"><div class="progress-bar progress-bar-striped" [class.progress-bar-animated]="s.pipeline.state === 'active'" [class.bg-info]="s.pipeline.state === 'wait'" [style.width.%]="max(s.pipeline.percent, 2)"></div></div>
+            }
+            <ol class="pv-steps list-unstyled mb-1">
+              @for (st of s.pipeline.steps; track $index; let i = $index) {
+                @let cur = st.state === 'active' ? s.pipeline.current : null;
+                <li class="pv-step pv-step-{{ st.state }}">
+                  <span class="pv-mark">{{ st.state === 'done' ? '✓' : st.state === 'error' ? '✗' : i + 1 }}</span>
+                  <div class="pv-step-body">
+                    <div class="pv-step-line">
+                      <span class="pv-step-name">{{ cur ? cur.name : st.name }}</span>
+                      <span class="pv-step-note">{{ cur ? (cur.count ? cur.count + ' · ' : '') + (cur.percent !== null ? cur.percent + '%' : ('идёт' | t)) : st.state === 'done' ? (st.note || ('готово' | t)) : st.state === 'error' ? (st.note || ('ошибка' | t)) : st.state === 'wait' ? (st.note || ('ожидает' | t)) : '' }}</span>
+                    </div>
+                    @if (cur) {
+                      <div class="progress pv-bar"><div class="progress-bar bg-success progress-bar-striped progress-bar-animated" [style.width.%]="cur.percent !== null ? max(cur.percent, 2) : 100"></div></div>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+            @if (s.pipeline.state !== 'active' && s.pipeline.state !== 'wait') {
+              <div class="small mt-1 text-{{ s.pipeline.state === 'done' ? 'success' : s.pipeline.state === 'error' ? 'danger' : 'muted' }}">{{ s.pipeline.overall }}</div>
+            } @else if (s.pipeline.state === 'wait') {
+              <div class="small mt-1 text-muted">{{ s.pipeline.overall }}</div>
+            }
+            @if (s.pipeline.error) { <div class="small text-danger">{{ s.pipeline.error }}</div> }
+          </div>
+        }
+        @if (s.archive; as a) {
+          <div class="mb-2">
+            <span class="badge text-bg-{{ a.retention_state === 'deleted' ? 'secondary' : tone(a.status, a.upload_status) }}">{{ a.retention_state === 'deleted' ? ('Архив удалён' | t) : label(a.status, a.upload_status) }}</span>
+            @if (a.error && a.error !== s.pipeline.error) { <div class="small text-danger mt-1">{{ a.error }}</div> }
+            <dl class="pv-kv mt-2">
+              <dt>{{ 'Размер' | t }}</dt><dd>{{ a.size | bytes }}</dd>
+              <dt>{{ 'Срок' | t }}</dt><dd>{{ a.expires_at | dt: false }}@if (a.retention_state) { <span class="text-muted"> ({{ a.retention_state === 'deleted' ? ('удалён' | t) : a.retention_state }})</span> }</dd>
+              <dt>{{ 'Скачано' | t }}</dt><dd>{{ a.open_count }}</dd>
+            </dl>
+          </div>
+          <div class="pv-foot">
+            @if (a.can_delete && a.retention_state !== 'deleted' && a.status === 'ready' && a.upload_status === 'uploaded') { <button class="btn btn-sm btn-outline-primary" (click)="downloadLink(s)">{{ 'Ссылка на архив' | t }}</button> }
+            @if (a.can_rebuild) { <button class="btn btn-sm btn-outline-secondary" (click)="confirmAct(s, 'archive/rebuild', 'Создать архив заново из PACS?')">{{ 'Создать заново' | t }}</button> }
+            @if (a.can_delete) { <button class="btn btn-sm btn-outline-danger" (click)="remove(s)">{{ 'Удалить архив' | t }}</button> }
+          </div>
+        } @else {
+          @if (s.archive_removed_at) {
+            <div class="text-muted small">{{ 'Архив удалён по сроку хранения ({date}). Пациент больше не может его скачать.' | t: { date: (s.archive_removed_at | dt: false) } }}</div>
+          } @else {
+            <div class="text-muted small">{{ 'Архив ещё не создавался: он готовится после подтверждения исследования.' | t }}</div>
+          }
+          @if (s.decision === 'approved' && (!s.job || s.job.status === 'cancelled')) {
+            <div class="pv-foot"><button class="btn btn-sm btn-outline-secondary" [title]="'Загрузить из PACS, упаковать и выгрузить' | t" (click)="act(s, 'archive/rebuild')">{{ 'Создать архив' | t }}</button></div>
+          }
+          @if (s.job && !s.archive_removed_at) { <div class="small mt-1">{{ 'Задание PACS: {status}' | t: { status: s.job.status_label || s.job.status } }} @if (s.job.error && (s.job.status === 'queued' || s.job.status === 'error')) { <span class="text-danger">{{ s.job.error }}</span> }</div> }
+        }
+        @if (cabinetClosed() && s.archive && s.archive.status === 'ready' && s.archive.upload_status === 'uploaded' && s.archive.retention_state !== 'deleted') {
+          <div class="alert alert-warning small mt-3 mb-0 py-2">{{ 'Кабинет пациента закрыт: скачать архив и открыть ссылку на исследование сейчас нельзя. Откройте кабинет во вкладке «Кабинет на портале».' | t }}</div>
+        } @else if (s.guest?.url && s.decision === 'approved' && s.archive && s.archive.status === 'ready' && s.archive.upload_status === 'uploaded' && s.archive.retention_state !== 'deleted') {
+          <div class="pv-cred mt-3">
+            <div class="pv-cred-main pv-cred-val"><code class="small user-select-all">{{ s.guest!.url }}</code></div>
+            <div class="pv-foot"><button class="btn btn-sm btn-outline-secondary" (click)="copyGuest(s)">{{ 'Копировать' | t }}</button> <button class="btn btn-sm btn-outline-primary" (click)="printBooklet(s)">{{ 'Печать буклета' | t }}</button></div>
+          </div>
+        }
+      </div></div>
+
+      <div class="col-xl-3 col-md-6"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Документы' | t }}</div>
+        @for (d of attached(s); track d.id) {
+          <div class="pv-doc">
+            <a href="#" class="pv-doc-name" [title]="d.filename" (click)="$event.preventDefault(); openDoc(d)">{{ typeName(d.doc_type) }} {{ d.doc_date }}</a>
+            <button class="btn btn-sm btn-outline-secondary" (click)="detach(s, d)">{{ 'открепить' | t }}</button>
+          </div>
+        } @empty { <div class="text-muted small">{{ 'Документов к этому исследованию нет.' | t }}</div> }
+        <div class="pv-foot">
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="openAttach(s)">{{ 'Прикрепить' | t }}</button>
+          <label class="btn btn-sm btn-outline-primary mb-0">{{ 'Загрузить файлы' | t }}<input type="file" multiple hidden (change)="upload(s, $event)" /></label>
+        </div>
+      </div></div>
+    </div></div></div>
+  } @empty {
+    @if (loading() || (configured() && !info())) { <div class="card"><div class="card-body text-muted">{{ loading() ? ('Загрузка…' | t) : ('Исследований не найдено.' | t) }}</div></div> }
+  }
+</div>
+
+<dialog #adlg class="pv-dialog pv-dialog-sm" (close)="attachingTo.set(null)">
+  @if (attachingTo(); as st) {
+    <div class="pv-dialog-head"><h3 class="h6 mb-0">{{ 'Прикрепить документ к исследованию' | t }}</h3><button type="button" class="btn-close" [attr.aria-label]="'Закрыть' | t" (click)="adlg.close()"></button></div>
+    <div class="pv-dialog-sum">{{ 'Исследование:' | t }} <strong>{{ studyLabel(st) }}</strong></div>
+    <div class="pv-dialog-form">
+      @if (free(st).length) {
+        <div class="pv-picklist mb-3">
+          @for (d of free(st); track d.id) {
+            <label class="pv-pick"><input type="radio" class="form-check-input" name="ad" [value]="d.id" [(ngModel)]="attachId" required> <span>{{ typeName(d.doc_type) }} {{ d.doc_date }} — {{ d.filename }}</span></label>
+          }
+        </div>
+        <div class="text-end"><button class="btn btn-primary btn-sm" [disabled]="!attachId" (click)="attachPicked(st)">{{ 'Прикрепить' | t }}</button></div>
+      } @else {
+        <div class="text-muted small">{{ 'Нет документов, которые можно прикрепить.' | t }}</div>
+      }
+    </div>
+  }
+</dialog>

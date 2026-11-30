@@ -1,0 +1,95 @@
+/* Оформление кабинета пациента в фирменных цветах клиники Лисод: синий (панель меню), медный (логотип, акценты), светлые тона */
+:root {
+    --lisod-blue: #0071aa;
+    --lisod-blue-2: #0162b1;
+    --lisod-blue-dark: #014a85;
+    --lisod-copper: #b5835f;
+    --lisod-copper-light: #c2957f;
+    --lisod-cream: #fbf1e8;
+    --lisod-text: #333;
+    --bs-primary: var(--lisod-blue-2);
+    --bs-primary-rgb: 1, 98, 177;
+    --bs-link-color: var(--lisod-blue-2);
+    --bs-link-hover-color: var(--lisod-blue-dark);
+}
+body.portal { background: #f1f1f1 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M0 6L6 0' stroke='%23e9e9e9' stroke-width='1'/%3E%3C/svg%3E"); color: var(--lisod-text); }
+.portal-wrap { max-width: 1100px; margin: 0 auto; background: #fff; box-shadow: 0 0 14px rgba(0, 0, 0, .1); min-height: 100vh; }
+.portal-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 1.25rem 2rem; }
+.portal-brand { display: flex; align-items: center; gap: .9rem; text-decoration: none; }
+.portal-brand img { height: 64px; width: auto; }
+.portal-brand .brand-mark { font: 800 2.4rem/1 Arial, sans-serif; letter-spacing: .04em; color: var(--lisod-copper); }
+.portal-brand .brand-sub { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--lisod-copper); border-left: 1px solid #ddd; padding-left: .9rem; line-height: 1.3; }
+.portal-contacts { margin-left: auto; text-align: right; }
+.lang-switch { display: flex; gap: .25rem; align-self: flex-start; margin-left: .5rem; font-size: .78rem; font-weight: 600; }
+.lang-switch a, .lang-switch span { padding: .15rem .45rem; border: 1px solid #d6dbe0; border-radius: 6px; text-decoration: none; line-height: 1.3; }
+.lang-switch a { color: var(--lisod-blue-dark); background: #fff; }
+.lang-switch a:hover { border-color: var(--lisod-blue-2); }
+.lang-switch .active { color: #fff; background: var(--lisod-blue-2); border-color: var(--lisod-blue-2); }
+.admin-contact .lbl { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--lisod-copper); font-weight: 600; }
+.admin-contact .tel { display: inline-block; font-size: 1.9rem; line-height: 1.15; font-weight: 800; color: var(--lisod-blue-dark); text-decoration: none; white-space: nowrap; }
+.admin-contact .tel:hover { color: var(--lisod-blue-2); }
+.clinic-phones { margin-top: .3rem; font-size: .82rem; color: #8a8a8a; }
+.clinic-phones span { white-space: nowrap; }
+.portal-nav { background: linear-gradient(180deg, var(--lisod-blue-2), var(--lisod-blue-dark)); border-radius: 12px; margin: 0 2rem; padding: .35rem; box-shadow: 0 2px 6px rgba(1, 74, 133, .18); }
+.portal-nav .nav-items { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem; }
+.portal-nav .nav-toggle { display: none; }
+.portal-nav a, .portal-nav button.nav-link-btn, .portal-nav .nav-items button { color: #fff; font-weight: 600; font-size: .9rem; padding: .6rem 1.1rem; text-decoration: none; border: 0; background: none; border-radius: 8px; letter-spacing: .01em; transition: background .15s; }
+.portal-nav a:hover, .portal-nav .nav-items button:hover { background: rgba(255, 255, 255, .16); }
+.portal-nav a.active { background: rgba(255, 255, 255, .22); }
+.portal-nav .grow { flex: 1; }
+.portal-nav form { display: contents; }
+.portal-main { padding: 1.5rem 2rem 2rem; }
+.portal-foot { padding: 1rem 2rem; color: #888; font-size: .8rem; border-top: 1px solid #eee; margin-top: 1rem; }
+.patient-card { text-align: center; margin-bottom: 1.25rem; }
+.patient-card h1 { font-size: 1.5rem; font-weight: 700; margin: 0; }
+.patient-card .meta { color: #777; }
+.section-title { font-size: 1.15rem; font-weight: 700; color: var(--lisod-blue-dark); border-bottom: 2px solid var(--lisod-copper-light); padding-bottom: .35rem; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: .02em; }
+.study { border: 1px solid #e3e3e3; border-radius: 4px; margin-bottom: .75rem; background: #fff; }
+.study-head { display: grid; grid-template-columns: 7rem 1fr auto; gap: .75rem; align-items: center; padding: .85rem 1rem; background: #fafafa; border-bottom: 1px solid #e3e3e3; }
+.study .date { font-weight: 600; white-space: nowrap; }
+.study .modality { display: inline-block; font-size: .72rem; font-weight: 700; color: #fff; background: var(--lisod-copper); border-radius: 3px; padding: .1rem .4rem; margin-right: .4rem; }
+.study-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: .75rem 1rem; border-top: 1px solid #eee; }
+.study-row:first-child { border-top: 0; }
+.study-row .what { font-weight: 600; }
+.study-row .note { color: #777; font-size: .85rem; }
+.study-row .acts { display: flex; gap: .4rem; flex-wrap: wrap; }
+.btn-lisod { background: var(--lisod-blue-2); border-color: var(--lisod-blue-2); color: #fff; }
+.btn-lisod:hover { background: var(--lisod-blue-dark); border-color: var(--lisod-blue-dark); color: #fff; }
+.btn-outline-lisod { color: var(--lisod-blue-2); border-color: var(--lisod-blue-2); background: #fff; }
+.btn-outline-lisod:hover { background: var(--lisod-blue-2); color: #fff; }
+.btn-primary { background: var(--lisod-blue-2); border-color: var(--lisod-blue-2); }
+.btn-primary:hover { background: var(--lisod-blue-dark); border-color: var(--lisod-blue-dark); }
+.empty-box { background: var(--lisod-cream); border-top: 3px solid var(--lisod-copper-light); padding: 1.1rem 1.25rem; color: #6b5444; }
+.doc-table th { color: var(--lisod-blue-dark); font-size: .85rem; text-transform: uppercase; }
+.card { border-color: #e3e3e3; }
+.card-form { background: var(--lisod-cream); border-top: 3px solid var(--lisod-copper-light); }
+@media (max-width: 700px) {
+    /* таблицы на телефоне: каждая строка — карточка, подписи колонок берутся из data-label */
+    .portal-main { overflow-wrap: anywhere; }
+    .table-stack thead { display: none; }
+    .table-stack, .table-stack tbody, .table-stack tr, .table-stack td { display: block; width: 100%; }
+    .table-stack tr { padding: .75rem 1rem; border-bottom: 1px solid #e3e3e3; }
+    .table-stack tr:last-child { border-bottom: 0; }
+    .table-stack td { border: 0; padding: .15rem 0 !important; white-space: normal !important; }
+    .table-stack td[data-label]::before { content: attr(data-label) ": "; color: #7a7a7a; font-size: .8rem; text-transform: uppercase; }
+    .table-stack td:last-child { padding-top: .5rem !important; }
+    .portal-head, .portal-main { padding-left: 1rem; padding-right: 1rem; }
+    .portal-nav { margin: 0 1rem; border-radius: 10px; }
+    .portal-nav .nav-toggle { display: flex; align-items: center; gap: .6rem; width: 100%; color: #fff; font-weight: 600; font-size: .95rem; padding: .65rem .9rem; border: 0; background: none; border-radius: 8px; }
+    .nav-burger, .nav-burger::before, .nav-burger::after { display: block; width: 1.2rem; height: 2px; background: #fff; border-radius: 2px; content: ""; position: relative; transition: transform .2s; }
+    .nav-burger::before { position: absolute; top: -6px; }
+    .nav-burger::after { position: absolute; top: 6px; }
+    .portal-nav.open .nav-burger { background: transparent; }
+    .portal-nav.open .nav-burger::before { top: 0; transform: rotate(45deg); }
+    .portal-nav.open .nav-burger::after { top: 0; transform: rotate(-45deg); }
+    .portal-nav .nav-items { display: none; flex-direction: column; align-items: stretch; gap: .15rem; padding-top: .3rem; border-top: 1px solid rgba(255, 255, 255, .2); margin-top: .2rem; }
+    .portal-nav.open .nav-items { display: flex; }
+    .portal-nav .nav-items a, .portal-nav .nav-items button { text-align: left; padding: .75rem .9rem; }
+    .portal-nav .grow { display: none; }
+    .portal-contacts { margin-left: 0; text-align: left; width: 100%; }
+    .study-head { grid-template-columns: 1fr auto; }
+    .study-head .state { order: 2; }
+    .study-head > span:nth-of-type(2) { order: 3; grid-column: 1 / -1; }
+}
+
+.consent-text { max-height: 16rem; overflow-y: auto; padding: .5rem .75rem; background: #f6f8fa; border: 1px solid #e1e6ea; border-radius: 6px; font-size: .92rem; }

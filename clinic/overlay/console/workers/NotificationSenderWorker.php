@@ -1,0 +1,59 @@
+<?php
+
+namespace console\workers;
+
+use common\components\email\EmailSender;
+use common\components\i18n\PortalLang;
+use common\components\sms\SmsSender;
+use common\models\Notification;
+use common\models\Patient;
+use Yii;
+
+/**
+ * Воркер отправки уведомлений пациентам: один на оба канала. Берёт из очереди (таблица notification) сообщения, которым пора уйти,
+ * и шлёт каждое своим способом: email — через SMTP клиники, SMS — письмом на email-шлюз брокера (тоже через SMTP клиники). Сбой — повтор
+ * с нарастающей паузой (до Notification::MAX_ATTEMPTS попыток), потом статус «не удалось». Канал, выключенный в настройках (sms.enabled /
+ * email.enabled), ждёт: сообщения остаются в очереди, а второй канал при этом работает. Если почта настроена на запись в файл
+ * (useFileTransport), сообщение помечается отправленным с предупреждением «наружу не ушло». Отдельная очередь не мешает передаче команд на портал.
+ */
+class NotificationSenderWorker extends BaseWorker
+{
+    public $defaultInterval = 10;
+
+    /** @var array<string,string> канал => настройка, включающая его глобально */
+    private const SWITCHES = [Notification::EMAIL => 'email.enabled', Notification::SMS => 'sms.enabled'];
+
+    /** Один проход: для каждого включённого канала берёт сообщения, которым пора уйти, и отправляет их. */
+    public function tick(): void
+    {
+        foreach (self::SWITCHES as $channel => $setting) {
+            if (!(bool) Yii::$app->settings->get($setting)) {
+                continue; // канал выключен глобально: очередь ждёт
+            }
+            foreach (Notification::due($channel) as $n) {
+                if ($this->stopping()) {
+                    return;
+                }
+                $this->deliver($n);
+            }
+        }
+    }
+
+    private function deliver(Notification $n): void
+    {
+        $sms = $n->channel === Notification::SMS;
+        $r = $sms
+            ? SmsSender::send((string) $n->address, (string) $n->text)
+            : ((str_starts_with((string) $n->kind, 'ready') ? \common\components\cabinet\BookletMail::studyNotice($n) : null) // «исследование готово» — письмо в виде буклета исследования (если ссылка уже есть)
+                ?? EmailSender::send((string) $n->address, (string) $n->subject, (string) $n->text, PortalLang::of((string) Patient::find()->select('language')->where(['id' => $n->patient_id])->scalar())));
+        $label = $sms ? 'SMS' : 'email';
+        if ($r['ok']) {
+            $n->markSent($r['fileTransport'] ? 'ВНИМАНИЕ: почта пишет письма в файл (useFileTransport=true) — наружу не отправлено.' : null);
+            fwrite(STDOUT, sprintf("[%s] %s: пациент %d%s%s\n", date('c'), $label, $n->patient_id, $sms ? ', ' . $r['address'] : '', $r['fileTransport'] ? ' (файловый транспорт — не отправлено)' : ''));
+
+            return;
+        }
+        $final = $n->markAttemptFailed((string) $r['error']);
+        fwrite(STDERR, sprintf("[%s] %s: пациент %d — %s%s\n", date('c'), $label, $n->patient_id, $r['error'], $final ? ' (попытки исчерпаны)' : ''));
+    }
+}

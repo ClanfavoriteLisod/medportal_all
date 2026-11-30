@@ -1,0 +1,20 @@
+# Шаблон unit-а воркеров портала (если понадобятся, Н-10): имя после @ — из console/config/workers.php.
+#   systemctl enable --now @PROJECT@-worker@heartbeat
+[Unit]
+Description=@PROJECT@ worker %i
+After=network-online.target mysql.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=@SITE_DIR@
+ExecStart=/usr/bin/php @SITE_DIR@/yii worker/run %i
+Restart=always
+RestartSec=10
+TimeoutStopSec=60
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

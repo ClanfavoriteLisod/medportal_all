@@ -1,0 +1,114 @@
+<?php
+
+declare(strict_types=1);
+
+namespace common\components\mis;
+
+use Yii;
+use yii\db\Connection;
+use yii\db\Query;
+
+/** Хранилище импорта в БД приложения: таблицы patient и patient_mis_card. */
+final class DbPatientRepository implements PatientRepositoryInterface
+{
+    /** @var Connection */
+    private $db;
+
+    public function __construct(?Connection $db = null)
+    {
+        $this->db = $db ?? Yii::$app->db;
+    }
+
+    public function findCard(int $branchId, string $misPtId): ?array
+    {
+        $row = (new Query())->from('{{%patient_mis_card}}')->where(['branch_id' => $branchId, 'mis_pt_id' => $misPtId])->one($this->db);
+
+        return $row === false ? null : $row;
+    }
+
+    public function findPatientByMoid(string $moid): ?array
+    {
+        $row = (new Query())->from('{{%patient}}')->where(['moid' => $moid, 'merged_into_id' => null])->one($this->db);
+
+        return $row === false ? null : $row;
+    }
+
+    public function findCardByMisMoid(string $misMoid): ?array
+    {
+        $row = (new Query())->from('{{%patient_mis_card}}')->where(['mis_moid' => $misMoid])->orderBy('id')->one($this->db);
+
+        return $row === false ? null : $row;
+    }
+
+    public function findPatientByBranchMoid(string $moid): ?array
+    {
+        $row = (new Query())->select('p.*')->from(['p' => '{{%patient}}'])
+            ->innerJoin(['c' => '{{%patient_mis_card}}'], 'c.patient_id = p.id')
+            ->where(['c.branch_moid' => $moid, 'p.merged_into_id' => null])
+            ->orderBy('p.id')->one($this->db);
+
+        return $row === false ? null : $row;
+    }
+
+    public function findPatient(int $id): ?array
+    {
+        for ($i = 0; $i < 10; $i++) { // цепочка слияний короткая; предел — защита от цикла
+            $row = (new Query())->from('{{%patient}}')->where(['id' => $id])->one($this->db);
+            if ($row === false) {
+                return null;
+            }
+            if ($row['merged_into_id'] === null) {
+                return $row;
+            }
+            $id = (int) $row['merged_into_id'];
+        }
+
+        return null;
+    }
+
+    public function createPatient(array $fields): int
+    {
+        $this->db->createCommand()->insert('{{%patient}}', $fields)->execute();
+
+        return (int) $this->db->getLastInsertID();
+    }
+
+    public function updatePatient(int $id, array $fields): void
+    {
+        if ($fields !== []) {
+            $this->db->createCommand()->update('{{%patient}}', $fields, ['id' => $id])->execute();
+        }
+    }
+
+    public function saveCard(int $patientId, array $fields): void
+    {
+        $existing = $this->findCard((int) $fields['branch_id'], (string) $fields['mis_pt_id']);
+        if ($existing === null) {
+            $this->db->createCommand()->insert('{{%patient_mis_card}}', $fields + ['patient_id' => $patientId])->execute();
+        } else {
+            $this->db->createCommand()->update('{{%patient_mis_card}}', $fields + ['patient_id' => $patientId], ['id' => $existing['id']])->execute();
+        }
+    }
+
+    public function cardsOf(int $patientId): array
+    {
+        return (new Query())->from('{{%patient_mis_card}}')->where(['patient_id' => $patientId])->all($this->db);
+    }
+
+    public function mergePatients(int $fromId, int $intoId): void
+    {
+        $from = (new Query())->from('{{%patient}}')->where(['id' => $fromId])->one($this->db);
+        $this->db->createCommand()->update('{{%patient_mis_card}}', ['patient_id' => $intoId], ['patient_id' => $fromId])->execute();
+        // исходный ИД освобождается (он уникален), но остаётся в записи для истории
+        $this->db->createCommand()->update('{{%patient}}', [
+            'merged_into_id' => $intoId,
+            'moid' => mb_substr((string) $from['moid'], 0, 40) . '#merged' . $fromId,
+            'updated_at' => time(),
+        ], ['id' => $fromId])->execute();
+    }
+
+    public function transaction(callable $fn)
+    {
+        return $this->db->transaction($fn);
+    }
+}

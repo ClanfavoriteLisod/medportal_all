@@ -1,0 +1,6 @@
+/* Стили страницы. Подключается через ViewScript::css(). */
+/* блок 1 */
+.study-head{display:grid;grid-template-columns:7rem 1fr auto;gap:.75rem;align-items:center;padding:.85rem 1rem;background:#fafafa;border-bottom:1px solid #e3e3e3}
+.pw-box{display:inline-flex;align-items:center}
+.pw-box code{font-size:1.05rem;padding:.2rem .5rem;background:#f4efe9;border-radius:.25rem;color:#3a2a1f}
+.pw-box.pw-error{color:#8a2a2a;font-size:.9rem}

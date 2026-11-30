@@ -1,0 +1,65 @@
+@let p = patient();
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">{{ 'Данные пациента' | t }}</h2>
+      <dl class="row mb-0">
+        <dt class="col-sm-4">{{ 'ИД' | t }}</dt><dd class="col-sm-8"><code>{{ p.moid }}</code></dd>
+        <dt class="col-sm-4">{{ 'Дата рождения' | t }}</dt><dd class="col-sm-8">{{ p.dob ? (p.dob | mis) : '—' }}</dd>
+        <dt class="col-sm-4">{{ 'Пол' | t }}</dt><dd class="col-sm-8">{{ p.sex || '—' }}</dd>
+        <dt class="col-sm-4">{{ 'Адрес' | t }}</dt><dd class="col-sm-8">{{ p.address || '—' }}</dd>
+        @if (p.consent; as co) {
+          <dt class="col-sm-4">{{ 'Согласие на портале' | t }}</dt><dd class="col-sm-8">
+            @if (co.state === 'ok') { <span class="badge text-bg-success">{{ 'получено {date}' | t: { date: (co.at | dt) } }}</span> }
+            @else { <span class="badge text-bg-warning">{{ 'не получено' | t }}</span>@if (co.state === 'old') { <span class="small text-muted ms-1">{{ '(есть согласие предыдущей версии)' | t }}</span> } }
+          </dd>
+        }
+        <dt class="col-sm-4">{{ 'E-mail' | t }}</dt><dd class="col-sm-8">{{ p.email || '—' }}</dd>
+        <dt class="col-sm-4">{{ 'Метки' | t }}</dt>
+        <dd class="col-sm-8">
+          @if (p.deceased) { <span class="badge text-bg-secondary">{{ 'умер' | t }}</span> }
+          @if (p.test) { <span class="badge text-bg-info ms-1">{{ 'тестовый' | t }}</span> }
+          @if (!p.deceased && !p.test) { — }
+        </dd>
+      </dl>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="h6">{{ 'Ответственные администраторы' | t }}</h2>
+      <table class="table table-sm mb-2"><tbody>
+        @for (c of p.cards; track c.id) {
+          <tr>
+            <td class="small">{{ c.branch || c.branch_id }}</td>
+            <td>
+              @if (!c.admin.staff_id) { <span class="text-warning">{{ 'в МИС не указано' | t }}</span> }
+              @else if (c.admin.mapped) { <strong>{{ c.admin.name }}</strong>@if (c.admin.me) { <span class="badge text-bg-primary ms-1">{{ 'вы' | t }}</span> } }
+              @else { {{ c.admin.name }} <span class="text-warning small">{{ '— не сопоставлен с сотрудником' | t }}</span> }
+            </td>
+          </tr>
+        }
+      </tbody></table>
+      @if (p.portal_contact; as pc) { <p class="mb-0 small">{{ 'Телефон администратора в кабинете пациента:' | t }} <code>{{ pc.phone }}</code> ({{ pc.name }}).</p> }
+      @else { <p class="mb-0 small">{{ 'Телефон администратора в кабинете пациента:' | t }} <span class="text-warning">{{ 'не внесён — пациент увидит только общие телефоны клиники' | t }}</span>.</p> }
+    </div></div>
+
+    <div class="card"><div class="card-body p-0">
+      <h2 class="h6 p-3 mb-0">{{ 'Карточки в МИС' | t }}</h2>
+      <div class="table-responsive"><table class="table table-sm mb-0">
+        <thead><tr><th class="ps-3">{{ 'Подразделение' | t }}</th><th>{{ 'ИД в МИС' | t }}</th><th>{{ 'Связь' | t }}</th><th>{{ 'Данные карточки' | t }}</th><th>{{ 'Изменено в МИС' | t }}</th><th class="pe-3"></th></tr></thead>
+        <tbody>
+          @for (c of p.cards; track c.id) {
+            <tr>
+              <td class="ps-3">{{ c.branch || c.branch_id }}</td>
+              <td><code>{{ c.mis_moid }}</code></td>
+              <td>@if (c.branch_moid) { <code>{{ c.branch_moid }}</code> } @else { <span class="text-muted">{{ 'первичная' | t }}</span> }</td>
+              <td class="small">{{ cardData(c) }}</td>
+              <td class="small">{{ c.changed_in_mis }}</td>
+              <td class="pe-3">@if (!c.alive) { <span class="badge text-bg-secondary">{{ 'умер' | t }}</span> }</td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+    </div></div>
+  </div>
+</div>

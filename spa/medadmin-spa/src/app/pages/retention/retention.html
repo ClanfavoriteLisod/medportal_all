@@ -1,0 +1,67 @@
+<div class="card ma-head mb-3"><div class="card-body">
+  <h1>{{ 'Сроки хранения' | t }}</h1>
+  <p class="text-muted"><span [innerHTML]="'Когда срок хранения истекает, воркер {worker} действует по настройке: архивы — «{archives}», документы — «{documents}».' | t: { worker: '<code>retention</code>', archives: (policy()['archive'] || '—'), documents: (policy()['document'] || '—') }"></span>
+    {{ 'Здесь можно продлить срок, задать дату, закрепить бессрочно или вернуть скрытое пациенту (то же есть в карточке пациента). Все действия записываются в журнал аудита.' | t }}</p>
+  <div class="ma-pills">
+    @for (f of filters; track f[0]) {
+      <a class="btn btn-sm" [class.btn-primary]="filter() === f[0]" [class.btn-outline-secondary]="filter() !== f[0]" href="#" (click)="setFilter($event, f[0])">{{ f[1] | t }} <span class="badge text-bg-light">{{ counts()[f[0]] ?? 0 }}</span></a>
+    }
+  </div>
+</div></div>
+
+<div [class.ma-spin]="loading()">
+@if (filter() === 'requests') {
+  <p class="text-muted small">{{ 'Заявки пациентов «Подготовить образ» (политика архивов «удалить с кнопкой»). Отклонить заявку нельзя: клиника сама заново скачивает исследование из PACS, упаковывает и выгружает.' | t }}</p>
+  <div class="card"><div class="card-body p-0">
+    <table class="table table-sm table-striped mb-0 align-middle">
+      <thead><tr><th class="ps-3">{{ 'Когда' | t }}</th><th>{{ 'Пациент' | t }}</th><th>{{ 'Исследование' | t }}</th><th>{{ 'Состояние' | t }}</th></tr></thead>
+      <tbody>
+        @for (r of requests(); track r.id) {
+          <tr>
+            <td class="ps-3 text-nowrap">{{ r.requested_at | dt }}</td>
+            <td><a [routerLink]="['/patients', r.patient.id]">{{ r.patient.name || '№' + r.patient.id }}</a></td>
+            <td class="small text-muted">{{ r.study_uid }}</td>
+            <td><span class="badge text-bg-{{ reqTone[r.status.code] ?? 'secondary' }}">{{ (reqLabel[r.status.code] ?? r.status.code) | t }}</span>
+              @if (r.note) { <div class="small text-muted">{{ r.note }}</div> }</td>
+          </tr>
+        } @empty { <tr><td colspan="4" class="ps-3 text-muted py-3">{{ 'Заявок нет.' | t }}</td></tr> }
+      </tbody>
+    </table>
+  </div></div>
+} @else {
+  <div class="card"><div class="card-body p-0">
+    <table class="table table-sm table-striped mb-0 align-middle">
+      <thead><tr><th class="ps-3">{{ 'Пациент' | t }}</th><th>{{ 'Что' | t }}</th><th>{{ 'Срок' | t }}</th><th></th></tr></thead>
+      <tbody>
+        @for (i of items(); track i.kind + i.id) {
+          <tr>
+            <td class="ps-3"><a [routerLink]="['/patients', i.patient.id]">{{ i.patient.name || '№' + i.patient.id }}</a></td>
+            <td class="small">{{ i.title }}</td>
+            <td>
+              <div class="small" [class.text-warning]="i.state === 'hidden'" [class.text-muted]="i.state !== 'hidden'">{{ 'Срок:' | t }} {{ i.label }}@if (i.open_count > 0) { · {{ (i.kind === 'archive' ? 'скачано пациентом: {n}' : 'открыто пациентом: {n}') | t: { n: i.open_count } }} }</div>
+              <details class="small">
+                <summary class="text-muted">{{ 'управление сроком' | t }}</summary>
+                <div class="d-flex flex-wrap gap-1 align-items-center mt-1">
+                  @if (i.state === 'hidden') {
+                    <button class="btn btn-sm btn-outline-success" (click)="set(i, 'restore')">{{ 'Вернуть пациенту' | t }}</button>
+                  } @else {
+                    <span class="d-inline-flex gap-1">
+                      <input #d type="number" class="form-control form-control-sm" style="width:5rem" min="1" max="3650" [value]="days()" />
+                      <button class="btn btn-sm btn-outline-primary text-nowrap" (click)="set(i, 'extend', d.value)">{{ 'Продлить на дней' | t }}</button>
+                    </span>
+                    <span class="d-inline-flex gap-1">
+                      <input #t type="date" class="form-control form-control-sm" style="width:9rem" [min]="minDate" [value]="date()" />
+                      <button class="btn btn-sm btn-outline-primary text-nowrap" (click)="set(i, 'date', t.value)">{{ 'Задать дату' | t }}</button>
+                    </span>
+                  }
+                </div>
+              </details>
+            </td>
+            <td></td>
+          </tr>
+        } @empty { <tr><td colspan="4" class="ps-3 text-muted py-3">{{ loading() ? ('Загрузка…' | t) : ('Ничего нет.' | t) }}</td></tr> }
+      </tbody>
+    </table>
+  </div></div>
+}
+</div>

@@ -1,0 +1,251 @@
+/* Общий стиль кабинета мед.администратора: единый источник для основного портала (SecuredController) и SPA (GET /api/v1/style.css). Править только здесь. */
+/* ===== Общий стиль кабинета: каждая страница — набор отдельных мягких блоков (карточек) ===== */
+.fe-content-card:has(> .ma-page) { background: transparent; border: 0; box-shadow: none; padding: 0; }
+html[data-bs-theme="dark"] .fe-content-card:has(> .ma-page) { background: transparent; border: 0; box-shadow: none; }
+.ma-page {
+    --ma-line: rgba(127, 127, 127, .24);
+    --ma-soft: rgba(127, 127, 127, .07);
+    --ma-muted: var(--bs-secondary-color, #6c757d);
+    --ma-accent: var(--fe-accent-dark, #0b7a5d);
+}
+
+/* Хлебные крошки — тоже отдельный блок, везде одинаковый */
+.fe-main .breadcrumb {
+    background: var(--bs-card-bg, var(--bs-body-bg, #fff));
+    border: 1px solid rgba(127, 127, 127, .24);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 14px rgba(0, 0, 0, .03);
+    padding: .65rem 1.35rem;
+    margin: 0 0 1rem;
+    font-size: .9rem;
+}
+.fe-main .breadcrumb a { text-decoration: none; }
+.fe-main .breadcrumb a:hover { text-decoration: underline; }
+.fe-main .breadcrumb-item.active { color: var(--bs-secondary-color, #6c757d); }
+.fe-main > .alert { border-radius: 14px; }
+
+/* Карточки */
+.ma-page .card {
+    border: 1px solid var(--ma-line);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 14px rgba(0, 0, 0, .03);
+}
+.ma-page .card-body { padding: 1.25rem 1.35rem; }
+.ma-page .card-body.p-0 { padding: 0; overflow-x: auto; border-radius: inherit; }
+.ma-page .card-body > h2.h6, .ma-page .card-body > h3.h6, .ma-page .card-body > .h6 { font-size: 1rem; font-weight: 600; margin-bottom: .9rem; }
+.ma-page .alert { border-radius: 14px; }
+.ma-head h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
+.ma-head p { margin-bottom: .75rem; }
+.ma-head .card-body > :last-child { margin-bottom: 0; }
+.ma-intro .form-text { margin-top: 0; }
+.ma-intro .form-text + .form-text { margin-top: .25rem; }
+
+/* Таблицы: тот же мягкий вид, без «зебры» и тяжёлых серых заголовков */
+.ma-page .table {
+    --bs-table-bg: transparent;
+    --bs-table-striped-bg: transparent;
+    --bs-table-hover-bg: rgba(127, 127, 127, .05);
+    margin-bottom: 0;
+}
+.ma-page .table > :not(caption) > * > * { padding: .65rem .8rem; border-bottom-color: rgba(127, 127, 127, .16); }
+.ma-page .table > thead > tr > th {
+    background: var(--ma-soft);
+    color: var(--ma-muted);
+    font-size: .74rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    border-bottom: 1px solid var(--ma-line);
+    vertical-align: bottom; white-space: nowrap;
+}
+.ma-page .table > tbody > tr:last-child > * { border-bottom: 0; }
+.ma-page .table > tbody > tr:hover > * { background-color: rgba(127, 127, 127, .05); }
+.ma-page .table .table-warning { --bs-table-bg: rgba(255, 193, 7, .13); --bs-table-striped-bg: rgba(255, 193, 7, .13); --bs-table-hover-bg: rgba(255, 193, 7, .2); }
+.ma-page .table-responsive { border-radius: 12px; }
+.ma-page .card-body > .table-responsive > .table > thead > tr > th:first-child { border-top-left-radius: 10px; }
+.ma-page .card-body > .table-responsive > .table > thead > tr > th:last-child { border-top-right-radius: 10px; }
+
+/* Мягкие поля и кнопки */
+.ma-page .form-control, .ma-page .form-select {
+    background-color: rgba(127, 127, 127, .08);
+    border: 1px solid rgba(127, 127, 127, .22);
+    border-radius: 10px;
+}
+.ma-page .form-control:focus, .ma-page .form-select:focus { background-color: transparent; }
+.ma-page .btn { border-radius: 10px; }
+.ma-page .form-label { color: var(--ma-muted); font-size: .85rem; }
+
+/* Фильтры-«таблетки» (под заголовком страницы) */
+.ma-pills { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .25rem; }
+.ma-pills .btn {
+    border-radius: 999px; padding: .28rem .85rem; font-size: .85rem;
+    background: transparent; border: 1px solid var(--ma-line); color: var(--ma-muted);
+}
+.ma-pills .btn:hover { background: rgba(127, 127, 127, .1); color: inherit; }
+.ma-pills .btn-primary, .ma-pills .btn-secondary {
+    background: rgba(15, 157, 120, .14); border-color: transparent; color: var(--ma-accent); font-weight: 600;
+}
+.ma-pills .btn-link { border-color: transparent; }
+.ma-pills .badge { background: rgba(127, 127, 127, .16) !important; color: inherit !important; font-weight: 500; }
+
+/* Шапка пациента */
+.pv-header h1 { font-size: 1.5rem; margin: 0 0 .6rem; }
+.pv-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pv-chip {
+    display: inline-flex; align-items: center; gap: .35rem;
+    padding: .25rem .7rem; border-radius: 999px; font-size: .85rem;
+    background: rgba(127, 127, 127, .1); border: 1px solid rgba(127, 127, 127, .18);
+}
+.pv-chip .pv-chip-k { color: var(--ma-muted); }
+
+/* Вкладки — «таблетки» в отдельной плашке */
+.pv-tabsbar { padding: .4rem .5rem; margin-bottom: 1rem; }
+.pv-tabsbar .nav-tabs { border: 0; gap: .25rem; flex-wrap: wrap; }
+.pv-tabsbar .nav-tabs .nav-link { border: 0; border-radius: 11px; padding: .45rem .9rem; color: var(--ma-muted); }
+.pv-tabsbar .nav-tabs .nav-link:hover { background: rgba(127, 127, 127, .1); }
+.pv-tabsbar .nav-tabs .nav-link.active { background: rgba(15, 157, 120, .14); color: var(--ma-accent); font-weight: 600; }
+
+/* Элементы-строки (исследования, документы, задания, отправки) — один вид: карточка из секций */
+.ma-rows { display: flex; flex-direction: column; gap: 1rem; }
+.pv-study + .pv-study { margin-top: 1rem; }
+.pv-study { scroll-margin-top: 1rem; }
+.pv-sub { background: rgba(127, 127, 127, .06); border: 1px solid rgba(127, 127, 127, .12); border-radius: 12px; padding: .85rem .95rem; height: 100%; font-size: .9rem; display: flex; flex-direction: column; }
+/* бейджи в секциях: не растягиваются на всю ширину и переносят длинный текст, а не вылезают за рамку */
+.pv-bar { height: .6rem; border-radius: 999px; font-size: .72rem; }
+.pv-barcap { display: flex; justify-content: space-between; gap: .5rem; font-size: .76rem; color: var(--ma-muted); margin-bottom: .15rem; }
+.pv-bar .progress-bar { transition: width .6s ease; }
+.pv-steps { padding: 0; }
+.pv-step { display: flex; gap: .5rem; align-items: flex-start; padding: .2rem 0; font-size: .82rem; }
+.pv-mark { flex: 0 0 1.35rem; height: 1.35rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 600; background: #e9ecef; color: #6c757d; }
+.pv-step-done .pv-mark { background: #198754; color: #fff; }
+.pv-step-active .pv-mark { background: #0d6efd; color: #fff; }
+.pv-step-error .pv-mark { background: #dc3545; color: #fff; }
+.pv-step-body { flex: 1 1 auto; min-width: 0; }
+.pv-step-line { display: flex; justify-content: space-between; gap: .5rem; }
+.pv-step-note { color: var(--ma-muted); font-size: .76rem; text-align: right; }
+.pv-step-wait .pv-step-name, .pv-step-skip .pv-step-name { color: #6c757d; }
+.pv-step-skip { opacity: .6; }
+.pv-step-error .pv-step-name, .pv-step-error .pv-step-note { color: #dc3545; }
+.pv-sub .badge { white-space: normal; text-align: left; line-height: 1.3; max-width: 100%; }
+.pv-sub > .badge { align-self: flex-start; }
+.ma-page .badge.text-bg-light { background: rgba(127, 127, 127, .12) !important; color: inherit !important; border: 1px solid rgba(127, 127, 127, .2); }
+.pv-kv dd { overflow-wrap: anywhere; }
+/* кнопки секции — всегда в её нижней части */
+.pv-foot { margin-top: auto; padding-top: .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.pv-foot form { margin: 0; }
+.pv-foot-col { flex-direction: column; align-items: stretch; }
+.pv-foot-col details > summary { list-style: none; }
+.pv-sub.warn { background: rgba(255, 193, 7, .12); border-color: rgba(255, 193, 7, .35); }
+.pv-cap { font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--ma-muted); margin-bottom: .55rem; font-weight: 600; }
+.pv-kv { display: grid; grid-template-columns: 8.2rem minmax(0, 1fr); gap: .2rem .75rem; font-size: .9rem; margin: 0; }
+.pv-kv dt { color: var(--ma-muted); font-weight: 400; }
+.pv-kv dd { margin: 0; }
+/* «Доступ пациента»: пароль и ссылка — отдельные плашки со своими кнопками, блокировка входа — ниже под чертой */
+.pv-cred { border: 1px solid rgba(127, 127, 127, .2); border-radius: 10px; padding: .65rem .75rem; margin-bottom: .65rem; background: rgba(127, 127, 127, .05); }
+.pv-cred-title { font-size: .78rem; font-weight: 600; color: var(--ma-muted); margin-bottom: .4rem; }
+.pv-cred-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem; }
+.pv-cred-main { flex: 1 1 11rem; min-width: 0; }
+.pv-cred-val code { display: block; padding: .4rem .6rem; border-radius: 8px; background: rgba(15, 157, 120, .1); border: 1px dashed rgba(15, 157, 120, .5); color: inherit; font-size: 1.05rem; overflow-wrap: anywhere; word-break: break-all; white-space: normal; }
+.pv-cred-val code.small { font-size: .82rem; }
+.pv-cred .pv-foot { padding-top: .6rem; }
+.pv-cred .pv-qr { margin: 0; }
+.pv-foot-line { border-top: 1px solid rgba(127, 127, 127, .18); margin-top: auto; padding-top: .7rem; }
+.pv-study-title { font-weight: 600; font-size: 1.02rem; margin-bottom: .6rem; overflow-wrap: anywhere; }
+.pv-actions { display: flex; flex-wrap: wrap; gap: .35rem; align-items: flex-start; }
+.pv-actions form { margin: 0; }
+.pv-actions details { margin: 0; }
+.pv-actions details[open] { flex-basis: 100%; }
+
+/* Документы, прикреплённые к исследованию, и форма загрузки — в общем стиле, без красных ссылок */
+.pv-doc {
+    display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+    padding: .3rem .4rem .3rem .75rem; margin-bottom: .35rem;
+    background: rgba(127, 127, 127, .08); border: 1px solid rgba(127, 127, 127, .14); border-radius: 10px;
+}
+.pv-doc-name { text-decoration: none; font-weight: 500; overflow-wrap: anywhere; }
+.pv-doc form { margin: 0; flex: none; }
+.pv-doc-form { padding: .75rem; border: 1px solid var(--ma-line); border-radius: 12px; background: rgba(127, 127, 127, .06); min-width: 16rem; }
+
+/* История — модальное окно с таблицей */
+.pv-dialog { border: 1px solid var(--ma-line); border-radius: 16px; padding: 0; width: min(780px, 94vw); max-height: 82vh; color: inherit; background: var(--bs-body-bg, #fff); box-shadow: 0 12px 40px rgba(0, 0, 0, .25); }
+.pv-dialog::backdrop { background: rgba(0, 0, 0, .35); }
+.pv-dialog[open] { display: flex; flex-direction: column; }
+.pv-dialog-sm { width: min(520px, 94vw); }
+.pv-dialog-form { padding: 1rem 1.25rem; overflow: auto; }
+.pv-picklist { max-height: 46vh; overflow: auto; border: 1px solid var(--ma-line); border-radius: 10px; }
+.pv-pick { display: flex; gap: .6rem; align-items: flex-start; padding: .55rem .8rem; margin: 0; cursor: pointer; font-size: .9rem; border-bottom: 1px solid var(--ma-line); }
+.pv-pick:last-child { border-bottom: 0; }
+.pv-pick:hover { background: rgba(127, 127, 127, .08); }
+.pv-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--ma-line); }
+.pv-dialog-sum { padding: .7rem 1.25rem; background: rgba(127, 127, 127, .07); font-size: .9rem; border-bottom: 1px solid var(--ma-line); }
+.pv-dialog-body { padding: 0 .5rem .75rem; overflow: auto; }
+.pv-feed { max-height: 65vh; overflow-y: auto; }
+.pv-feed .table > thead > tr > th { position: sticky; top: 0; z-index: 1; background: var(--bs-body-bg, #fff); color: var(--ma-muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; }
+.pv-dialog-body .table > thead > tr > th { position: sticky; top: 0; background: var(--bs-body-bg, #fff); color: var(--ma-muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; }
+
+/* Ссылка «документ → исследование»: видно, куда ведёт, и исследование подсвечивается при переходе */
+.pv-linkrow { display: flex; align-items: flex-start; gap: .35rem; margin-bottom: .35rem; }
+.pv-linkrow form { flex: none; }
+.pv-linkrow .pv-link { flex: 1 1 auto; min-width: 0; }
+.pv-link {
+    display: inline-block; padding: .15rem .65rem; border-radius: 12px; text-decoration: none; white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+    background: rgba(15, 157, 120, .1); border: 1px solid rgba(15, 157, 120, .22); color: var(--ma-accent);
+}
+.pv-link:hover { background: rgba(15, 157, 120, .18); }
+@keyframes pv-flash { 0% { box-shadow: 0 0 0 4px rgba(15, 157, 120, .55); } 100% { box-shadow: 0 0 0 4px rgba(15, 157, 120, 0); } }
+.pv-study.pv-flash, .ma-row.pv-flash { animation: pv-flash 2.6s ease-out; border-color: rgba(15, 157, 120, .65); }
+
+.ma-suggest { z-index: 1050; min-width: 26rem; max-height: 22rem; overflow-y: auto; }
+
+/* Прокручиваемые ленты журнала: высота ограничена, шапка таблицы закреплена, остальное подгружается при прокрутке */
+.pv-feed-more { text-align: center; padding: .6rem 0; }
+
+/* Всплывающие сообщения (SPA и основной портал): плавающие карточки в правом нижнем углу */
+.ma-toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 2000; display: flex; flex-direction: column; gap: .5rem; width: 26rem; max-width: calc(100vw - 2rem); }
+.ma-toasts .alert { margin: 0; border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+
+/* переключатель языка (портал и SPA) */
+.ma-lang { display: inline-flex; gap: .15rem; }
+.ma-lang-item { padding: 0 .35rem; border-radius: 6px; font-size: 12px; text-decoration: none; opacity: .65; }
+.ma-lang-item:hover { opacity: 1; }
+.ma-lang-item.active { opacity: 1; font-weight: 600; background: rgba(127, 127, 127, .22); }
+
+/* QR-код ссылки входа (карточка пациента) */
+.pv-qr { width: 9.5rem; margin: .25rem 0 .35rem; border-radius: 8px; overflow: hidden; line-height: 0; }
+.pv-qr svg { width: 100%; height: auto; display: block; }
+
+/* Кнопки: одинаковые цвета и высота на портале и в СПА */
+.btn { border-radius: 10px; }
+.btn-sm { --bs-btn-padding-y: .3rem; --bs-btn-padding-x: .7rem; --bs-btn-font-size: .85rem; padding: .3rem .7rem; font-size: .85rem; }
+.btn-primary, .btn-success {
+    --bs-btn-bg: var(--fe-accent, #0f9d78); --bs-btn-border-color: var(--fe-accent, #0f9d78);
+    --bs-btn-hover-bg: var(--fe-accent-dark, #0b7a5d); --bs-btn-hover-border-color: var(--fe-accent-dark, #0b7a5d);
+    --bs-btn-active-bg: var(--fe-accent-dark, #0b7a5d); --bs-btn-active-border-color: var(--fe-accent-dark, #0b7a5d);
+    --bs-btn-color: #fff; --bs-btn-hover-color: #fff; --bs-btn-active-color: #fff;
+}
+.btn-outline-primary, .btn-outline-success {
+    --bs-btn-color: var(--fe-accent-dark, #0b7a5d); --bs-btn-border-color: var(--fe-accent, #0f9d78);
+    --bs-btn-hover-bg: var(--fe-accent, #0f9d78); --bs-btn-hover-border-color: var(--fe-accent, #0f9d78); --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: var(--fe-accent-dark, #0b7a5d); --bs-btn-active-border-color: var(--fe-accent-dark, #0b7a5d); --bs-btn-active-color: #fff;
+}
+html[data-bs-theme="dark"] .btn-outline-primary, html[data-bs-theme="dark"] .btn-outline-success { --bs-btn-color: #4cd9a0; --bs-btn-border-color: #2a8f6e; }
+
+/* Постоянное предупреждение между шапкой и вкладками карточки пациента */
+.pv-notice { border-radius: 12px; margin-bottom: 1rem; }
+
+/* Календарь полей даты (общий для портала и SPA): окно в стиле интерфейса вместо встроенного окна браузера */
+input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+input[type="date"] { background-repeat: no-repeat; background-position: right .75rem center; background-size: 1rem; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238a9a96' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='3' width='12' height='11' rx='2'/%3E%3Cpath d='M2 6.5h12M5.5 1.5v3M10.5 1.5v3'/%3E%3C/svg%3E"); padding-right: 2.25rem; }
+.ma-dp { position: absolute; z-index: 2000; width: 17.5rem; padding: .75rem; border: 1px solid var(--ma-line, var(--bs-border-color)); border-radius: 14px;
+    background: var(--bs-body-bg, #fff); color: var(--bs-body-color); box-shadow: 0 12px 36px rgba(0, 0, 0, .35); user-select: none; }
+.ma-dp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .5rem; }
+.ma-dp-title { font-weight: 600; font-size: .95rem; }
+.ma-dp-nav { width: 2rem; height: 2rem; border: 0; border-radius: 50%; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; }
+.ma-dp-nav:hover, .ma-dp-link:hover { background: rgba(127, 127, 127, .16); }
+.ma-dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.ma-dp-wd { padding: .25rem 0; font-size: .72rem; text-transform: uppercase; letter-spacing: .03em; color: var(--ma-muted, var(--bs-secondary-color)); }
+.ma-dp-day { aspect-ratio: 1; border: 1px solid transparent; border-radius: 50%; background: transparent; color: inherit; font-size: .85rem; cursor: pointer; padding: 0; }
+.ma-dp-day:hover { background: rgba(127, 127, 127, .16); }
+.ma-dp-out { color: var(--ma-muted, var(--bs-secondary-color)); opacity: .55; }
+.ma-dp-today { border-color: var(--bs-primary); }
+.ma-dp-sel, .ma-dp-sel:hover { background: var(--bs-primary); color: #fff; opacity: 1; }
+.ma-dp-foot { display: flex; justify-content: space-between; margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--ma-line, var(--bs-border-color)); }
+.ma-dp-link { border: 0; border-radius: 8px; background: transparent; color: var(--bs-primary); font-size: .85rem; padding: .25rem .6rem; cursor: pointer; }

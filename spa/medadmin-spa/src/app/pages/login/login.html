@@ -1,0 +1,22 @@
+<div class="ma-page"><div class="ma-login">
+  <div class="card"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-start mb-3"><h1 class="h4 mb-0">{{ cfg.appName }}</h1><app-lang-switch /></div>
+    @if (auth.ssoMessage(); as m) {
+      <div class="alert alert-warning small">{{ m }}</div>
+    }
+    <button type="button" class="btn btn-primary w-100 mb-3" (click)="auth.startSso()">{{ 'Войти через домен' | t }}</button>
+    <div class="text-muted small text-center mb-3">{{ 'или по логину и паролю' | t }}</div>
+    <form (ngSubmit)="submit()">
+      <div class="mb-2">
+        <label class="form-label" for="u">{{ 'Логин' | t }}</label>
+        <input id="u" name="username" class="form-control" [(ngModel)]="username" autocomplete="username" required />
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="p">{{ 'Пароль' | t }}</label>
+        <input id="p" name="password" type="password" class="form-control" [(ngModel)]="password" autocomplete="current-password" required />
+      </div>
+      @if (error()) { <div class="alert alert-danger small">{{ error() }}</div> }
+      <button class="btn btn-outline-primary w-100" [disabled]="busy()">{{ 'Войти' | t }}</button>
+    </form>
+  </div></div>
+</div></div>

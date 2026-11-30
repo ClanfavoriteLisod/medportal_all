@@ -1,0 +1,179 @@
+<?php
+
+namespace common\models;
+
+use common\components\AuditLogBehavior;
+use common\components\mis\MisTypes;
+use common\components\security\SecretBox;
+use yii\db\ActiveRecord;
+
+/**
+ * Подразделение (А-21): главная клиника и любое число филиалов. Добавляются и редактируются в backend
+ * (Система → Подразделения); в коде и конфигурации подразделений нет. Подключение к МИС хранится здесь же,
+ * пароль — зашифрованным (SecretBox).
+ *
+ * @property int $id
+ * @property string $name
+ * @property int $is_main главная клиника (у неё приоритет профиля пациента)
+ * @property string $patient_id_prefix приставка ИД пациента в этом подразделении (у главной клиники обычно пусто)
+ * @property string $mis_type none | doctorelex | aria
+ * @property string|null $mis_dsn строка подключения PDO (dblib:…, odbc:…)
+ * @property string|null $mis_username
+ * @property string|null $mis_password зашифровано; читать через misPassword()
+ * @property string $mis_charset кодировка источника (CharsetFix)
+ * @property int $import_enabled
+ * @property int $active
+ * @property int|null $archive_retention_days свой срок хранения архивов исследований подразделения, дней (пусто — по общей настройке филиалов, 0 — бессрочно)
+ */
+class Branch extends ActiveRecord
+{
+    /** @var string|null новый пароль МИС из формы; пустой — пароль не менять */
+    public $newPassword;
+
+    public static function tableName()
+    {
+        return '{{%branch}}';
+    }
+
+    public function behaviors()
+    {
+        return [
+            [
+                'class' => AuditLogBehavior::class,
+                'entity' => 'branch',
+                'maskedAttributes' => ['mis_password'],
+            ],
+        ];
+    }
+
+    public function rules()
+    {
+        return [
+            [['name'], 'trim'],
+            [['name'], 'required'],
+            [['name'], 'string', 'max' => 128],
+            [['is_main', 'active', 'import_enabled'], 'boolean'],
+            ['patient_id_prefix', 'trim'],
+            ['patient_id_prefix', 'string', 'max' => 16],
+            ['patient_id_prefix', 'default', 'value' => ''],
+            ['mis_type', 'in', 'range' => array_keys(MisTypes::labels())],
+            [['mis_dsn', 'mis_username'], 'trim'],
+            // обязателен только когда выбран тип МИС; условие дублируется для проверки в браузере (whenClient), иначе форма требует DSN всегда
+            ['mis_dsn', 'required', 'when' => fn () => $this->mis_type !== MisTypes::NONE,
+                'whenClient' => "function () { return document.getElementById('branch-mis_type').value !== 'none'; }",
+                'message' => 'Укажите строку подключения к МИС.'],
+            ['mis_dsn', 'string', 'max' => 255],
+            ['mis_dsn', 'match', 'pattern' => '/^(dblib|odbc|sqlsrv|mysql|pgsql|sybase):/i', 'message' => 'Строка подключения должна начинаться с драйвера: dblib:, odbc: …'],
+            ['mis_username', 'string', 'max' => 128],
+            ['newPassword', 'string', 'max' => 200],
+            ['archive_retention_days', 'integer', 'min' => 0, 'max' => 36500],
+            ['archive_retention_days', 'default', 'value' => null],
+            ['mis_charset', 'in', 'range' => array_keys(MisTypes::charsets())],
+            ['is_main', 'validateSingleMain'],
+        ];
+    }
+
+    public function attributeLabels()
+    {
+        return [
+            'name' => 'Название',
+            'is_main' => 'Главная клиника',
+            'patient_id_prefix' => 'Приставка ИД пациента',
+            'mis_type' => 'Тип МИС',
+            'mis_dsn' => 'Строка подключения (DSN)',
+            'mis_username' => 'Пользователь МИС (только чтение)',
+            'newPassword' => 'Пароль МИС',
+            'mis_charset' => 'Кодировка источника',
+            'import_enabled' => 'Импорт карточек включён',
+            'active' => 'Подразделение активно',
+            'archive_retention_days' => 'Срок хранения архивов исследований, дней',
+        ];
+    }
+
+    public function validateSingleMain(string $attribute): void
+    {
+        if (!$this->is_main) {
+            return;
+        }
+        $query = static::find()->where(['is_main' => 1]);
+        if (!$this->isNewRecord) {
+            $query->andWhere(['<>', 'id', $this->id]);
+        }
+        if ($query->exists()) {
+            $this->addError($attribute, 'Главная клиника уже есть. Сначала снимите отметку у неё.');
+        }
+    }
+
+    public function beforeSave($insert)
+    {
+        if (!parent::beforeSave($insert)) {
+            return false;
+        }
+        if (!SecretBox::isUnset($this->newPassword)) {
+            $this->mis_password = SecretBox::encrypt($this->newPassword);
+        }
+
+        return true;
+    }
+
+    /** Расшифрованный пароль подключения к МИС; null, если не задан. */
+    public function misPassword(): ?string
+    {
+        return SecretBox::decrypt($this->mis_password);
+    }
+
+    /** Подключение к МИС настроено полностью. */
+    public function hasMisSource(): bool
+    {
+        return $this->mis_type !== MisTypes::NONE && $this->mis_type !== '' && $this->mis_dsn !== null && $this->mis_dsn !== '';
+    }
+
+    public function getMisTypeLabel(): string
+    {
+        return MisTypes::labels()[$this->mis_type] ?? $this->mis_type;
+    }
+
+    /** Активная главная клиника или null (пока не добавлена). */
+    public static function main(): ?self
+    {
+        return static::find()->where(['is_main' => 1, 'active' => 1])->one();
+    }
+
+    /** @return self[] активные подразделения в порядке id */
+    public static function allActive(): array
+    {
+        return static::find()->where(['active' => 1])->orderBy('id')->all();
+    }
+
+    /** @return int[] id главных клиник (приоритет профиля пациента) */
+    public static function mainIds(): array
+    {
+        // Вызывается для каждого пациента в списке (порядок карточек): читаем один раз за запрос/процесс, а не по запросу к БД на строку
+        if (self::$mainIdsCache === null) {
+            self::$mainIdsCache = array_map('intval', static::find()->select('id')->where(['is_main' => 1])->column());
+        }
+
+        return self::$mainIdsCache;
+    }
+
+    /** @var int[]|null */
+    private static $mainIdsCache;
+
+    /** Сбросить запомненные id главных клиник (после изменения подразделения; в долгих процессах — воркерах — тоже). */
+    public static function resetMainIdsCache(): void
+    {
+        self::$mainIdsCache = null;
+    }
+
+    public function afterSave($insert, $changedAttributes)
+    {
+        parent::afterSave($insert, $changedAttributes);
+        self::$mainIdsCache = null;
+    }
+
+    public function afterDelete()
+    {
+        parent::afterDelete();
+        self::$mainIdsCache = null;
+    }
+}

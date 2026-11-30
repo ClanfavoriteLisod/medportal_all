@@ -1,0 +1,78 @@
+<div class="card ma-head mb-3"><div class="card-body">
+  <h1>{{ 'Исследования в PACS' | t }}</h1>
+  <p class="text-muted mb-0">{{ 'Поиск исследований прямо в PACS. ИД ищется по началу (12345 найдёт и 12345-P). ФИО можно вводить кириллицей: ищется и латиницей (Скляренко найдёт SKLYARENKO), достаточно части фамилии и имени. Без фильтров показываются последние исследования.' | t }}</p>
+</div></div>
+
+<form class="card card-body mb-3" (submit)="search($event)">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label" for="name">{{ 'ФИО' | t }}</label>
+      <input id="name" name="name" class="form-control" autocomplete="off" [placeholder]="'Фамилия Имя' | t" [value]="form()['name']" (input)="set('name', $event)">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label" for="pid">{{ 'ИД' | t }}</label>
+      <input id="pid" name="pid" class="form-control" autocomplete="off" [value]="form()['pid']" (input)="set('pid', $event)">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label" for="modality">{{ 'Модальность' | t }}</label>
+      <select id="modality" name="modality" class="form-select" [value]="form()['modality']" (change)="set('modality', $event)">
+        <option value="">{{ '— любая —' | t }}</option>
+        @for (m of modalities; track m) { <option [value]="m" [selected]="form()['modality'] === m">{{ m }}</option> }
+      </select>
+    </div>
+    <div class="w-100"></div>
+    <div class="col-md-3">
+      <label class="form-label" for="study_date">{{ 'Дата исследования' | t }}</label>
+      <input id="study_date" name="study_date" type="date" class="form-control" [value]="form()['study_date']" (input)="set('study_date', $event)">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label" for="added_from">{{ 'Добавлено в PACS: с' | t }}</label>
+      <input id="added_from" name="added_from" type="date" class="form-control" [value]="form()['added_from']" (input)="set('added_from', $event)">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label" for="added_to">{{ 'по' | t }}</label>
+      <input id="added_to" name="added_to" type="date" class="form-control" [value]="form()['added_to']" (input)="set('added_to', $event)">
+    </div>
+    <div class="col-12 d-flex gap-2">
+      <button type="submit" class="btn btn-primary">{{ 'Найти' | t }}</button>
+      <button type="button" class="btn btn-outline-secondary" (click)="reset()">{{ 'Сбросить' | t }}</button>
+    </div>
+  </div>
+</form>
+
+@if (failed()) {
+  <div class="alert alert-danger">{{ 'PACS недоступен.' | t }}</div>
+} @else {
+  @if (serverErrors().length) { <div class="alert alert-warning">{{ 'Часть серверов PACS недоступна: результат неполный.' | t }}</div> }
+  <div class="card" [class.ma-spin]="loading()"><div class="card-body">
+    <div class="table-responsive"><table class="table table-sm align-middle">
+      <thead><tr>
+        <th>{{ 'Дата исследования' | t }}</th><th>{{ 'Добавлено в PACS' | t }}</th><th>{{ 'Кем добавлено' | t }}</th><th>{{ 'ИД' | t }}</th><th>{{ 'ФИО' | t }}</th>
+        <th>{{ 'Дата рождения' | t }}</th><th>{{ 'Модальность' | t }}</th><th>{{ 'Описание' | t }}</th><th>{{ 'Серии / снимки' | t }}</th><th>{{ 'PACS' | t }}</th>
+      </tr></thead>
+      <tbody>
+        @for (r of rows(); track r.study_iuid) {
+          <tr>
+            <td class="text-nowrap">{{ fmt(r.study_datetime) }}</td>
+            <td class="text-nowrap">{{ fmt(r.created_time) }}</td>
+            <td class="small">{{ r.added_by.length ? r.added_by.join(', ') : '—' }}</td>
+            <td><code>{{ r.pat_id }}</code></td>
+            <td>@if (r.patient_id) { <a [routerLink]="['/patients', r.patient_id]">{{ r.pat_name || '—' }}</a> } @else { {{ r.pat_name || '—' }} }</td>
+            <td class="text-nowrap">{{ r.pat_birthdate || '—' }}</td>
+            <td>{{ r.modality || '—' }}</td>
+            <td class="small">{{ r.description || '—' }}</td>
+            <td class="text-nowrap">{{ r.num_series }} / {{ r.num_instances }}</td>
+            <td class="small text-muted">{{ r.servers.join(', ') }}</td>
+          </tr>
+        } @empty { <tr><td colspan="10" class="text-muted py-3">{{ 'Ничего не найдено.' | t }}</td></tr> }
+      </tbody>
+    </table></div>
+    @if (page() > 1 || hasMore()) {
+      <div class="d-flex gap-2 align-items-center">
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page() <= 1" (click)="goPage(page() - 1)">{{ '‹ Назад' | t }}</button>
+        <span class="text-muted small px-2">{{ 'Страница {n}' | t: { n: page() } }}</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="!hasMore() || page() >= 20" (click)="goPage(page() + 1)">{{ 'Далее ›' | t }}</button>
+      </div>
+    }
+  </div></div>
+}

@@ -1,0 +1,31 @@
+<?php
+// namespace frontend\modules\patient\views\auth
+
+use yii\helpers\Html;
+
+/** @var yii\web\View $this */
+/** @var string|null $error */
+/** @var string $phone */
+
+$this->title = Yii::t('portal', 'Вход в кабинет пациента');
+?>
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card card-form"><div class="card-body p-4">
+            <h1 class="h4 mb-3"><?= Yii::t('portal', 'Вход в кабинет') ?></h1>
+            <?php if ($error): ?><div class="alert alert-danger"><?= Html::encode($error) ?></div><?php endif; ?>
+            <?= Html::beginForm(['/patient/auth/login'], 'post', ['autocomplete' => 'on']) ?>
+            <div class="mb-3">
+                <label class="form-label" for="phone"><?= Yii::t('portal', 'Номер телефона') ?></label>
+                <?= Html::textInput('phone', $phone, ['id' => 'phone', 'class' => 'form-control', 'placeholder' => '+380501234567', 'inputmode' => 'tel', 'autocomplete' => 'username', 'autofocus' => true, 'maxlength' => 30]) ?>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="password"><?= Yii::t('portal', 'Пароль') ?></label>
+                <?= Html::passwordInput('password', '', ['id' => 'password', 'class' => 'form-control', 'autocomplete' => 'current-password', 'maxlength' => 200]) ?>
+            </div>
+            <?= Html::submitButton(Yii::t('portal', 'Войти'), ['class' => 'btn btn-primary w-100']) ?>
+            <?= Html::endForm() ?>
+            <p class="text-muted small mt-3 mb-0"><?= Yii::t('portal', 'Если клиника прислала вам ссылку для входа — просто откройте её, вводить ничего не нужно. Пароль выдаёт администратор клиники. Забыли пароль — обратитесь в клинику, вам выдадут новый.') ?></p>
+        </div></div>
+    </div>
+</div>

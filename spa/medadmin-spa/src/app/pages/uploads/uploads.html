@@ -1,0 +1,128 @@
+@if (!patientId()) {
+<div class="card ma-head mb-3"><div class="card-body">
+  <h1>{{ 'От пациентов' | t }}</h1>
+  <p class="text-muted">
+    <span [innerHTML]="'Исследования (ZIP) и документы, которые пациенты прислали через портал. Файлы проверяет воркер {worker}: структура архива и защита от zip-бомб, DICOM-заголовки, поиск дубликатов в PACS и среди присланного ранее.' | t: { worker: '<code>upload-intake</code>' }"></span>
+    @if (docMode() === 'documents') {
+      {{ 'Принятый документ сразу попадает в документы пациента с пометкой «от пациента» и показывается ему на портале (в МИС при необходимости перенесите вручную).' | t }}
+    } @else {
+      {{ 'Принятый документ нужно перенести (в МИС) и нажать «Перенесено» (режим можно изменить: настройка upload.doc_accept_mode).' | t }}
+    }
+    {{ 'Принятое исследование в PACS автоматически не попадает: скачайте архив, выгрузите его в PACS и нажмите «Перенесено».' | t }}
+  </p>
+  <div class="ma-pills">
+    @for (f of filters; track f[0]) {
+      <a class="btn btn-sm" [class.btn-primary]="filter() === f[0]" [class.btn-outline-secondary]="filter() !== f[0]" href="#" (click)="setFilter($event, f[0])">{{ f[1] | t }} <span class="badge text-bg-light">{{ counts()[f[0]] ?? 0 }}</span></a>
+    }
+  </div>
+</div></div>
+
+@if (!enabled()) { <div class="alert alert-warning"><span [innerHTML]="'Приём от пациентов отключён (настройка {key}, backend → Настройки системы). Уже присланное можно рассмотреть.' | t: { key: '<code>upload.enabled</code>' }"></span></div> }
+@if (problems().length) { <div class="alert alert-warning">@for (p of problems(); track p) { <div>{{ p }}</div> }</div> }
+}
+
+<div class="ma-rows" [class.ma-spin]="loading()">
+  @for (u of rows(); track u.id) {
+    <div class="card ma-row"><div class="card-body"><div class="row g-3">
+      <div class="col-xl-5 col-md-6"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Что прислали' | t }}</div>
+        @if (!patientId()) {
+          <div class="pv-study-title mb-1">
+            @if (u.patient.id) { <a [routerLink]="['/patients', u.patient.id]">{{ u.patient.name || '#' + u.patient.id }}</a> } @else { — }
+            <div class="small text-muted">{{ u.patient.moid }}</div>
+          </div>
+        }
+        <div>
+          <strong>{{ u.kind === 'study' ? ('Исследование' | t) : ('Документ' | t) }}</strong> · {{ u.filename }}
+          <div class="small">@if (u.doc_type_label) { {{ u.doc_type_label }} · }@if (u.doc_date) { {{ 'от {date}' | t: { date: (u.doc_date | mis) } }} }@if (u.modality_label) { · {{ u.modality_label }} }@if (u.clinic_name) { · {{ u.clinic_name }} }</div>
+          @if (u.comment) { <div class="small text-muted">«{{ u.comment }}»</div> }
+          <div class="small text-muted">{{ u.size | bytes }}@if (u.normalized_size) { → PDF {{ u.normalized_size | bytes }} ({{ 'приведено' | t }}) }@if (u.file_available) {
+            @if (u.on_server) { · {{ 'файл на сервере клиники (папка приёма) и копия в буфере' | t }} } @else if (u.storage_label) { · {{ 'в буфере: {storage}' | t: { storage: u.storage_label } }} }
+            @if (u.file_until) { · {{ (u.on_server ? 'оба файла будут удалены {date}' : 'файл в буфере до {date}') | t: { date: (u.file_until | dt) } }} }
+          }</div>
+          @if (u.has_archive_password) {
+            <div class="small mt-1">{{ 'Пароль архива (указал пациент):' | t }}
+              @if (passwords()[u.id]) { <code class="user-select-all fs-6">{{ passwords()[u.id] }}</code> } @else { <button class="btn btn-link btn-sm p-0" (click)="showPassword(u)">{{ 'показать' | t }}</button> }</div>
+          }
+        </div>
+      </div></div>
+
+      <div class="col-xl-3 col-md-6"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Состояние' | t }}</div>
+        <div class="small text-muted mb-2">{{ 'Получено:' | t }} {{ u.uploaded_at | dt }}</div>
+        <div>
+          <span class="badge text-bg-{{ tone(u.status.code) }}">{{ u.status.label }}</span>
+          @if (u.patient_removed_at) { <div class="small text-danger fw-semibold mt-1">{{ 'пациент убрал отправку, файл в буфере удалён' | t }} ({{ u.patient_removed_at | dt }})</div> } @else if (gone(u)) { <div class="small text-danger fw-semibold mt-1">{{ 'файл удалён из буфера' | t }}</div> }
+          @if (u.identity_issues?.length) {
+            <div class="alert alert-danger py-1 px-2 small mt-2 mb-1"><strong>{{ 'Возможно, это исследование другого пациента' | t }}</strong>
+              @for (w of u.identity_issues; track $index) { <div>{{ w }}</div> }
+              <div>{{ 'Сверьте данные в отчёте проверки с карточкой пациента, прежде чем принимать.' | t }}</div></div>
+          }
+          @if (u.reason) { <div class="small text-muted mt-1">{{ u.reason }}</div> }
+          @if (u.error) { <div class="small text-danger mt-1">{{ u.error }}</div> }
+          @if (!u.portal_informed && u.status.code !== 'uploaded' && u.status.code !== 'checking') { <div class="small text-muted">{{ 'порталу ещё не сообщено' | t }}</div> }
+        </div>
+      </div></div>
+
+      <div class="col-xl-4 col-md-12"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Действия' | t }}</div>
+        <div class="pv-actions">
+          @if (u.study_uid && u.patient.id) { <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/patients', u.patient.id]" [queryParams]="{ tab: 'studies', focus: 'study-' + u.study_uid }" [attr.title]="'Открыть вкладку исследований и подсветить это исследование' | t">{{ 'К исследованию' | t }}</a> }
+          @if (u.document_id) {
+            <button class="btn btn-sm btn-outline-primary" [attr.title]="'Файл уже лежит в документах пациента' | t" (click)="docFile(u)">{{ 'Скачать' | t }}</button>
+            @if (u.patient.id) { <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/patients', u.patient.id]" [queryParams]="{ tab: 'docs', focus: 'doc-' + u.document_id }" [attr.title]="'Открыть вкладку документов и подсветить этот документ' | t">{{ 'К документу' | t }}</a> }
+          }
+          @if (u.actions.download) {
+            @if (u.actions.view) { <button class="btn btn-sm btn-outline-primary" (click)="view(u)">{{ 'Просмотр' | t }}</button> }
+            @if (!u.document_id) { <button class="btn btn-sm btn-outline-primary" (click)="file(u)">{{ 'Скачать' | t }}</button> }
+          }
+          @if (u.actions.restore) { <button class="btn btn-sm btn-outline-success" [attr.title]="'Вернуть на рассмотрение, чтобы принять и обработать' | t" (click)="act(u, 'restore', 'Вернуть отправку на рассмотрение?')">{{ 'Вернуть' | t }}</button> }
+          @if (u.actions.accept) { <button class="btn btn-sm btn-success" (click)="act(u, 'accept')">{{ 'Принять' | t }}</button> }
+          @else if (u.actions.done) { <button class="btn btn-sm btn-success" (click)="done(u)">{{ 'Перенесено' | t }}</button> }
+          @if (u.actions.reject) {
+            <details class="d-inline-block align-middle"><summary class="btn btn-sm btn-outline-danger">{{ 'Отклонить' | t }}</summary>
+              <div class="mt-1" style="min-width:16rem">
+                <textarea #r class="form-control form-control-sm mb-1" rows="2" maxlength="300" [attr.placeholder]="'Причина для пациента (на украинском, увидит в кабинете)' | t"></textarea>
+                <button class="btn btn-sm btn-danger" (click)="reject(u, r.value)">{{ 'Отклонить' | t }}</button>
+              </div>
+            </details>
+          }
+        </div>
+      </div></div>
+
+      @if (u.report && (u.report.studies?.length || u.report.warnings?.length || u.report.errors?.length || u.kind === 'document')) {
+        <div class="col-12"><div class="pv-sub">
+          <details [open]="u.status.code === 'review'"><summary class="small text-muted">{{ 'Отчёт проверки' | t }}</summary>
+            @if (u.kind === 'study') {
+              <div class="small mb-1">{{ 'Файлов в архиве: {files}, DICOM: {dicom}, распаковано б: {unpacked} (сжатый: {compressed})' | t: { files: u.report.files ?? 0, dicom: u.report.dicom_files ?? 0, unpacked: (u.report.unpacked ?? 0 | bytes), compressed: (u.report.compressed ?? 0 | bytes) } }}</div>
+              @if (u.report.studies?.length) {
+                <table class="table table-sm table-bordered w-auto mb-1 small"><thead><tr><th>{{ 'Исследование' | t }}</th><th>{{ 'Модальность' | t }}</th><th>{{ 'Дата' | t }}</th><th>{{ 'Описание' | t }}</th><th>{{ 'Серий' | t }}</th><th>{{ 'Снимков' | t }}</th><th>{{ 'В клинике' | t }}</th></tr></thead><tbody>
+                  @for (s of u.report.studies; track s.uid) {
+                    <tr><td><code>{{ s.uid }}</code></td><td>{{ modality(s) }}</td><td>{{ s.date ?? '' }}</td><td>{{ s.description ?? '' }}</td><td>{{ s.series ?? 0 }}</td><td>{{ s.instances ?? 0 }}</td>
+                      <td>@if (s.known === 'pacs') { <span class="badge text-bg-warning">{{ 'уже в PACS' | t }}</span> } @else if (s.known === 'upload') { <span class="badge text-bg-warning">{{ 'уже присылали' | t }}</span> } @else { <span class="text-muted">{{ 'нет' | t }}</span> }</td></tr>
+                  }
+                </tbody></table>
+              }
+              @for (p of u.report.patients ?? []; track $index) {
+                <div class="small text-muted">{{ 'В снимках: {who} ({n} файлов)' | t: { who: who(p), n: p.files ?? 0 } }}</div>
+              }
+            } @else {
+              <div class="small">{{ 'Тип: {type}, страниц: {pages}' | t: { type: (u.report.type ?? '').toUpperCase(), pages: u.report.pages ?? 0 } }}@if (u.report.width) { , {{ u.report.width }}×{{ u.report.height }} px }@if (u.report.normalized) { · {{ 'приведено к PDF' | t }} }</div>
+            }
+            @for (w of u.report.warnings ?? []; track $index) { <div class="small text-warning-emphasis">⚠ {{ w }}</div> }
+            @for (w of u.report.errors ?? []; track $index) { <div class="small text-danger">✖ {{ w }}</div> }
+          </details>
+        </div></div>
+      }
+    </div></div></div>
+  } @empty {
+    <div class="card"><div class="card-body text-muted">{{ loading() ? ('Загрузка…' | t) : ('В этом списке отправок нет.' | t) }}</div></div>
+  }
+</div>
+@if (pages() > 1) {
+  <div class="ma-pills mt-3">
+    <button class="btn btn-sm btn-outline-secondary" [disabled]="page() <= 1" (click)="goPage(page() - 1)">{{ '‹ Назад' | t }}</button>
+    <span class="text-muted small px-2">{{ 'Страница {page} из {pages}' | t: { page: page(), pages: pages() } }}</span>
+    <button class="btn btn-sm btn-outline-secondary" [disabled]="page() >= pages()" (click)="goPage(page() + 1)">{{ 'Далее ›' | t }}</button>
+  </div>
+}

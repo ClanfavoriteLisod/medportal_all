@@ -1,0 +1,10 @@
+# Прямые зависимости набора dicomtools (без версий-«не ниже»). Точные версии с хешами — в requirements.lock (его и ставим).
+# Пересобрать lock: bash third-party/python/build-env.sh --lock  (нужен uv и интернет)
+numpy
+pydicom
+pynetdicom
+pylibjpeg
+pylibjpeg-libjpeg
+pylibjpeg-openjpeg
+pyjpegls
+Pillow

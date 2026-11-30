@@ -1,0 +1,61 @@
+<div class="ma-rows" [class.ma-spin]="loading()">
+  @for (j of jobs(); track j.id) {
+    <div class="card ma-row"><div class="card-body"><div class="row g-3">
+      <div class="col-xl-3 col-md-6"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Задание № {id}' | t: { id: j.id } }}</div>
+        @if (showPatient() && j.patient) { <div class="mb-1"><a [routerLink]="['/patients', j.patient.id]">{{ j.patient.name || ('Пациент {id}' | t: { id: j.patient.id }) }}</a></div> }
+        <div class="pv-study-title mb-1">{{ j.study_label }}</div>
+        <details class="small"><summary class="text-muted">UID</summary><code class="user-select-all">{{ j.study_iuid }}</code></details>
+        <div class="small text-muted mt-1">{{ 'Создано {date} · попыток: {n}' | t: { date: (j.created_at | dt), n: j.attempts } }}</div>
+      </div></div>
+      <div class="col-xl-2 col-md-6"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Ход' | t }}</div>
+        <span class="badge text-bg-{{ tone(j.status) }}">{{ j.status_label }}</span>
+        <div class="mt-2">{{ j.files_got !== null ? ('{got} из {total}' | t: { got: j.files_got, total: j.files_expected }) : '—' }}
+        @if (j.warning) { <div class="small text-warning">{{ j.warning }}</div> }
+          @if (j.status === 'compressing' && j.compress.total) { <div class="small text-muted">{{ 'сжато {done} из {total}' | t: { done: j.compress.done, total: j.compress.total } }}</div> }
+          @else if (j.status === 'preparing' && j.prepare.total) { <div class="small text-muted">{{ 'кадров {done} из {total}' | t: { done: j.prepare.done, total: j.prepare.total } }}</div> }
+          @else if (j.compress.before) { <div class="small text-muted" [title]="'сжатие снимков без потерь' | t">{{ 'сжатие: {from} → {to}' | t: { from: (j.compress.before | bytes), to: ((j.compress.after ?? 0) | bytes) } }}</div> }
+        </div>
+      </div></div>
+      <div class="col-xl-4 col-md-6"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Архив' | t }}</div>
+        @if (j.archive; as a) {
+          <div class="small">
+            <span class="badge text-bg-{{ a.status === 'ready' ? 'success' : a.status === 'error' ? 'danger' : a.status === 'running' ? 'primary' : 'info' }}">{{ a.status_label }}</span>
+            @if (a.name) { <div><code>{{ a.name }}.zip</code>@if (a.size) { · {{ a.size | bytes }} }</div> }
+            @if (a.password) { <details><summary class="text-muted">{{ 'пароль' | t }}</summary><code>{{ a.password }}</code></details> }
+            @if (a.error) { <div class="text-danger">{{ a.error }}</div> }
+            @if (a.status === 'ready') {
+              <div>
+                <span class="badge text-bg-{{ a.upload_status === 'uploaded' ? 'success' : a.upload_status === 'error' ? 'danger' : a.upload_status === 'uploading' ? 'primary' : 'info' }}">{{ a.upload_label }}</span>
+                @if (a.upload_status === 'uploaded') { {{ a.expires_at ? ('хранится до {date}' | t: { date: (a.expires_at | dt: false) }) : ('срок хранения не ограничен' | t) }} }
+                @if (a.upload_error) { <span class="text-danger">{{ a.upload_error }}</span> }
+              </div>
+            }
+            <div class="d-flex gap-1 flex-wrap mt-1">
+              @if (a.can_retry) { <button class="btn btn-sm btn-outline-primary" (click)="act('/archives/' + a.id + '/retry')">{{ 'Повторить упаковку' | t }}</button> }
+              @if (a.can_upload_retry) { <button class="btn btn-sm btn-outline-primary" (click)="act('/archives/' + a.id + '/upload-retry')">{{ 'Повторить выгрузку' | t }}</button> }
+            </div>
+            @if (a.log) { <details><summary class="text-muted">{{ 'журнал архива' | t }}</summary><pre class="small mb-0" style="white-space: pre-wrap">{{ a.log }}</pre></details> }
+          </div>
+        } @else { — }
+      </div></div>
+      <div class="col-xl-3 col-md-6"><div class="pv-sub">
+        <div class="pv-cap">{{ 'Причина и журнал' | t }}</div>
+        <div class="small">
+          @if (j.error) { <span class="text-danger">{{ j.error }}</span> }
+          @if (j.log) { <details><summary class="text-muted">{{ 'журнал' | t }}</summary><pre class="small mb-0" style="white-space: pre-wrap">{{ j.log }}</pre></details> }
+          @if (j.compress_log) { <details><summary class="text-muted">{{ 'журнал сжатия' | t }}</summary><pre class="small mb-0" style="white-space: pre-wrap">{{ j.compress_log }}</pre></details> }
+          @if (j.prepare_log) { <details><summary class="text-muted">{{ 'журнал подготовки' | t }}</summary><pre class="small mb-0" style="white-space: pre-wrap">{{ j.prepare_log }}</pre></details> }
+        </div>
+        <div class="mt-2 d-flex gap-1 flex-wrap">
+          @if (j.can_retry) { <button class="btn btn-sm btn-outline-primary" (click)="act('/jobs/' + j.id + '/retry')">{{ 'Повторить' | t }}</button> }
+          @if (j.can_cancel) { <button class="btn btn-sm btn-outline-secondary" (click)="act('/jobs/' + j.id + '/cancel')">{{ 'Отменить' | t }}</button> }
+        </div>
+      </div></div>
+    </div></div></div>
+  } @empty {
+    <div class="card"><div class="card-body text-muted">{{ loading() ? ('Загрузка…' | t) : ('Заданий нет. Они появляются, когда мед.администратор подтверждает исследование.' | t) }}</div></div>
+  }
+</div>

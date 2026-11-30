@@ -1,0 +1,25 @@
+# Шаблон unit-а воркеров: один экземпляр на воркер, имя после @ — из console/config/workers.php.
+#   systemctl enable --now @PROJECT@-worker@heartbeat
+# Установщик подставляет @PROJECT@ и @SITE_DIR@ и кладёт файл в /etc/systemd/system/@PROJECT@-worker@.service
+[Unit]
+Description=@PROJECT@ worker %i
+After=network-online.target mysql.service mariadb.service local-fs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=@SITE_DIR@
+# временные файлы 7-Zip, Python и т. п. — на диск данных (если диска нет, каталога нет и используется системный /tmp)
+Environment=TMPDIR=@SITE_DIR@/runtime/storage_disk/tmp
+ExecStartPre=-/bin/mkdir -p @SITE_DIR@/runtime/storage_disk/tmp
+ExecStart=/usr/bin/php @SITE_DIR@/yii worker/run %i
+Restart=always
+RestartSec=10
+# даём воркеру закончить текущий проход
+TimeoutStopSec=60
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target
