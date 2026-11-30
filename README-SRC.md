@@ -9,3 +9,6 @@
 - `build.sh [core.zip]` → `dist/medportal-install.zip`, `dist/patient-portal-install.zip`
 
 SPA лежит в `spa/medadmin-spa` (сборка: `npm ci && npx ng build`).
+
+## Выкладка на сервер
+`./deploy.sh` — сборка и обновление клиники на сервере (по умолчанию `root@192.168.5.19`, проект `medportal`, `/var/www/medportal/public`). Параметры: `./deploy.sh --help`. Внутри — штатное обновление установщика `--skip-core` (надстройка, миграции, воркеры, reload Apache). Файлы на сервере по SFTP не правим.
