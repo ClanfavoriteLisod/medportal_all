@@ -14,3 +14,6 @@ SPA лежит в `spa/medadmin-spa` (сборка: `npm ci && npx ng build`).
 `./deploy.sh dev|prod` — сборка и обновление клиники на сервере (параметры в `deploy/*.conf`). Параметры: `./deploy.sh --help`. Внутри — штатное обновление установщика `--skip-core` (надстройка, миграции, воркеры, reload Apache). Файлы на сервере по SFTP не правим.
 
 Окружения: `deploy/dev.conf` и `deploy/prod.conf`. `./deploy.sh dev` / `./deploy.sh prod`; первая установка тестового окружения — `./deploy.sh dev --install`.
+
+## PhpStorm: общая картина
+`./ide-setup.sh` распаковывает Core в `.ide/core` (не коммитится), чтобы IDE видела классы Core (SecuredController и др.). Править нужно только `shared/`, `clinic/`, `patient-portal/`.
