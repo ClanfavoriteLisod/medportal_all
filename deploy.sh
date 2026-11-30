@@ -1,50 +1,70 @@
 #!/usr/bin/env bash
 # deploy.sh — собрать клинику и обновить её на сервере одной командой.
 #
-#   ./deploy.sh                       сборка + выкладка на 192.168.5.19 (root), проект medportal
-#   ./deploy.sh --dry-run             сухой прогон: ничего на сервере не меняется (передаётся установщику)
-#   ./deploy.sh --no-build            без пересборки (взять уже собранный dist/medportal-install)
-#   ./deploy.sh --host H --user U --name N --remote-dir D --ssh-port P
+#   ./deploy.sh dev                  сборка + выкладка в тестовое окружение (deploy/dev.conf)
+#   ./deploy.sh prod                 то же в основное окружение (deploy/prod.conf); спросит подтверждение
+#   ./deploy.sh dev --install        ПЕРВАЯ установка окружения (виртуальный хост, БД, воркеры) — интерактивно
+#   ./deploy.sh dev --dry-run        сухой прогон: проект на сервере не меняется
+#   ./deploy.sh prod --no-build      без пересборки (взять уже собранный dist/medportal-install)
+#   ./deploy.sh prod --yes           без вопроса подтверждения (для prod)
+#   дополнительно переопределяют конфиг: --host H --user U --name N --remote-dir D --ssh-port P
 #
 # Что происходит:
 #   1. ./build.sh собирает dist/medportal-install (Core + overlay + установщик);
-#   2. набор передаётся на сервер в /root/medportal-install: rsync передаёт только изменения
-#      (без rsync — tar по ssh целиком);
-#   3. на сервере: ./install-medportal.sh --skip-core --name <имя> --yes — штатное обновление уже установленного проекта:
-#      накладывает надстройку на /var/www/<имя>/public, выполняет миграции, перезапускает воркеры, сбрасывает кэш PHP (reload Apache).
-# Нужны: ssh-доступ по ключу, bash, zip; желательно rsync. Правки вносятся только в overlay (Core не меняется);
-# файлы на сервере по SFTP не правьте: они перезапишутся при следующей выкладке.
+#   2. набор передаётся на сервер в REMOTE_DIR: rsync передаёт только изменения (без rsync — tar по ssh целиком);
+#   3. на сервере штатный установщик: обновление уже установленного проекта (--skip-core): надстройка, миграции,
+#      воркеры, reload Apache. С --install — полная первая установка (не скрывая вопросов установщика).
+# Нужны: ssh-доступ по ключу, bash, zip; желательно rsync. Правки только в overlay; файлы на сервере по SFTP не правим.
 set -Eeuo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-HOST=192.168.5.19 USER_=root NAME=medportal REMOTE_DIR=/root/medportal-install SSH_PORT=22 BUILD=1 DRY=0
+ENV_="${1:-}"; [[ "$ENV_" =~ ^(dev|prod)$ ]] || { sed -n 2,16p "$0"; echo; echo "Укажите окружение: dev или prod." >&2; exit 2; }
+shift
+[[ -f "$here/deploy/$ENV_.conf" ]] || { echo "нет $here/deploy/$ENV_.conf" >&2; exit 1; }
+HOST="" SSH_USER=root SSH_PORT=22 NAME="" REMOTE_DIR="" INSTALL_ARGS=""
+# shellcheck disable=SC1090
+source "$here/deploy/$ENV_.conf"
+BUILD=1 DRY=0 INSTALL=0 YES=0
 while (( $# )); do
     case "$1" in
         --host) HOST="${2:?}"; shift 2 ;;
-        --user) USER_="${2:?}"; shift 2 ;;
+        --user) SSH_USER="${2:?}"; shift 2 ;;
         --name) NAME="${2:?}"; shift 2 ;;
         --remote-dir) REMOTE_DIR="${2:?}"; shift 2 ;;
         --ssh-port) SSH_PORT="${2:?}"; shift 2 ;;
         --no-build) BUILD=0; shift ;;
         --dry-run) DRY=1; shift ;;
-        -h|--help) sed -n 2,20p "$0"; exit 0 ;;
+        --install) INSTALL=1; shift ;;
+        --yes|-y) YES=1; shift ;;
+        -h|--help) sed -n 2,16p "$0"; exit 0 ;;
         *) echo "неизвестный параметр: $1" >&2; exit 2 ;;
     esac
 done
+[[ -n "$HOST" && -n "$NAME" ]] || { echo "в deploy/$ENV_.conf не заданы HOST и NAME" >&2; exit 1; }
+[[ -n "$REMOTE_DIR" ]] || REMOTE_DIR="/root/$NAME-install"
 SRC="$here/dist/medportal-install"
-SSH=(ssh -p "$SSH_PORT" -o ConnectTimeout=10 "$USER_@$HOST")
+SSH=(ssh -p "$SSH_PORT" -o ConnectTimeout=10 "$SSH_USER@$HOST")
 
+echo "== окружение: $ENV_  ($SSH_USER@$HOST, проект $NAME, /var/www/$NAME/public)"
+if [[ "$ENV_" == prod && $YES -eq 0 && $DRY -eq 0 ]]; then
+    read -r -p "Обновить ОСНОВНУЮ клинику ($NAME)? Введите prod: " a; [[ "$a" == prod ]] || { echo "отменено"; exit 1; }
+fi
 (( BUILD )) && "$here/build.sh"
 [[ -f "$SRC/install-medportal.sh" ]] || { echo "нет $SRC: выполните без --no-build" >&2; exit 1; }
-"${SSH[@]}" true || { echo "нет ssh-доступа к $USER_@$HOST (нужен вход по ключу)" >&2; exit 1; }
+"${SSH[@]}" true || { echo "нет ssh-доступа к $SSH_USER@$HOST (нужен вход по ключу)" >&2; exit 1; }
 
-echo "== передача на $USER_@$HOST:$REMOTE_DIR"
+echo "== передача на $SSH_USER@$HOST:$REMOTE_DIR"
 if command -v rsync >/dev/null 2>&1; then
-    rsync -az --delete --info=stats1 -e "ssh -p $SSH_PORT" "$SRC/" "$USER_@$HOST:$REMOTE_DIR/"
+    rsync -az --delete --info=stats1 -e "ssh -p $SSH_PORT" "$SRC/" "$SSH_USER@$HOST:$REMOTE_DIR/"
 else
     echo "(rsync не найден: передаю целиком через tar)"
     tar -C "$SRC" -cf - . | "${SSH[@]}" "rm -rf '$REMOTE_DIR' && mkdir -p '$REMOTE_DIR' && tar -xf - -C '$REMOTE_DIR'"
 fi
 
-echo "== обновление на сервере"
-"${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./install-medportal.sh --skip-core --name '$NAME' --yes $( ((DRY)) && echo --dry-run )"
-echo "== готово"
+if (( INSTALL )); then
+    echo "== первая установка окружения $ENV_ (интерактивно)"
+    ssh -t -p "$SSH_PORT" "$SSH_USER@$HOST" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./install-medportal.sh --name '$NAME' $INSTALL_ARGS $( ((DRY)) && echo --dry-run )"
+else
+    echo "== обновление на сервере"
+    "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./install-medportal.sh --skip-core --name '$NAME' --yes $( ((DRY)) && echo --dry-run )"
+fi
+echo "== готово ($ENV_)"
