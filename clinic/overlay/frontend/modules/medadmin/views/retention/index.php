@@ -12,20 +12,14 @@ use yii\helpers\Html;
 /** @var common\models\RetentionRequest[] $requests */
 /** @var array<int,string> $names */
 /** @var array<string,int> $counts */
-/** @var string $archivePolicy */
-/** @var string $documentPolicy */
 
 $this->title = Yii::t('medadmin', 'Сроки хранения');
 $this->params['breadcrumbs'][] = $this->title;
-$policyLabels = Yii::$app->settings->definitions();
-$archiveLabel = $policyLabels['storage.expiry_policy']['options'][$archivePolicy] ?? $archivePolicy;
-$documentLabel = $policyLabels['document.expiry_policy']['options'][$documentPolicy] ?? $documentPolicy;
 ?>
 <div class="medadmin-retention-index ma-page">
     <div class="card ma-head mb-3"><div class="card-body">
     <h1><?= Html::encode($this->title) ?></h1>
-    <p class="text-muted"><?= Yii::t('medadmin', 'Когда срок хранения истекает, воркер {worker} действует по настройке: архивы — «{archives}», документы — «{documents}».', ['worker' => '<code>retention</code>', 'archives' => Html::encode($archiveLabel), 'documents' => Html::encode($documentLabel)]) ?>
-        <?= Yii::t('medadmin', 'Здесь можно продлить срок, задать дату, закрепить бессрочно или вернуть скрытое пациенту (то же есть в карточке пациента). Все действия записываются в журнал аудита.') ?></p>
+    <p class="text-muted"><?= Yii::t('medadmin', 'Здесь можно продлить срок, задать дату, закрепить бессрочно или вернуть скрытое пациенту (то же есть в карточке пациента). Все действия записываются в журнал аудита.') ?></p>
     <div class="ma-pills">
         <?php foreach ($filters as $code => $label): ?>
             <?= Html::a(Html::encode(Yii::t('medadmin', $label)) . ' <span class="badge text-bg-light">' . (int) ($counts[$code] ?? 0) . '</span>', ['index', 'filter' => $code], ['class' => 'btn btn-sm ' . ($filter === $code ? 'btn-primary' : 'btn-outline-secondary')]) ?>

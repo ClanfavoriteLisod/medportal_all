@@ -38,7 +38,7 @@ $linkUrl = $linkKey !== null && $portal !== null ? AccessKey::url((string) $port
             <?php endif; ?>
             <div class="pv-foot">
                 <?= Html::beginForm(['cabinet/portal-link', 'id' => $patient->id], 'post') ?>
-                <?= Html::submitButton(Yii::t('medadmin', 'Выдать ссылку'), ['class' => 'btn btn-outline-secondary btn-sm', 'data-confirm' => $cab->link_at ? Yii::t('medadmin', 'Прежняя ссылка пациента перестанет действовать, открытые по ней сеансы закроются. Выдать новую?') : Yii::t('medadmin', 'Выдать ссылку для входа на портал?')]) ?>
+                <?= Html::submitButton(Yii::t('medadmin', 'Выдать новую ссылку для входа на портал'), ['class' => 'btn btn-outline-secondary btn-sm', 'data-confirm' => $cab->link_at ? Yii::t('medadmin', 'Прежняя ссылка пациента перестанет действовать, открытые по ней сеансы закроются. Выдать новую?') : Yii::t('medadmin', 'Выдать ссылку для входа на портал?')]) ?>
                 <?= Html::endForm() ?>
             </div>
         </div>
