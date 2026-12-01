@@ -21,8 +21,8 @@ class SmsController extends Controller
     public function actionTest(string $phone): int
     {
         $s = Yii::$app->settings;
-        $this->stdout(sprintf("Шлюз: %s, отправитель: %s, вид номера: %s\n", $s->get('sms.gateway_domain') ?: '—', $s->get('sms.sender') ?: '—', $s->get('sms.phone_format')));
-        $this->stdout('Почта SMS: ' . (SmsSender::hasOwnMailer() ? 'отдельный компонент smsMailer' : 'общий mailer (компонент smsMailer не настроен)') . "\n");
+        $this->stdout(sprintf("Шлюз: %s, отправитель: %s, вид номера: %s\n", $s->get('sms.gateway_domain') ?: '—', \common\components\mail\MailAccounts::sender('sms.sender', 'sms.mail_account') ?: '—', $s->get('sms.phone_format')));
+        $this->stdout('Почта SMS: ' . SmsSender::mailerLabel() . "\n");
         $r = SmsSender::send($phone, PortalLang::t('Тест SMS из клиники.', [], PortalLang::DEFAULT));
         $this->stdout('Адрес письма: ' . ($r['address'] ?? '—') . "\n");
         if (!$r['ok']) {
@@ -30,7 +30,7 @@ class SmsController extends Controller
 
             return ExitCode::UNSPECIFIED_ERROR;
         }
-        $this->stdout($r['fileTransport'] ? "ВНИМАНИЕ: почта настроена на запись в файл (useFileTransport=true): письмо лежит в runtime/mail и наружу НЕ отправлено. Настройте SMTP в main-components.php.\n" : "Письмо передано почтовому серверу.\n");
+        $this->stdout($r['fileTransport'] ? "ВНИМАНИЕ: почта настроена на запись в файл (useFileTransport=true): письмо лежит в runtime/mail и наружу НЕ отправлено. Настройте ящик: backend → Модули → Почта.\n" : "Письмо передано почтовому серверу.\n");
 
         return ExitCode::OK;
     }
@@ -38,7 +38,7 @@ class SmsController extends Controller
     public function actionStatus(): int
     {
         $s = Yii::$app->settings;
-        $this->stdout(sprintf("SMS: %s; шлюз %s; отправитель %s; почта: %s\n", $s->get('sms.enabled') ? 'ВКЛЮЧЕНЫ' : 'выключены (глобально)', $s->get('sms.gateway_domain') ?: '—', $s->get('sms.sender') ?: '—', SmsSender::hasOwnMailer() ? 'smsMailer' : 'общий mailer'));
+        $this->stdout(sprintf("SMS: %s; шлюз %s; отправитель %s; почта: %s\n", $s->get('sms.enabled') ? 'ВКЛЮЧЕНЫ' : 'выключены (глобально)', $s->get('sms.gateway_domain') ?: '—', \common\components\mail\MailAccounts::sender('sms.sender', 'sms.mail_account') ?: '—', SmsSender::mailerLabel()));
         foreach (['queued' => 'в очереди', 'sent' => 'отправлено', 'failed' => 'не удалось'] as $st => $label) {
             $this->stdout(sprintf("  %-12s %d\n", $label, (int) Yii::$app->db->createCommand("SELECT COUNT(*) FROM {{%notification}} WHERE channel = 'sms' AND status = :s", [':s' => $st])->queryScalar()));
         }

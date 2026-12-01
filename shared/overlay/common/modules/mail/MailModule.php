@@ -7,7 +7,7 @@ namespace common\modules\mail;
 
 use common\modules\AppModule;
 
-/** Почта: Отправка писем пациентам (SMTP). Настройки — settings.php рядом. */
+/** Почта: почтовые ящики (SMTP) — ящик по умолчанию = mailer приложения; письма пациентам и сотрудникам. Настройки — settings.php рядом. */
 final class MailModule extends AppModule
 {
     public function id(): string
@@ -22,7 +22,7 @@ final class MailModule extends AppModule
 
     public function description(): string
     {
-        return 'Отправка писем пациентам (SMTP)';
+        return 'Почтовые ящики (SMTP): почта приложения, письма пациентам и сотрудникам, шлюз SMS';
     }
 
     public function kind(): string
@@ -32,6 +32,6 @@ final class MailModule extends AppModule
 
     public function tables(): array
     {
-        return ['email_message'];
+        return ['email_message', 'mail_account'];
     }
 }

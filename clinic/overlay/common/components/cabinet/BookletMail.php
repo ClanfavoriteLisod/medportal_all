@@ -89,7 +89,7 @@ final class BookletMail
         if ($to === '') {
             throw new CabinetActionException(Yii::t('medadmin', 'У вас не указан адрес электронной почты: он берётся из каталога пользователей.'));
         }
-        if (!filter_var(trim((string) Yii::$app->settings->get('email.sender')), FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var(\common\components\mail\MailAccounts::sender('email.sender', 'email.account'), FILTER_VALIDATE_EMAIL)) {
             throw new CabinetActionException(Yii::t('medadmin', 'Не задан адрес отправителя писем (настройка email.sender).'));
         }
 
@@ -113,7 +113,7 @@ final class BookletMail
         if ($to === '') {
             throw new CabinetActionException(Yii::t('medadmin', 'У пациента не указан адрес электронной почты: внесите его в кабинете пациента.'));
         }
-        if (!filter_var(trim((string) Yii::$app->settings->get('email.sender')), FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var(\common\components\mail\MailAccounts::sender('email.sender', 'email.account'), FILTER_VALIDATE_EMAIL)) {
             throw new CabinetActionException(Yii::t('medadmin', 'Не задан адрес отправителя писем (настройка email.sender).'));
         }
 
@@ -128,7 +128,7 @@ final class BookletMail
      */
     private static function send(Patient $patient, string $to, string $subject, array $m, string $lang): array
     {
-        $sender = trim((string) Yii::$app->settings->get('email.sender'));
+        $sender = \common\components\mail\MailAccounts::sender('email.sender', 'email.account');
         if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
             return ['ok' => false, 'error' => Tr::src('Не задан корректный адрес отправителя (email.sender).'), 'fileTransport' => false];
         }
@@ -160,7 +160,7 @@ final class BookletMail
         }
         $plain[] = $m['warn'];
 
-        $mailer = Yii::$app->mailer;
+        $mailer = \common\components\mail\MailAccounts::forEmail();
         $file = (bool) ($mailer->useFileTransport ?? false);
         $mark = count(Yii::getLogger()->messages);
         $prevLang = Yii::$app->language;
@@ -173,7 +173,7 @@ final class BookletMail
             $view->params['mailWarn'] = $m['warn'];
             $view->params['mailContacts'] = $m['contacts'];
             $ok = $mailer->compose(['html' => 'booklet-mail-html'], ['m' => $m, 'qr' => $qr])
-                ->setFrom($sender)->setTo($to)->setSubject($subject)->setTextBody(implode("\n", $plain))->send();
+                ->setFrom(\common\components\mail\MailAccounts::from($sender, 'email.account'))->setTo($to)->setSubject($subject)->setTextBody(implode("\n", $plain))->send();
             $why = $ok ? '' : EmailSender::mailLog($mark);
         } catch (\Throwable $e) {
             $ok = false;

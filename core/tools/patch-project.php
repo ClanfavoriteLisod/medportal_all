@@ -118,10 +118,11 @@ if ($lean === null) {
 
 // ------------------------------------------------------------------ 3. компоненты проекта (common)
 $extraComponents = $project === 'clinic'
-    ? "\n        'clinicLoginRedirect' => ['class' => \\common\\components\\security\\ClinicLoginRedirect::class],\n        'staffContactSync' => ['class' => \\common\\components\\notify\\StaffContactSync::class],\n        'ldapConfig' => ['class' => \\common\\components\\ldap\\LdapConfig::class],"
+    ? "\n        'clinicLoginRedirect' => ['class' => \\common\\components\\security\\ClinicLoginRedirect::class],\n        'staffContactSync' => ['class' => \\common\\components\\notify\\StaffContactSync::class],\n        'ldapConfig' => ['class' => \\common\\components\\ldap\\LdapConfig::class],\n        'mailConfig' => ['class' => \\common\\components\\mail\\MailConfig::class],"
     : "\n        'portalErrorPage' => ['class' => \\common\\components\\portal\\PortalErrorPage::class],\n        'portalLanguage' => ['class' => \\common\\components\\portal\\PortalLanguage::class],";
-// ldapConfig — первым: подменяет компонент ldap сборкой из настроек модуля «AD / LDAP» до того, как его кто-нибудь создаст
-$bootstrapList = ($project === 'clinic' ? "'ldapConfig', " : '') . "'loginThrottle', 'appName', 'viewAs'" . ($project === 'clinic' ? ", 'clinicLoginRedirect', 'staffContactSync'" : ", 'portalErrorPage', 'portalLanguage'");
+// ldapConfig, mailConfig — первыми: подменяют компоненты ldap и mailer сборкой из настроек модулей «AD / LDAP» и «Почта»
+// до того, как их кто-нибудь создаст (MailerBootstrap ядра из main-components.php идёт после и регистрирует в DI уже подменённый mailer)
+$bootstrapList = ($project === 'clinic' ? "'ldapConfig', 'mailConfig', " : '') . "'loginThrottle', 'appName', 'viewAs'" . ($project === 'clinic' ? ", 'clinicLoginRedirect', 'staffContactSync'" : ", 'portalErrorPage', 'portalLanguage'");
 $projectFile = <<<PHP
 <?php
 

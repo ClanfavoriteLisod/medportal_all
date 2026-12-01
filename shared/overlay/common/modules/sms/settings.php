@@ -9,7 +9,8 @@ declare(strict_types=1);
  */
 return [
     'sms.enabled' => ['group' => 'sms', 'type' => 'bool', 'default' => false, 'label' => 'SMS-уведомления включены (глобально)', 'projects' => ['clinic'], 'ref' => 'А-18', 'help' => 'Главный выключатель; индивидуальный выключатель пациента — в его карточке. SMS отправляет только клиника (воркер sms-sender). Выключено — SMS не уходят никому.'],
-    'sms.sender' => ['group' => 'sms', 'type' => 'string', 'default' => '', 'label' => 'Адрес отправителя письма для SMS', 'projects' => ['clinic'], 'ref' => 'А-10'],
+    'sms.mail_account' => ['group' => 'sms', 'type' => 'string', 'default' => '', 'options_from' => 'mail_account', 'label' => 'Почтовый ящик для SMS', 'projects' => ['clinic'], 'ref' => 'А-10', 'help' => 'SMS уходят письмом на шлюз брокера через этот ящик (модуль «Почта»). Пусто — ящик по умолчанию.'],
+    'sms.sender' => ['group' => 'sms', 'type' => 'string', 'default' => '', 'label' => 'Адрес отправителя письма для SMS', 'projects' => ['clinic'], 'ref' => 'А-10', 'help' => 'Пусто — адрес выбранного ящика.'],
     'sms.gateway_domain' => ['group' => 'sms', 'type' => 'string', 'default' => '', 'label' => 'Домен email-шлюза SMS-брокера', 'projects' => ['clinic'], 'ref' => 'А-10'],
     'sms.phone_format' => [
         'group' => 'sms',

@@ -24,8 +24,8 @@ SPA убран (2026-12-01); API v1 остаётся.
 | `mis` | импорт пациентов и сотрудников из МИС, карточки МИС |
 | `ldap` | AD/LDAP, Kerberos SSO, синхронизация групп доступа; **управляет компонентом `ldap` Core** — все его параметры в настройках модуля (backend), пароль служебной учётки зашифрован в `system_secret` |
 | `storage` | профили R2/S3, проверка хранилищ |
-| `sms` | SMS-шлюз |
-| `mail` | SMTP |
+| `sms` | SMS через email-шлюз брокера; **требует `mail`**: письма уходят через ящик, выбранный в `sms.mail_account` |
+| `mail` | **почтовые ящики** (`mail_account`: SMTP, учётка, пароль зашифрован, отправитель); ящик по умолчанию = компонент `mailer` приложения (`MailConfig`); письма пациентам и сотрудникам — ящик `email.account` |
 | `portal` | связь с порталом пациента: сервер, события, команды |
 
   Функциональные модули зависят от интеграций через `requires()`: `study` → `pacs`; `notify` → `sms` или `mail`; `access` → `ldap` (для групп из AD); `patient` работает и без `mis` (импорт просто выключен). Выключили интеграцию — её воркеры стоят, зависящие функции скрыты.
@@ -84,7 +84,7 @@ final class VideoModule extends AppModule
 | `storage` | ссылки на файлы, прокси (files) | 2 |
 | `pacs` | pacs | 12 |
 | `mis` | mis | 12 |
-| `sms`, `mail` | каналы (провайдер, отправитель) | 4 + 2 |
+| `sms`, `mail` | каналы: ящик (`sms.mail_account`, `email.account`), отправитель (пусто — адрес ящика), `mail.source` | 5 + 4 |
 | `staff` | notify (уведомления сотрудникам) | 7 |
 | `portal` | `queue.poll_interval_sec` | 1 |
 | `video` | `video.*` (новые, этап 3) | — |
@@ -259,7 +259,7 @@ Backend → «Рабочие места»: список, «Создать», к�
 | `upload` | `patient_upload`, `patient_upload_study` | `upload`, `upload_study` |
 | `notify` | `notification` | `notify_message` |
 | `sms` | `sms_message` | без изменений |
-| `mail` | `email_message` | `mail_message` |
+| `mail` | `email_message`, `mail_account` (новая) | `mail_message` |
 | `video` (новый) | — | `video_record`, `video_source`, `video_source_workplace`, `video_document` |
 
 ## 11. Структура кода

@@ -4,24 +4,38 @@ declare(strict_types=1);
 
 namespace common\components\sms;
 
+use common\components\mail\MailAccounts;
 use Yii;
 
-/** Отправка одного SMS: письмо на адрес шлюза брокера (почтовый компонент ядра). */
+/** Отправка одного SMS: письмо на адрес шлюза брокера (почтовый ящик SMS, модуль «Почта»). */
 final class SmsSender
 {
-    /** Название компонента почты для SMS: свой SMTP (шлюз брокера обычно на другом сервере и с другим доступом, чем почта для писем пациентам). */
+    /** Название компонента почты для SMS в файле конфигурации (режим mail.source = file). */
     public const MAILER_COMPONENT = 'smsMailer';
 
-    /** Почтовый компонент SMS: `smsMailer`, если он настроен (common/config/main-components.php → components), иначе общий `mailer`. */
+    /**
+     * Почта для SMS: в режиме mail.source = db — ящик sms.mail_account (пусто — ящик по умолчанию);
+     * в режиме file — компонент `smsMailer`, если он настроен (common/config/main-components.php), иначе общий `mailer`.
+     */
     public static function mailer(): \yii\mail\MailerInterface
     {
+        if (MailAccounts::source() === 'db') {
+            return MailAccounts::mailer((string) Yii::$app->settings->get('sms.mail_account'));
+        }
+
         return Yii::$app->has(self::MAILER_COMPONENT) ? Yii::$app->get(self::MAILER_COMPONENT) : Yii::$app->mailer;
     }
 
-    /** Свой ли у SMS почтовый компонент (для вывода в консоли и на странице воркеров). */
-    public static function hasOwnMailer(): bool
+    /** Какой почтой уходят SMS — для вывода в консоли и на странице воркеров. */
+    public static function mailerLabel(): string
     {
-        return Yii::$app->has(self::MAILER_COMPONENT);
+        if (MailAccounts::source() === 'db') {
+            $a = MailAccounts::account((string) Yii::$app->settings->get('sms.mail_account'));
+
+            return $a !== null ? 'ящик «' . $a->title . '»' : 'ящиков нет — общий mailer';
+        }
+
+        return Yii::$app->has(self::MAILER_COMPONENT) ? 'отдельный компонент smsMailer' : 'общий mailer (компонент smsMailer не настроен)';
     }
 
     /**
@@ -30,7 +44,7 @@ final class SmsSender
     public static function send(string $phone, string $text): array
     {
         $settings = Yii::$app->settings;
-        $sender = trim((string) $settings->get('sms.sender'));
+        $sender = MailAccounts::sender('sms.sender', 'sms.mail_account');
         $address = SmsAddress::build($phone, (string) $settings->get('sms.gateway_domain'), (string) $settings->get('sms.phone_format'));
         if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
             return ['ok' => false, 'error' => \common\components\i18n\Tr::src('Не задан корректный адрес отправителя (sms.sender).'), 'address' => $address, 'fileTransport' => false];

@@ -79,6 +79,11 @@ class SettingController extends SecuredController
         if ($def['type'] === 'bool') {
             $value = $value === '1';
         }
+        if (($def['options_from'] ?? null) === 'mail_account' && !array_key_exists((string) $value, \common\components\mail\MailAccounts::options())) {
+            Yii::$app->session->setFlash('danger', "{$name}: нет такого почтового ящика.");
+
+            return $this->back();
+        }
         try {
             $settings->set($name, $value);
             Yii::$app->session->setFlash('success', "Сохранено: {$name}");

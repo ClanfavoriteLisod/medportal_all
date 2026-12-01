@@ -5,6 +5,7 @@ namespace backend\controllers;
 use common\components\security\SecretBox;
 use common\models\AuditLog;
 use common\models\Branch;
+use common\models\MailAccount;
 use common\models\PacsServer;
 use common\models\PortalServer;
 use common\models\StorageProfile;
@@ -25,6 +26,7 @@ class SecretController extends SecuredController
         'branch' => [Branch::class, ['mis_password']],
         'storage' => [StorageProfile::class, ['secret', 'portal_secret']],
         'portal' => [PortalServer::class, ['secret']],
+        'mail' => [MailAccount::class, ['password']],
     ];
 
     public function actionReveal()

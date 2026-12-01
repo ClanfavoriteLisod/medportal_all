@@ -144,7 +144,7 @@
 2. Проверки: глобальный выключатель, индивидуальный выключатель пациента, кабинет открыт, есть `notify_phone`/`notify_email`.
 3. Текст по виду события: `sms.text_study` / `sms.text_document`; для писем — шаблон `common/mail/patient-notice-*` и `EmailQueue::fill()`. Без ФИО и медицинских подробностей.
 4. ⇒ `notification` (канал `sms` / `email`), уникально (пациент, канал, ref_uid, вид); повторный вызов не дублирует; вид `document…` с суффиксом допускает повторную отправку.
-5. `[worker] notification-sender` (один воркер на оба канала): SMS → `SmsSender` → письмо на `<телефон>@<шлюз>` (формат номера — `sms.phone_format`, адрес — `SmsAddress`, почта — компонент `smsMailer`); email → `EmailSender` (SMTP клиники). До 5 попыток с нарастающей паузой. Проверка: `[cli] sms/test`, `email/test`, `…/status`.
+5. `[worker] notification-sender` (один воркер на оба канала): SMS → `SmsSender` → письмо на `<телефон>@<шлюз>` (формат номера — `sms.phone_format`, адрес — `SmsAddress`, почта — ящик `sms.mail_account`, `MailAccounts`); email → `EmailSender` (ящик `email.account`). До 5 попыток с нарастающей паузой. Проверка: `[cli] sms/test`, `email/test`, `…/status`.
 
 ---
 

@@ -7,7 +7,7 @@ namespace common\modules\sms;
 
 use common\modules\AppModule;
 
-/** SMS: SMS-шлюз: отправитель, формат номера. Настройки — settings.php рядом. */
+/** SMS: email-шлюз SMS-брокера; письма уходят через выбранный ящик модуля «Почта». Настройки — settings.php рядом. */
 final class SmsModule extends AppModule
 {
     public function id(): string
@@ -22,12 +22,17 @@ final class SmsModule extends AppModule
 
     public function description(): string
     {
-        return 'SMS-шлюз: отправитель, формат номера';
+        return 'SMS через email-шлюз брокера: ящик модуля «Почта», домен шлюза, формат номера';
     }
 
     public function kind(): string
     {
         return self::KIND_INTEGRATION;
+    }
+
+    public function requires(): array
+    {
+        return ['mail'];
     }
 
     public function tables(): array

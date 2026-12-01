@@ -30,7 +30,8 @@ final class StaffMailer
     {
         $rows = StaffNotification::find()->where(['email_status' => 'queued'])->orderBy(['id' => SORT_ASC])->limit($limit)->all();
         $sent = 0;
-        $sender = trim((string) Yii::$app->settings->get('email.sender'));
+        $sender = \common\components\mail\MailAccounts::sender('email.sender', 'email.account');
+        $mailer = \common\components\mail\MailAccounts::forEmail();
         foreach ($rows as $n) {
             $to = StaffContacts::email((int) $n->user_id);
             if (!(bool) Yii::$app->settings->get('notify.staff_email') || $to === null) {
@@ -50,12 +51,12 @@ final class StaffMailer
                 $lang = UserProfile::findOne(['user_id' => $n->user_id])->language ?? null;
                 Yii::$app->language = is_string($lang) && $lang !== '' ? $lang : 'ru-RU';
                 [$subject, $body, $view] = self::compose($n);
-                EmailSender::useTemplates(Yii::$app->mailer);
-                $mv = Yii::$app->mailer->getView();
+                EmailSender::useTemplates($mailer);
+                $mv = $mailer->getView();
                 $mv->params['mailTitle'] = $view['title'];
                 $mv->params['mailFooter'] = $view['foot'];
                 try {
-                    $ok = Yii::$app->mailer->compose(['html' => 'booklet-mail-html'], ['m' => $view['m'], 'qr' => $view['qr'], 'button' => $view['button']])->setFrom($sender)->setTo($to)->setSubject($subject)->setTextBody($body)->send();
+                    $ok = $mailer->compose(['html' => 'booklet-mail-html'], ['m' => $view['m'], 'qr' => $view['qr'], 'button' => $view['button']])->setFrom(\common\components\mail\MailAccounts::from($sender, 'email.account'))->setTo($to)->setSubject($subject)->setTextBody($body)->send();
                 } finally {
                     unset($mv->params['mailTitle'], $mv->params['mailFooter']);
                 }

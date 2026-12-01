@@ -14,7 +14,10 @@ $renderRow = static function (array $row, string $gid) use ($module): string {
     $name = $row['name'];
     $hidden = Html::hiddenInput('name', $name) . Html::hiddenInput('module', $module) . Html::hiddenInput('group', $gid);
     $meta = Html::encode($name) . (!empty($def['ref']) ? ' · ТЗ: ' . Html::encode($def['ref']) : '') . (isset($def['min'], $def['max']) ? ' · от ' . (int) $def['min'] . ' до ' . (int) $def['max'] : '');
-    if ($def['type'] === 'bool') {
+    if (($def['options_from'] ?? null) === 'mail_account') {
+        // выбор из почтовых ящиков модуля «Почта»
+        $input = Html::dropDownList('value', (string) $row['value'], \common\components\mail\MailAccounts::options(), ['class' => 'form-select form-select-sm']);
+    } elseif ($def['type'] === 'bool') {
         $input = Html::dropDownList('value', $row['value'] ? '1' : '0', ['1' => 'да', '0' => 'нет'], ['class' => 'form-select form-select-sm']);
     } elseif ($def['type'] === 'enum') {
         $input = Html::dropDownList('value', (string) $row['value'], $def['options'], ['class' => 'form-select form-select-sm']);
