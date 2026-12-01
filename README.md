@@ -4,13 +4,13 @@
 
 - **Клиника**: backend (админка IT) и кабинет мед.администратора `medadmin`. Кроме них — API v1, воркеры (МИС, PACS, очередь портала, уведомления) и Kerberos SSO.
 - **Портал пациента**: кабинет пациента с исследованиями, документами и отправкой файлов в клинику.
-- **SPA** `medadmin-spa`: Angular-версия кабинета мед.администратора, работает через API.
+- **API v1** (`/api/v1`): программный доступ к функциям клиники; SPA убран 2026-12-01, новый интерфейс может появиться позже.
 
 Текущее состояние проекта, правила и журнал изменений собраны в [`STATE.md`](STATE.md). Его стоит прочитать первым.
 
 ## Главное правило
 
-**Core не меняем.** Все изменения вносятся только в `shared/`, `clinic/`, `patient-portal/` и `spa/`. Файл overlay заменяет файл Core с тем же путём, а установщик накладывает overlay поверх Core.
+**Core не меняем.** Все изменения вносятся только в `shared/`, `clinic/` и `patient-portal/`. Файл overlay заменяет файл Core с тем же путём, а установщик накладывает overlay поверх Core.
 
 ## Структура
 
@@ -22,7 +22,7 @@
 | `shared/install-project.sh.tpl` | общий шаблон установщика; значения проекта — в `clinic/installer.conf`, `patient-portal/installer.conf` |
 | `clinic/scripts/`, `patient-portal/scripts/` | прочие файлы пакета: README, `setup-data-disk.sh`, установщик портала для хостинга |
 | `core/` | `yii2-core.zip`, `core-install.sh`, `fix-permissions.sh`, `tools/patch-project.php` (не править) |
-| `spa/medadmin-spa/` | Angular SPA кабинета мед.администратора |
+| `spec/` | ТЗ разработки (на сервер не ставится) |
 | `deploy/` | настройки окружений `dev.conf`, `prod.conf` для `deploy.sh` |
 | `build.sh` | проверки и сборка установщиков |
 | `tools/` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД), `venv.sh` (Python из `.venv`) |
@@ -45,10 +45,6 @@ bash build.sh                  # или: bash build.sh /путь/к/yii2-core.zi
 
 `dist/` в git не попадает. Путь внутри `dist/` скрипту не передавайте.
 
-SPA:
-```bash
-cd spa/medadmin-spa && npm ci && npx ng build
-```
 
 ## Выкладка на сервер
 
@@ -111,10 +107,9 @@ git push -u origin max/<тема>
 - Права доступа и HTTP-глаголы задаются в общем `SecuredController`. Свой `behaviors()` в контроллерах не пишем.
 - Тексты:
   - backend: обычный русский текст;
-  - кабинет и SPA: `Yii::t('medadmin', …)` и перевод в `clinic/overlay/common/messages/{uk-UA,en-US}/medadmin.php`;
+  - кабинет: `Yii::t('medadmin', …)` и перевод в `clinic/overlay/common/messages/{uk-UA,en-US}/medadmin.php`;
   - тексты в БД и событиях: через `Tr::src` и `codes.php`.
-- Любое изменение кабинета повторяется в SPA.
-- После изменений обязательно проверить: `php -l` для изменённых PHP-файлов, `python3 tools/i18n-check.py` и сборку SPA.
+- После изменений обязательно проверить: `php -l` для изменённых PHP-файлов, `python3 tools/i18n-check.py` и `bash build.sh`.
 
 ## Документация
 
@@ -133,4 +128,3 @@ git push -u origin max/<тема>
 
 **Портал** (`patient-portal/overlay/docs/`): [PORTAL-INSTALL](patient-portal/overlay/docs/PORTAL-INSTALL.md).
 
-**SPA**: [spa/medadmin-spa/README.md](spa/medadmin-spa/README.md).

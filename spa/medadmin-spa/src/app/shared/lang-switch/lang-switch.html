@@ -1,5 +1,0 @@
-<span class="ma-lang">
-  @for (c of codes(); track c) {
-    <a href="#" class="ma-lang-item" [class.active]="c === i18n.lang()" [title]="i18n.languages()[c]" (click)="$event.preventDefault(); pick(c)">{{ c.slice(0, 2).toUpperCase() }}</a>
-  }
-</span>
