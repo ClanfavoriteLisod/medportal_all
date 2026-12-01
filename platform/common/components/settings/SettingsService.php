@@ -20,6 +20,9 @@ use yii\base\Component;
 class SettingsService extends Component
 {
     /** @var string файл схемы настроек */
+    /** Значение настройки изменилось: SettingChangedEvent (set, reset). */
+    public const EVENT_CHANGED = 'settingChanged';
+
     public $schemaFile = '@common/config/settings-schema.php';
 
     /** @var string|null ограничить схему настроек проектом (clinic | portal); null — все */
@@ -112,7 +115,7 @@ class SettingsService extends Component
         $this->stored = null;
         if ($old !== $normalized) {
             AuditLog::log('setting', $name, AuditLog::ACTION_UPDATE, ['value' => [$old, $normalized]]);
-            $this->notifyPortal($name);
+            $this->changed($name);
         }
     }
 
@@ -126,16 +129,17 @@ class SettingsService extends Component
         $new = $this->get($name);
         if ($old !== $new) {
             AuditLog::log('setting', $name, AuditLog::ACTION_UPDATE, ['value' => [$old, $new]]);
-            $this->notifyPortal($name);
+            $this->changed($name);
         }
     }
 
-    /** В клинике (где есть PortalPublisher) изменение настройки портала ставит передачу порталу в очередь; на самом портале ничего не происходит. */
-    private function notifyPortal(string $name): void
+    /**
+     * Событие «настройка изменилась» (SettingChangedEvent): приложение подписывается в конфиге компонента
+     * (`'on settingChanged' => …`; в клинике — передача настроек порталу, PortalPublisher).
+     */
+    private function changed(string $name): void
     {
-        if (class_exists(\common\components\sync\PortalPublisher::class)) {
-            \common\components\sync\PortalPublisher::settingsChanged($name);
-        }
+        $this->trigger(self::EVENT_CHANGED, new SettingChangedEvent(['setting' => $name]));
     }
 
     /** Сбросить кеш значений — для воркеров, которые живут часами и должны подхватывать правки. */

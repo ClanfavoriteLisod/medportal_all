@@ -1,0 +1,80 @@
+{
+    "name": "local/yii2-core",
+    "description": "Yii2 Core — базовый проект (backend + frontend + console): пользователи, вход (локальный и LDAP/SSO), RBAC, журнал аудита",
+    "keywords": [
+        "yii2",
+        "advanced",
+        "core",
+        "rbac",
+        "ldap"
+    ],
+    "type": "project",
+    "license": "BSD-3-Clause",
+    "minimum-stability": "dev",
+    "require": {
+        "php": ">=8.2",
+        "ext-mbstring": "*",
+        "yiisoft/yii2": "~2.0.54",
+        "yiisoft/yii2-symfonymailer": "~2.0.3",
+        "phpoffice/phpspreadsheet": "^5.10",
+        "kartik-v/yii2-date-range": "dev-master",
+        "kartik-v/yii2-datecontrol": "dev-master",
+        "kartik-v/yii2-dialog": "dev-master",
+        "kartik-v/yii2-sortable-input": "dev-master",
+        "kartik-v/yii2-sortable": "dev-master",
+        "kartik-v/yii2-context-menu": "dev-master",
+        "kartik-v/yii2-nav-x": "dev-master",
+        "kartik-v/yii2-tabs-x": "dev-master",
+        "kartik-v/yii2-detail-view": "dev-master",
+        "kartik-v/yii2-grid": "dev-master",
+        "kartik-v/yii2-export": "dev-master",
+        "kartik-v/yii2-widget-select2": "dev-master",
+        "kartik-v/yii2-widget-activeform": "dev-master",
+        "kartik-v/yii2-widget-fileinput": "dev-master",
+        "kartik-v/yii2-widget-datepicker": "dev-master",
+        "kartik-v/yii2-widget-timepicker": "dev-master",
+        "kartik-v/yii2-widget-datetimepicker": "dev-master",
+        "kartik-v/yii2-widget-colorinput": "dev-master",
+        "kartik-v/yii2-widget-switchinput": "dev-master",
+        "kartik-v/yii2-widget-rating": "dev-master",
+        "kartik-v/yii2-widget-touchspin": "dev-master",
+        "kartik-v/yii2-widget-depdrop": "dev-master",
+        "kartik-v/yii2-widget-rangeinput": "dev-master",
+        "kartik-v/yii2-widget-spinner": "dev-master",
+        "kartik-v/yii2-widget-affix": "dev-master",
+        "kartik-v/yii2-widget-growl": "dev-master",
+        "kartik-v/yii2-widget-alert": "dev-master",
+        "kartik-v/yii2-editors": "dev-master",
+        "kartik-v/yii2-widgets": "dev-master",
+        "kartik-v/yii2-editable": "dev-master",
+        "yiisoft/yii2-bootstrap": "^2.0",
+        "coding-libs/zkteco-php": "0.0.35",
+        "yiisoft/yii2-bootstrap5": "^2.0"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "symfony/process": "^6.3",
+        "yiisoft/yii2-coding-standards": "^3.0",
+        "yiisoft/yii2-debug": "~2.1.0",
+        "yiisoft/yii2-faker": "~2.0.0",
+        "yiisoft/yii2-gii": "~2.2.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true
+        },
+        "process-timeout": 1800,
+        "fxp-asset": {
+            "enabled": false
+        }
+    },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org"
+        }
+    ],
+    "suggest": {
+        "ext-ldap": "нужно только если включён вход через LDAP / Active Directory"
+    }
+}

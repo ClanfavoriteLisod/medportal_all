@@ -20,7 +20,7 @@ use yii\base\Event;
  *   - логин заблокирован, если за последние N минут было не меньше M неудач под этим логином;
  *   - IP заблокирован при 4·M неудачах за то же время (защита от перебора разных логинов; предл.).
  * Блокировка не раскрывает, существует ли логин: сообщение одно и то же.
- * Подключается как компонент `loginThrottle` + bootstrap (tools/patch-project.php).
+ * Подключается как компонент `loginThrottle` + bootstrap (common/config/project.php приложения).
  */
 class LoginThrottle extends Component implements BootstrapInterface
 {

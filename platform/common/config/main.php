@@ -2,8 +2,17 @@
 
 declare(strict_types=1);
 
-// Дополнения проекта к настройкам ядра: common/config/project.php
-$project = require __DIR__ . '/project.php';
+// Дополнения приложения к основе: common/config/project.php (у каждого приложения свой).
+// Без него (основа сама по себе, apps/empty) — только компоненты основы: настройки, защита входа, название, «Смотреть как».
+$project = is_file(__DIR__ . '/project.php') ? require __DIR__ . '/project.php' : [
+    'bootstrap' => ['loginThrottle', 'appName', 'viewAs'],
+    'components' => [
+        'settings' => ['class' => \common\components\settings\SettingsService::class],
+        'loginThrottle' => ['class' => \common\components\security\LoginThrottle::class],
+        'appName' => ['class' => \common\components\settings\AppName::class],
+        'viewAs' => ['class' => \common\components\rbac\ViewAs::class],
+    ],
+];
 
 return [
     'name' => 'Yii2 Core',

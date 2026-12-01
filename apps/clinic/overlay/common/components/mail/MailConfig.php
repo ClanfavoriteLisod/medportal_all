@@ -11,7 +11,7 @@ use yii\mail\MailerInterface;
 
 /**
  * Компонент `mailer` приложения — ящик по умолчанию модуля «Почта» (mail_account), когда mail.source = db.
- * Подключается как компонент `mailConfig` + bootstrap раньше MailerBootstrap ядра (tools/patch-project.php): тот регистрирует
+ * Подключается как компонент `mailConfig` + bootstrap раньше MailerBootstrap ядра (common/config/project.php приложения): тот регистрирует
  * в DI уже подменённый `mailer`, поэтому и письма ядра (сброс пароля …) уходят через ящик по умолчанию. Core не меняется.
  * В режиме file, без ящиков или при ошибке — прежний `mailer` из файла конфигурации.
  */

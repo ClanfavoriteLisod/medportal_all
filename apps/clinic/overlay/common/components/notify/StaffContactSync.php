@@ -13,7 +13,7 @@ use yii\web\UserEvent;
 
 /**
  * При входе доменного сотрудника подтягивает его почту из LDAP (StaffContacts::refreshUser, не чаще раза в сутки).
- * Подключается как компонент `staffContactSync` + bootstrap (tools/patch-project.php).
+ * Подключается как компонент `staffContactSync` + bootstrap (common/config/project.php приложения).
  */
 class StaffContactSync extends Component implements BootstrapInterface
 {

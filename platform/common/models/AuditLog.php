@@ -41,31 +41,23 @@ class AuditLog extends ActiveRecord
     }
 
     /**
-     * Код сущности => подпись для фильтра и таблицы журнала. Проект на базе
-     * ядра добавляет сюда свои сущности (то же имя, что в 'entity' у
-     * AuditLogBehavior или первым аргументом AuditLog::log()).
+     * Код сущности => подпись для фильтра и таблицы журнала (то же имя, что в 'entity' у AuditLogBehavior
+     * или первым аргументом AuditLog::log()). Сущности приложения — в common/config/audit-labels.php (массив код => подпись).
      *
      * @return array<string,string>
      */
     public static function entityLabels(): array
     {
-        return [
+        $labels = [
             'user' => Yii::t('app', 'Пользователь'),
             'user_role' => Yii::t('app', 'Роли пользователя'),
             'rbac_role' => Yii::t('app', 'Роль RBAC'),
             'rbac_permission' => Yii::t('app', 'Право RBAC'),
             'setting' => Yii::t('app', 'Настройка системы'),
-            'storage_profile' => Yii::t('app', 'Профиль хранилища'),
-            'patient_upload' => Yii::t('app', 'Отправка пациента'),
-            'staff_branch_id' => Yii::t('app', 'Идентификатор в МИС'),
-            'patient' => Yii::t('app', 'Пациент'),
-            'branch' => Yii::t('app', 'Подразделение'),
-            'pacs_server' => Yii::t('app', 'Подключение к PACS'),
-            'patient_study_approval' => Yii::t('app', 'Решение по исследованию'),
-            'portal_server' => Yii::t('app', 'Подключение к порталу'),
-            'patient_document' => Yii::t('app', 'Документ пациента'),
-            'staff_contact' => Yii::t('app', 'Телефон сотрудника для пациентов'),
         ];
+        $app = dirname(__DIR__) . '/config/audit-labels.php';
+
+        return is_file($app) ? array_merge($labels, (array) require $app) : $labels;
     }
 
     public function getEntityLabel(): string

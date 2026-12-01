@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Проект «patient-portal»: что он добавляет к настройкам ядра. Файл создаёт tools/patch-project.php,
+ * Проект «patient-portal»: что приложение добавляет к основе (platform). Без этого файла основа берёт только свои компоненты;
  * читает его common/config/main.php (переменная $project).
  * Ключи S3 — в common/config/storage-local.php (не в git). Подключения к МИС хранятся в БД (backend → Система → Подразделения).
  */

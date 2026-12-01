@@ -4,12 +4,11 @@
 declare(strict_types=1);
 
 /**
- * Модули системы (spec/MODULES.md): порядок — порядок на странице backend «Модули» и в схеме настроек.
+ * Модули приложения (spec/MODULES.md) — после модулей основы (platform: common/config/modules.php).
+ * Порядок — порядок на странице backend «Модули» и в схеме настроек.
  * Новый модуль: класс common\modules\<id>\<Имя>Module (наследник AppModule) и строка здесь.
  */
 return [
-    \common\modules\system\SystemModule::class,
-    \common\modules\access\AccessModule::class,
     \common\modules\patient\PatientModule::class,
     \common\modules\study\StudyModule::class,
     \common\modules\document\DocumentModule::class,
@@ -22,7 +21,6 @@ return [
     \common\modules\api\ApiModule::class,
     \common\modules\pacs\PacsModule::class,
     \common\modules\mis\MisModule::class,
-    \common\modules\ldap\LdapModule::class,
     \common\modules\storage\StorageModule::class,
     \common\modules\sms\SmsModule::class,
     \common\modules\mail\MailModule::class,

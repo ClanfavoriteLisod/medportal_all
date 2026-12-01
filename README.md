@@ -13,6 +13,7 @@
 Основа — `platform/` (бывший Yii2 Core, тег `core-fork-base`; `git diff core-fork-base -- platform/` — всё, что поменяли в ядре). Её правим прямо, но держим **без медицины**:
 только то, что нужно любому проекту (пользователи, RBAC, аудит, настройки, модули, группы доступа, LDAP, почта, воркеры).
 Предметное — в `shared/overlay/` (общее для клиники и портала) и `apps/<проект>/overlay/`. Слои накладываются по тому же пути: platform → shared → проект.
+Приложение дополняет основу через `common/config/project.php`, `app-modules.php`, `audit-labels.php`, `frontend/config/modules.php` и `url-rules.php`, а не копиями файлов основы. `build.sh` проверяет, что основа самостоятельна (`apps/empty`).
 
 ## Структура
 
@@ -21,12 +22,13 @@
 | `platform/` | основа (форк Yii2 Core): правится прямо, без предметных вещей |
 | `shared/overlay/` | общее для клиники и портала (поверх platform) |
 | `apps/clinic/overlay/`, `apps/patient-portal/overlay/` | проект: поверх shared; `remove.txt` — файлы нижних слоёв, которых у проекта нет |
+| `apps/empty/` | основа без приложения: `build.sh` проверяет, что `platform/` самостоятельна |
 | `apps/<проект>/installer.conf`, `apps/<проект>/scripts/` | значения установщика; прочие файлы набора: README, `setup-data-disk.sh`, установщик портала для хостинга |
 | `installer/` | шаблон установщика `install-project.sh.tpl`, `project-setup.php` (ключи и обновление установленного проекта), `fix-permissions.sh` |
 | `spec/` | ТЗ разработки (на сервер не ставится) |
 | `deploy/` | настройки окружений `dev.conf`, `prod.conf` для `deploy.sh` |
 | `build.sh` | проверки и сборка установщиков |
-| `tools/` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД), `venv.sh` (Python из `.venv`) |
+| `tools/` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД), `platform-check.py` (основа самостоятельна), `venv.sh` (Python из `.venv`) |
 | `deploy.sh` | сборка и выкладка на сервер |
 | `ide-setup.sh` | пакеты composer в `.ide/vendor` для PhpStorm |
 | `STATE.md` | состояние проекта, правила, журнал |

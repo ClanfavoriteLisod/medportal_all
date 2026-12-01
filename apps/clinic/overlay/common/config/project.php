@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Проект «clinic»: что он добавляет к настройкам ядра. Файл создаёт tools/patch-project.php,
+ * Проект «clinic»: что приложение добавляет к основе (platform). Без этого файла основа берёт только свои компоненты;
  * читает его common/config/main.php (переменная $project).
  * Ключи S3 — в common/config/storage-local.php (не в git). Подключения к МИС хранятся в БД (backend → Система → Подразделения).
  */
@@ -19,6 +19,10 @@ return [
         'settings' => [
             'class' => \common\components\settings\SettingsService::class,
             'project' => 'clinic',
+            // изменение настройки портала ставит передачу настроек порталу в очередь
+            'on settingChanged' => static function (\common\components\settings\SettingChangedEvent $e): void {
+                \common\components\sync\PortalPublisher::settingsChanged($e->setting);
+            },
         ],
         'loginThrottle' => ['class' => \common\components\security\LoginThrottle::class],
         'appName' => ['class' => \common\components\settings\AppName::class],

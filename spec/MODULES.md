@@ -278,7 +278,14 @@ build.sh                  дерево app/ = platform + shared + apps/<прое
 ```
 - **Шаг А (сделан)**: Core в `platform/`, правки бывшего `patch-project.php` — прямо в файлах, сборка из репозитория; поведение не менялось
   (собранные деревья совпали с прежним наложением файл в файл).
-- **Шаг Б (с этапа 2)**: общее не медицинское из `shared/` → `platform/`; предметное → `modules/<id>/` по одному модулю.
+- **Шаг Б, часть 1 (сделана 2026-12-01)**: в `platform/` — реестр модулей (`AppModule`, `ModuleRegistry`, модули `system`, `access`, `ldap`),
+  настройки (`SettingsService`, `Setting`, схема, событие `settingChanged` вместо прямого вызова `PortalPublisher`), `LoginThrottle`, `SecretBox`,
+  `AppName`, `ViewAs`/`ViewAsAuthManager`, консоль `settings`, `admin`, `db-charset`, миграции `setting` и `login_attempt`, `switch-env.sh`.
+  Точки расширения вместо копий файлов: `common/config/project.php` (необязателен), `app-modules.php`, `audit-labels.php`,
+  `frontend/config/modules.php` и `url-rules.php` (правило `''` — главная). `build.sh` проверяет основу саму по себе (`apps/empty`, `tools/platform-check.py`).
+  Осталось: LDAP/почта/группы доступа клиники (`LdapConfig`, `MailConfig`, `AccessGroups`, их страницы и миграции) — пока в `apps/clinic` (перенос добавит их порталу),
+  `BaseWorker` (у клиники и портала разные), хранилища, `Tr`/словари, `User` (клиника добавляет en-US), шапки frontend/backend.
+- **Шаг Б (дальше, с этапа 2)**: общее не медицинское из `shared/` → `platform/`; предметное → `modules/<id>/` по одному модулю.
   Заменяет этап 4 (раскладка кода по папкам модулей). Проверка чистоты: пустое приложение `apps/empty` (только platform) собирается и проходит `php -l`.
 - Повторное использование: новый проект = `platform/` + свои `modules/` + `apps/<новый>/`. Сервер тревог и ZkTime остаются на своём Core.
 
@@ -299,7 +306,7 @@ apps/clinic/overlay/
 │   │   ├── workplace/WorkplaceContext.php  текущий экземпляр (код, область, разделы, блоки)
 │   │   ├── workplace/WorkplaceUrlRule.php  /<код>/<модуль>/<действие> → контроллер модуля
 │   │   └── workplace/MenuBuilder.php       меню из sections() включённых модулей по can()
-│   └── config/modules.php            список классов модулей
+│   └── config/modules.php            модули основы (platform: system, access, ldap); модули приложения — app-modules.php
 ├── frontend/modules/
 │   ├── workplace/                    модуль «Рабочее место»: SecuredController, HomeController, layout
 │   ├── medadmin/                     нынешний кабинет — до этапа 3а

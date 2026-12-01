@@ -13,7 +13,7 @@ use yii\base\Component;
 
 /**
  * Компонент `ldap` Core (LdapAuthenticator) собирается из настроек модуля «AD / LDAP» (spec/MODULES.md), Core не меняется.
- * Подключается как компонент `ldapConfig` + bootstrap первым (tools/patch-project.php): подменяет определение `ldap` фабрикой.
+ * Подключается как компонент `ldapConfig` + bootstrap первым (common/config/project.php приложения): подменяет определение `ldap` фабрикой.
  *
  *   ldap.source = db    — все параметры из настроек модуля, пароль служебной учётки — system_secret, groupRoleMap — «Группы доступа»;
  *                         секция `ldap` в файле конфигурации не используется.

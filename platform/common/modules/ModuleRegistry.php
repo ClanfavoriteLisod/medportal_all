@@ -8,7 +8,7 @@ namespace common\modules;
 use InvalidArgumentException;
 
 /**
- * Реестр модулей (spec/MODULES.md, раздел 2): список из common/config/modules.php, состояние «включён/выключен»
+ * Реестр модулей (spec/MODULES.md, раздел 2): список из common/config/modules.php (основа) и app-modules.php (приложение), состояние «включён/выключен»
  * из таблицы system_module (нет строки — включён; нет таблицы, как на портале до перехода, — включены все).
  *
  * Выключенный модуль: его права (`<id>.*`) для всех — false (ViewAsAuthManager), его воркеры простаивают (BaseWorker),
@@ -26,12 +26,17 @@ final class ModuleRegistry
     /** @var array<string,bool>|null id => enabled (только строки из system_module) */
     private static ?array $states = null;
 
-    /** @return array<string,AppModule> id => модуль, в порядке common/config/modules.php */
+    /** @return array<string,AppModule> id => модуль: сначала модули основы, затем приложения */
     public static function all(): array
     {
         if (self::$modules === null) {
             $list = [];
-            foreach ((array) require dirname(__DIR__) . '/config/modules.php' as $class) {
+            $config = dirname(__DIR__) . '/config';
+            $classes = (array) require $config . '/modules.php';                 // основа (platform)
+            if (is_file($config . '/app-modules.php')) {
+                $classes = array_merge($classes, (array) require $config . '/app-modules.php'); // приложение
+            }
+            foreach ($classes as $class) {
                 /** @var AppModule $m */
                 $m = new $class();
                 if (isset($list[$m->id()])) {

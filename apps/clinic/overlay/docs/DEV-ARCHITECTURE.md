@@ -189,7 +189,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 
 | Задача | Где править |
 |---|---|
-| Новая настройка | `shared/overlay/common/config/settings-schema.php` (+ группа в `settings-groups.php`); читать через `Yii::$app->settings->get('ключ')`. Если настройка нужна порталу — ключ с `portal` в имени уходит ему автоматически (`PortalPublisher::settingsPayload`) |
+| Новая настройка | `settings.php` своего модуля (`common/modules/<id>/settings.php`; группа — в `settings-groups.php`); читать через `Yii::$app->settings->get('ключ')`. Если настройка нужна порталу — ключ с `portal` в имени уходит ему автоматически (`PortalPublisher::settingsPayload`) |
 | Новое поле у пациента/кабинета | миграция в `apps/clinic/overlay/console/migrations` (и в портале, если поле уходит туда); docblock модели; `PortalPublisher::patientPayload` / `cabinetPayload`; валидация в `shared/.../sync/PortalCommand.php`; применение на портале в `CommandApplier` |
 | Новое событие портала → клинике | константа и список `TYPES` в `shared/.../sync/EventApi.php`; обработка в `retention/PortalEvents.php` (`case`); подпись и группа в `models/PortalActivity.php` |
 | Новая команда клиника → портал | метод в `PortalPublisher`, правило в `PortalCommand`, обработка в `CommandApplier` портала; строка в `shared/overlay/docs/PORTAL-SYNC.md` |

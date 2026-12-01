@@ -10,7 +10,8 @@
 # Берутся только файлы, отслеживаемые git (и новые, ещё не закоммиченные) — мусор рабочей копии в набор не попадает.
 # Рядом с app/: установщик из installer/install-project.sh.tpl со значениями из apps/<проект>/installer.conf,
 # tools/project-setup.php (ключи при установке, обновление установленного проекта), apps/<проект>/scripts/.
-# Перед сборкой — проверки tools/i18n-check.py и tools/gen-codes.py --check (SKIP_CHECKS=1 — без них).
+# Перед сборкой — проверки tools/i18n-check.py, tools/gen-codes.py --check (SKIP_CHECKS=1 — без них) и самостоятельности
+# основы (apps/empty = только platform: tools/platform-check.py, схема настроек, php -l).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$here/dist"
@@ -62,7 +63,7 @@ copy_layer() { # каталог_слоя_в_репозитории катало�
 assemble() { # каталог_проекта каталог_назначения
   local dir="$1" dst="$2" rel
   copy_layer platform "$dst"
-  copy_layer shared/overlay "$dst"
+  [ "$dir" = apps/empty ] || copy_layer shared/overlay "$dst"   # пустое приложение — только основа
   copy_layer "$dir/overlay" "$dst"
   if [ -f "$here/$dir/remove.txt" ]; then
     while IFS= read -r rel || [ -n "$rel" ]; do
@@ -91,5 +92,23 @@ build() { # имя_набора каталог_проекта
     echo "собран $here/dist/$name (zip не найден: архив не создан; для deploy.sh он не нужен)"
   fi
 }
+# Основа сама по себе (apps/empty — только platform): классы, на которые ссылается код, есть в platform/;
+# схема настроек собирается без модулей приложения; php -l. Затащили в основу медицинский класс — сборка остановится.
+check_platform() {
+  local tmp; tmp="$(mktemp -d)"
+  assemble apps/empty "$tmp"
+  local ok=1
+  if [ "${SKIP_CHECKS:-0}" != 1 ] && venv_python 2>/dev/null; then
+    "${PY[@]}" "$here/tools/platform-check.py" "$tmp" || ok=0
+  fi
+  if command -v php >/dev/null 2>&1; then
+    php -r 'require $argv[1];' "$tmp/common/config/settings-schema.php" || { echo "основа: схема настроек не собирается без приложения" >&2; ok=0; }
+    while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "основа: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp" -name '*.php' -print0)
+  fi
+  rm -rf "$tmp"
+  [ "$ok" = 1 ] || { echo "сборка остановлена: основа (platform/) не самостоятельна" >&2; exit 1; }
+}
+check_platform
+
 build medportal-install apps/clinic
 build patient-portal-install apps/patient-portal

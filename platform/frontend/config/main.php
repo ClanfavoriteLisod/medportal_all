@@ -9,9 +9,9 @@ $params = array_merge(
     require __DIR__ . '/params-local.php',
 );
 
-// Модули и маршруты проекта: modules.php и url-rules.php рядом
-$modules = require __DIR__ . '/modules.php';
-$urlRules = require __DIR__ . '/url-rules.php';
+// Модули и маршруты приложения: modules.php и url-rules.php рядом (если есть). Главная — правило '' из url-rules.php, иначе site/index.
+$modules = is_file(__DIR__ . '/modules.php') ? require __DIR__ . '/modules.php' : [];
+$urlRules = is_file(__DIR__ . '/url-rules.php') ? require __DIR__ . '/url-rules.php' : [];
 
 return [
     'id' => 'app-frontend',
@@ -29,7 +29,7 @@ return [
             'showScriptName' => false,
             'rules' => [
                 ...$urlRules,
-                '' => 'site/index',
+                '' => $urlRules[''] ?? 'site/index',
                 '<controller:\w+>/<action:\w+>/' => '<controller>/<action>',
             ],
         ],

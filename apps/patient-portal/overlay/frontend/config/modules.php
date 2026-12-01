@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-/** Модули Frontend проекта patient-portal. Подключается из frontend/config/main.php (его правит tools/patch-project.php). */
+/** Модули Frontend проекта patient-portal. Подключается из frontend/config/main.php основы (если файл есть). */
 return [
     'patient' => ['class' => \frontend\modules\patient\Module::class],
     'share' => ['class' => \frontend\modules\share\Module::class],
