@@ -1,6 +1,6 @@
 # Медпортал
 
-Сервер клиники и портал пациента на **Yii2 Core**.
+Сервер клиники и портал пациента на основе **platform** — форка Yii2 Core внутри этого репозитория.
 
 - **Клиника**: backend (админка IT) и кабинет мед.администратора `medadmin`. Кроме них — API v1, воркеры (МИС, PACS, очередь портала, уведомления) и Kerberos SSO.
 - **Портал пациента**: кабинет пациента с исследованиями, документами и отправкой файлов в клинику.
@@ -10,34 +10,35 @@
 
 ## Главное правило
 
-**Core не меняем.** Все изменения вносятся только в `shared/`, `clinic/` и `patient-portal/`. Файл overlay заменяет файл Core с тем же путём, а установщик накладывает overlay поверх Core.
+Основа — `platform/` (бывший Yii2 Core, тег `core-fork-base`; `git diff core-fork-base -- platform/` — всё, что поменяли в ядре). Её правим прямо, но держим **без медицины**:
+только то, что нужно любому проекту (пользователи, RBAC, аудит, настройки, модули, группы доступа, LDAP, почта, воркеры).
+Предметное — в `shared/overlay/` (общее для клиники и портала) и `apps/<проект>/overlay/`. Слои накладываются по тому же пути: platform → shared → проект.
 
 ## Структура
 
 | Путь | Что там |
 |---|---|
-| `shared/overlay/` | общие файлы клиники и портала |
-| `clinic/overlay/` | клиника: заменяет файлы `shared/` с тем же путём |
-| `patient-portal/overlay/` | портал пациента: заменяет файлы `shared/` с тем же путём |
-| `shared/install-project.sh.tpl` | общий шаблон установщика; значения проекта — в `clinic/installer.conf`, `patient-portal/installer.conf` |
-| `clinic/scripts/`, `patient-portal/scripts/` | прочие файлы пакета: README, `setup-data-disk.sh`, установщик портала для хостинга |
-| `core/` | `yii2-core.zip`, `core-install.sh`, `fix-permissions.sh`, `tools/patch-project.php` (не править) |
+| `platform/` | основа (форк Yii2 Core): правится прямо, без предметных вещей |
+| `shared/overlay/` | общее для клиники и портала (поверх platform) |
+| `apps/clinic/overlay/`, `apps/patient-portal/overlay/` | проект: поверх shared; `remove.txt` — файлы нижних слоёв, которых у проекта нет |
+| `apps/<проект>/installer.conf`, `apps/<проект>/scripts/` | значения установщика; прочие файлы набора: README, `setup-data-disk.sh`, установщик портала для хостинга |
+| `installer/` | шаблон установщика `install-project.sh.tpl`, `project-setup.php` (ключи и обновление установленного проекта), `fix-permissions.sh` |
 | `spec/` | ТЗ разработки (на сервер не ставится) |
 | `deploy/` | настройки окружений `dev.conf`, `prod.conf` для `deploy.sh` |
 | `build.sh` | проверки и сборка установщиков |
 | `tools/` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД), `venv.sh` (Python из `.venv`) |
 | `deploy.sh` | сборка и выкладка на сервер |
-| `ide-setup.sh` | Core для индексации в PhpStorm |
+| `ide-setup.sh` | пакеты composer в `.ide/vendor` для PhpStorm |
 | `STATE.md` | состояние проекта, правила, журнал |
 
-Внутри overlay используется обычная структура Yii2: `common/`, `backend/`, `frontend/` (модули `medadmin` и `api/v1`), `console/` (миграции, воркеры), `docs/`.
+Внутри слоёв — обычная структура Yii2: `common/`, `backend/`, `frontend/` (модули `medadmin` и `api/v1`), `console/` (миграции, воркеры), `docs/`.
 
 ## Сборка
 
 ```bash
-bash build.sh                  # или: bash build.sh /путь/к/yii2-core.zip
+bash build.sh
 ```
-Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `shared/install-project.sh.tpl`.
+Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `installer/install-project.sh.tpl`. В наборе: `app/` — дерево приложения целиком (platform + shared + проект, только файлы git), `tools/project-setup.php`, установщик.
 
 Результат:
 - `dist/medportal-install.zip` — клиника;
@@ -55,16 +56,16 @@ bash build.sh                  # или: bash build.sh /путь/к/yii2-core.zi
 ./deploy.sh prod --no-worker-restart   # обновить, не перезапуская воркеры
 ./deploy.sh --help             # все параметры
 ```
-Скрипт запускает штатное обновление через установщик: надстройка, миграции, перезапуск работающих воркеров, reload Apache. С `--no-worker-restart` воркеры не перезапускаются. Это нужно, когда идёт долгая задача (скачивание, сжатие, выгрузка) и прерывать её нельзя. Но тогда воркеры продолжают работать по старому коду, пока их не перезапустить; команду для этого установщик выведет в конце. Файлы на сервере вручную (по SFTP) не правим.
+Скрипт запускает штатное обновление через установщик: изменившиеся файлы `app/`, миграции, перезапуск работающих воркеров, reload Apache. С `--no-worker-restart` воркеры не перезапускаются. Это нужно, когда идёт долгая задача (скачивание, сжатие, выгрузка) и прерывать её нельзя. Но тогда воркеры продолжают работать по старому коду, пока их не перезапустить; команду для этого установщик выведет в конце. Файлы на сервере вручную (по SFTP) не правим.
 
-Установка с нуля описана в `clinic/overlay/docs/CLINIC-INSTALL.md` и `patient-portal/overlay/docs/PORTAL-INSTALL.md`.
+Установка с нуля описана в `apps/clinic/overlay/docs/CLINIC-INSTALL.md` и `apps/patient-portal/overlay/docs/PORTAL-INSTALL.md`.
 
 ## PhpStorm
 
 ```bash
 ./ide-setup.sh
 ```
-Скрипт распаковывает Core в `.ide/core` (папка не коммитится), чтобы IDE видела классы Core. Если IDE по-прежнему ругается на классы, один раз выполните File → Invalidate Caches → Invalidate and Restart.
+Код основы уже в репозитории (`platform/`); скрипт ставит пакеты composer в `.ide/vendor` (папка не коммитится) — добавьте её в Include Path, чтобы IDE видела классы Yii. Если IDE по-прежнему ругается на классы, один раз выполните File → Invalidate Caches → Invalidate and Restart.
 
 ## Инструменты
 
@@ -107,24 +108,24 @@ git push -u origin max/<тема>
 - Права доступа и HTTP-глаголы задаются в общем `SecuredController`. Свой `behaviors()` в контроллерах не пишем.
 - Тексты:
   - backend: обычный русский текст;
-  - кабинет: `Yii::t('medadmin', …)` и перевод в `clinic/overlay/common/messages/{uk-UA,en-US}/medadmin.php`;
+  - кабинет: `Yii::t('medadmin', …)` и перевод в `apps/clinic/overlay/common/messages/{uk-UA,en-US}/medadmin.php`;
   - тексты в БД и событиях: через `Tr::src` и `codes.php`.
 - После изменений обязательно проверить: `php -l` для изменённых PHP-файлов, `python3 tools/i18n-check.py` и `bash build.sh`.
 
 ## Документация
 
-**Клиника** (`clinic/overlay/docs/`):
+**Клиника** (`apps/clinic/overlay/docs/`):
 
 | Тема | Файлы |
 |---|---|
-| Установка и диски | [CLINIC-INSTALL](clinic/overlay/docs/CLINIC-INSTALL.md), [DATA-DISK](clinic/overlay/docs/DATA-DISK.md) |
-| Руководство мед.администратора | [MEDADMIN-GUIDE](clinic/overlay/docs/MEDADMIN-GUIDE.md) |
-| Архитектура для разработчика | [DEV-ARCHITECTURE](clinic/overlay/docs/DEV-ARCHITECTURE.md), [DEV-FUNCTIONS](clinic/overlay/docs/DEV-FUNCTIONS.md), [UI](clinic/overlay/docs/UI.md), [WORKERS](clinic/overlay/docs/WORKERS.md), [LIVE](clinic/overlay/docs/LIVE.md) |
-| API | [API](clinic/overlay/docs/API.md), [openapi.yaml](clinic/overlay/docs/openapi.yaml), [PATIENT-API](clinic/overlay/docs/PATIENT-API.md), [QUEUE-API](clinic/overlay/docs/QUEUE-API.md) |
-| Вход сотрудников | [STAFF-LOGIN](clinic/overlay/docs/STAFF-LOGIN.md), [KERBEROS-SSO](clinic/overlay/docs/KERBEROS-SSO.md), [API-SSO](clinic/overlay/docs/API-SSO.md) |
-| Интеграции | [PACS-DICOM](clinic/overlay/docs/PACS-DICOM.md), [MIS-IMPORT](clinic/overlay/docs/MIS-IMPORT.md), [CLOUDFLARE-R2](clinic/overlay/docs/CLOUDFLARE-R2.md) |
+| Установка и диски | [CLINIC-INSTALL](apps/clinic/overlay/docs/CLINIC-INSTALL.md), [DATA-DISK](apps/clinic/overlay/docs/DATA-DISK.md) |
+| Руководство мед.администратора | [MEDADMIN-GUIDE](apps/clinic/overlay/docs/MEDADMIN-GUIDE.md) |
+| Архитектура для разработчика | [DEV-ARCHITECTURE](apps/clinic/overlay/docs/DEV-ARCHITECTURE.md), [DEV-FUNCTIONS](apps/clinic/overlay/docs/DEV-FUNCTIONS.md), [UI](apps/clinic/overlay/docs/UI.md), [WORKERS](apps/clinic/overlay/docs/WORKERS.md), [LIVE](apps/clinic/overlay/docs/LIVE.md) |
+| API | [API](apps/clinic/overlay/docs/API.md), [openapi.yaml](apps/clinic/overlay/docs/openapi.yaml), [PATIENT-API](apps/clinic/overlay/docs/PATIENT-API.md), [QUEUE-API](apps/clinic/overlay/docs/QUEUE-API.md) |
+| Вход сотрудников | [STAFF-LOGIN](apps/clinic/overlay/docs/STAFF-LOGIN.md), [KERBEROS-SSO](apps/clinic/overlay/docs/KERBEROS-SSO.md), [API-SSO](apps/clinic/overlay/docs/API-SSO.md) |
+| Интеграции | [PACS-DICOM](apps/clinic/overlay/docs/PACS-DICOM.md), [MIS-IMPORT](apps/clinic/overlay/docs/MIS-IMPORT.md), [CLOUDFLARE-R2](apps/clinic/overlay/docs/CLOUDFLARE-R2.md) |
 
 **Общее** (`shared/overlay/docs/`): [PORTAL-SYNC](shared/overlay/docs/PORTAL-SYNC.md), [AWS-S3](shared/overlay/docs/AWS-S3.md), [MARIADB](shared/overlay/docs/MARIADB.md), [DEV-MODE](shared/overlay/docs/DEV-MODE.md), [RENAME-PROJECT](shared/overlay/docs/RENAME-PROJECT.md).
 
-**Портал** (`patient-portal/overlay/docs/`): [PORTAL-INSTALL](patient-portal/overlay/docs/PORTAL-INSTALL.md).
+**Портал** (`apps/patient-portal/overlay/docs/`): [PORTAL-INSTALL](apps/patient-portal/overlay/docs/PORTAL-INSTALL.md).
 

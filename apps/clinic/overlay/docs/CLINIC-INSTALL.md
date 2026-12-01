@@ -24,10 +24,9 @@ sudo ./install-medportal.sh --help-core                                  # сп�
 значения по умолчанию в вопросах о БД.
 
 ## Что делает установщик
-1. Распаковывает Core во временный каталог, проверяет PHP/Apache (`install.sh --php-only`).
-2. `tools/patch-project.php --mode=tree`: кладёт overlay, ставит облегчённый `composer.json`, подключает компоненты
-   (`settings`, `storage`, `bufferStorage`, `loginThrottle`, `clinicLoginRedirect`), модуль `medadmin`, пункты меню backend,
-   шаблон `storage-local.php` и ключ шифрования паролей МИС (`params['secretKey']`).
+1. Копирует дерево приложения `app/` (platform + shared + клиника — всё уже собрано `build.sh`) во временный каталог,
+   проверяет PHP/Apache (`install.sh --php-only`).
+2. `tools/project-setup.php --mode=tree`: записывает в шаблоны окружений случайный ключ шифрования секретов (`params['secretKey']`).
 3. Штатный `install.sh` Core: каталог `/var/www/<имя>/public`, БД, composer, `init`, права, HTTPS, хост Apache, миграции,
    администратор (с `--writable runtime`).
 4. Роли `medadmin`, `doctor` (`clinic-rbac/init`); шаблон службы `<имя>-worker@.service` (воркеры не включаются сами).
@@ -82,7 +81,7 @@ sudo -u www-data php yii worker/list
 (например, у мед.администратора страницы «Скачивания» не будет). «— я сам —» возвращает свои права. Список виден только по настоящему
 праву `manageSystem`, поэтому из любой роли вернуться можно, в том числе со страницы «нет доступа». Подмена касается только frontend;
 данные и действия настоящие. Права, привязанные к правилам (rule) с параметрами, считаются выданными, если они есть у роли.
-Включается патчем `tools/patch-project.php` (класс менеджера прав `ViewAsAuthManager`, компонент `viewAs`, строка в шапке).
+Подключено в конфигах приложения (класс менеджера прав `ViewAsAuthManager`, компонент `viewAs`, строка в шапке).
 
 ## PACS (список исследований пациента)
 

@@ -7,7 +7,7 @@
 
 ## 1. Общая картина
 
-Медпортал — это Yii2 Core (чистое ядро) плюс надстройка (overlay) проекта `clinic`. Надстройка накладывается поверх ядра скриптом `tools/patch-project.php` (идемпотентно, можно запускать повторно).
+Медпортал — это основа `platform/` (форк Yii2 Core в репозитории, правится прямо) плюс слои `shared/overlay` и `apps/clinic/overlay`. `build.sh` складывает их в одно дерево `app/` набора; правок файлов ядра при установке больше нет.
 
 ```
  ┌─────────────┐      ┌───────────────────── КЛИНИКА (medportal) ─────────────────────┐        ┌──────────────┐
@@ -35,16 +35,17 @@
 
 ## 2. Где что лежит
 
-Набор собирается `./build.sh` из трёх слоёв; в установленном проекте они сливаются в один каталог.
+Набор собирается `./build.sh` из слоёв (каждый следующий перекрывает предыдущий по тому же пути); в наборе и на сервере это один каталог.
 
 | Слой в репозитории | Что внутри | Попадает в |
 |---|---|---|
-| `shared/overlay/` | общее для клиники и портала: настройки, хранилища, подпись/протокол синхронизации, проверки загрузок | оба проекта |
-| `clinic/overlay/` | только клиника | `medportal-install.zip` |
-| `patient-portal/overlay/` | только портал | `patient-portal-install.zip` |
-| `installer/`, `tools/patch-project.php` | установщик и наложение надстройки на Core | оба набора |
+| `platform/` | основа (форк Yii2 Core): пользователи, RBAC, аудит, конфиги приложений; без предметных вещей | оба проекта |
+| `shared/overlay/` | общее для клиники и портала: настройки, модули, хранилища, подпись/протокол синхронизации, проверки загрузок | оба проекта |
+| `apps/clinic/overlay/` | только клиника | `medportal-install.zip` |
+| `apps/patient-portal/overlay/` | только портал (`apps/patient-portal/remove.txt` — чего у портала нет) | `patient-portal-install.zip` |
+| `installer/` | шаблон установщика, `project-setup.php` (ключи при установке, обновление установленного проекта) | оба набора |
 
-### 2.1. Каталоги `clinic/overlay`
+### 2.1. Каталоги `apps/clinic/overlay`
 
 | Путь | Назначение |
 |---|---|
@@ -189,7 +190,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 | Задача | Где править |
 |---|---|
 | Новая настройка | `shared/overlay/common/config/settings-schema.php` (+ группа в `settings-groups.php`); читать через `Yii::$app->settings->get('ключ')`. Если настройка нужна порталу — ключ с `portal` в имени уходит ему автоматически (`PortalPublisher::settingsPayload`) |
-| Новое поле у пациента/кабинета | миграция в `clinic/overlay/console/migrations` (и в портале, если поле уходит туда); docblock модели; `PortalPublisher::patientPayload` / `cabinetPayload`; валидация в `shared/.../sync/PortalCommand.php`; применение на портале в `CommandApplier` |
+| Новое поле у пациента/кабинета | миграция в `apps/clinic/overlay/console/migrations` (и в портале, если поле уходит туда); docblock модели; `PortalPublisher::patientPayload` / `cabinetPayload`; валидация в `shared/.../sync/PortalCommand.php`; применение на портале в `CommandApplier` |
 | Новое событие портала → клинике | константа и список `TYPES` в `shared/.../sync/EventApi.php`; обработка в `retention/PortalEvents.php` (`case`); подпись и группа в `models/PortalActivity.php` |
 | Новая команда клиника → портал | метод в `PortalPublisher`, правило в `PortalCommand`, обработка в `CommandApplier` портала; строка в `shared/overlay/docs/PORTAL-SYNC.md` |
 | Новый воркер | класс в `console/workers` (наследник `BaseWorker`, метод `tick()`), строка в `console/config/workers.php`, при необходимости настройка интервала; описать в `WORKERS.md` |
@@ -197,7 +198,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 | Новая страница мед.админа | контроллер в `frontend/modules/medadmin/controllers` (наследник `SecuredController`), view с комментарием `// namespace`, глаголы POST — в списке `SecuredController`; пункт меню |
 | Новый источник МИС | класс-источник (`MisSourceInterface` / `BaseSource`) и строка в `MisTypes` |
 
-Порядок работы: правка в `overlay` → `php -l` изменённых файлов → `./build.sh /tmp/yii2-core.zip` → проверка содержимого собранного zip (grep по новому коду) → установка/обновление на сервере (`patch-project.php` повторно безопасен, миграции применяются `php yii migrate`).
+Порядок работы: правка в нужном слое (`platform`, `shared/overlay`, `apps/clinic/overlay`) → `php -l` изменённых файлов → `./build.sh` → проверка собранного `dist/medportal-install/app` → обновление на сервере (`./deploy.sh dev`; повторно безопасно, миграции применяются `php yii migrate`).
 
 
 ## Ссылки для пациента без кабинета
