@@ -32,6 +32,10 @@
 return [
     'Development' => [
         'path' => 'dev',
+        'skipFiles' => [
+            'common/config/storage-local.php',
+            'common/config/params-local.php',
+        ],
         'setWritable' => [
             'backend/runtime',
             'backend/web/assets',
@@ -49,6 +53,10 @@ return [
     ],
     'Production' => [
         'path' => 'prod',
+        'skipFiles' => [
+            'common/config/storage-local.php',
+            'common/config/params-local.php',
+        ],
         'setWritable' => [
             'backend/runtime',
             'backend/web/assets',

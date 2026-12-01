@@ -54,6 +54,17 @@ class AuditLog extends ActiveRecord
             'user_role' => Yii::t('app', 'Роли пользователя'),
             'rbac_role' => Yii::t('app', 'Роль RBAC'),
             'rbac_permission' => Yii::t('app', 'Право RBAC'),
+            'setting' => Yii::t('app', 'Настройка системы'),
+            'storage_profile' => Yii::t('app', 'Профиль хранилища'),
+            'patient_upload' => Yii::t('app', 'Отправка пациента'),
+            'staff_branch_id' => Yii::t('app', 'Идентификатор в МИС'),
+            'patient' => Yii::t('app', 'Пациент'),
+            'branch' => Yii::t('app', 'Подразделение'),
+            'pacs_server' => Yii::t('app', 'Подключение к PACS'),
+            'patient_study_approval' => Yii::t('app', 'Решение по исследованию'),
+            'portal_server' => Yii::t('app', 'Подключение к порталу'),
+            'patient_document' => Yii::t('app', 'Документ пациента'),
+            'staff_contact' => Yii::t('app', 'Телефон сотрудника для пациентов'),
         ];
     }
 

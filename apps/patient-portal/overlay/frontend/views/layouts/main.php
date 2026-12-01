@@ -76,6 +76,7 @@ $this->beginPage();
             <?php endif; ?>
         <?php endforeach; ?>
         <?php if (!Yii::$app->user->isGuest): ?>
+            <?= \common\components\rbac\ViewAs::switcher() ?>
             &nbsp;·&nbsp;<?= Html::encode(Yii::$app->user->identity->displayName) ?>
             &nbsp;·&nbsp;<?= Html::a(Yii::t('app', 'Выйти'), ['/site/logout'], ['data-method' => 'post']) ?>
         <?php endif; ?>

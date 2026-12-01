@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// Дополнения проекта к настройкам ядра: common/config/project.php
+$project = require __DIR__ . '/project.php';
+
 return [
     'name' => 'Yii2 Core',
     // На этом языке буквально написан текст в коде — Yii::t('app', 'Сохранить') с ним же как ключом.
@@ -13,16 +16,19 @@ return [
         '@npm'   => '@vendor/npm-asset',
     ],
     'vendorPath' => dirname(dirname(__DIR__)) . '/vendor',
+    'bootstrap' => $project['bootstrap'],
     'components' => [
+        ...$project['components'],
         'cache' => [
             'class' => \yii\caching\FileCache::class,
         ],
         // RBAC в БД. Таблицы: php yii migrate --migrationPath=@yii/rbac/migrations
         'authManager' => [
-            'class' => \yii\rbac\DbManager::class,
+            'class' => \common\components\rbac\ViewAsAuthManager::class,
         ],
         'i18n' => [
             'translations' => [
+                ...($project['components']['i18n']['translations'] ?? []),
                 // Один общий словарь 'app' и для backend, и для frontend.
                 // Нет перевода для строки — Yii молча покажет сам исходный (русский) текст.
                 'app*' => [

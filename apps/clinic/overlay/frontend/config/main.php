@@ -9,11 +9,16 @@ $params = array_merge(
     require __DIR__ . '/params-local.php',
 );
 
+// Модули и маршруты проекта: modules.php и url-rules.php рядом
+$modules = require __DIR__ . '/modules.php';
+$urlRules = require __DIR__ . '/url-rules.php';
+
 return [
     'id' => 'app-frontend',
     'basePath' => dirname(__DIR__),
     'bootstrap' => ['log'],
     'controllerNamespace' => 'frontend\controllers',
+    'modules' => $modules,
     'components' => [
         'errorHandler' => [
             'errorAction' => 'site/error',
@@ -23,6 +28,7 @@ return [
             'enablePrettyUrl' => true,
             'showScriptName' => false,
             'rules' => [
+                ...$urlRules,
                 '' => 'site/index',
                 '<controller:\w+>/<action:\w+>/' => '<controller>/<action>',
             ],

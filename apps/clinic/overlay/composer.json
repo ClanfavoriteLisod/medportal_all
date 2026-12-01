@@ -1,8 +1,9 @@
 {
+    "name": "local/clinic",
+    "description": "Клиника — проект на базе Yii2 Core (backend + frontend + console)",
     "type": "project",
     "license": "proprietary",
     "minimum-stability": "dev",
-    "prefer-stable": true,
     "require": {
         "php": ">=8.2",
         "ext-json": "*",
@@ -36,5 +37,6 @@
         "ext-ldap": "нужно только если включён вход через LDAP / Active Directory",
         "ext-pdo_dblib": "чтение МИС (MS SQL и Sybase) через FreeTDS — нужно воркеру импорта карточек (А-19) на сервере клиники",
         "ext-pcntl": "плавная остановка воркеров по SIGTERM"
-    }
+    },
+    "prefer-stable": true
 }
