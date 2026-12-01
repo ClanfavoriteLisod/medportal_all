@@ -12,7 +12,7 @@ use yii\mail\MailerInterface;
  * Почтовые ящики модуля «Почта» (mail_account) → почтовые компоненты \yii\symfonymailer\Mailer.
  *
  *   mail.source = db    — компонент `mailer` приложения = ящик по умолчанию (MailConfig); письма пациентам и сотрудникам —
- *                         ящик email.account (пусто — по умолчанию); SMS — ящик sms.mail_account (пусто — по умолчанию).
+ *                         ящик notify.mail_account (пусто — по умолчанию); SMS — ящик sms.mail_account (пусто — по умолчанию).
  *   mail.source = file  — как раньше: `mailer` и `smsMailer` из файла конфигурации сервера.
  */
 final class MailAccounts
@@ -84,17 +84,17 @@ final class MailAccounts
         return self::$mailers[$key] ??= self::build($a);
     }
 
-    /** Почта для писем пациентам и сотрудникам (email.account). */
+    /** Почта для писем пациентам и сотрудникам (notify.mail_account). */
     public static function forEmail(): MailerInterface
     {
-        return self::mailer((string) Yii::$app->settings->get('email.account'));
+        return self::mailer((string) Yii::$app->settings->get('notify.mail_account'));
     }
 
     /**
      * Адрес отправителя: настройка ($setting, если задана), иначе адрес выбранного ящика (режим db).
      *
      * @param string $setting email.sender | sms.sender
-     * @param string $accountSetting email.account | sms.mail_account
+     * @param string $accountSetting notify.mail_account | sms.mail_account
      */
     public static function sender(string $setting, string $accountSetting): string
     {

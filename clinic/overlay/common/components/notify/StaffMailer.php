@@ -30,7 +30,7 @@ final class StaffMailer
     {
         $rows = StaffNotification::find()->where(['email_status' => 'queued'])->orderBy(['id' => SORT_ASC])->limit($limit)->all();
         $sent = 0;
-        $sender = \common\components\mail\MailAccounts::sender('email.sender', 'email.account');
+        $sender = \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account');
         $mailer = \common\components\mail\MailAccounts::forEmail();
         foreach ($rows as $n) {
             $to = StaffContacts::email((int) $n->user_id);
@@ -56,7 +56,7 @@ final class StaffMailer
                 $mv->params['mailTitle'] = $view['title'];
                 $mv->params['mailFooter'] = $view['foot'];
                 try {
-                    $ok = $mailer->compose(['html' => 'booklet-mail-html'], ['m' => $view['m'], 'qr' => $view['qr'], 'button' => $view['button']])->setFrom(\common\components\mail\MailAccounts::from($sender, 'email.account'))->setTo($to)->setSubject($subject)->setTextBody($body)->send();
+                    $ok = $mailer->compose(['html' => 'booklet-mail-html'], ['m' => $view['m'], 'qr' => $view['qr'], 'button' => $view['button']])->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($body)->send();
                 } finally {
                     unset($mv->params['mailTitle'], $mv->params['mailFooter']);
                 }

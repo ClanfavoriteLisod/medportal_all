@@ -48,7 +48,7 @@ class MailAccountController extends SecuredController
         $this->requirePost();
         $model = $this->find($id);
         $settings = Yii::$app->settings;
-        $usedBy = array_keys(array_filter(['email.account' => $settings->get('email.account'), 'sms.mail_account' => $settings->get('sms.mail_account')], static fn ($v) => $v === $model->code));
+        $usedBy = array_keys(array_filter(['notify.mail_account' => $settings->get('notify.mail_account'), 'sms.mail_account' => $settings->get('sms.mail_account')], static fn ($v) => $v === $model->code));
         if ($model->is_default && MailAccounts::source() === 'db') {
             Yii::$app->session->setFlash('danger', 'Это ящик по умолчанию: сначала сделайте ящиком по умолчанию другой.');
         } elseif ($usedBy !== []) {

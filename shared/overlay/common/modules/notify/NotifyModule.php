@@ -7,7 +7,7 @@ namespace common\modules\notify;
 
 use common\modules\AppModule;
 
-/** Уведомления пациентам: Отправка уведомлений пациентам по каналам SMS и почты. */
+/** Уведомления пациентам: отправка по каналам SMS и почты; ящик для писем — notify.mail_account. Настройки — settings.php рядом. */
 final class NotifyModule extends AppModule
 {
     public function id(): string
@@ -27,7 +27,7 @@ final class NotifyModule extends AppModule
 
     public function requires(): array
     {
-        return ['patient'];
+        return ['patient', 'mail'];
     }
 
     public function workers(): array

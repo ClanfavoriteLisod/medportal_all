@@ -15,7 +15,7 @@ final class EmailSender
      */
     public static function send(string $to, string $subject, string $text, ?string $lang = null): array
     {
-        $sender = \common\components\mail\MailAccounts::sender('email.sender', 'email.account');
+        $sender = \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account');
         if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
             return ['ok' => false, 'error' => \common\components\i18n\Tr::src('Не задан корректный адрес отправителя (email.sender).'), 'fileTransport' => false];
         }
@@ -32,7 +32,7 @@ final class EmailSender
             self::useTemplates($mailer);
             // шаблоны писем — в @common/mail (patient-notice-html / patient-notice-text, оболочка layouts/html и layouts/text)
             $ok = $mailer->compose(['html' => 'patient-notice-html', 'text' => 'patient-notice-text'], ['paragraphs' => $paragraphs, 'url' => $url])
-                ->setFrom(\common\components\mail\MailAccounts::from($sender, 'email.account'))->setTo($to)->setSubject(self::cleanLine($subject))->send();
+                ->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject(self::cleanLine($subject))->send();
         } catch (\Throwable $e) {
             Yii::$app->language = $prevLang;
 

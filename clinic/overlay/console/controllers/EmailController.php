@@ -19,7 +19,7 @@ class EmailController extends Controller
 {
     public function actionTest(string $to): int
     {
-        $this->stdout('Отправитель: ' . (\common\components\mail\MailAccounts::sender('email.sender', 'email.account') ?: '—') . ', почта: ' . \common\components\mail\MailAccounts::source() . "\n");
+        $this->stdout('Отправитель: ' . (\common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account') ?: '—') . ', почта: ' . \common\components\mail\MailAccounts::source() . "\n");
         $r = EmailSender::send($to, PortalLang::t('Тест письма из клиники', [], PortalLang::DEFAULT), PortalLang::t('Это тестовое письмо из медицинского портала.', [], PortalLang::DEFAULT), PortalLang::DEFAULT);
         if (!$r['ok']) {
             $this->stderr('Ошибка: ' . $r['error'] . "\n");
@@ -34,7 +34,7 @@ class EmailController extends Controller
     public function actionStatus(): int
     {
         $s = Yii::$app->settings;
-        $this->stdout(sprintf("Email: %s; отправитель %s\n", $s->get('email.enabled') ? 'ВКЛЮЧЕНЫ' : 'выключены (глобально)', \common\components\mail\MailAccounts::sender('email.sender', 'email.account') ?: '—'));
+        $this->stdout(sprintf("Email: %s; отправитель %s\n", $s->get('email.enabled') ? 'ВКЛЮЧЕНЫ' : 'выключены (глобально)', \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account') ?: '—'));
         foreach (['queued' => 'в очереди', 'sent' => 'отправлено', 'failed' => 'не удалось'] as $st => $label) {
             $this->stdout(sprintf("  %-12s %d\n", $label, (int) Yii::$app->db->createCommand("SELECT COUNT(*) FROM {{%notification}} WHERE channel = 'email' AND status = :s", [':s' => $st])->queryScalar()));
         }

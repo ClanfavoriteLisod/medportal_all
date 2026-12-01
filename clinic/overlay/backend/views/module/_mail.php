@@ -17,7 +17,7 @@ $file = MailConfig::fileDefinitions();
 $hasFile = $file['smsMailer'] !== null || is_array($file['mailer']) || $file['di'] !== null;
 $settings = Yii::$app->settings;
 $used = [];
-foreach (['email.account' => 'письма пациентам и сотрудникам', 'sms.mail_account' => 'SMS'] as $key => $what) {
+foreach (['notify.mail_account' => 'письма пациентам и сотрудникам', 'sms.mail_account' => 'SMS'] as $key => $what) {
     $code = (string) $settings->get($key);
     $used[$code][] = $what;
 }
