@@ -27,7 +27,7 @@
         <dl class="pv-kv">
           <dt>{{ 'Дата исследования' | t }}</dt><dd>{{ s.study_datetime | mis }}</dd>
           <dt>{{ 'Добавлено в PACS' | t }}</dt><dd>{{ s.created_time | mis }}</dd>
-          @if (s.added_by?.length) { <dt>{{ 'Кем добавлено' | t }}</dt><dd>{{ s.added_by!.join(', ') }}</dd> }
+          @if (s.added_by?.length && auth.isSystem()) { <dt>{{ 'Кем добавлено' | t }}</dt><dd>{{ s.added_by!.join(', ') }}</dd> }
           @if (s.institution?.length) { <dt>{{ 'Учреждение' | t }}</dt><dd>{{ s.institution.join('; ') }}</dd> }
           <dt>{{ 'ИД в PACS' | t }}</dt><dd><code>{{ s.pat_id }}</code>@if (s.external) { <span class="badge text-bg-secondary ms-1" [title]="'Сделано не в нашей клинике' | t">{{ 'чужое' | t }}</span> }</dd>
           <dt>{{ 'ФИО в PACS' | t }}</dt><dd>
@@ -36,7 +36,7 @@
             @else if (s.dob_state === 'unknown') { <div><span class="badge text-bg-light border">{{ 'дата рождения не сверена' | t }}</span></div> }
           </dd>
           @if (s.body_part) { <dt>{{ 'Область' | t }}</dt><dd>{{ s.body_part }}</dd> }
-          @if (s.servers?.length) { <dt>{{ 'Сервер PACS' | t }}</dt><dd>{{ s.servers!.join(', ') }}</dd> }
+          @if (s.servers?.length && auth.isSystem()) { <dt>{{ 'Сервер PACS' | t }}</dt><dd>{{ s.servers!.join(', ') }}</dd> }
           <dt>{{ 'Серий / снимков' | t }}</dt><dd>{{ s.num_series }} / {{ s.num_instances }}</dd>
           @if (s.size) { <dt>{{ 'Размер' | t }}</dt><dd>{{ s.size.bytes | bytes }} · {{ 'файлов {n}' | t: { n: s.size.files } }}</dd> }
           <dt>UID</dt><dd><code class="small">{{ s.study_iuid }}</code></dd>
