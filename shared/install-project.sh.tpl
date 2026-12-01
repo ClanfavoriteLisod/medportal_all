@@ -30,6 +30,8 @@
 #   --core-archive ФАЙЛ     архив Core (по умолчанию yii2-core*.zip рядом со скриптом)
 #   --skip-core             проект уже установлен
 #   --no-service            не ставить шаблон unit-а systemd для воркеров
+#   --no-worker-restart     не перезапускать работающие воркеры после обновления (они останутся на старом коде, пока
+#                           их не перезапустить: команду установщик выведет в конце); Apache всё равно перезагружается
 #   (параметр --db-mode create|existing: создать БД или взять готовую; если не задан — установщик спросит)
 #   --no-composer-check     (--skip-core) не проверять и не докачивать пакеты composer
 #   (в существующей БД миграции, роли и администратора выполняет сам установщик: ошибки «уже существует» и существующий
@@ -57,7 +59,7 @@ export DEF_DB_HOST="${@@ENV_PREFIX@@_DB_HOST:-localhost}" DEF_DB_PORT="${@@ENV_P
 export DEF_DB_USER="${@@ENV_PREFIX@@_DB_USER:-@@DB_USER@@}" DEF_DB_PASS="${@@ENV_PREFIX@@_DB_PASS:-}"
 
 DB_ADMIN_USER="${DB_ADMIN_USER:-}" DB_ADMIN_HOST="${DB_ADMIN_HOST:-}" DB_ADMIN_PORT="${DB_ADMIN_PORT:-}" DB_ADMIN_PASSWORD="${DB_ADMIN_PASSWORD:-}" DB_APP_HOST="${DB_APP_HOST:-}"
-NAME="" CORE_ARCHIVE="" SKIP_CORE=0 DO_SERVICE=1 DO_COMPOSER=1 DRY_RUN=0 ASSUME_YES=0 HELP_CORE=0
+NAME="" CORE_ARCHIVE="" SKIP_CORE=0 DO_SERVICE=1 DO_RESTART=1 DO_COMPOSER=1 DRY_RUN=0 ASSUME_YES=0 HELP_CORE=0
 CORE_ARGS=()
 
 if [[ -t 1 ]]; then C_B=$'\e[1m' C_G=$'\e[32m' C_Y=$'\e[33m' C_R=$'\e[31m' C_0=$'\e[0m'; else C_B="" C_G="" C_Y="" C_R="" C_0=""; fi
@@ -76,6 +78,7 @@ while [[ $# -gt 0 ]]; do
         --core-archive) CORE_ARCHIVE="${2:?}"; shift 2 ;;
         --skip-core) SKIP_CORE=1; shift ;;
         --no-service) DO_SERVICE=0; shift ;;
+        --no-worker-restart) DO_RESTART=0; shift ;;
         --no-composer-check) DO_COMPOSER=0; shift ;;
         --db-admin-user) DB_ADMIN_USER="${2:?}"; shift 2 ;;
         --db-admin-host) DB_ADMIN_HOST="${2:?}"; shift 2 ;;
@@ -642,7 +645,7 @@ UNIT_DST="/etc/systemd/system/${NAME}-worker@.service"
 if (( ! DO_SERVICE )); then
     info "пропущено (--no-service)"
 elif (( DRY_RUN )); then
-    info "[dry-run] $UNIT_SRC -> $UNIT_DST (@PROJECT@=$NAME, @SITE_DIR@=$DOC_ROOT)"
+    info "[dry-run] $UNIT_SRC -> $UNIT_DST (@PROJECT@=$NAME, @SITE_DIR@=$DOC_ROOT)$( ((DO_RESTART)) && echo '; работающие воркеры будут перезапущены' || echo '; воркеры не перезапускаются (--no-worker-restart)')"
 elif [[ -f "$UNIT_SRC" && -d /etc/systemd/system ]]; then
     sed -e "s#@PROJECT@#$NAME#g" -e "s#@SITE_DIR@#$DOC_ROOT#g" "$UNIT_SRC" > "$UNIT_DST"
     chmod 644 "$UNIT_DST"
@@ -666,7 +669,9 @@ elif [[ -f "$UNIT_SRC" && -d /etc/systemd/system ]]; then
             || warn "включите воркер вручную: systemctl enable --now ${NAME}-worker@notification-sender"
     fi
     running="$(systemctl list-units --type=service --state=active --no-legend "${NAME}-worker@*" 2>/dev/null | awk '{print $1}')"
-    if [[ -n "$running" ]]; then
+    if [[ -n "$running" ]] && (( ! DO_RESTART )); then
+        warn "воркеры НЕ перезапущены (--no-worker-restart) и работают по старому коду. Перезапустить: systemctl restart $(echo $running | tr '\n' ' ')"
+    elif [[ -n "$running" ]]; then
         # shellcheck disable=SC2086
         systemctl restart $running && ok "перезапущены воркеры: $(echo $running | tr '\n' ' ')" || warn "воркеры не перезапущены: systemctl restart ${NAME}-worker@<имя>"
     fi

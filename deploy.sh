@@ -7,23 +7,25 @@
 #   ./deploy.sh dev --dry-run        сухой прогон: проект на сервере не меняется
 #   ./deploy.sh prod --no-build      без пересборки (взять уже собранный dist/medportal-install)
 #   ./deploy.sh prod --yes           без вопроса подтверждения (для prod)
+#   ./deploy.sh prod --no-worker-restart  не перезапускать воркеры (идёт долгая задача: скачивание, сжатие, выгрузка);
+#                                    они останутся на старом коде — команду для перезапуска установщик выведет в конце
 #   дополнительно переопределяют конфиг: --host H --user U --name N --remote-dir D --ssh-port P
 #
 # Что происходит:
 #   1. ./build.sh собирает dist/medportal-install (Core + overlay + установщик);
 #   2. набор передаётся на сервер в REMOTE_DIR: rsync передаёт только изменения (без rsync — tar по ssh целиком);
 #   3. на сервере штатный установщик: обновление уже установленного проекта (--skip-core): надстройка, миграции,
-#      воркеры, reload Apache. С --install — полная первая установка (не скрывая вопросов установщика).
+#      перезапуск работающих воркеров (кроме --no-worker-restart), reload Apache. С --install — полная первая установка (не скрывая вопросов установщика).
 # Нужны: ssh-доступ по ключу, bash, zip; желательно rsync. Правки только в overlay; файлы на сервере по SFTP не правим.
 set -Eeuo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-ENV_="${1:-}"; [[ "$ENV_" =~ ^(dev|prod)$ ]] || { sed -n 2,16p "$0"; echo; echo "Укажите окружение: dev или prod." >&2; exit 2; }
+ENV_="${1:-}"; [[ "$ENV_" =~ ^(dev|prod)$ ]] || { sed -n 2,18p "$0"; echo; echo "Укажите окружение: dev или prod." >&2; exit 2; }
 shift
 [[ -f "$here/deploy/$ENV_.conf" ]] || { echo "нет $here/deploy/$ENV_.conf" >&2; exit 1; }
 HOST="" SSH_USER=root SSH_PORT=22 NAME="" REMOTE_DIR="" INSTALL_ARGS=""
 # shellcheck disable=SC1090
 source "$here/deploy/$ENV_.conf"
-BUILD=1 DRY=0 INSTALL=0 YES=0
+BUILD=1 DRY=0 INSTALL=0 YES=0 RESTART=1
 while (( $# )); do
     case "$1" in
         --host) HOST="${2:?}"; shift 2 ;;
@@ -35,7 +37,8 @@ while (( $# )); do
         --dry-run) DRY=1; shift ;;
         --install) INSTALL=1; shift ;;
         --yes|-y) YES=1; shift ;;
-        -h|--help) sed -n 2,16p "$0"; exit 0 ;;
+        --no-worker-restart) RESTART=0; shift ;;
+        -h|--help) sed -n 2,18p "$0"; exit 0 ;;
         *) echo "неизвестный параметр: $1" >&2; exit 2 ;;
     esac
 done
@@ -44,7 +47,7 @@ done
 SRC="$here/dist/medportal-install"
 SSH=(ssh -p "$SSH_PORT" -o ConnectTimeout=10 "$SSH_USER@$HOST")
 
-echo "== окружение: $ENV_  ($SSH_USER@$HOST, проект $NAME, /var/www/$NAME/public)"
+echo "== окружение: $ENV_  ($SSH_USER@$HOST, проект $NAME, /var/www/$NAME/public)$( ((RESTART)) || echo ', воркеры НЕ перезапускаются')"
 if [[ "$ENV_" == prod && $YES -eq 0 && $DRY -eq 0 ]]; then
     read -r -p "Обновить ОСНОВНУЮ клинику ($NAME)? Введите prod: " a; [[ "$a" == prod ]] || { echo "отменено"; exit 1; }
 fi
@@ -65,6 +68,6 @@ if (( INSTALL )); then
     ssh -t -p "$SSH_PORT" "$SSH_USER@$HOST" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./install-medportal.sh --name '$NAME' $INSTALL_ARGS $( ((DRY)) && echo --dry-run )"
 else
     echo "== обновление на сервере"
-    "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./install-medportal.sh --skip-core --name '$NAME' --yes $( ((DRY)) && echo --dry-run )"
+    "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./install-medportal.sh --skip-core --name '$NAME' --yes $( ((DRY)) && echo --dry-run ) $( ((RESTART)) || echo --no-worker-restart )"
 fi
 echo "== готово ($ENV_)"
