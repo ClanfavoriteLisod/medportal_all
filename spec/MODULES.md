@@ -67,22 +67,29 @@ final class VideoModule extends AppModule
 - Настройки экземпляра «Рабочего места» (5.1) — в его карточке, не в общем списке. Источники видео — не настройка рабочего места: это данные модуля «Видео» (7.1).
 - Правило: настройка принадлежит модулю, поведение которого меняет. Каналы SMS/email — модули `sms` и `mail`; тексты сообщений — модулю предмета (про исследование — `study`, про документ — `document`, про видео — `video`).
 
-| Сейчас (группа) | Модуль |
-|---|---|
-| `general`, `security` | `system` (всегда включён) |
-| `storage` (общие: ссылки, прокси) | `storage` |
-| `storage` (сроки хранения архивов), `pacs`, `archive` | `study` / `pacs` |
-| `documents` | `document` |
-| `uploads`, `intake` | `upload` |
-| `cabinet`, `consent`, `files` | `cabinet` |
-| `queue` | `portal` |
-| `mis`, `patient_api.*` | `mis` |
-| настройки `ldap.*` | `ldap` |
-| `sms`, `email` (каналы) | `sms`, `mail`; тексты — модулям предмета |
-| `notify` | `staff` |
-| `video.*` (новые) | `video` |
+Разложено на этапе 1 (файл `common/modules/<модуль>/settings.php`, всего 128):
 
-Спорные настройки (сроки хранения, тексты сообщений) раскладываются поштучно при переносе; при сомнении — вопрос Максиму.
+| Модуль | Настройки (группа страницы) | Шт. |
+|---|---|---|
+| `system` | `app.name`, `auth.lockout_*` (general, security) | 3 |
+| `ldap` | `ldap.mail_attribute` | 1 |
+| `api` | `api.*` (security) | 5 |
+| `live` | `live.port` | 1 |
+| `patient` | `medadmin.refresh_seconds` | 1 |
+| `study` | `archive.*`, `rebuild.limit_per_day`, `notify.on_republish`, тексты SMS/email про исследование | 25 |
+| `document` | documents + тексты SMS/email про документ | 8 |
+| `upload` | uploads, intake, буфер отправок (`buffer.*`) | 22 |
+| `cabinet` | cabinet, consent | 8 |
+| `retention` | сроки хранения и снятие с публикации (`storage.retention_*`, `storage.expiry_policy`, `document.expiry_policy`, `share.on_unpublish` …) | 14 |
+| `storage` | ссылки на файлы, прокси (files) | 2 |
+| `pacs` | pacs | 12 |
+| `mis` | mis | 12 |
+| `sms`, `mail` | каналы (провайдер, отправитель) | 4 + 2 |
+| `staff` | notify (уведомления сотрудникам) | 7 |
+| `portal` | `queue.poll_interval_sec` | 1 |
+| `video` | `video.*` (новые, этап 3) | — |
+
+Группы страницы (`settings-groups.php`) остались подзаголовками на странице модуля. Сроки хранения вынесены в отдельный модуль `retention` (у него воркер `retention`), а не в `study`.
 
 ## 3. Группы доступа (роли из AD)
 
@@ -208,6 +215,7 @@ Backend → «Рабочие места»: список, «Создать», к�
 
 ## 8. Этапы
 1. **Каркас**: `ModuleRegistry`, `system_module`, `access_group`, bootstrap `groupRoleMap` из БД, проверка «модуль включён» в `ViewAsAuthManager`; backend «Модули» (со страницей модуля и его настройками) и «Группы доступа»; перенос нынешних ролей в группы 1:1 и 128 настроек в модули (ключи те же). Поведение для пользователей не меняется.
+   **Сделано 2026-12-01** (в `dev`, на стенде ещё не проверено): реестр `common/modules` (19 модулей), `settings-schema.php` собирается из модулей; миграция `m261201_100001_modules_access` (`system_module`, `access_group`, `access_grant`, группы для medadmin/doctor/admin); компонент `accessGroups` (дополняет `ldap.groupRoleMap` из БД; записи конфига остаются); воркеры выключенного модуля простаивают; backend «Модули», «Группы доступа», «Права пользователей»; «Настройки системы» — только модуль `system` + ссылки; консоль `module/list|sync-permissions|check-tables|enable|disable`.
 2. **Права по действиям, блоки и экраны модулей**: разделы карточки и экраны `medadmin` по одному выносятся в функциональные модули (блоки, общие контроллеры, `sections()`), старые крупные права заменяются; кабинет работает как раньше.
 3. **Модуль «Рабочее место» + «Видео»**: `workplace` (экземпляры из backend), `video_source`, `video_record`, `video_document`, воркеры, окно привязки, портал. Первый экземпляр — «Ендоскопія».
 3а. **«Мед.администраторы» — экземпляр рабочего места** (`code = medadmin`, `scope = all`); прежний модуль `medadmin` убирается; адреса и вид для мед.администратора — без изменений; «ответственный сотрудник пациента» в модуле `patient`.
@@ -266,8 +274,7 @@ clinic/overlay/
 │   │   └── pacs/ mis/ ldap/ storage/ sms/ mail/ portal/      (интеграции)
 │   ├── components/
 │   │   ├── rbac/ViewAsAuthManager.php      + «модуль выключен → false»
-│   │   ├── rbac/AccessGroups.php           группы доступа, личные права
-│   │   ├── rbac/GroupRoleMapBootstrap.php  ldap.groupRoleMap из access_group
+│   │   ├── rbac/AccessGroups.php           группы, личные права; ldap.groupRoleMap из access_group
 │   │   ├── workplace/WorkplaceContext.php  текущий экземпляр (код, область, разделы, блоки)
 │   │   ├── workplace/WorkplaceUrlRule.php  /<код>/<модуль>/<действие> → контроллер модуля
 │   │   └── workplace/MenuBuilder.php       меню из sections() включённых модулей по can()

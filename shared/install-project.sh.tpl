@@ -635,8 +635,9 @@ else
 fi
 
 if [[ "$PROJECT" == "clinic" ]]; then
-    step "Роли проекта (medadmin, doctor)"
+    step "Роли проекта (medadmin, doctor), группы доступа, права модулей"
     as_web "$PHP_BIN" "$YII" clinic-rbac/init || warn "роли не созданы: выполните позже sudo -u $WEB_USER $PHP_BIN $YII clinic-rbac/init"
+    as_web "$PHP_BIN" "$YII" module/sync-permissions || warn "права модулей не созданы: выполните позже sudo -u $WEB_USER $PHP_BIN $YII module/sync-permissions"
 fi
 
 step "Воркеры: шаблон службы systemd"

@@ -2,50 +2,68 @@
 
 namespace backend\controllers;
 
+use common\modules\ModuleRegistry;
 use InvalidArgumentException;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
 
 /**
- * Системные настройки (раздел 12 ТЗ): две вкладки («Портал пациента» и «Система клиники»), группы настроек, правка значения, возврат умолчания.
+ * Системные настройки (раздел 12 ТЗ): здесь — настройки модуля «Система» и ссылки на модули; настройки модуля — на его странице
+ * (backend «Модули», ModuleController). Сохранение и возврат умолчания — общие (save/reset).
  * Доступ — право manageSystem (общие правила в SecuredController).
  */
 class SettingController extends SecuredController
 {
+    /** Настройки модуля «Система» и список модулей с их настройками (настройки модуля — на его странице, backend «Модули»). */
     public function actionIndex()
     {
         $settings = Yii::$app->settings;
-        $layout = (array) require Yii::getAlias('@common/config/settings-groups.php');
-        $tab = self::tab((string) Yii::$app->request->get('tab'), $layout);
-        // вкладки -> группы -> строки (обычные и «Дополнительно»); настройка без известной группы попадает в «Прочее» вкладки клиники, чтобы не потеряться
-        $tabs = [];
-        foreach ($layout as $tabId => $t) {
-            $tabs[$tabId] = ['title' => $t['title'], 'total' => 0, 'changed' => 0, 'groups' => []];
-            foreach ($t['groups'] as $gid => $gtitle) {
-                $tabs[$tabId]['groups'][$gid] = ['title' => $gtitle, 'rows' => [], 'advanced' => []];
+        $modules = [];
+        foreach (ModuleRegistry::all() as $id => $m) {
+            $names = self::namesOf($id);
+            if ($id === 'system' || $names === []) {
+                continue;
             }
-        }
-        $tabOf = [];
-        foreach ($layout as $tabId => $t) {
-            foreach (array_keys($t['groups']) as $gid) {
-                $tabOf[$gid] = $tabId;
-            }
-        }
-        foreach ($settings->definitions() as $name => $def) {
-            $gid = (string) ($def['group'] ?? '');
-            $tabId = $tabOf[$gid] ?? 'clinic';
-            if (!isset($tabOf[$gid])) {
-                $gid = 'other';
-                $tabs[$tabId]['groups'][$gid] ??= ['title' => 'Прочее', 'rows' => [], 'advanced' => []];
-            }
-            $row = ['name' => $name, 'def' => $def, 'value' => $settings->get($name), 'customized' => $settings->isCustomized($name)];
-            $tabs[$tabId]['groups'][$gid][empty($def['advanced']) ? 'rows' : 'advanced'][] = $row;
-            $tabs[$tabId]['total']++;
-            $tabs[$tabId]['changed'] += $row['customized'] ? 1 : 0;
+            $changed = count(array_filter($names, static fn (string $n): bool => $settings->isCustomized($n)));
+            $modules[$id] = ['title' => $m->title(), 'total' => count($names), 'changed' => $changed, 'enabled' => ModuleRegistry::isEnabled($id)];
         }
 
-        return $this->render('index', ['tabs' => $tabs, 'tab' => $tab]);
+        return $this->render('index', ['groups' => self::groups('system'), 'modules' => $modules]);
+    }
+
+    /**
+     * Настройки модуля по группам страницы настроек (settings-groups.php): группа => title, rows, advanced.
+     * Строка: name, def, value, customized. Настройка без известной группы — в «Прочее».
+     */
+    public static function groups(string $module): array
+    {
+        $settings = Yii::$app->settings;
+        $titles = [];
+        foreach ((array) require Yii::getAlias('@common/config/settings-groups.php') as $t) {
+            $titles += $t['groups'];
+        }
+        $groups = [];
+        foreach (array_keys($titles) as $gid) {
+            $groups[$gid] = ['title' => $titles[$gid], 'rows' => [], 'advanced' => []];
+        }
+        foreach (self::namesOf($module) as $name) {
+            $def = $settings->definitions()[$name];
+            $gid = (string) ($def['group'] ?? '');
+            if (!isset($groups[$gid])) {
+                $gid = 'other';
+                $groups[$gid] ??= ['title' => 'Прочее', 'rows' => [], 'advanced' => []];
+            }
+            $groups[$gid][empty($def['advanced']) ? 'rows' : 'advanced'][] = ['name' => $name, 'def' => $def, 'value' => $settings->get($name), 'customized' => $settings->isCustomized($name)];
+        }
+
+        return array_filter($groups, static fn (array $g): bool => $g['rows'] !== [] || $g['advanced'] !== []);
+    }
+
+    /** @return string[] ключи настроек модуля */
+    private static function namesOf(string $module): array
+    {
+        return array_keys(array_filter(Yii::$app->settings->definitions(), static fn (array $d): bool => ($d['module'] ?? 'system') === $module));
     }
 
     public function actionSave()
@@ -84,20 +102,17 @@ class SettingController extends SecuredController
         return $this->back();
     }
 
-    /** Вернуться на ту же вкладку (и к той же группе), с которой сохраняли. */
+    /** Вернуться туда, откуда сохраняли: на страницу модуля или в «Настройки системы», к той же группе. */
     private function back()
     {
-        $layout = (array) require Yii::getAlias('@common/config/settings-groups.php');
-        $tab = self::tab((string) Yii::$app->request->post('tab'), $layout);
+        $module = (string) Yii::$app->request->post('module');
         $group = preg_replace('/[^a-z_]/', '', (string) Yii::$app->request->post('group'));
+        $anchor = $group !== '' ? 'g-' . $group : null;
+        if ($module !== '' && $module !== 'system' && ModuleRegistry::get($module) !== null) {
+            return $this->redirect(['/module/view', 'id' => $module, '#' => $anchor]);
+        }
 
-        return $this->redirect(['index', 'tab' => $tab, '#' => $group !== '' ? 'g-' . $group : null]);
-    }
-
-    /** Допустимая вкладка; по умолчанию — «Система клиники». */
-    private static function tab(string $tab, array $layout): string
-    {
-        return isset($layout[$tab]) ? $tab : 'clinic';
+        return $this->redirect(['index', '#' => $anchor]);
     }
 
     /** Действия меняют данные — только POST; общий VerbFilter в SecuredController (behaviors() не переопределяем) знает лишь 'delete'. */

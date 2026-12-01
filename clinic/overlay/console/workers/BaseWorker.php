@@ -41,6 +41,9 @@ abstract class BaseWorker
     /** @var bool в журнал о недоступном диске уже написано (пишем один раз за простой) */
     private $diskWarned = false;
 
+    /** @var bool в журнал о выключенном модуле уже написано (пишем один раз за простой) */
+    private $moduleWarned = false;
+
     /** @var resource|null */
     private $lockHandle;
 
@@ -82,13 +85,24 @@ abstract class BaseWorker
                 if (Yii::$app->has('settings')) {
                     Yii::$app->settings->reload(); // подхватываем правки настроек без перезапуска
                 }
-                if ($this->needsDataDisk && !\common\components\storage\DataRoot::ready()) {
+                \common\modules\ModuleRegistry::refresh(); // включение/выключение модуля — без перезапуска, как настройки
+                if (!\common\modules\ModuleRegistry::workerEnabled((string) $this->name)) {
+                    if (!$this->moduleWarned) {
+                        $this->moduleWarned = true;
+                        $module = \common\modules\ModuleRegistry::moduleOfWorker((string) $this->name);
+                        Yii::info("Воркер «{$this->name}»: модуль «{$module}» выключен, проходы приостановлены.", 'worker');
+                    }
+                } elseif ($this->needsDataDisk && !\common\components\storage\DataRoot::ready()) {
                     if (!$this->diskWarned) {
                         $this->diskWarned = true;
                         Yii::warning("Воркер «{$this->name}»: диск данных недоступен, проходы приостановлены до его подключения.", 'worker');
                         fwrite(STDERR, "Воркер «{$this->name}»: диск данных недоступен, жду подключения." . PHP_EOL);
                     }
                 } else {
+                    if ($this->moduleWarned) {
+                        $this->moduleWarned = false;
+                        Yii::info("Воркер «{$this->name}»: модуль снова включён.", 'worker');
+                    }
                     if ($this->diskWarned) {
                         $this->diskWarned = false;
                         Yii::info("Воркер «{$this->name}»: диск данных снова доступен.", 'worker');

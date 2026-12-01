@@ -1,0 +1,105 @@
+<?php
+// namespace backend\views\access-group
+
+use common\models\AccessGroup;
+use common\modules\ModuleRegistry;
+use yii\helpers\Html;
+
+/** @var yii\web\View $this */
+/** @var AccessGroup $model */
+/** @var array<string,array<string,string>> $permissions модуль ('' — общие) => [право => подпись] */
+/** @var string[] $checked права группы */
+/** @var common\models\User[] $members */
+
+$this->title = $model->title;
+$this->params['breadcrumbs'][] = ['label' => 'Группы доступа', 'url' => ['index']];
+$this->params['breadcrumbs'][] = $this->title;
+?>
+<div class="access-group-update">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h1 class="mb-0"><?= Html::encode($this->title) ?> <code class="fs-6"><?= Html::encode($model->name) ?></code></h1>
+        <?php if (!$model->isProtected()): ?>
+            <?= Html::beginForm(['delete', 'id' => $model->id], 'post') ?>
+            <?= Html::submitButton('Удалить группу', ['class' => 'btn btn-outline-danger', 'data-confirm' => 'Удалить группу и её роль?']) ?>
+            <?= Html::endForm() ?>
+        <?php endif; ?>
+    </div>
+
+    <?php foreach (['success', 'danger'] as $type): ?>
+        <?php if (Yii::$app->session->hasFlash($type)): ?>
+            <div class="alert alert-<?= $type ?>"><?= Html::encode(Yii::$app->session->getFlash($type)) ?></div>
+        <?php endif; ?>
+    <?php endforeach; ?>
+    <?php if ($model->hasErrors()): ?>
+        <div class="alert alert-danger"><?= Html::encode(implode(' ', $model->getErrorSummary(true))) ?></div>
+    <?php endif; ?>
+
+    <?= Html::beginForm(['update', 'id' => $model->id], 'post') ?>
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Название</label>
+                    <?= Html::textInput('title', $model->title, ['class' => 'form-control', 'required' => true]) ?>
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label">Группа каталога (DN или CN)</label>
+                    <?= Html::textInput('ad_dn', (string) $model->ad_dn, ['class' => 'form-control']) ?>
+                    <div class="form-text">Пусто — роль выдаётся вручную. Участники группы каталога получают роль при входе и при импорте.</div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Описание</label>
+                    <?= Html::textarea('description', (string) $model->description, ['class' => 'form-control', 'rows' => 2]) ?>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h2 class="h5">Права</h2>
+    <p class="text-muted small">
+        Права выключенного модуля можно отметить заранее: действовать они начнут, когда модуль включат.
+        <?= $model->name === 'admin' ? 'У группы admin право manageSystem не снимается.' : '' ?>
+    </p>
+    <?php foreach ($permissions as $moduleId => $list): $on = $moduleId === '' || ModuleRegistry::isEnabled($moduleId); ?>
+        <div class="card mb-2">
+            <div class="card-header py-1 fw-semibold">
+                <?= Html::encode($moduleId === '' ? 'Общие' : (ModuleRegistry::get($moduleId)?->title() ?? $moduleId)) ?>
+                <?= $on ? '' : '<span class="badge text-bg-secondary">модуль выключен</span>' ?>
+            </div>
+            <div class="card-body py-2">
+                <?php foreach ($list as $name => $label): ?>
+                    <div class="form-check">
+                        <?= Html::checkbox('permissions[]', in_array($name, $checked, true), [
+                            'value' => $name,
+                            'id' => 'perm-' . $name,
+                            'class' => 'form-check-input',
+                            'disabled' => $model->name === 'admin' && $name === 'manageSystem',
+                        ]) ?>
+                        <label class="form-check-label" for="<?= Html::encode('perm-' . $name) ?>"><?= Html::encode($label) ?> <code class="small"><?= Html::encode($name) ?></code></label>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php endforeach; ?>
+    <?= Html::submitButton('Сохранить', ['class' => 'btn btn-primary my-2']) ?>
+    <?= Html::endForm() ?>
+
+    <h2 class="h5 mt-3">Участники (<?= count($members) ?>)</h2>
+    <?php if ($members === []): ?>
+        <p class="text-muted">Пока никого.<?= $model->ad_dn ? ' Участники группы каталога появятся после входа или импорта.' : '' ?></p>
+    <?php else: ?>
+        <div class="card"><div class="card-body p-0">
+            <table class="table table-sm table-striped mb-0">
+                <tbody>
+                <?php foreach ($members as $u): ?>
+                    <tr>
+                        <td class="ps-3"><?= Html::encode($u->username) ?></td>
+                        <td><?= Html::encode((string) ($u->displayName ?? '')) ?></td>
+                        <td class="pe-3 text-end"><?= Html::a('Права пользователя', ['/user-access/view', 'id' => $u->id], ['class' => 'btn btn-link btn-sm p-0']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div></div>
+    <?php endif; ?>
+</div>

@@ -1,0 +1,225 @@
+<?php
+// namespace common\modules
+
+declare(strict_types=1);
+
+namespace common\modules;
+
+use InvalidArgumentException;
+
+/**
+ * Реестр модулей (spec/MODULES.md, раздел 2): список из common/config/modules.php, состояние «включён/выключен»
+ * из таблицы system_module (нет строки — включён; нет таблицы, как на портале до перехода, — включены все).
+ *
+ * Выключенный модуль: его права (`<id>.*`) для всех — false (ViewAsAuthManager), его воркеры простаивают (BaseWorker),
+ * его настройки скрыты в backend. Данные не удаляются.
+ *
+ * Список и схема настроек работают без Yii (settings-schema.php собирается из модулей); состояние — только внутри приложения.
+ */
+final class ModuleRegistry
+{
+    /** Таблицы Core: им владелец-модуль не нужен. */
+    public const CORE_TABLES = ['user', 'user_profile', 'audit_log', 'auth_assignment', 'auth_item', 'auth_item_child', 'auth_rule', 'migration'];
+
+    /** @var array<string,AppModule>|null */
+    private static ?array $modules = null;
+    /** @var array<string,bool>|null id => enabled (только строки из system_module) */
+    private static ?array $states = null;
+
+    /** @return array<string,AppModule> id => модуль, в порядке common/config/modules.php */
+    public static function all(): array
+    {
+        if (self::$modules === null) {
+            $list = [];
+            foreach ((array) require dirname(__DIR__) . '/config/modules.php' as $class) {
+                /** @var AppModule $m */
+                $m = new $class();
+                if (isset($list[$m->id()])) {
+                    throw new InvalidArgumentException("Модуль «{$m->id()}» объявлен дважды.");
+                }
+                $list[$m->id()] = $m;
+            }
+            self::$modules = $list;
+        }
+
+        return self::$modules;
+    }
+
+    public static function get(string $id): ?AppModule
+    {
+        return self::all()[$id] ?? null;
+    }
+
+    /** Модуль включён. Неизвестный id считается включённым (не наш префикс — не наше дело). */
+    public static function isEnabled(string $id): bool
+    {
+        $m = self::get($id);
+        if ($m === null || !$m->canDisable()) {
+            return true;
+        }
+
+        return self::states()[$id] ?? true;
+    }
+
+    /** Модуль, которому принадлежит право (`video.add` → `video`); null — право не модульное (старые accessMedadmin, manageSystem…). */
+    public static function moduleOfPermission(string $permission): ?string
+    {
+        $p = strpos($permission, '.');
+        if ($p === false) {
+            return null;
+        }
+        $id = substr($permission, 0, $p);
+
+        return self::get($id) !== null ? $id : null;
+    }
+
+    /** Право не отключено выключенным модулем. */
+    public static function permissionAllowed(string $permission): bool
+    {
+        $id = self::moduleOfPermission($permission);
+
+        return $id === null || self::isEnabled($id);
+    }
+
+    /**
+     * Схема всех настроек из модулей — то, что раньше лежало в settings-schema.php. Каждому описанию добавлен ключ 'module'.
+     *
+     * @return array<string,array>
+     */
+    public static function settingsSchema(): array
+    {
+        $schema = [];
+        foreach (self::all() as $id => $m) {
+            foreach ($m->settings() as $name => $def) {
+                if (isset($schema[$name])) {
+                    throw new InvalidArgumentException("Настройка «{$name}» объявлена в двух модулях: {$schema[$name]['module']} и {$id}.");
+                }
+                $def['module'] = $id;
+                $schema[$name] = $def;
+            }
+        }
+
+        return $schema;
+    }
+
+    /** Модуль, которому принадлежит воркер; null — воркер ничей (не выключается). */
+    public static function moduleOfWorker(string $worker): ?string
+    {
+        foreach (self::all() as $id => $m) {
+            if (in_array($worker, $m->workers(), true)) {
+                return $id;
+            }
+        }
+
+        return null;
+    }
+
+    public static function workerEnabled(string $worker): bool
+    {
+        $id = self::moduleOfWorker($worker);
+
+        return $id === null || self::isEnabled($id);
+    }
+
+    /** @return array<string,string> таблица => модуль */
+    public static function tableOwners(): array
+    {
+        $owners = [];
+        foreach (self::all() as $id => $m) {
+            foreach ($m->tables() as $t) {
+                $owners[$t] = $id;
+            }
+        }
+
+        return $owners;
+    }
+
+    /** @return string[] включённые модули, которые требуют модуль $id */
+    public static function enabledDependents(string $id): array
+    {
+        $out = [];
+        foreach (self::all() as $other => $m) {
+            if ($other !== $id && in_array($id, $m->requires(), true) && self::isEnabled($other)) {
+                $out[] = $other;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return string[] выключенные модули, без которых модуль $id не работает */
+    public static function disabledRequirements(string $id): array
+    {
+        $m = self::get($id);
+        if ($m === null) {
+            return [];
+        }
+
+        return array_values(array_filter($m->requires(), static fn (string $r): bool => !self::isEnabled($r)));
+    }
+
+    /**
+     * Включить или выключить модуль. Выключить нельзя системный модуль и модуль, от которого зависят включённые;
+     * включить — пока выключены его зависимости.
+     *
+     * @throws InvalidArgumentException с понятной причиной
+     */
+    public static function setEnabled(string $id, bool $enabled, ?int $userId = null): void
+    {
+        $m = self::get($id) ?? throw new InvalidArgumentException("Нет модуля «{$id}».");
+        if (!$enabled && !$m->canDisable()) {
+            throw new InvalidArgumentException("Модуль «{$m->title()}» выключить нельзя.");
+        }
+        if (!$enabled && ($deps = self::enabledDependents($id)) !== []) {
+            throw new InvalidArgumentException("Сначала выключите модули, которые от него зависят: " . self::titles($deps) . '.');
+        }
+        if ($enabled && ($req = self::disabledRequirements($id)) !== []) {
+            throw new InvalidArgumentException("Сначала включите модули, без которых он не работает: " . self::titles($req) . '.');
+        }
+        $was = self::isEnabled($id);
+        $db = \Yii::$app->db;
+        $row = ['enabled' => $enabled ? 1 : 0, 'updated_by' => $userId, 'updated_at' => time()];
+        if ((new \yii\db\Query())->from('{{%system_module}}')->where(['id' => $id])->exists($db)) {
+            $db->createCommand()->update('{{%system_module}}', $row, ['id' => $id])->execute();
+        } else {
+            $db->createCommand()->insert('{{%system_module}}', ['id' => $id] + $row)->execute();
+        }
+        \common\models\AuditLog::log('system_module', $id, \common\models\AuditLog::ACTION_UPDATE, ['enabled' => [$was, $enabled]]);
+        self::$states = null;
+    }
+
+    /** Перечитать состояние (воркеры — в начале каждого прохода, как настройки). */
+    public static function refresh(): void
+    {
+        self::$states = null;
+    }
+
+    /** @param string[] $ids */
+    public static function titles(array $ids): string
+    {
+        return implode(', ', array_map(static fn (string $i): string => '«' . (self::get($i)?->title() ?? $i) . '»', $ids));
+    }
+
+    /** @return array<string,bool> */
+    private static function states(): array
+    {
+        if (self::$states !== null) {
+            return self::$states;
+        }
+        self::$states = [];
+        if (!class_exists('Yii', false) || \Yii::$app === null || !\Yii::$app->has('db')) {
+            return self::$states;
+        }
+        try {
+            $rows = (new \yii\db\Query())->select(['id', 'enabled'])->from('{{%system_module}}')->all(\Yii::$app->db);
+        } catch (\Throwable $e) {
+            // таблицы ещё нет (миграции не выполнены, портал) — все модули включены
+            return self::$states;
+        }
+        foreach ($rows as $r) {
+            self::$states[(string) $r['id']] = (bool) $r['enabled'];
+        }
+
+        return self::$states;
+    }
+}

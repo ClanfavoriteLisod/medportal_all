@@ -1,0 +1,126 @@
+<?php
+
+namespace backend\controllers;
+
+use common\components\rbac\AccessGroups;
+use common\models\AccessGroup;
+use InvalidArgumentException;
+use Yii;
+use yii\web\MethodNotAllowedHttpException;
+use yii\web\NotFoundHttpException;
+
+/**
+ * Группы доступа (spec/MODULES.md, раздел 3): группа = роль RBAC (+ группа каталога). Права — галочками по модулям.
+ * Участники группы каталога получают и теряют роль сами при входе и в ldap-sync (Core, по ldap.groupRoleMap).
+ * Доступ — право manageSystem (общие правила в SecuredController).
+ */
+class AccessGroupController extends SecuredController
+{
+    public function actionIndex()
+    {
+        $auth = Yii::$app->authManager;
+        $groups = AccessGroup::find()->orderBy(['title' => SORT_ASC])->all();
+        $taken = array_map(static fn (AccessGroup $g): string => $g->name, $groups);
+        $loose = array_diff_key($auth->getRoles(), array_flip($taken)); // роли без группы: можно оформить группой
+        ksort($loose);
+        $counts = [];
+        foreach ($groups as $g) {
+            $counts[$g->name] = [count($auth->getUserIdsByRole($g->name)), count(AccessGroups::rolePermissions($g->name))];
+        }
+
+        return $this->render('index', ['groups' => $groups, 'counts' => $counts, 'loose' => $loose]);
+    }
+
+    public function actionCreate()
+    {
+        $model = new AccessGroup();
+        $request = Yii::$app->request;
+        if ($model->load($request->post()) && $model->validate()) {
+            $tx = Yii::$app->db->beginTransaction();
+            try {
+                $model->save(false);
+                AccessGroups::ensureRole($model);
+                $tx->commit();
+            } catch (\Throwable $e) {
+                $tx->rollBack();
+                throw $e;
+            }
+            Yii::$app->session->setFlash('success', 'Группа создана. Отметьте её права.');
+
+            return $this->redirect(['update', 'id' => $model->id]);
+        }
+        if (!$request->isPost) {
+            // из «Выбрать» в поиске по каталогу или из «Сделать группой» у роли без группы
+            $model->name = (string) $request->get('name', '');
+            $model->title = (string) $request->get('title', '');
+            $model->ad_dn = (string) $request->get('ad_dn', '') ?: null;
+        }
+        $q = trim((string) $request->get('q', ''));
+        $found = [];
+        $searchError = null;
+        if ($q !== '') {
+            try {
+                $found = AccessGroups::searchDirectory($q);
+            } catch (\Throwable $e) {
+                $searchError = $e->getMessage();
+            }
+        }
+
+        return $this->render('create', ['model' => $model, 'q' => $q, 'found' => $found, 'searchError' => $searchError]);
+    }
+
+    public function actionUpdate(int $id)
+    {
+        $model = $this->find($id);
+        $request = Yii::$app->request;
+        if ($request->isPost) {
+            $model->title = (string) $request->post('title', $model->title);
+            $model->description = (string) $request->post('description', '');
+            $model->ad_dn = trim((string) $request->post('ad_dn', '')) ?: null;
+            if ($model->validate(['title', 'description', 'ad_dn'])) {
+                $tx = Yii::$app->db->beginTransaction();
+                try {
+                    $model->save(false);
+                    AccessGroups::setPermissions($model, (array) $request->post('permissions', []));
+                    $tx->commit();
+                } catch (\Throwable $e) {
+                    $tx->rollBack();
+                    throw $e;
+                }
+                Yii::$app->session->setFlash('success', 'Группа сохранена.');
+
+                return $this->redirect(['update', 'id' => $model->id]);
+            }
+        }
+
+        return $this->render('update', [
+            'model' => $model,
+            'permissions' => AccessGroups::permissionsByModule(),
+            'checked' => AccessGroups::rolePermissions($model->name),
+            'members' => AccessGroups::members($model->name),
+        ]);
+    }
+
+    public function actionDelete(int $id)
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new MethodNotAllowedHttpException('Только POST.');
+        }
+        $model = $this->find($id);
+        try {
+            AccessGroups::delete($model);
+            Yii::$app->session->setFlash('success', 'Группа удалена: ' . $model->title);
+
+            return $this->redirect(['index']);
+        } catch (InvalidArgumentException $e) {
+            Yii::$app->session->setFlash('danger', $e->getMessage());
+
+            return $this->redirect(['update', 'id' => $id]);
+        }
+    }
+
+    private function find(int $id): AccessGroup
+    {
+        return AccessGroup::findOne($id) ?? throw new NotFoundHttpException('Нет такой группы.');
+    }
+}

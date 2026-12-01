@@ -16,6 +16,7 @@ use yii\console\ExitCode;
  *   роль  medadmin       — accessFrontend + accessMedadmin
  *   роль  doctor         — accessFrontend + accessDoctor
  *
+ * Роли оформляются группами доступа (backend → Система → Группы доступа), если групп для них ещё нет.
  * Безопасно запускать повторно: существующее не трогает.
  */
 class ClinicRbacController extends Controller
@@ -71,6 +72,14 @@ class ClinicRbacController extends Controller
         $admin = $auth->getRole('admin');
         if ($admin !== null) {
             $child($admin, $accessMedadmin);
+        }
+
+        // роли — группы доступа 1:1 (spec/MODULES.md, раздел 3); таблицы нет (миграции не выполнены) — пропускаем
+        if (Yii::$app->db->getTableSchema('{{%access_group}}', true) !== null) {
+            $adopted = \common\components\rbac\AccessGroups::adoptRoles(['medadmin', 'doctor', 'admin']);
+            if ($adopted !== []) {
+                $this->stdout('Группы доступа созданы для ролей: ' . implode(', ', $adopted) . "\n");
+            }
         }
 
         $this->stdout("Готово: роли medadmin и doctor, права accessMedadmin и accessDoctor на месте.\n");

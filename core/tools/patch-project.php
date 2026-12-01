@@ -118,9 +118,10 @@ if ($lean === null) {
 
 // ------------------------------------------------------------------ 3. компоненты проекта (common)
 $extraComponents = $project === 'clinic'
-    ? "\n        'clinicLoginRedirect' => ['class' => \\common\\components\\security\\ClinicLoginRedirect::class],\n        'staffContactSync' => ['class' => \\common\\components\\notify\\StaffContactSync::class],"
+    ? "\n        'clinicLoginRedirect' => ['class' => \\common\\components\\security\\ClinicLoginRedirect::class],\n        'staffContactSync' => ['class' => \\common\\components\\notify\\StaffContactSync::class],\n        'accessGroups' => ['class' => \\common\\components\\rbac\\AccessGroups::class],"
     : "\n        'portalErrorPage' => ['class' => \\common\\components\\portal\\PortalErrorPage::class],\n        'portalLanguage' => ['class' => \\common\\components\\portal\\PortalLanguage::class],";
-$bootstrapList = "'loginThrottle', 'appName', 'viewAs'" . ($project === 'clinic' ? ", 'clinicLoginRedirect', 'staffContactSync'" : ", 'portalErrorPage', 'portalLanguage'");
+// accessGroups — первым: дополняет ldap.groupRoleMap из БД до того, как компонент ldap кто-нибудь создаст
+$bootstrapList = ($project === 'clinic' ? "'accessGroups', " : '') . "'loginThrottle', 'appName', 'viewAs'" . ($project === 'clinic' ? ", 'clinicLoginRedirect', 'staffContactSync'" : ", 'portalErrorPage', 'portalLanguage'");
 $projectFile = <<<PHP
 <?php
 
@@ -258,7 +259,7 @@ if ($project === 'clinic') {
 $layout = $target . '/backend/views/layouts/main.php';
 // Меню backend клиники — по смыслу: Система / Клиника / Интеграции / Мониторинг (перед «Администрированием» ядра).
 $navGroups = [
-    'Система' => [['Настройки системы', 'setting'], ['Оформление портала', 'branding'], ['Хранилище', 'storage']],
+    'Система' => [['Настройки системы', 'setting'], ['Модули', 'module'], ['Группы доступа', 'access-group'], ['Права пользователей', 'user-access'], ['Оформление портала', 'branding'], ['Хранилище', 'storage']],
     'Клиника' => [['Подразделения', 'branch'], ['Пользователи МИС', 'mis-user'], ['Идентификаторы в МИС', 'staff-identifier'], ['Личные мед.администраторы', 'medadmin-personal']],
     'Интеграции' => [['PACS', 'pacs'], ['Портал пациента', 'portal']],
     'Мониторинг' => [['Воркеры и очереди', 'worker-status'], ['Уведомления', 'staff-notice']],
@@ -284,6 +285,17 @@ if (strpos($layoutSrc, "Yii::t('app', 'Мониторинг')") !== false) {
 } else {
     insertBefore($layout, '<?php /* Разделы проекта добавляются сюда', $navBlock . "\n    ", "Yii::t('app', 'Мониторинг')", 'backend/views/layouts/main.php: меню по группам');
 }
+
+// пункты «Модули», «Группы доступа», «Права пользователей» (spec/MODULES.md, этап 1) — для уже установленных проектов
+insertOnce(
+    $layout,
+    "'/setting/index', 'setting/index') ?>",
+    "\n        <?= \$navLink(Yii::t('app', 'Модули'), '/module/index', 'module/index') ?>"
+    . "\n        <?= \$navLink(Yii::t('app', 'Группы доступа'), '/access-group/index', 'access-group/index') ?>"
+    . "\n        <?= \$navLink(Yii::t('app', 'Права пользователей'), '/user-access/index', 'user-access/index') ?>",
+    "'/module/index'",
+    'backend/views/layouts/main.php: пункты «Модули», «Группы доступа», «Права пользователей»'
+);
 
 // пункт «Уведомления» (для уже установленных проектов, где меню по группам уже есть)
 insertOnce(
