@@ -118,10 +118,10 @@ if ($lean === null) {
 
 // ------------------------------------------------------------------ 3. компоненты проекта (common)
 $extraComponents = $project === 'clinic'
-    ? "\n        'clinicLoginRedirect' => ['class' => \\common\\components\\security\\ClinicLoginRedirect::class],\n        'staffContactSync' => ['class' => \\common\\components\\notify\\StaffContactSync::class],\n        'accessGroups' => ['class' => \\common\\components\\rbac\\AccessGroups::class],"
+    ? "\n        'clinicLoginRedirect' => ['class' => \\common\\components\\security\\ClinicLoginRedirect::class],\n        'staffContactSync' => ['class' => \\common\\components\\notify\\StaffContactSync::class],\n        'ldapConfig' => ['class' => \\common\\components\\ldap\\LdapConfig::class],"
     : "\n        'portalErrorPage' => ['class' => \\common\\components\\portal\\PortalErrorPage::class],\n        'portalLanguage' => ['class' => \\common\\components\\portal\\PortalLanguage::class],";
-// accessGroups — первым: дополняет ldap.groupRoleMap из БД до того, как компонент ldap кто-нибудь создаст
-$bootstrapList = ($project === 'clinic' ? "'accessGroups', " : '') . "'loginThrottle', 'appName', 'viewAs'" . ($project === 'clinic' ? ", 'clinicLoginRedirect', 'staffContactSync'" : ", 'portalErrorPage', 'portalLanguage'");
+// ldapConfig — первым: подменяет компонент ldap сборкой из настроек модуля «AD / LDAP» до того, как его кто-нибудь создаст
+$bootstrapList = ($project === 'clinic' ? "'ldapConfig', " : '') . "'loginThrottle', 'appName', 'viewAs'" . ($project === 'clinic' ? ", 'clinicLoginRedirect', 'staffContactSync'" : ", 'portalErrorPage', 'portalLanguage'");
 $projectFile = <<<PHP
 <?php
 

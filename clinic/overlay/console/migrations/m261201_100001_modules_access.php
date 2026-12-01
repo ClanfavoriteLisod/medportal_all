@@ -3,9 +3,9 @@
 use yii\db\Migration;
 
 /**
- * Этап 1 spec/MODULES.md: состояние модулей (system_module), группы доступа (access_group) и личные права (access_grant).
- * Нынешние роли medadmin, doctor, admin переносятся в группы 1:1 (имя группы = имя роли RBAC, права не меняются);
- * группа каталога берётся из ldap.groupRoleMap конфига, если роли сопоставлена ровно одна. Повторно безопасна.
+ * Этап 1 spec/MODULES.md: состояние модулей (system_module), группы доступа (access_group + группы каталога access_group_dn)
+ * и личные права (access_grant). Нынешние роли medadmin, doctor, admin переносятся в группы 1:1 (имя группы = имя роли RBAC,
+ * права не меняются) вместе со всеми группами каталога из ldap.groupRoleMap файла конфигурации. Повторно безопасна.
  */
 class m261201_100001_modules_access extends Migration
 {
@@ -32,12 +32,22 @@ class m261201_100001_modules_access extends Migration
                 'name' => $this->string(64)->notNull(),          // = имя роли RBAC
                 'title' => $this->string(255)->notNull(),
                 'description' => $this->text()->null(),
-                'ad_dn' => $this->string(512)->null(),           // группа каталога (DN или CN) → ldap.groupRoleMap
-                'source' => $this->string(10)->notNull()->defaultValue('local'), // ad | local
                 'created_at' => $this->integer()->notNull(),
                 'updated_at' => $this->integer()->notNull(),
             ], self::OPTIONS);
             $this->createIndex('ux_access_group_name', '{{%access_group}}', 'name', true);
+        }
+
+        if ($this->db->getTableSchema('{{%access_group_dn}}', true) === null) {
+            // группы каталога группы доступа (DN или CN) → ldap.groupRoleMap; одна группа каталога — одной группе доступа
+            $this->createTable('{{%access_group_dn}}', [
+                'id' => $this->primaryKey(),
+                'group_id' => $this->integer()->notNull(),
+                'dn' => $this->string(512)->notNull(),
+                'created_at' => $this->integer()->notNull(),
+            ], self::OPTIONS);
+            $this->createIndex('ux_access_group_dn_dn', '{{%access_group_dn}}', 'dn', true);
+            $this->createIndex('ix_access_group_dn_group', '{{%access_group_dn}}', 'group_id');
         }
 
         if ($this->db->getTableSchema('{{%access_grant}}', true) === null) {
@@ -58,7 +68,7 @@ class m261201_100001_modules_access extends Migration
 
     public function safeDown()
     {
-        foreach (['access_grant', 'access_group', 'system_module'] as $t) {
+        foreach (['access_grant', 'access_group_dn', 'access_group', 'system_module'] as $t) {
             if ($this->db->getTableSchema('{{%' . $t . '}}', true) !== null) {
                 $this->dropTable('{{%' . $t . '}}');
             }

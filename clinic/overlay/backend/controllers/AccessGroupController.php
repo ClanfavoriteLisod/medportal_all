@@ -10,7 +10,7 @@ use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
 
 /**
- * Группы доступа (spec/MODULES.md, раздел 3): группа = роль RBAC (+ группа каталога). Права — галочками по модулям.
+ * Группы доступа (spec/MODULES.md, раздел 3): группа = роль RBAC + группы каталога (access_group_dn). Права — галочками по модулям.
  * Участники группы каталога получают и теряют роль сами при входе и в ldap-sync (Core, по ldap.groupRoleMap).
  * Доступ — право manageSystem (общие правила в SecuredController).
  */
@@ -53,7 +53,7 @@ class AccessGroupController extends SecuredController
             // из «Выбрать» в поиске по каталогу или из «Сделать группой» у роли без группы
             $model->name = (string) $request->get('name', '');
             $model->title = (string) $request->get('title', '');
-            $model->ad_dn = (string) $request->get('ad_dn', '') ?: null;
+            $model->dnText = (string) $request->get('dn', '');
         }
         $q = trim((string) $request->get('q', ''));
         $found = [];
@@ -76,8 +76,8 @@ class AccessGroupController extends SecuredController
         if ($request->isPost) {
             $model->title = (string) $request->post('title', $model->title);
             $model->description = (string) $request->post('description', '');
-            $model->ad_dn = trim((string) $request->post('ad_dn', '')) ?: null;
-            if ($model->validate(['title', 'description', 'ad_dn'])) {
+            $model->dnText = (string) $request->post('dns', '');
+            if ($model->validate(['title', 'description', 'dnText'])) {
                 $tx = Yii::$app->db->beginTransaction();
                 try {
                     $model->save(false);
@@ -93,12 +93,44 @@ class AccessGroupController extends SecuredController
             }
         }
 
+        $q = trim((string) $request->get('q', ''));
+        $found = [];
+        $searchError = null;
+        if ($q !== '') {
+            try {
+                $found = AccessGroups::searchDirectory($q);
+            } catch (\Throwable $e) {
+                $searchError = $e->getMessage();
+            }
+        }
+
         return $this->render('update', [
             'model' => $model,
+            'q' => $q,
+            'found' => $found,
+            'searchError' => $searchError,
             'permissions' => AccessGroups::permissionsByModule(),
             'checked' => AccessGroups::rolePermissions($model->name),
             'members' => AccessGroups::members($model->name),
         ]);
+    }
+
+    /** Добавить группе группу каталога из поиска. */
+    public function actionAddDn(int $id)
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new MethodNotAllowedHttpException('Только POST.');
+        }
+        $model = $this->find($id);
+        $dn = trim((string) Yii::$app->request->post('dn'));
+        $model->dnText = implode("\n", array_merge($model->dns(), [$dn]));
+        if ($model->validate(['dnText']) && $model->save(false)) {
+            Yii::$app->session->setFlash('success', 'Группа каталога добавлена: ' . $dn);
+        } else {
+            Yii::$app->session->setFlash('danger', implode(' ', $model->getErrorSummary(true)));
+        }
+
+        return $this->redirect(['update', 'id' => $id]);
     }
 
     public function actionDelete(int $id)

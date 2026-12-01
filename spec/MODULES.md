@@ -22,7 +22,7 @@ SPA убран (2026-12-01); API v1 остаётся.
 |---|---|
 | `pacs` | серверы PACS, приёмники, задания скачивания, размеры, схемы dcm4chee 2/5 |
 | `mis` | импорт пациентов и сотрудников из МИС, карточки МИС |
-| `ldap` | AD/LDAP, Kerberos SSO, синхронизация групп доступа |
+| `ldap` | AD/LDAP, Kerberos SSO, синхронизация групп доступа; **управляет компонентом `ldap` Core** — все его параметры в настройках модуля (backend), пароль служебной учётки зашифрован в `system_secret` |
 | `storage` | профили R2/S3, проверка хранилищ |
 | `sms` | SMS-шлюз |
 | `mail` | SMTP |
@@ -72,7 +72,7 @@ final class VideoModule extends AppModule
 | Модуль | Настройки (группа страницы) | Шт. |
 |---|---|---|
 | `system` | `app.name`, `auth.lockout_*` (general, security) | 3 |
-| `ldap` | `ldap.mail_attribute` | 1 |
+| `ldap` | `ldap.mail_attribute`; с 2026-12-01 — все параметры подключения и входа (`ldap.source`, `ldap.host` … `ldap.sso_*`, ещё 20) | 21 |
 | `api` | `api.*` (security) | 5 |
 | `live` | `live.port` | 1 |
 | `patient` | `medadmin.refresh_seconds` | 1 |
@@ -98,14 +98,14 @@ final class VideoModule extends AppModule
 | поле | смысл |
 |---|---|
 | `name` | имя роли RBAC = имя группы AD, например `G_Endoscopy_unit` |
-| `ad_dn` | полный DN группы в AD; пусто — локальная группа |
 | `title`, `description` | подпись в backend |
-| `source` | `ad` / `local` |
+
+Группы каталога — `access_group_dn` (`group_id`, `dn`): сколько угодно на группу доступа (полный DN или CN; одна группа каталога — одной группе доступа). Нет ни одной — локальная группа, роль выдаётся вручную.
 
 Каждая группа — роль RBAC с тем же именем. Права группы — дочерние права этой роли (RBAC). Права пользователя = объединение прав всех его групп + личные права (3.2).
 
 ### 3.2. Членство и личные права
-- Группа AD: при каждом входе и в `php yii ldap-sync/import` Core сам выдаёт и снимает роли по `ldap.groupRoleMap` (DN → имя роли, вложенные группы — `nestedGroups`). Наш bootstrap-компонент в overlay заполняет `groupRoleMap` из `access_group` (`ad_dn => name`) до входа. Core не меняется.
+- Группа AD: при каждом входе и в `php yii ldap-sync/import` Core сам выдаёт и снимает роли по `ldap.groupRoleMap` (DN → имя роли, вложенные группы — `nestedGroups`). Компонент `ldap` собирает overlay (`LdapConfig`, bootstrap `ldapConfig`): параметры — из настроек модуля `ldap`, `groupRoleMap` — из `access_group_dn` (группы каталога группы доступа, несколько; DN или CN → имя роли). Пока `ldap.source = file` — секция файла + группы из БД. Core не меняется.
 - Локальная группа: участники назначаются вручную в backend (учётки не из AD).
 - Роли, выданные вручную и не связанные с группой AD, Core не трогает (как сейчас).
 - **Личные дополнительные права**: IT может дать конкретному пользователю права сверх его групп (backend → карточка пользователя → «Дополнительные права», те же галочки по модулям, доступ к рабочим местам) или включить его в локальную группу. Технически — прямое назначение права RBAC пользователю (учёт выдачи — `access_grant`: кто, кому, что, когда); синхронизация с AD такие назначения не трогает. В карточке пользователя видно, какие права пришли из групп AD, а какие выданы лично (кем и когда — в журнале).
@@ -215,7 +215,7 @@ Backend → «Рабочие места»: список, «Создать», к�
 
 ## 8. Этапы
 1. **Каркас**: `ModuleRegistry`, `system_module`, `access_group`, bootstrap `groupRoleMap` из БД, проверка «модуль включён» в `ViewAsAuthManager`; backend «Модули» (со страницей модуля и его настройками) и «Группы доступа»; перенос нынешних ролей в группы 1:1 и 128 настроек в модули (ключи те же). Поведение для пользователей не меняется.
-   **Сделано 2026-12-01** (в `dev`, на стенде ещё не проверено): реестр `common/modules` (19 модулей), `settings-schema.php` собирается из модулей; миграция `m261201_100001_modules_access` (`system_module`, `access_group`, `access_grant`, группы для medadmin/doctor/admin); компонент `accessGroups` (дополняет `ldap.groupRoleMap` из БД; записи конфига остаются); воркеры выключенного модуля простаивают; backend «Модули», «Группы доступа», «Права пользователей»; «Настройки системы» — только модуль `system` + ссылки; консоль `module/list|sync-permissions|check-tables|enable|disable`.
+   **Сделано 2026-12-01** (в `dev`, на стенде ещё не проверено): реестр `common/modules` (19 модулей), `settings-schema.php` собирается из модулей; миграция `m261201_100001_modules_access` (`system_module`, `access_group`, `access_grant`, группы для medadmin/doctor/admin); настройки входа через домен — в модуле `ldap` (`LdapConfig`, миграция `m261201_120001_ldap_settings_db` переносит секцию файла, пароль — `system_secret`, группы каталога — `access_group_dn`); воркеры выключенного модуля простаивают; backend «Модули», «Группы доступа», «Права пользователей»; «Настройки системы» — только модуль `system` + ссылки; консоль `module/list|sync-permissions|check-tables|enable|disable`.
 2. **Права по действиям, блоки и экраны модулей**: разделы карточки и экраны `medadmin` по одному выносятся в функциональные модули (блоки, общие контроллеры, `sections()`), старые крупные права заменяются; кабинет работает как раньше.
 3. **Модуль «Рабочее место» + «Видео»**: `workplace` (экземпляры из backend), `video_source`, `video_record`, `video_document`, воркеры, окно привязки, портал. Первый экземпляр — «Ендоскопія».
 3а. **«Мед.администраторы» — экземпляр рабочего места** (`code = medadmin`, `scope = all`); прежний модуль `medadmin` убирается; адреса и вид для мед.администратора — без изменений; «ответственный сотрудник пациента» в модуле `patient`.
@@ -274,7 +274,8 @@ clinic/overlay/
 │   │   └── pacs/ mis/ ldap/ storage/ sms/ mail/ portal/      (интеграции)
 │   ├── components/
 │   │   ├── rbac/ViewAsAuthManager.php      + «модуль выключен → false»
-│   │   ├── rbac/AccessGroups.php           группы, личные права; ldap.groupRoleMap из access_group
+│   │   ├── rbac/AccessGroups.php           группы, личные права; ldap.groupRoleMap из access_group_dn
+│   │   ├── ldap/LdapConfig.php             компонент ldap Core из настроек модуля ldap
 │   │   ├── workplace/WorkplaceContext.php  текущий экземпляр (код, область, разделы, блоки)
 │   │   ├── workplace/WorkplaceUrlRule.php  /<код>/<модуль>/<действие> → контроллер модуля
 │   │   └── workplace/MenuBuilder.php       меню из sections() включённых модулей по can()

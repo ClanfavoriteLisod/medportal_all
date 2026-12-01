@@ -11,6 +11,7 @@ use yii\helpers\Html;
 /** @var array $groups настройки модуля по группам */
 /** @var string[] $dependents включённые модули, которые от него зависят */
 /** @var string[] $missing выключенные модули, без которых он не работает */
+/** @var string|null $extra свой блок модуля (вид _<id>) */
 
 $this->title = $module->title();
 $this->params['breadcrumbs'][] = ['label' => 'Модули', 'url' => ['index']];
@@ -58,6 +59,8 @@ $this->params['breadcrumbs'][] = $this->title;
             <dt class="col-sm-2">Права</dt><dd class="col-sm-10"><?= Html::encode(implode(', ', array_keys($module->permissions()))) ?></dd>
         <?php endif; ?>
     </dl>
+
+    <?= $extra !== null ? $this->render($extra, ['module' => $module, 'enabled' => $enabled]) : '' ?>
 
     <?php if ($groups !== []): ?>
         <h2 class="h5">Настройки</h2>

@@ -38,7 +38,7 @@ $this->params['breadcrumbs'][] = $this->title;
                             <td><?= Html::encode($f['cn']) ?>
                                 <div class="small text-muted text-break"><?= Html::encode($f['dn']) ?></div>
                                 <?= $f['description'] !== '' ? '<div class="small">' . Html::encode($f['description']) . '</div>' : '' ?></td>
-                            <td class="text-end"><?= Html::a('Выбрать', ['create', 'q' => $q, 'name' => $f['cn'], 'title' => $f['description'] !== '' ? $f['description'] : $f['cn'], 'ad_dn' => $f['dn']], ['class' => 'btn btn-outline-secondary btn-sm']) ?></td>
+                            <td class="text-end"><?= Html::a('Выбрать', ['create', 'q' => $q, 'name' => $f['cn'], 'title' => $f['description'] !== '' ? $f['description'] : $f['cn'], 'dn' => $f['dn']], ['class' => 'btn btn-outline-secondary btn-sm']) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
@@ -53,7 +53,7 @@ $this->params['breadcrumbs'][] = $this->title;
             <?= $form->field($model, 'name')->hint('Имя роли RBAC; удобно — как группа каталога (G_Endoscopy_unit). После создания не меняется.') ?>
             <?= $form->field($model, 'title') ?>
             <?= $form->field($model, 'description')->textarea(['rows' => 2]) ?>
-            <?= $form->field($model, 'ad_dn')->hint('Пусто — роль выдаётся вручную. Полный DN или просто CN группы.') ?>
+            <?= $form->field($model, 'dnText')->textarea(['rows' => 3])->hint('Пусто — роль выдаётся вручную. Полный DN или просто CN группы; несколько — по одной в строке.') ?>
             <?= Html::submitButton('Создать', ['class' => 'btn btn-primary']) ?>
             <?php ActiveForm::end(); ?>
         </div>

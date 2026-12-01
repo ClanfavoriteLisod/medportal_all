@@ -10,6 +10,9 @@ use yii\helpers\Html;
 /** @var array<string,array<string,string>> $permissions модуль ('' — общие) => [право => подпись] */
 /** @var string[] $checked права группы */
 /** @var common\models\User[] $members */
+/** @var string $q поиск группы в каталоге */
+/** @var array $found найденные группы каталога */
+/** @var string|null $searchError */
 
 $this->title = $model->title;
 $this->params['breadcrumbs'][] = ['label' => 'Группы доступа', 'url' => ['index']];
@@ -43,9 +46,9 @@ $this->params['breadcrumbs'][] = $this->title;
                     <?= Html::textInput('title', $model->title, ['class' => 'form-control', 'required' => true]) ?>
                 </div>
                 <div class="col-md-8">
-                    <label class="form-label">Группа каталога (DN или CN)</label>
-                    <?= Html::textInput('ad_dn', (string) $model->ad_dn, ['class' => 'form-control']) ?>
-                    <div class="form-text">Пусто — роль выдаётся вручную. Участники группы каталога получают роль при входе и при импорте.</div>
+                    <label class="form-label">Группы каталога (DN или CN, по одной в строке)</label>
+                    <?= Html::textarea('dns', $model->dnText ?? implode("\n", $model->dns()), ['class' => 'form-control', 'rows' => 3]) ?>
+                    <div class="form-text">Пусто — роль выдаётся вручную. Участники групп каталога получают роль при входе и при импорте. Найти группу — блок ниже.</div>
                 </div>
                 <div class="col-12">
                     <label class="form-label">Описание</label>
@@ -54,6 +57,28 @@ $this->params['breadcrumbs'][] = $this->title;
             </div>
         </div>
     </div>
+
+    <details class="mb-3"<?= $q !== '' ? ' open' : '' ?>>
+        <summary class="text-muted">Найти группу в каталоге и добавить</summary>
+        <div class="card card-body mt-2">
+            <?= Html::beginForm(['update', 'id' => $model->id], 'get', ['class' => 'd-flex gap-2 mb-2']) ?>
+            <?= Html::textInput('q', $q, ['class' => 'form-control', 'placeholder' => 'часть имени группы']) ?>
+            <?= Html::submitButton('Найти', ['class' => 'btn btn-outline-primary']) ?>
+            <?= Html::endForm() ?>
+            <?php if ($searchError !== null): ?>
+                <div class="alert alert-danger mb-0"><?= Html::encode($searchError) ?></div>
+            <?php elseif ($q !== '' && $found === []): ?>
+                <div class="text-muted">Ничего не найдено.</div>
+            <?php endif; ?>
+            <?php foreach ($found as $f): ?>
+                <div class="d-flex justify-content-between align-items-center border-top py-1">
+                    <div><?= Html::encode($f['cn']) ?> <div class="small text-muted text-break"><?= Html::encode($f['dn']) ?></div></div>
+                    <?= Html::beginForm(['add-dn', 'id' => $model->id], 'post') . Html::hiddenInput('dn', $f['dn'])
+                        . Html::submitButton('Добавить', ['class' => 'btn btn-outline-secondary btn-sm']) . Html::endForm() ?>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </details>
 
     <h2 class="h5">Права</h2>
     <p class="text-muted small">
@@ -86,7 +111,7 @@ $this->params['breadcrumbs'][] = $this->title;
 
     <h2 class="h5 mt-3">Участники (<?= count($members) ?>)</h2>
     <?php if ($members === []): ?>
-        <p class="text-muted">Пока никого.<?= $model->ad_dn ? ' Участники группы каталога появятся после входа или импорта.' : '' ?></p>
+        <p class="text-muted">Пока никого.<?= $model->dns() !== [] ? ' Участники групп каталога появятся после входа или импорта.' : '' ?></p>
     <?php else: ?>
         <div class="card"><div class="card-body p-0">
             <table class="table table-sm table-striped mb-0">

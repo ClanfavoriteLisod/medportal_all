@@ -32,14 +32,14 @@ $this->params['breadcrumbs'][] = $this->title;
     <div class="card mb-3">
         <div class="card-body p-0">
             <table class="table table-striped table-sm mb-0 align-middle">
-                <thead><tr><th class="ps-3">Группа</th><th>Роль</th><th>Группа каталога</th><th>Участников</th><th>Прав</th><th class="pe-3"></th></tr></thead>
+                <thead><tr><th class="ps-3">Группа</th><th>Роль</th><th>Группы каталога</th><th>Участников</th><th>Прав</th><th class="pe-3"></th></tr></thead>
                 <tbody>
                 <?php foreach ($groups as $g): [$users, $perms] = $counts[$g->name]; ?>
                     <tr>
                         <td class="ps-3"><?= Html::encode($g->title) ?>
                             <?= $g->description ? '<div class="small text-muted">' . Html::encode($g->description) . '</div>' : '' ?></td>
                         <td><code><?= Html::encode($g->name) ?></code></td>
-                        <td class="small text-break"><?= $g->ad_dn ? Html::encode($g->ad_dn) : '<span class="text-muted">вручную</span>' ?></td>
+                        <td class="small text-break"><?= ($dns = $g->dns()) !== [] ? implode('<br>', array_map([Html::class, 'encode'], $dns)) : '<span class="text-muted">вручную</span>' ?></td>
                         <td><?= (int) $users ?></td>
                         <td><?= (int) $perms ?></td>
                         <td class="pe-3 text-end"><?= Html::a('Открыть', ['update', 'id' => $g->id], ['class' => 'btn btn-outline-secondary btn-sm']) ?></td>

@@ -40,6 +40,8 @@ class ModuleController extends SecuredController
             'groups' => SettingController::groups($id),
             'dependents' => ModuleRegistry::enabledDependents($id),
             'missing' => ModuleRegistry::disabledRequirements($id),
+            // свой блок модуля на его странице (например, у «AD / LDAP» — пароль служебной учётки и проверка): views/module/_<id>.php
+            'extra' => is_file($this->getViewPath() . '/_' . $id . '.php') ? '_' . $id : null,
         ]);
     }
 

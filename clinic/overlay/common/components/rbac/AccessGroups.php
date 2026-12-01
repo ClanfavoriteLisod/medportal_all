@@ -11,43 +11,22 @@ use common\models\User;
 use common\modules\ModuleRegistry;
 use InvalidArgumentException;
 use Yii;
-use yii\base\BootstrapInterface;
-use yii\base\Component;
 use yii\db\Query;
 use yii\rbac\Item;
 
 /**
- * Группы доступа и личные права (spec/MODULES.md, раздел 3). Компонент `accessGroups` + bootstrap (tools/patch-project.php).
- *
- * Bootstrap: компонент `ldap` Core создаётся лениво, а при создании его groupRoleMap дополняется из access_group (ad_dn => name).
- * Записи из конфига остаются и важнее. Дальше Core сам выдаёт и снимает роли при входе и в ldap-sync. Core не меняется.
+ * Группы доступа и личные права (spec/MODULES.md, раздел 3). Группа = роль RBAC + группы каталога (access_group_dn):
+ * из них собирается ldap.groupRoleMap (LdapConfig), по нему Core сам выдаёт и снимает роли при входе и в ldap-sync.
  */
-class AccessGroups extends Component implements BootstrapInterface
+final class AccessGroups
 {
-    public function bootstrap($app)
-    {
-        if (!$app->has('ldap') || $app->has('ldap', true)) {
-            return;
-        }
-        $definition = $app->getComponents(false)['ldap'] ?? null;
-        if ($definition === null) {
-            return;
-        }
-        $app->set('ldap', static function () use ($definition) {
-            $ldap = Yii::createObject($definition);
-            $ldap->groupRoleMap = (array) $ldap->groupRoleMap + self::directoryMap();
-
-            return $ldap;
-        });
-    }
-
-    /** @return array<string,string> группа каталога => роль, из access_group (таблицы нет — пусто) */
+    /** @return array<string,string> группа каталога (DN или CN) => роль (таблиц нет — пусто) */
     public static function directoryMap(): array
     {
         try {
-            return (new Query())->select(['name', 'ad_dn'])->from('{{%access_group}}')
-                ->where(['not', ['ad_dn' => null]])->andWhere(['<>', 'ad_dn', ''])
-                ->indexBy('ad_dn')->column(Yii::$app->db);
+            return (new Query())->select(['g.name', 'd.dn'])->from(['d' => '{{%access_group_dn}}'])
+                ->innerJoin(['g' => '{{%access_group}}'], 'g.id = d.group_id')
+                ->orderBy(['d.id' => SORT_ASC])->indexBy('dn')->column(Yii::$app->db);
         } catch (\Throwable $e) {
             return [];
         }
@@ -55,21 +34,15 @@ class AccessGroups extends Component implements BootstrapInterface
 
     /**
      * Оформить существующие роли RBAC группами 1:1 (нынешние medadmin, doctor, admin): имя = роль, права не меняются.
-     * Группа каталога — из ldap.groupRoleMap конфига, если роли сопоставлена ровно одна. Уже оформленные и отсутствующие роли пропускаются.
+     * Группы каталога — все ключи groupRoleMap секции `ldap` файла конфигурации, сопоставленные этой роли.
+     * Уже оформленные и отсутствующие роли пропускаются.
      *
      * @param string[] $roles
      * @return string[] для каких ролей созданы группы
      */
     public static function adoptRoles(array $roles): array
     {
-        $map = [];
-        try {
-            if (Yii::$app->has('ldap')) {
-                $map = (array) Yii::$app->get('ldap')->groupRoleMap;
-            }
-        } catch (\Throwable $e) {
-            $map = [];
-        }
+        $map = (array) (\common\components\ldap\LdapConfig::fileDefinition()['groupRoleMap'] ?? []);
         $auth = Yii::$app->authManager;
         $created = [];
         foreach ($roles as $name) {
@@ -77,17 +50,27 @@ class AccessGroups extends Component implements BootstrapInterface
             if ($role === null || AccessGroup::find()->where(['name' => $name])->exists()) {
                 continue;
             }
-            $dns = array_keys(array_filter($map, static fn ($r): bool => $r === $name));
-            $group = new AccessGroup([
-                'name' => $name,
-                'title' => (string) ($role->description ?: $name),
-                'ad_dn' => count($dns) === 1 ? (string) $dns[0] : null,
-            ]);
+            $group = new AccessGroup(['name' => $name, 'title' => (string) ($role->description ?: $name)]);
             $group->save(false);
+            foreach (array_keys(array_filter($map, static fn ($r): bool => $r === $name)) as $dn) {
+                self::addDn($group, (string) $dn);
+            }
             $created[] = $name;
         }
 
         return $created;
+    }
+
+    /** Добавить группе группу каталога; уже привязанная (к этой или другой группе) — false. */
+    public static function addDn(AccessGroup $group, string $dn): bool
+    {
+        $dn = trim($dn);
+        if ($dn === '' || (new Query())->from('{{%access_group_dn}}')->where(['dn' => $dn])->exists(Yii::$app->db)) {
+            return false;
+        }
+        Yii::$app->db->createCommand()->insert('{{%access_group_dn}}', ['group_id' => $group->id, 'dn' => $dn, 'created_at' => time()])->execute();
+
+        return true;
     }
 
     /** Роль RBAC группы: создать, если её нет; подпись роли = название группы. */
@@ -201,14 +184,15 @@ class AccessGroups extends Component implements BootstrapInterface
      */
     public static function searchDirectory(string $q): array
     {
-        if (!Yii::$app->has('ldap')) {
-            throw new InvalidArgumentException('Вход через каталог (компонент ldap) не настроен.');
-        }
         $q = trim($q);
         if (mb_strlen($q) < 2) {
             return [];
         }
-        $ldap = Yii::$app->get('ldap');
+        // работающий компонент; если вход через домен выключен — собранный из настроек модуля (чтобы готовить группы заранее)
+        $ldap = Yii::$app->has('ldap') ? Yii::$app->get('ldap') : null;
+        if ($ldap === null || !$ldap->enabled) {
+            $ldap = \common\components\ldap\LdapConfig::buildForTest();
+        }
         $conn = LdapDirectory::connect($ldap);
         try {
             $filter = '(&(objectClass=group)(|(cn=*' . ldap_escape($q, '', LDAP_ESCAPE_FILTER) . '*)(description=*' . ldap_escape($q, '', LDAP_ESCAPE_FILTER) . '*)))';

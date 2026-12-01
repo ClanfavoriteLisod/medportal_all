@@ -41,7 +41,7 @@ foreach ($permissions as $moduleId => $list) {
                 <li>
                     <?php if (isset($groups[$r])): ?>
                         <?= Html::a(Html::encode($groups[$r]->title), ['/access-group/update', 'id' => $groups[$r]->id]) ?>
-                        <span class="small text-muted"><?= $groups[$r]->ad_dn ? 'из каталога' : 'вручную' ?></span>
+                        <span class="small text-muted"><?= $groups[$r]->dns() !== [] ? 'из каталога' : 'вручную' ?></span>
                     <?php else: ?>
                         <code><?= Html::encode($r) ?></code> <span class="small text-muted">роль без группы</span>
                     <?php endif; ?>

@@ -32,6 +32,6 @@ final class AccessModule extends AppModule
 
     public function tables(): array
     {
-        return ['access_group', 'access_grant'];
+        return ['access_group', 'access_group_dn', 'access_grant'];
     }
 }
