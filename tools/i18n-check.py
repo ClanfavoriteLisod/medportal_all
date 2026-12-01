@@ -28,11 +28,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANGS = ('uk-UA', 'en-US')
 # категория -> каталог messages, где лежат её словари
 DICTS = {
-    'medadmin': 'clinic/overlay/common/messages',
+    'medadmin': 'apps/clinic/overlay/common/messages',
     'portal': 'shared/overlay/common/messages',
 }
 CODES = 'shared/overlay/common/messages/codes.php'
-PHP_DIRS = ('shared/overlay', 'clinic/overlay', 'patient-portal/overlay')
+PHP_DIRS = ('platform', 'shared/overlay', 'apps/clinic/overlay', 'apps/patient-portal/overlay')
 SPA_DIR = 'spa/medadmin-spa/src'
 SKIP_DIRS = {'node_modules', 'vendor', 'site', '.angular', 'dist', 'messages', 'third-party'}
 
@@ -117,7 +117,7 @@ def main(argv):
             text = open(p, encoding='utf-8').read()
             blob.append(text)
             text = nocomments(text)
-            if base == 'patient-portal/overlay':  # украинский текст в коде портала мимо словаря
+            if base == 'apps/patient-portal/overlay':  # украинский текст в коде портала мимо словаря
                 for n, line in enumerate(text.splitlines(), 1):
                     if not re.match(r'\s*(//|#|\*)', line) and uk_lit.search(line):
                         errors.append(f'{rel(p)}:{n}: украинский текст в коде мимо словаря (нужен русский ключ и перевод в portal.php)')

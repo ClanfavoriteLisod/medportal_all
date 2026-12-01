@@ -7,10 +7,10 @@
 
 ## Правила работы (Максим)
 - Ответы короткие, по-русски.
-- **Core никогда не менять**: только overlay и установщики. Файл overlay по тому же пути перекрывает Core.
+- **Core встроен в проект (2026-12-01)**: основа — `platform/` (форк Yii2 Core, тег `core-fork-base`), правится прямо, но **без медицины** (только то, что нужно любому проекту). Предметное — `shared/overlay` и `apps/<проект>/overlay` (перекрывают нижний слой по тому же пути), по шагу Б — `modules/<id>/`. Правило «Core не менять» отменено; сервер тревог и ZkTime остаются на своём Core.
 - "Сейчас только думаем / ничего не пишем" = только обсуждение, файлы не трогать.
 - Backend-вьюхи начинаются с закомментированной строки `// namespace backend\views\<папка>`; frontend — `// namespace frontend\views\...`. Контроллеры без своего `behaviors()` (доступ и глаголы в общем SecuredController).
-- Текст backend — обычный русский (без Yii::t). Текст кабинета — `Yii::t('medadmin', …)` + записи uk-UA и en-US в `clinic/overlay/common/messages/{uk-UA,en-US}/medadmin.php`. Тексты БД/событий — через `Tr::src` + `shared/overlay/common/messages/codes.php` (`tools/gen-codes.py`).
+- Текст backend — обычный русский (без Yii::t). Текст кабинета — `Yii::t('medadmin', …)` + записи uk-UA и en-US в `apps/clinic/overlay/common/messages/{uk-UA,en-US}/medadmin.php`. Тексты БД/событий — через `Tr::src` + `shared/overlay/common/messages/codes.php` (`tools/gen-codes.py`).
 - Проверки: `python3 tools/i18n-check.py` (переводы; `--unused` — список неиспользуемых ключей) и `python3 tools/gen-codes.py --check` (коды текстов БД); обе запускает `build.sh` и останавливает сборку при ошибке (`SKIP_CHECKS=1` — без них). Python для проверок — из `.venv` в корне (создаёт `tools/venv.sh`, его вызывает `build.sh`; база: `py -3` → `python3` → `python`; вывод в UTF-8 через PYTHONUTF8). Новый текст `Tr::src`/`Tr::fmt`: сначала переводы, потом `python3 tools/gen-codes.py`.
 - **Сборки (`medportal-install.zip`, `patient-portal-install.zip`) НЕ отдавать, пока Максим отдельно не попросит.** После задачи достаточно коммита и push в git. Проверочная сборка (`bash build.sh`) для контроля — можно, но без SendUserFile.
 
@@ -24,11 +24,11 @@
 ## Сборка и файлы
 - **Источник правды — git-репозиторий `ClanfavoriteLisod/medportal_all`** (рабочая ветка `dev`, проверенная — `main`; 2026-11-30 перенесён с учётной записи `neonatee`; push работает — GitHub App Claude установлен на все репозитории). В начале сессии: `add_repo` (owner `ClanfavoriteLisod`, access push) → `git clone --depth 1 --branch dev https://github.com/ClanfavoriteLisod/medportal_all /home/claude/medportal_all` → `register_repo_root` → прочитать `STATE.md` (актуальный — в `dev`). Если GitHub не привязан или клон не получился — читать копию STATE в Project, взять последние `medportal-install.zip` / `patient-portal-install.zip` из файлов Project и править в них напрямую.
 - После каждой задачи: коммит с понятным сообщением по-русски (вместе с обновлённым `STATE.md`) + push в `dev` (`git -c push.negotiate=true push origin HEAD:dev`); затем та же STATE — в Project (`project_write` с `local_path`). Архивы — только по просьбе.
-- Структура репозитория: `README.md` (обзор для GitHub), `STATE.md` (этот файл), `spec/` (ТЗ разработки, на сервер не ставится), `tools/` (i18n-check.py, gen-codes.py, venv.sh), `shared/install-project.sh.tpl`, `shared/overlay` (общее), `clinic/overlay`, `patient-portal/overlay` (перекрывают общее по тому же пути), `clinic/scripts`, `patient-portal/scripts` (README пакетов, `setup-data-disk.sh`, установщик портала для хостинга), `core/` (скрипты, `tools/patch-project.php`, `yii2-core.zip` — Core не менять), `build.sh`.
-- Установщики `install-medportal.sh` / `install-patient-portal.sh` собирает `build.sh` из шаблона `shared/install-project.sh.tpl` + `<проект>/installer.conf` (SCRIPT, TITLE, PROJECT, NAME, ENV_PREFIX, DB_NAME, DB_USER; строки `#@` шаблона удаляются). В `*/scripts/` готовых копий нет — правка установщика только в шаблоне. `install-patient-portal-hosting.sh` — отдельный файл в `patient-portal/scripts/`.
-- Сборка: `cd <репозиторий> && bash build.sh` (или `bash build.sh /путь/yii2-core.zip`; путь внутрь dist не передавать) → `dist/medportal-install.zip`, `dist/patient-portal-install.zip`. `dist/` в git не коммитится.
-- Руководство мед.администратора — два файла: `docs/MEDADMIN-GUIDE.md` и `docs/MEDADMIN-GUIDE.html` (HTML с картинками base64; правки вносить в оба, большой HTML не выводить в консоль целиком).
-- Пункты меню backend добавляет `tools/patch-project.php` (правит layout Core при установке), не Core напрямую.
+- Структура репозитория: `README.md` (обзор для GitHub), `STATE.md` (этот файл), `spec/` (ТЗ разработки, на сервер не ставится), `tools/` (i18n-check.py, gen-codes.py, venv.sh), `platform/` (основа, форк Core), `shared/overlay` (общее), `apps/clinic/overlay`, `apps/patient-portal/overlay` (+ `remove.txt`), `apps/<проект>/installer.conf` и `scripts/` (README пакетов, `setup-data-disk.sh`, установщик портала для хостинга), `installer/` (шаблон установщика, `project-setup.php`, `fix-permissions.sh`), `build.sh`.
+- Установщики `install-medportal.sh` / `install-patient-portal.sh` собирает `build.sh` из шаблона `installer/install-project.sh.tpl` + `apps/<проект>/installer.conf` (SCRIPT, TITLE, PROJECT, NAME, ENV_PREFIX, DB_NAME, DB_USER; строки `#@` шаблона удаляются). В `apps/*/scripts/` готовых копий нет — правка установщика только в шаблоне. `install-patient-portal-hosting.sh` — отдельный файл в `apps/patient-portal/scripts/`.
+- Сборка: `cd <репозиторий> && bash build.sh` → `dist/medportal-install.zip`, `dist/patient-portal-install.zip`. В наборе `app/` = platform + shared + apps/<проект> минус `remove.txt` (только файлы git), `tools/project-setup.php` (tree: случайные secretKey/clinicApi в шаблонах окружений; live = `--skip-core`: перенос изменившихся файлов app/, недостающие пакеты composer, remove.txt, без ldap на портале; шаблоны params-local.php с ключами установки не трогает). `dist/` в git не коммитится.
+- Руководство мед.администратора — два файла (в `apps/clinic/overlay/`): `docs/MEDADMIN-GUIDE.md` и `docs/MEDADMIN-GUIDE.html` (HTML с картинками base64; правки вносить в оба, большой HTML не выводить в консоль целиком).
+- Меню backend, bootstrap, компоненты — прямо в файлах (`apps/clinic/overlay/backend/views/layouts/main.php`, `apps/<проект>/overlay/common/config/project.php`); `patch-project.php` больше нет.
 - Установщик после обновления перезапускает работающие воркеры и делает `systemctl reload apache2` (opcache). `--no-worker-restart` (установщик и `deploy.sh`) — воркеры не перезапускаются, в конце выводится команда `systemctl restart …`.
 - Стенд: MariaDB умирает между ходами (`mysqld_safe`), root без пароля через сокет (`host=localhost`).
 
@@ -72,6 +72,7 @@
 - Макет (Design): https://claude.ai/artifact/63JBBKNAL4rWAehTUZD6S3 — окно «Додати відео» и вкладка «Відео» в карточке пациента.
 
 ## Журнал изменений (последние)
+- 2026-12-01: **Core встроен в проект (шаг А)**, ветка `platform` → `dev`: `platform/` = Yii2 Core (коммит 73f00e7, тег `core-fork-base`), правки `patch-project.php` разложены прямо в файлы (platform — общее, apps — различающееся), `clinic/` → `apps/clinic/`, `patient-portal/` → `apps/patient-portal/`, установщик → `installer/`, `core/` удалён. Собранные `app/` клиники и портала совпали с прежним наложением файл в файл (кроме robots.txt — создаёт init, бита +x у *.sh и LF в .htaccess). На серверах не проверено: первое обновление (`deploy.sh dev`) перенесёт изменившиеся файлы, ожидается почти ничего.
 - 2026-12-01: выбор ящика для писем — настройка модуля «Уведомления пациентам» (`notify.mail_account`), отдельная `email.account` убрана.
 - 2026-12-01: почта (SMTP) — почтовые ящики модуля «Почта» в backend вместо файла; SMS выбирает ящик (`sms.mail_account`), см. «В работе».
 - 2026-12-01: настройка входа через домен перенесена из файла в backend (модуль «AD / LDAP», `LdapConfig`, `system_secret`, `access_group_dn`), см. «В работе».
@@ -99,6 +100,8 @@
 - 2026-11-30: новый `README.md` (состав, сборка, выкладка, порядок работы с ветками, правила кода, ссылки на документацию); `README-SRC.md` удалён — его содержимое в README.
 
 ## Открытые задачи / хвосты
+- Встраивание Core, шаг Б: общее не медицинское из `shared/` → `platform/`; предметное → `modules/<id>/` по модулю (с этапом 2); проверка `apps/empty` (только platform) в build.sh. Сейчас `platform/common/config/main.php` требует `project.php` проекта — platform пока не самостоятельна.
+- В `platform/environments/prod/common/config/main-components.php` (пришло из архива Core) — настоящие адрес каталога и пароль служебной учётки LDAP: заменить шаблоном без секретов (LDAP и почта теперь из backend) — ждёт решения Максима.
 - Этап 1: проверка на medportal-dev (в т.ч. перенос ldap: вывод миграции, вход доменного, SSO, «Проверить»; потом удалить секцию ldap из main-components.php; почта: вывод миграции, «Проверить» у ящиков, письмо пациенту, SMS, сброс пароля ядра; потом убрать почту из main-components.php); затем `module/check-tables` — дописать владельцев таблиц, которых модули не объявили. Порядок настроек внутри групп на страницах модулей теперь по модулю (раньше — общий файл).
 - Кэш проверки доступности файлов в R2 (предложено, ответа нет).
 - Yii2 debug: хранение по маршрутам (варианты A/B ждут ответа).
