@@ -15,7 +15,20 @@ SPA убран (2026-12-01); API v1 остаётся.
 ## 2. Модули
 
 ### 2.1. Виды
-- **Функциональные** — данные, сервисы, экраны, блоки, воркеры: `patient`, `study`, `document`, `video`, `upload` (отправки от пациентов), `cabinet` (кабинет пациента на портале), `portal`, `storage`, `notify`, `staffnotify`, `retention`, `mis`, `pacs`, `system`.
+- **Функциональные** — данные, сервисы, экраны, блоки, воркеры: `patient`, `study`, `document`, `video`, `upload` (отправки от пациентов), `cabinet` (кабинет пациента на портале), `notify` (уведомления пациентам), `staff` (сотрудники и их уведомления), `retention`, `live`, `api`, `access` (группы доступа), `system` (всегда включён).
+- **Интеграции** — тоже модули: у каждой свои настройки подключения, кнопка «Проверить», воркеры и таблицы.
+
+| Модуль | Что внутри |
+|---|---|
+| `pacs` | серверы PACS, приёмники, задания скачивания, размеры, схемы dcm4chee 2/5 |
+| `mis` | импорт пациентов и сотрудников из МИС, карточки МИС |
+| `ldap` | AD/LDAP, Kerberos SSO, синхронизация групп доступа |
+| `storage` | профили R2/S3, проверка хранилищ |
+| `sms` | SMS-шлюз |
+| `mail` | SMTP |
+| `portal` | связь с порталом пациента: сервер, события, команды |
+
+  Функциональные модули зависят от интеграций через `requires()`: `study` → `pacs`; `notify` → `sms` или `mail`; `access` → `ldap` (для групп из AD); `patient` работает и без `mis` (импорт просто выключен). Выключили интеграцию — её воркеры стоят, зависящие функции скрыты.
 - **Интерфейсы**: `workplace` («Рабочее место», frontend, экземпляры из backend) и `backend` (IT).
 
 ### 2.2. Описание модуля
@@ -33,10 +46,11 @@ final class VideoModule extends AppModule
     public function settings(): array;               // настройки модуля (формат settings-schema.php), см. 2.4
     public function workers(): array;                // ['video-copy', 'video-prepare', 'video-upload']
     public function portal(): bool;                  // есть раздел на портале пациента
+    public function tables(): array;                 // свои таблицы БД (раздел 10)
 }
 ```
 - Реестр: `ModuleRegistry`, список классов модулей — в конфиге overlay.
-- Состояние: таблица `app_module` (`id`, `enabled`, `updated_by`, `updated_at`). Модули, которые были до перехода, включены по умолчанию; `system` выключить нельзя.
+- Состояние: таблица `system_module` (`id`, `enabled`, `updated_by`, `updated_at`). Модули, которые были до перехода, включены по умолчанию; `system` выключить нельзя.
 - Нельзя выключить модуль, от которого зависит включённый; нельзя включить, не включив зависимости (backend предлагает включить их).
 
 ### 2.3. Что значит «выключен»
@@ -51,7 +65,7 @@ final class VideoModule extends AppModule
 - Backend: страница модуля «Модули → <модуль>» — включение, зависимости, **настройки модуля**, права (справочно), воркеры и их состояние; у модуля «Видео» там же — «Источники» (7.1). «Настройки системы» остаются только для модуля `system` (название, вход, API).
 - Выключенный модуль: настройки скрыты, не стираются. Портал получает настройки только включённых модулей (с пометкой для портала, как сейчас).
 - Настройки экземпляра «Рабочего места» (5.1) — в его карточке, не в общем списке. Источники видео — не настройка рабочего места: это данные модуля «Видео» (7.1).
-- Правило: настройка принадлежит модулю, поведение которого меняет. Каналы SMS/email — модуль `notify`; тексты сообщений — модулю предмета (про исследование — `study`, про документ — `document`, про видео — `video`).
+- Правило: настройка принадлежит модулю, поведение которого меняет. Каналы SMS/email — модули `sms` и `mail`; тексты сообщений — модулю предмета (про исследование — `study`, про документ — `document`, про видео — `video`).
 
 | Сейчас (группа) | Модуль |
 |---|---|
@@ -63,8 +77,9 @@ final class VideoModule extends AppModule
 | `cabinet`, `consent`, `files` | `cabinet` |
 | `queue` | `portal` |
 | `mis`, `patient_api.*` | `mis` |
-| `sms`, `email` (каналы) | `notify`; тексты — модулям предмета |
-| `notify` | `staffnotify` |
+| настройки `ldap.*` | `ldap` |
+| `sms`, `email` (каналы) | `sms`, `mail`; тексты — модулям предмета |
+| `notify` | `staff` |
 | `video.*` (новые) | `video` |
 
 Спорные настройки (сроки хранения, тексты сообщений) раскладываются поштучно при переносе; при сомнении — вопрос Максиму.
@@ -72,7 +87,7 @@ final class VideoModule extends AppModule
 ## 3. Группы доступа (роли из AD)
 
 ### 3.1. Модель
-Таблица `access_group`:
+Таблица `access_group` (модуль `access`):
 | поле | смысл |
 |---|---|
 | `name` | имя роли RBAC = имя группы AD, например `G_Endoscopy_unit` |
@@ -86,7 +101,7 @@ final class VideoModule extends AppModule
 - Группа AD: при каждом входе и в `php yii ldap-sync/import` Core сам выдаёт и снимает роли по `ldap.groupRoleMap` (DN → имя роли, вложенные группы — `nestedGroups`). Наш bootstrap-компонент в overlay заполняет `groupRoleMap` из `access_group` (`ad_dn => name`) до входа. Core не меняется.
 - Локальная группа: участники назначаются вручную в backend (учётки не из AD).
 - Роли, выданные вручную и не связанные с группой AD, Core не трогает (как сейчас).
-- **Личные дополнительные права**: IT может дать конкретному пользователю права сверх его групп (backend → карточка пользователя → «Дополнительные права», те же галочки по модулям, доступ к рабочим местам) или включить его в локальную группу. Технически — прямое назначение права RBAC пользователю; синхронизация с AD такие назначения не трогает. В карточке пользователя видно, какие права пришли из групп AD, а какие выданы лично (кем и когда — в журнале).
+- **Личные дополнительные права**: IT может дать конкретному пользователю права сверх его групп (backend → карточка пользователя → «Дополнительные права», те же галочки по модулям, доступ к рабочим местам) или включить его в локальную группу. Технически — прямое назначение права RBAC пользователю (учёт выдачи — `access_grant`: кто, кому, что, когда); синхронизация с AD такие назначения не трогает. В карточке пользователя видно, какие права пришли из групп AD, а какие выданы лично (кем и когда — в журнале).
 
 ### 3.3. Backend → «Группы доступа»
 - Список групп; «Добавить группу из AD» — поиск группы в каталоге по имени (LDAP), берутся CN и DN; «Локальная группа».
@@ -127,7 +142,7 @@ final class VideoModule extends AppModule
 ## 5. Модуль «Рабочее место» (`workplace`)
 
 ### 5.1. Экземпляры — создаёт и правит IT в backend
-Backend → «Рабочие места»: список, «Создать», карточка экземпляра. Таблица `workplace`:
+Backend → «Рабочие места»: список, «Создать», карточка экземпляра. Таблицы `workplace` и `workplace_group` (группы с доступом):
 | поле | смысл |
 |---|---|
 | `code` | адрес и имя права: `medadmin` → `/medadmin/…`, `workplace.medadmin` |
@@ -165,10 +180,10 @@ Backend → «Рабочие места»: список, «Создать», к�
 Доступ: `video_source_workplace` (`source_id`, `workplace_id`) — каким рабочим местам источник виден; пусто — всем, где включено видео. Подключение — скрипт `setup-video-share.sh` (CIFS, учётные данные в файле), в backend — «Проверить доступ».
 
 ### 7.2. Запись
-Таблица `patient_video`: `patient_id`, `workplace_id`, `source_id`, `source_path` (последний известный путь), `size`, `fingerprint` (размер + хеш первых и последних 4 МБ), `recorded_at`, `title`, `doctor_id`, `comment`, `mute`, `status`, `local_path`, `storage_code`, `storage_key`, `poster_key`, `duration`, `width`, `height`, `published_by`, `published_at`, `expires_at`, `error`.
+Таблица `video_record`: `patient_id`, `workplace_id`, `source_id`, `source_path` (последний известный путь), `size`, `fingerprint` (размер + хеш первых и последних 4 МБ), `recorded_at`, `title`, `doctor_id`, `comment`, `mute`, `status`, `local_path`, `storage_code`, `storage_key`, `poster_key`, `duration`, `width`, `height`, `published_by`, `published_at`, `expires_at`, `error`.
 Статусы: `queued → copying → preparing → uploading → review → published | hidden | failed | deleted`.
 
-Документы к видео: таблица `patient_document_video` (`document_id`, `video_id`, `attached_by`, `attached_at`) — как `patient_document_study`. Видео к исследованию не привязывается.
+Документы к видео: таблица `video_document` (`document_id`, `video_id`, `attached_by`, `attached_at`) — как `patient_document_study`. Видео к исследованию не привязывается.
 
 ### 7.3. Привязка (ручной режим, без сканера)
 Окно «Додати відео» (макет: https://claude.ai/artifact/63JBBKNAL4rWAehTUZD6S3):
@@ -192,11 +207,11 @@ Backend → «Рабочие места»: список, «Создать», к�
 Настройка `video.expiry_policy` (как у архивов), удаляется только облачная копия; исходники на файловом сервере не трогаются никогда.
 
 ## 8. Этапы
-1. **Каркас**: `ModuleRegistry`, `app_module`, `access_group`, bootstrap `groupRoleMap` из БД, проверка «модуль включён» в `ViewAsAuthManager`; backend «Модули» (со страницей модуля и его настройками) и «Группы доступа»; перенос нынешних ролей в группы 1:1 и 128 настроек в модули (ключи те же). Поведение для пользователей не меняется.
+1. **Каркас**: `ModuleRegistry`, `system_module`, `access_group`, bootstrap `groupRoleMap` из БД, проверка «модуль включён» в `ViewAsAuthManager`; backend «Модули» (со страницей модуля и его настройками) и «Группы доступа»; перенос нынешних ролей в группы 1:1 и 128 настроек в модули (ключи те же). Поведение для пользователей не меняется.
 2. **Права по действиям, блоки и экраны модулей**: разделы карточки и экраны `medadmin` по одному выносятся в функциональные модули (блоки, общие контроллеры, `sections()`), старые крупные права заменяются; кабинет работает как раньше.
-3. **Модуль «Рабочее место» + «Видео»**: `workplace` (экземпляры из backend), `video_source`, `patient_video`, `patient_document_video`, воркеры, окно привязки, портал. Первый экземпляр — «Ендоскопія».
+3. **Модуль «Рабочее место» + «Видео»**: `workplace` (экземпляры из backend), `video_source`, `video_record`, `video_document`, воркеры, окно привязки, портал. Первый экземпляр — «Ендоскопія».
 3а. **«Мед.администраторы» — экземпляр рабочего места** (`code = medadmin`, `scope = all`); прежний модуль `medadmin` убирается; адреса и вид для мед.администратора — без изменений; «ответственный сотрудник пациента» в модуле `patient`.
-4. **Раскладка кода по папкам модулей** (`common/modules/<id>/…`) — постепенно, когда модуль трогаем.
+4. **Раскладка кода по папкам модулей** (`common/modules/<id>/…`, раздел 11) и **переименование старых таблиц** (раздел 10) — постепенно, когда модуль трогаем.
 
 Каждый этап — в `dev`, с проверками (`php -l`, `tools/i18n-check.py`, `bash build.sh`) и записью в `STATE.md`.
 
@@ -207,3 +222,64 @@ Backend → «Рабочие места»: список, «Создать», к�
 - Медсёстрам добавлять видео **пока нельзя**; функционал для них — возможно позже (отдельная группа и права).
 - Интерфейсы — один модуль **«Рабочее место»**, экземпляры (название, код, группы, область данных, разделы, блоки) — **только из backend**. Кабинет мед.администратора — экземпляр **«Мед.администраторы»**.
 - **SPA убран**; API v1 остаётся.
+- Таблицы БД — с префиксом модуля (раздел 10); интеграции (PACS, МИС, AD/LDAP, хранилища, SMS, почта, портал) — отдельные модули.
+
+## 10. Имена таблиц
+- **Таблица модуля = `<модуль>` или `<модуль>_<сущность>`** (`video_source`, `video_record`, `pacs_server`, `mis_import_state`). Модуль объявляет свои таблицы в `tables()`.
+- Backend, страница модуля — его таблицы и их размер. Команда `php yii module/check-tables` — таблицы без владельца и с чужим префиксом (можно запускать в `build.sh` вместе с проверкой переводов).
+- Таблицы Core (`user`, `user_profile`, `audit_log`, `auth_*`, `migration`) не трогаем.
+- Портал пациента — отдельная база, правило то же; таблицы, общие с порталом (`patient`, `study`, `document` …), меняются только синхронно в обоих проектах.
+- **Новые таблицы** — сразу по правилу. **Старые** — переименовываются постепенно, когда модуль трогаем (этапы 2–4): одна таблица — одна миграция `RENAME TABLE` + правка `tableName()` + поиск SQL с этим именем по всему коду.
+
+| Модуль | Сейчас | Станет |
+|---|---|---|
+| `system` | `setting`, `login_attempt`, `worker_state`, `history_worker_archive`, `branch` + новая | `system_setting`, `system_login_attempt`, `system_worker_state`, `system_worker_history`, `system_branch`, `system_module` |
+| `access` (новый) | — | `access_group`, `access_grant` |
+| `workplace` (новый) | — | `workplace`, `workplace_group` |
+| `pacs` | `pacs_server`, `pacs_receiver`, `pacs_download_job`, `pacs_study_size` | без изменений |
+| `mis` | `mis_import_state`, `mis_user`, `patient_mis_card` | …, `mis_patient_card` |
+| `api` | `api_token`, `api_nonce`, `api_command`, `api_sso_code` | без изменений |
+| `live` | `live_ticket` | без изменений |
+| `portal` | `portal_server`, `portal_event`, `portal_command`, `portal_activity`, `portal_share` | без изменений (`portal_share` — уточнить, не к `study` ли) |
+| `storage` | `storage_profile` | без изменений |
+| `retention` | `retention_request` | без изменений |
+| `staff` | `staff_contact`, `staff_branch_id`, `staff_notification`, `staff_notify_kind`, `staff_notify_pref` | без изменений |
+| `study` | `study`, `study_archive`, `study_event`, `study_share`, `patient_study_approval` | …, `study_approval` |
+| `patient` | `patient`, `patient_event`, `patient_recent`, `medadmin_personal`, `medadmin_assistant`, `medadmin_helper` | …, `patient_responsible` (из трёх `medadmin_*`, этап 3а) |
+| `cabinet` | `patient_cabinet`, `patient_consent`, `patient_login_attempt` | `cabinet`, `cabinet_consent`, `cabinet_login_attempt` |
+| `document` | `document`, `document_study`, `patient_document`, `patient_document_study`, `patient_document_version` | `document_*` — точная раскладка при переносе (`document` и `patient_document` пересекаются) |
+| `upload` | `patient_upload`, `patient_upload_study` | `upload`, `upload_study` |
+| `notify` | `notification` | `notify_message` |
+| `sms` | `sms_message` | без изменений |
+| `mail` | `email_message` | `mail_message` |
+| `video` (новый) | — | `video_record`, `video_source`, `video_source_workplace`, `video_document` |
+
+## 11. Структура кода
+```
+clinic/overlay/
+├── common/
+│   ├── modules/                      функциональные модули и интеграции
+│   │   ├── AppModule.php             базовый класс (title, requires, permissions, actions, sections,
+│   │   │                             blocks, settings, workers, portal, tables)
+│   │   ├── ModuleRegistry.php        реестр: список, включён ли, зависимости, право → модуль
+│   │   ├── system/ access/ patient/ study/ document/ video/ cabinet/ upload/ notify/ staff/ retention/ live/ api/
+│   │   └── pacs/ mis/ ldap/ storage/ sms/ mail/ portal/      (интеграции)
+│   ├── components/
+│   │   ├── rbac/ViewAsAuthManager.php      + «модуль выключен → false»
+│   │   ├── rbac/AccessGroups.php           группы доступа, личные права
+│   │   ├── rbac/GroupRoleMapBootstrap.php  ldap.groupRoleMap из access_group
+│   │   ├── workplace/WorkplaceContext.php  текущий экземпляр (код, область, разделы, блоки)
+│   │   ├── workplace/WorkplaceUrlRule.php  /<код>/<модуль>/<действие> → контроллер модуля
+│   │   └── workplace/MenuBuilder.php       меню из sections() включённых модулей по can()
+│   └── config/modules.php            список классов модулей
+├── frontend/modules/
+│   ├── workplace/                    модуль «Рабочее место»: SecuredController, HomeController, layout
+│   ├── medadmin/                     нынешний кабинет — до этапа 3а
+│   ├── api/v1/  patientapi/
+├── backend/controllers/              ModuleController («Модули»), AccessGroupController («Группы доступа»),
+│                                     WorkplaceController («Рабочие места»), UserAccessController (личные права)
+└── console/                          миграции каркаса; BaseWorker + «модуль выключен → простой»
+```
+Один модуль изнутри (`common/modules/video/`): `VideoModule.php` (описание), `models/` (`VideoRecord`, `VideoSource`, `VideoDocument`), `services/` (`VideoService` — с проверкой прав, `VideoFiles` — папки источника, отпечаток, предпросмотр), `controllers/` (`VideoController`, `SourceController`), `views/` (экраны и `blocks/`), `backend/` (страница «Источники»), `workers/` (`VideoCopyWorker`, `VideoPrepareWorker`, `VideoUploadWorker`), `migrations/`, при необходимости `messages/`. Вьюхи начинаются со строки `// namespace common\modules\<id>\views\<папка>`.
+
+Запрос `GET /endoscopy/video/add?patient=5`: `WorkplaceUrlRule` → экземпляр «Ендоскопія» в `WorkplaceContext` → `VideoController::add`; общий `SecuredController` требует `workplace.endoscopy` + `video.add` (из `actions()`); `can()` → `ViewAsAuthManager` (модуль включён? права групп + личные); `VideoService` ещё раз проверяет право и область данных; вьюха модуля в layout рабочего места, меню — `MenuBuilder`.
