@@ -24,9 +24,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CODES = os.path.join(ROOT, 'shared/overlay/common/messages/codes.php')
-DICTS = {'medadmin': 'clinic/overlay/common/messages', 'portal': 'shared/overlay/common/messages'}
+DICTS = {'medadmin': 'apps/clinic/overlay/common/messages', 'portal': 'shared/overlay/common/messages'}
 CATEGORIES = ('medadmin', 'portal')
-PHP_DIRS = ('shared/overlay', 'clinic/overlay', 'patient-portal/overlay')
+PHP_DIRS = ('platform', 'shared/overlay', 'apps/clinic/overlay', 'apps/patient-portal/overlay')
 SKIP_DIRS = {'node_modules', 'vendor', 'site', 'messages', 'third-party'}
 MAXLEN = 36
 STOP = set('a an the in to was were is are be been being of on at by for with has have had it its as '

@@ -5,29 +5,27 @@
 # @@SCRIPT@@ — установка проекта «@@TITLE@@» на базе Yii2 Core.
 #
 # Рядом со скриптом лежат:
-#   yii2-core.zip   архив проекта Yii2 Core (как есть, «из коробки»)
-#   overlay/        файлы надстройки проекта (ложатся поверх Core по тем же путям)
-#   tools/          вспомогательные скрипты
+#   app/            дерево приложения целиком (platform + shared + проект; собирает build.sh из репозитория)
+#   tools/          project-setup.php (ключи при установке, перенос дерева на установленный проект), remove.txt
 #
 # Запуск от root:
 #
 #   sudo ./@@SCRIPT@@                      вопросы по очереди
 #   sudo ./@@SCRIPT@@ --name @@NAME@@ --domain example.local --env prod --yes
-#   sudo ./@@SCRIPT@@ --skip-core          надстройка на уже установленный проект
+#   sudo ./@@SCRIPT@@ --skip-core          обновление уже установленного проекта
 #
 # Что делает:
-#   1. распаковывает Core во временный каталог и вносит изменения надстройки
-#      (файлы, composer.json, компоненты и модули в конфигах, меню backend, шаблон ключей S3);
-#   2. запускает штатный install.sh из архива Core — он создаёт /var/www/<имя>/public,
+#   1. копирует дерево app/ во временный каталог и записывает в шаблоны окружений случайные ключи
+#      (secretKey, на портале — ключ API клиники): у каждой установки свои, в git их нет;
+#   2. запускает install.sh из дерева (бывший штатный установщик Yii2 Core) — он создаёт /var/www/<имя>/public,
 #      БД, сертификат, хост Apache, выполняет composer, init, миграции и создаёт администратора;
 #   3. доустанавливает проект: роли (clinic), шаблон unit-а systemd для воркеров, проверка.
 #
-# Проект уже установлен? Ключ --skip-core: пропустить шаги 1–2, наложить надстройку на
+# Проект уже установлен? Ключ --skip-core: пропустить шаги 1–2, перенести изменившиеся файлы app/ в
 # /var/www/<имя>/public (миграции выполняются, недостающие пакеты ставит composer) и выполнить шаг 3.
 #
-# Параметры надстройки:
+# Параметры установщика проекта:
 #   --name ИМЯ              имя проекта = имя сайта (a-z, 0-9, дефис; по умолчанию @@NAME@@)
-#   --core-archive ФАЙЛ     архив Core (по умолчанию yii2-core*.zip рядом со скриптом)
 #   --skip-core             проект уже установлен
 #   --no-service            не ставить шаблон unit-а systemd для воркеров
 #   --no-worker-restart     не перезапускать работающие воркеры после обновления (они останутся на старом коде, пока
@@ -40,7 +38,7 @@
 #                           пользователь приложения; пароль — переменная DB_ADMIN_PASSWORD или вопрос; также
 #                           --db-admin-host и --db-admin-port (или DB_ADMIN_USER/HOST/PORT); для удалённого сервера БД ещё
 #                           --db-app-host АДРЕС — адрес этого сервера, с которого приложение подключается
-#   --help-core             справка штатного install.sh Core
+#   --help-core             справка install.sh из дерева (установщик основы)
 # Остальные параметры (--domain, --ip, --env prod|dev, --tls create|existing|none, --db-mode create|existing,
 # --http-port, --yes, --dry-run и др.) передаются штатному install.sh Core как есть: см. его справку
 # (sudo ./@@SCRIPT@@ --help-core). Про окружение, HTTPS и базу данных Core спрашивает сам.
@@ -59,7 +57,7 @@ export DEF_DB_HOST="${@@ENV_PREFIX@@_DB_HOST:-localhost}" DEF_DB_PORT="${@@ENV_P
 export DEF_DB_USER="${@@ENV_PREFIX@@_DB_USER:-@@DB_USER@@}" DEF_DB_PASS="${@@ENV_PREFIX@@_DB_PASS:-}"
 
 DB_ADMIN_USER="${DB_ADMIN_USER:-}" DB_ADMIN_HOST="${DB_ADMIN_HOST:-}" DB_ADMIN_PORT="${DB_ADMIN_PORT:-}" DB_ADMIN_PASSWORD="${DB_ADMIN_PASSWORD:-}" DB_APP_HOST="${DB_APP_HOST:-}"
-NAME="" CORE_ARCHIVE="" SKIP_CORE=0 DO_SERVICE=1 DO_RESTART=1 DO_COMPOSER=1 DRY_RUN=0 ASSUME_YES=0 HELP_CORE=0
+NAME="" SKIP_CORE=0 DO_SERVICE=1 DO_RESTART=1 DO_COMPOSER=1 DRY_RUN=0 ASSUME_YES=0 HELP_CORE=0
 CORE_ARGS=()
 
 if [[ -t 1 ]]; then C_B=$'\e[1m' C_G=$'\e[32m' C_Y=$'\e[33m' C_R=$'\e[31m' C_0=$'\e[0m'; else C_B="" C_G="" C_Y="" C_R="" C_0=""; fi
@@ -75,7 +73,6 @@ usage() { awk 'NR>1 && /^set -E/ {exit} NR>1 {sub(/^# ?/,""); print}' "${BASH_SO
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --core-archive) CORE_ARCHIVE="${2:?}"; shift 2 ;;
         --skip-core) SKIP_CORE=1; shift ;;
         --no-service) DO_SERVICE=0; shift ;;
         --no-worker-restart) DO_RESTART=0; shift ;;
@@ -123,36 +120,16 @@ if (( ${#need[@]} )); then
     run apt-get update -qq; run env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${need[@]}"
 fi
 
-[[ -f "$SCRIPT_DIR/tools/patch-project.php" && -d "$SCRIPT_DIR/overlay" ]] || die "Рядом со скриптом нет overlay/ и tools/patch-project.php — распакуйте набор целиком."
-
-# --- архив Core
-if (( ! SKIP_CORE )) || (( HELP_CORE )); then
-    if [[ -z "$CORE_ARCHIVE" ]]; then
-        mapfile -t found < <(find "$SCRIPT_DIR" -maxdepth 1 -type f \( -name 'yii2-core*.zip' -o -name 'yii2-core*.tar.gz' -o -name 'yii2-core*.tgz' \) | sort)
-        case ${#found[@]} in
-            0) die "Рядом со скриптом нет архива Core (yii2-core*.zip). Положите его или укажите --core-archive." ;;
-            1) CORE_ARCHIVE="${found[0]}" ;;
-            *) die "Найдено несколько архивов Core, укажите --core-archive: ${found[*]}" ;;
-        esac
-    fi
-    [[ -f "$CORE_ARCHIVE" ]] || die "Архив не найден: $CORE_ARCHIVE"
-fi
+APP_DIR="$SCRIPT_DIR/app"
+[[ -f "$SCRIPT_DIR/tools/project-setup.php" && -f "$APP_DIR/install.sh" && -f "$APP_DIR/init" ]] || die "Рядом со скриптом нет app/ и tools/project-setup.php — распакуйте набор целиком."
 
 TMP_DIR="$(mktemp -d)"
 
-extract_core() { # распаковать архив Core в $TMP_DIR/src; верхний каталог отбрасывается
-    mkdir -p "$TMP_DIR/raw" "$TMP_DIR/src"
-    case "$CORE_ARCHIVE" in
-        *.zip) unzip -q "$CORE_ARCHIVE" -d "$TMP_DIR/raw" ;;
-        *.tar.gz|*.tgz) tar -xzf "$CORE_ARCHIVE" -C "$TMP_DIR/raw" ;;
-        *) die "Неизвестный формат архива: $CORE_ARCHIVE" ;;
-    esac
-    local entries; mapfile -t entries < <(find "$TMP_DIR/raw" -mindepth 1 -maxdepth 1)
-    local top="$TMP_DIR/raw"
-    (( ${#entries[@]} == 1 )) && [[ -d "${entries[0]}" ]] && top="${entries[0]}"
-    cp -a "$top"/. "$TMP_DIR/src"/
+extract_core() { # копия дерева приложения в $TMP_DIR/src
+    mkdir -p "$TMP_DIR/src"
+    cp -a "$APP_DIR"/. "$TMP_DIR/src"/
     [[ -f "$TMP_DIR/src/install.sh" && -f "$TMP_DIR/src/composer.json" && -f "$TMP_DIR/src/init" ]] \
-        || die "В архиве нет install.sh, composer.json и init: это не Yii2 Core."
+        || die "В app/ нет install.sh, composer.json и init: набор собран неверно."
 }
 
 if (( HELP_CORE )); then extract_core; exec bash "$TMP_DIR/src/install.sh" --help; fi
@@ -477,7 +454,7 @@ setup_dicom() {
 # Каталоги проекта, куда пишет веб-сервер (как в штатном install.sh Core; runtime — для хранилища файлов проекта).
 WRITABLE_DIRS=(backend/runtime frontend/runtime console/runtime backend/web/assets frontend/web/assets runtime)
 
-# Права на файлы, которые наложил патчер (список — из patch-project.php --list): код принадлежит root, веб-группа только
+# Права на файлы, которые перенёс project-setup.php (список — из --list): код принадлежит root, веб-группа только
 # читает (файлы 640, каталоги 750), как у Core. Каталоги, уже существующие у Core, не трогаются: их создал root:группа или
 # веб-пользователь (assets, runtime) — менять их нельзя, иначе веб-серверу не во что писать.
 fix_overlay_permissions() { # fix_overlay_permissions СПИСОК_ФАЙЛОВ
@@ -487,7 +464,7 @@ fix_overlay_permissions() { # fix_overlay_permissions СПИСОК_ФАЙЛОВ
         chown "root:$WEB_GROUP" "$DOC_ROOT/$f"; [[ -d "$DOC_ROOT/$f" ]] || chmod 640 "$DOC_ROOT/$f"
         d="$(dirname "$f")"
         while [[ "$d" != "." && "$d" != "/" ]]; do
-            # новые каталоги создал патчер от root (root:root): даём группе веб-сервера вход и чтение
+            # новые каталоги создал project-setup.php от root (root:root): даём группе веб-сервера вход и чтение
             if [[ "$(stat -c '%U:%G' "$DOC_ROOT/$d")" == "root:root" ]]; then chown "root:$WEB_GROUP" "$DOC_ROOT/$d"; chmod 750 "$DOC_ROOT/$d"; fi
             d="$(dirname "$d")"
         done
@@ -518,19 +495,19 @@ fi
 SITE_DIR="$WEB_ROOT/$NAME"; DOC_ROOT="$SITE_DIR/public"
 info "проект: $TITLE;  каталог: $DOC_ROOT"
 
-# ----------------------------------------------------------------------------- 1–2. Core + надстройка
+# ----------------------------------------------------------------------------- 1–2. дерево приложения
 LIST_FILE="$TMP_DIR/overlay-files.txt"
 if (( ! SKIP_CORE )); then
-    step "Распаковка Core"
+    step "Дерево приложения"
     extract_core
-    # Apache и PHP: если PHP нет или он старее требуемого — штатный install.sh Core поставит/обновит его (нужен до патчера).
+    # Apache и PHP: если PHP нет или он старее требуемого — install.sh из дерева поставит/обновит его (нужен для project-setup.php).
     cp "$TMP_DIR/src/install.sh" "$TMP_DIR/core-install.sh"
     step "PHP и Apache"
     bash "$TMP_DIR/core-install.sh" --php-only "${CORE_ARGS[@]}"
-    step "Изменения надстройки"
-    php "$SCRIPT_DIR/tools/patch-project.php" --mode=tree --root="$TMP_DIR/src" --overlay="$SCRIPT_DIR/overlay" --project="$PROJECT" --list="$LIST_FILE"
+    step "Ключи установки"
+    php "$SCRIPT_DIR/tools/project-setup.php" --mode=tree --root="$TMP_DIR/src" --project="$PROJECT"
     tar -czf "$TMP_DIR/project.tar.gz" -C "$TMP_DIR/src" .
-    ok "архив проекта с изменениями: $TMP_DIR/project.tar.gz"
+    ok "архив проекта: $TMP_DIR/project.tar.gz"
 
     prepare_database
     prepare_app_setup
@@ -543,12 +520,13 @@ if (( ! SKIP_CORE )); then
     set -e
     (( rc == 0 )) || die "Установка Core завершилась с кодом $rc. Исправьте причину и запустите заново (учтите: Core не перезаписывает созданное им — уберите каталог $SITE_DIR, хост Apache и БД, если установка не дошла до конца)."
 else
-    step "Накладываю надстройку на установленный проект"
+    step "Обновляю установленный проект"
     [[ -f "$DOC_ROOT/yii" ]] || die "Нет $DOC_ROOT/yii: проект не установлен (или другое имя)."
     if (( DRY_RUN )); then
-        info "[dry-run] php tools/patch-project.php --mode=live --root=$DOC_ROOT --project=$PROJECT"
+        info "[dry-run] php tools/project-setup.php --mode=live --root=$DOC_ROOT --app=app --project=$PROJECT"
+        php "$SCRIPT_DIR/tools/project-setup.php" --mode=live --root="$DOC_ROOT" --app="$APP_DIR" --remove="$SCRIPT_DIR/tools/remove.txt" --project="$PROJECT" --dry-run | tail -3
     else
-        php "$SCRIPT_DIR/tools/patch-project.php" --mode=live --root="$DOC_ROOT" --overlay="$SCRIPT_DIR/overlay" --project="$PROJECT" --list="$LIST_FILE"
+        php "$SCRIPT_DIR/tools/project-setup.php" --mode=live --root="$DOC_ROOT" --app="$APP_DIR" --remove="$SCRIPT_DIR/tools/remove.txt" --project="$PROJECT" --list="$LIST_FILE"
         fix_overlay_permissions "$LIST_FILE"
         # новые пакеты (aws-sdk-php, symfony/process)
         if (( DO_COMPOSER )); then
@@ -558,7 +536,7 @@ else
                 chown -R "root:$WEB_GROUP" "$DOC_ROOT/vendor"
             fi
         else info "пакеты composer не проверялись (--no-composer-check)"; fi
-        ok "надстройка наложена"
+        ok "файлы проекта обновлены"
         step "Миграции"
         PHP_BIN="$(command -v php)"; YII="$DOC_ROOT/yii"
         migrate_tolerant || true

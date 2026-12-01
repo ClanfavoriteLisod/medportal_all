@@ -6,16 +6,16 @@
 # Работает под вашим пользователем в вашем каталоге и делает:
 #   1. проверяет PHP (версия, расширения) и находит composer (если его нет — скачивает composer.phar);
 #   2. проверяет подключение к базе данных, которую вы создали в панели хостинга;
-#   3. распаковывает Core, накладывает надстройку, ставит зависимости (composer), выполняет php init;
+#   3. копирует дерево приложения (app/), записывает ключи, ставит зависимости (composer), выполняет php init;
 #   4. пишет подключение к БД, права на каталоги, .htaccess;
 #   5. выполняет миграции, создаёт роли и служебного администратора;
 #   6. (по желанию) раскладывает точку входа в каталог сайта хостинга (public_html), а код оставляет выше него.
 #
-# Запуск (рядом лежат yii2-core.zip, overlay/, tools/ из набора):
+# Запуск (рядом лежат app/ и tools/ из набора):
 #   ./install-patient-portal-hosting.sh                      # вопросы по очереди
 #   ./install-patient-portal-hosting.sh --dir ~/patient-portal --webroot ~/public_html --url https://portal.example.com \
 #       --db-name u123_portal --db-user u123_portal            # пароль БД: переменная DB_PASSWORD или вопрос
-#   ./install-patient-portal-hosting.sh --update             # обновление: наложить новую надстройку на установленный проект
+#   ./install-patient-portal-hosting.sh --update             # обновление: перенести изменившиеся файлы на установленный проект
 #
 # Параметры:
 #   --dir ПУТЬ           каталог проекта (по умолчанию ~/ИМЯ); ВНЕ каталога сайта хостинга — так код недоступен из интернета
@@ -29,7 +29,6 @@
 #   --admin-user ЛОГИН   служебный администратор (по умолчанию admin; пароль генерируется, ADMIN_PASSWORD задаёт свой)
 #   --php ПУТЬ           PHP CLI, если нужен не тот, что по умолчанию (например /usr/local/bin/php8.3)
 #   --composer ПУТЬ      composer или composer.phar (иначе ищется в PATH, рядом со скриптом, затем скачивается)
-#   --core-archive ФАЙЛ  архив Core (по умолчанию yii2-core.zip рядом со скриптом)
 #   --update             обновление существующей установки (без init, db.php и администратора)
 #   --fix-db             привести БД и все её таблицы к utf8mb4 и InnoDB (нужно, если таблицы созданы в latin1/MyISAM: кириллица превращается в «???»)
 #   --no-migrate         не выполнять миграции, роли и создание администратора
@@ -40,7 +39,7 @@ set -Eeuo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT="patient-portal"; TITLE="Портал пациента"; DEF_NAME="patient-portal"
-NAME="" DIR="" WEBROOT="" URL="" ENV_CHOICE="" PHP_BIN="${PHP_BIN:-php}" COMPOSER="" CORE_ARCHIVE=""
+NAME="" DIR="" WEBROOT="" URL="" ENV_CHOICE="" PHP_BIN="${PHP_BIN:-php}" COMPOSER=""
 DB_HOST="" DB_PORT="" DB_NAME="" DB_USER="" DB_PASS="${DB_PASSWORD:-}"
 ADMIN_USER="" ADMIN_PASS="${ADMIN_PASSWORD:-}"
 UPDATE=0 FIX_DB=0 FRESH_DB=0 DO_MIGRATE=1 DRY_RUN=0 ASSUME_YES=0 WARNINGS=0 TMP_DIR=""
@@ -70,7 +69,6 @@ while (( $# )); do
         --admin-user) ADMIN_USER="${2:?}"; shift 2 ;;
         --php) PHP_BIN="${2:?}"; shift 2 ;;
         --composer) COMPOSER="${2:?}"; shift 2 ;;
-        --core-archive) CORE_ARCHIVE="${2:?}"; shift 2 ;;
         --update) UPDATE=1; shift ;;
         --fix-db) FIX_DB=1; shift ;;
         --no-migrate) DO_MIGRATE=0; shift ;;
@@ -108,11 +106,7 @@ for e in ctype curl intl json mbstring openssl pdo_mysql; do "$PHP_BIN" -r "exit
 (( ${#missing[@]} == 0 )) || die "В PHP CLI нет расширений: ${missing[*]}. Включите их в панели хостинга (выбор версии PHP и расширений)."
 ok "PHP $("$PHP_BIN" -r 'echo PHP_VERSION;') ($PHP_BIN)"
 info "ВАЖНО: веб-сервер может использовать другую версию PHP, чем консоль: в панели хостинга выберите для сайта PHP 8.2+ с теми же расширениями."
-[[ -f "$HERE/tools/patch-project.php" && -d "$HERE/overlay" ]] || die "Рядом со скриптом нет tools/patch-project.php и overlay/: запускайте из распакованного набора."
-if (( ! UPDATE )); then
-    CORE_ARCHIVE="${CORE_ARCHIVE:-$HERE/yii2-core.zip}"
-    [[ -f "$CORE_ARCHIVE" ]] || die "Нет архива Core: $CORE_ARCHIVE (--core-archive)."
-fi
+[[ -f "$HERE/tools/project-setup.php" && -f "$HERE/app/init" && -f "$HERE/app/composer.json" ]] || die "Рядом со скриптом нет tools/project-setup.php и app/: запускайте из распакованного набора."
 
 # composer: свой, из PATH, composer.phar рядом, иначе скачать
 find_composer() {
@@ -181,10 +175,6 @@ if (( ! UPDATE )); then
 fi
 
 # ----------------------------------------------------------------------------- установка
-extract_zip() { # extract_zip ФАЙЛ КАТАЛОГ
-    if command -v unzip >/dev/null 2>&1; then unzip -q "$1" -d "$2"
-    else "$PHP_BIN" -r '$z = new ZipArchive; if ($z->open($argv[1]) !== true) { exit(1); } $z->extractTo($argv[2]);' "$1" "$2"; fi
-}
 migrate_tolerant() { # migrate_tolerant [--migrationPath=...]  (как в основном установщике: «уже существует» — пометить и идти дальше)
     local out failed n=0
     (( DRY_RUN )) && { info "[dry-run] php yii migrate/up --interactive=0 $*"; return 0; }
@@ -204,17 +194,14 @@ migrate_tolerant() { # migrate_tolerant [--migrationPath=...]  (как в осн
 
 LIST_FILE="$TMP_DIR/overlay-files.txt"
 if (( ! UPDATE )); then
-    step "Распаковка Core и надстройка"
+    step "Дерево приложения и ключи"
     if (( DRY_RUN )); then
-        info "[dry-run] unzip $CORE_ARCHIVE → $DIR; patch-project (tree); composer install; php init --env=$ENV_NAME"
+        info "[dry-run] app/ → $DIR; project-setup (ключи); composer install; php init --env=$ENV_NAME"
     else
-        mkdir -p "$TMP_DIR/src"; extract_zip "$CORE_ARCHIVE" "$TMP_DIR/src"
-        top="$TMP_DIR/src"   # без process substitution (на части хостингов нет /dev/fd)
-        if [[ "$(find "$TMP_DIR/src" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 && -d "$(find "$TMP_DIR/src" -mindepth 1 -maxdepth 1)" ]]; then top="$(find "$TMP_DIR/src" -mindepth 1 -maxdepth 1)"; fi
-        [[ -f "$top/composer.json" && -f "$top/init" ]] || die "В архиве нет composer.json и init: это не проект Yii2 advanced."
-        phpq "$HERE/tools/patch-project.php" --mode=tree --root="$top" --overlay="$HERE/overlay" --project="$PROJECT" --list="$LIST_FILE" | tail -2
+        top="$TMP_DIR/src"; mkdir -p "$top"; cp -a "$HERE/app"/. "$top"/
+        phpq "$HERE/tools/project-setup.php" --mode=tree --root="$top" --project="$PROJECT" | tail -2
         mkdir -p "$DIR"; cp -a "$top"/. "$DIR"/
-        ok "проект с надстройкой: $DIR"
+        ok "проект: $DIR"
     fi
     step "Зависимости (composer)"
     flags=(--optimize-autoloader); [[ "$ENV_NAME" == Production ]] && flags+=(--no-dev)
@@ -265,13 +252,13 @@ EOF
         ok "куки: secure => $SECURE"
     fi
 else
-    step "Надстройка на установленный проект"
-    if (( DRY_RUN )); then info "[dry-run] patch-project (live); composer update (если нужны пакеты)"; else
-        phpq "$HERE/tools/patch-project.php" --mode=live --root="$DIR" --overlay="$HERE/overlay" --project="$PROJECT" --list="$LIST_FILE" | tail -2
+    step "Обновление установленного проекта"
+    if (( DRY_RUN )); then info "[dry-run] project-setup (live): изменившиеся файлы app/ → $DIR; composer update (если нужны пакеты)"; else
+        phpq "$HERE/tools/project-setup.php" --mode=live --root="$DIR" --app="$HERE/app" --remove="$HERE/tools/remove.txt" --project="$PROJECT" --list="$LIST_FILE" | tail -2
         if [[ ! -d "$DIR/vendor/aws/aws-sdk-php" || ! -d "$DIR/vendor/symfony/process" ]]; then
             composer_run update aws/aws-sdk-php symfony/process --working-dir="$DIR" || warn "composer update не выполнился: выполните в $DIR: composer update aws/aws-sdk-php symfony/process"
         fi
-        ok "надстройка наложена"
+        ok "файлы проекта обновлены"
     fi
 fi
 

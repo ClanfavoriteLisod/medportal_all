@@ -1,4 +1,4 @@
-# Медпортал (клиника) — проект на Yii2 Core
+# Медпортал (клиника) — проект на основе platform (форк Yii2 Core)
 
 Сервер клиники: кабинет мед.администратора, воркеры (МИС, PACS, очередь команд), связь с порталом пациента и Amazon S3.
 Этап 0 плана разработки — каркас: настройки системы, хранилища, подразделения, вход и роли, воркеры.
@@ -9,10 +9,10 @@
 |---|---|
 | `install-medportal.sh` | установщик |
 | `setup-data-disk.sh` | подключение отдельного диска данных в `runtime/storage_disk` проекта (docs/DATA-DISK.md) |
-| `yii2-core.zip` | чистый Core (можно заменить своей версией `yii2-core*.zip`) |
-| `core-install.sh` | штатный `install.sh` Core |
-| `overlay/` | файлы надстройки; `overlay/docs/` — документация |
-| `tools/patch-project.php` | накладывает надстройку и правит конфигурацию (идемпотентно) |
+| `app/` | дерево приложения целиком (основа platform + общее + проект); `app/docs/` — документация, `app/install.sh` — установщик основы |
+| `tools/project-setup.php` | ключи при установке и перенос изменившихся файлов на установленный проект (идемпотентно) |
+| `tools/remove.txt` | файлы, которых у проекта нет (удаляются при обновлении), если есть |
+| `fix-permissions.sh` | права на каталоги и файлы (хостинг, без root) |
 
 ## Быстрый старт
 
@@ -21,11 +21,11 @@ unzip medportal-install.zip && cd medportal-install
 sudo ./install-medportal.sh                                  # вопросы по очереди
 sudo ./install-medportal.sh --name medportal --domain medportal.example.local --env prod
 sudo ./install-medportal.sh --env dev                        # с debug и gii
-sudo ./install-medportal.sh --skip-core                      # надстройка на уже установленный проект
+sudo ./install-medportal.sh --skip-core                      # обновление уже установленного проекта
 sudo ./install-medportal.sh --dry-run --yes --domain x.local # план без изменений
 ```
 
-Подробно: `overlay/docs/CLINIC-INSTALL.md`.
+Подробно: `app/docs/CLINIC-INSTALL.md`.
 
 ## Что входит
 
@@ -40,7 +40,7 @@ sudo ./install-medportal.sh --dry-run --yes --domain x.local # план без �
 * **Воркеры (Н-9):** каркас `console/workers`, `php yii worker/list|run <имя> [--once]`, шаблон службы systemd.
 * **Облегчённый composer:** yii2, bootstrap5, symfonymailer, aws-sdk-php, symfony/process; dev — debug и gii.
 
-## Документация (`overlay/docs/`)
+## Документация (`app/docs/`)
 
 | Файл | О чём |
 |---|---|

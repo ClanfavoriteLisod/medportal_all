@@ -1,4 +1,4 @@
-# Портал пациента — проект на Yii2 Core
+# Портал пациента — проект на основе platform (форк Yii2 Core)
 
 Отдельный сервер/хостинг: кабинет пациента и API для клиники. Клиника подключается к порталу сама (исходящие запросы),
 файлы идут через Amazon S3 по подписанным ссылкам. Этап 0 плана разработки — каркас.
@@ -9,10 +9,10 @@
 |---|---|
 | `install-patient-portal.sh` | установщик на свой сервер (root, Apache, HTTPS) |
 | `install-patient-portal-hosting.sh` | установщик на обычный хостинг по SSH (без root) |
-| `yii2-core.zip` | чистый Core (можно заменить своей версией `yii2-core*.zip`) |
-| `core-install.sh` | штатный `install.sh` Core |
-| `overlay/` | файлы надстройки; `overlay/docs/` — документация |
-| `tools/patch-project.php` | накладывает надстройку и правит конфигурацию (идемпотентно) |
+| `app/` | дерево приложения целиком (основа platform + общее + проект); `app/docs/` — документация, `app/install.sh` — установщик основы |
+| `tools/project-setup.php` | ключи при установке и перенос изменившихся файлов на установленный проект (идемпотентно) |
+| `tools/remove.txt` | файлы, которых у проекта нет (удаляются при обновлении), если есть |
+| `fix-permissions.sh` | права на каталоги и файлы (хостинг, без root) |
 
 ## Быстрый старт
 
@@ -21,11 +21,11 @@ unzip patient-portal-install.zip && cd patient-portal-install
 sudo ./install-patient-portal.sh                          # вопросы по очереди
 sudo ./install-patient-portal.sh --name patient-portal --domain portal.example.com --env prod
 sudo ./install-patient-portal.sh --env dev                # с debug и gii
-sudo ./install-patient-portal.sh --skip-core              # надстройка на уже установленный проект
+sudo ./install-patient-portal.sh --skip-core              # обновление уже установленного проекта
 sudo ./install-patient-portal.sh --dry-run --yes --domain x.local
 ```
 
-Подробно: `overlay/docs/PORTAL-INSTALL.md`.
+Подробно: `app/docs/PORTAL-INSTALL.md`.
 
 **Обычный хостинг по SSH (без root, Apache и сертификатов):** `./install-patient-portal-hosting.sh` — см. раздел «Установка на обычный хостинг» в `PORTAL-INSTALL.md`.
 
@@ -40,7 +40,7 @@ sudo ./install-patient-portal.sh --dry-run --yes --domain x.local
 * **Каркас воркеров** и шаблон службы systemd.
 * **Облегчённый composer** — как в клинике.
 
-## Документация (`overlay/docs/`)
+## Документация (`app/docs/`)
 
 | Файл | О чём |
 |---|---|
