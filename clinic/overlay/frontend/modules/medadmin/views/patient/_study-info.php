@@ -31,8 +31,8 @@ $mis = static fn($v): string => preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{
             </dd>
             <dt><?= Yii::t('medadmin', 'ФИО в PACS') ?></dt>
             <dd>
-                <?= Html::encode(trim((string)($st['pat_name'] ?? '')) ?: '—') ?>
-                , <?= Html::encode($st['pat_birthdate'] ?: '—') ?>
+                <?php // ФИО и дату — одним выводом: если форматтер IDE перенесёт «, дата» на новую строку, в браузере будет «ФИО , дата» ?>
+                <?= Html::encode((trim((string)($st['pat_name'] ?? '')) ?: '—') . ', ' . ($st['pat_birthdate'] ?: '—')) ?>
                 <?php if (($st['dob_state'] ?? '') === 'diff'): ?>
                     <div><span
                                 class="badge text-bg-warning"><?= Yii::t('medadmin', 'дата рождения не совпадает — возможно, чужое исследование') ?></span>
