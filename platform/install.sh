@@ -968,7 +968,7 @@ write_summary() {
         existing) echo "      $n. Сертификат ($SSL_CRT) продлевайте вовремя; после замены: systemctl reload apache2"; n=$((n+1)) ;;
         none) echo "      $n. HTTPS не настроен: сайт доступен только по HTTP (порт $HTTP_PORT). Включить позже можно в $VHOST_FILE."; n=$((n+1)) ;;
     esac
-    echo "      $n. LDAP/SSO: настройте компонент ldap в common/config/main-components.php и (для SSO)"; echo "         SPN и keytab: docs/sso.md."; n=$((n+1))
+    echo "      $n. LDAP/SSO и почта: backend → Система → Модули → «AD / LDAP», «Почта» (если они есть в проекте); для SSO —"; echo "         SPN и keytab: docs/sso.md."; n=$((n+1))
     if [[ "$DO_MIGRATE" == yes ]]; then echo "      $n. Смените пароль администратора после первого входа."; fi
 }
 

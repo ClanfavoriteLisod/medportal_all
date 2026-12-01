@@ -1,6 +1,9 @@
 <?php
 
-// Локальные (не для git) настройки окружения. Секреты — только здесь.
+// Локальные (не для git) настройки окружения: init копирует этот шаблон в common/config/main-components.php.
+// Вход через домен (LDAP, Kerberos SSO) и почта (SMTP) настраиваются в backend: Система → Модули → «AD / LDAP» и «Почта»
+// (пароли — зашифрованы в БД); компоненты ldap и mailer собирают LdapConfig и MailConfig. Секретов здесь нет.
+// Почта ниже — запасная: письма пишутся в runtime/mail, пока в backend не заведён ящик.
 return [
     'bootstrap' => [
         \common\bootstrap\MailerBootstrap::class,
@@ -13,22 +16,6 @@ return [
             'defaultTimeZone' => 'Europe/Kyiv',
         ],
         'mailer' => \yii\mail\MailerInterface::class,
-        'ldap' => [
-            'class' => common\components\ldap\LdapAuthenticator::class,
-            'enabled' => true,
-            'host' => 'ldap://dc1.lissod.hospital',
-            'baseDn' => 'DC=lissod,DC=hospital',
-            'bindDn' => 'CN=krb internalweb,OU=SERVERS USERS,DC=lissod,DC=hospital',
-            'bindPassword' => 'UserPass2026@',
-            'groupRoleMap' => [
-                'OU=Admins,DC=lissod,DC=hospital' => 'admin',
-                'CN=G_IT,OU=IT,OU=Deputy Director general,OU=Managment,OU=Groups,DC=lissod,DC=hospital' => 'admin',
-                'OU=IT,OU=Deputy director general,OU=Management,OU=LISSOD STRUCTURE,DC=lissod,DC=hospital' => 'admin'
-            ],
-            'autoCreate' => true,
-            'ssoEnabled' => true,
-            'ssoAuto' => true,   // необязательно: тогда без кнопки, сразу на SSO
-        ],
     ],
     'container' => [
         'singletons' => [
