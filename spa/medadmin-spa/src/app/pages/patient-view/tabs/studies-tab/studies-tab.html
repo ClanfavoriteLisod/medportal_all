@@ -39,7 +39,7 @@
           @if (s.servers?.length && auth.isSystem()) { <dt>{{ 'Сервер PACS' | t }}</dt><dd>{{ s.servers!.join(', ') }}</dd> }
           <dt>{{ 'Серий / снимков' | t }}</dt><dd>{{ s.num_series }} / {{ s.num_instances }}</dd>
           @if (s.size) { <dt>{{ 'Размер' | t }}</dt><dd>{{ s.size.bytes | bytes }} · {{ 'файлов {n}' | t: { n: s.size.files } }}</dd> }
-          <dt>UID</dt><dd><code class="small">{{ s.study_iuid }}</code></dd>
+          @if (auth.isSystem()) { <dt>UID</dt><dd><code class="small">{{ s.study_iuid }}</code></dd> }
         </dl>
       </div></div>
 
