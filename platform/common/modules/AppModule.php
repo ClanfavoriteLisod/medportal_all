@@ -73,7 +73,7 @@ abstract class AppModule
         return [];
     }
 
-    /** @return string[] таблицы БД модуля (без префикса tablePrefix) */
+    /** @return string[] таблицы БД модуля (без префикса tablePrefix); у общего модуля — таблицы всех приложений (клиники и портала), в базе одного приложения части может не быть */
     public function tables(): array
     {
         return [];

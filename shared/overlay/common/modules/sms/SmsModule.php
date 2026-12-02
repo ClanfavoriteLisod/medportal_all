@@ -34,9 +34,4 @@ final class SmsModule extends AppModule
     {
         return ['mail'];
     }
-
-    public function tables(): array
-    {
-        return ['sms_message'];
-    }
 }

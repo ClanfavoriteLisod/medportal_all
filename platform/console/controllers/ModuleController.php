@@ -68,7 +68,7 @@ class ModuleController extends Controller
         sort($orphans);
         sort($missing);
         $this->stdout('Без модуля-владельца: ' . ($orphans === [] ? 'нет' : implode(', ', $orphans)) . "\n");
-        $this->stdout('Объявлены модулями, но нет в БД: ' . ($missing === [] ? 'нет' : implode(', ', $missing)) . "\n");
+        $this->stdout('Объявлены модулями, но нет в этой БД (таблицы другого приложения — это нормально): ' . ($missing === [] ? 'нет' : implode(', ', $missing)) . "\n");
 
         return ExitCode::OK;
     }

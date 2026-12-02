@@ -37,7 +37,7 @@ final class StudyModule extends AppModule
 
     public function tables(): array
     {
-        return ['study', 'study_archive', 'study_event', 'study_share', 'patient_study_approval'];
+        return ['study', 'study_archive', 'study_share', 'patient_study_approval'];
     }
 
     /** Архивы исследований: клиника — study_archive, портал — study. */

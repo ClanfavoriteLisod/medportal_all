@@ -37,6 +37,6 @@ final class PortalModule extends AppModule
 
     public function tables(): array
     {
-        return ['portal_server', 'portal_event', 'portal_command', 'portal_activity', 'portal_share'];
+        return ['portal_server', 'portal_outbox', 'portal_event', 'portal_activity', 'portal_share'];
     }
 }
