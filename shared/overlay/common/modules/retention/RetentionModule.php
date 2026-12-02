@@ -30,6 +30,28 @@ final class RetentionModule extends AppModule
         return ['storage'];
     }
 
+    public function permissions(): array
+    {
+        return [
+            'retention.view' => 'Сроки хранения: просмотр',
+            'retention.manage' => 'Сроки хранения: изменить срок',
+        ];
+    }
+
+    public function actions(): array
+    {
+        return [
+            'medadmin' => [
+                'retention/index' => 'retention.view',
+                'retention/set-expiry' => 'retention.manage',
+            ],
+            'api' => [
+                'retention/index' => 'retention.view',
+                'retention/expiry' => 'retention.manage',
+            ],
+        ];
+    }
+
     public function workers(): array
     {
         return ['retention'];

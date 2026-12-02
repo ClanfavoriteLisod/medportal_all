@@ -55,6 +55,18 @@ abstract class AppModule
     }
 
     /**
+     * Какое право нужно действию: [интерфейс => [маршрут => право]]. Интерфейс — набор контроллеров приложения
+     * (например, кабинет `medadmin` или `api`), маршрут — `контроллер/действие` внутри него или `контроллер/*`.
+     * Проверку делает SecuredController интерфейса (ModuleRegistry::actionPermission), кнопки во вьюхах — ModuleRegistry::canRoute.
+     *
+     * @return array<string,array<string,string>>
+     */
+    public function actions(): array
+    {
+        return [];
+    }
+
+    /**
      * Настройки модуля в формате settings-schema.php (ключ => описание). Ключи прежние: значения в БД не переносятся.
      * По умолчанию — файл settings.php рядом с классом модуля, если он есть.
      *

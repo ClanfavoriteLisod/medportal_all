@@ -30,6 +30,41 @@ final class UploadModule extends AppModule
         return ['patient', 'storage', 'portal'];
     }
 
+    public function permissions(): array
+    {
+        return [
+            'upload.view' => 'От пациентов: список, просмотр, скачать',
+            'upload.decide' => 'От пациентов: принять, отклонить, вернуть, готово',
+            'upload.delete' => 'От пациентов: удалить отправку',
+        ];
+    }
+
+    public function actions(): array
+    {
+        return [
+            'medadmin' => [
+                'upload/index' => 'upload.view',
+                'upload/view' => 'upload.view',
+                'upload/download' => 'upload.view',
+                'upload/accept' => 'upload.decide',
+                'upload/reject' => 'upload.decide',
+                'upload/restore' => 'upload.decide',
+                'upload/done' => 'upload.decide',
+                'upload/delete' => 'upload.delete',
+            ],
+            'api' => [
+                'uploads/index' => 'upload.view',
+                'uploads/view' => 'upload.view',
+                'uploads/file' => 'upload.view',
+                'uploads/accept' => 'upload.decide',
+                'uploads/reject' => 'upload.decide',
+                'uploads/restore' => 'upload.decide',
+                'uploads/done' => 'upload.decide',
+                'uploads/remove' => 'upload.delete',
+            ],
+        ];
+    }
+
     public function workers(): array
     {
         return ['upload-intake'];

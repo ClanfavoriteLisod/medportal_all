@@ -73,9 +73,11 @@ use yii\helpers\Html;
                         <?php if ($shUrl !== null): ?>
                             <button type="button" class="btn btn-sm btn-outline-secondary" data-url="<?= Html::encode($shUrl) ?>" onclick="navigator.clipboard&&navigator.clipboard.writeText(this.dataset.url)"><?= Yii::t('medadmin', 'Копировать') ?></button>
                         <?php endif; ?>
+                        <?php if (\frontend\modules\medadmin\Module::can('cabinet/share-close')): ?>
                         <?= Html::beginForm(['cabinet/share-close', 'id' => $patient->id, 'study' => $sh->study_uid, 'tag' => $sh->tag], 'post', ['class' => 'm-0', 'onsubmit' => 'return confirm(' . json_encode(Yii::t('medadmin', 'Закрыть эту ссылку? Врач больше не сможет по ней зайти.'), JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT) . ')']) ?>
                             <button class="btn btn-sm btn-outline-danger"><?= Yii::t('medadmin', 'Закрыть') ?></button>
                         <?= Html::endForm() ?>
+                        <?php endif; ?>
                     </div>
                     <?php endif; ?>
                 </div></div>

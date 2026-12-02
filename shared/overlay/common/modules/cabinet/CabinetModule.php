@@ -30,6 +30,53 @@ final class CabinetModule extends AppModule
         return ['patient', 'portal'];
     }
 
+    public function permissions(): array
+    {
+        return [
+            'cabinet.manage' => 'Кабинет пациента: создать, изменить, удалить; контакты, SMS и почта; закрыть доступ по ссылке',
+            'cabinet.login' => 'Кабинет пациента: пароль, ссылка входа, буклет входа, разблокировка, «Открыть кабинет»',
+        ];
+    }
+
+    public function actions(): array
+    {
+        return [
+            'medadmin' => [
+                'cabinet/cabinet-register' => 'cabinet.manage',
+                'cabinet/cabinet-save' => 'cabinet.manage',
+                'cabinet/cabinet-status' => 'cabinet.manage',
+                'cabinet/cabinet-delete' => 'cabinet.manage',
+                'cabinet/contacts-save' => 'cabinet.manage',
+                'cabinet/email-save' => 'cabinet.manage',
+                'cabinet/email-toggle' => 'cabinet.manage',
+                'cabinet/notify-phone-save' => 'cabinet.manage',
+                'cabinet/sms-toggle' => 'cabinet.manage',
+                'cabinet/share-close' => 'cabinet.manage',
+                'cabinet/portal-password' => 'cabinet.login',
+                'cabinet/portal-link' => 'cabinet.login',
+                'cabinet/portal-unlock' => 'cabinet.login',
+                'cabinet/portal-open' => 'cabinet.login',
+                'cabinet/portal-booklet' => 'cabinet.login',
+                'cabinet/portal-booklet-email' => 'cabinet.login',
+            ],
+            'api' => [
+                'cabinet/view' => 'patient.view',
+                'shares/index' => 'patient.view',
+                'shares/close' => 'cabinet.manage',
+                'cabinet/create' => 'cabinet.manage',
+                'cabinet/update' => 'cabinet.manage',
+                'cabinet/remove' => 'cabinet.manage',
+                'cabinet/credentials' => 'cabinet.login',
+                'cabinet/booklet' => 'cabinet.login',
+                'cabinet/booklet-email' => 'cabinet.login',
+                'cabinet/password' => 'cabinet.login',
+                'cabinet/link' => 'cabinet.login',
+                'cabinet/unlock' => 'cabinet.login',
+                'cabinet/open' => 'cabinet.login',
+            ],
+        ];
+    }
+
     public function tables(): array
     {
         return ['patient_cabinet', 'patient_consent', 'patient_login_attempt'];

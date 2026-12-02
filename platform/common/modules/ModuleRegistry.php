@@ -145,6 +145,38 @@ final class ModuleRegistry
         return $id === null || self::isEnabled($id);
     }
 
+    /** @var array<string,array<string,string>>|null [интерфейс => [маршрут => право]] */
+    private static $actions;
+
+    /**
+     * Право, которое нужно маршруту интерфейса (AppModule::actions): сначала `контроллер/действие`, затем `контроллер/*`.
+     * null — маршрут модулями не описан (интерфейс решает сам, обычно общим правом входа).
+     */
+    public static function actionPermission(string $surface, string $route): ?string
+    {
+        if (self::$actions === null) {
+            self::$actions = [];
+            foreach (self::all() as $m) {
+                foreach ($m->actions() as $s => $map) {
+                    self::$actions[$s] = array_merge(self::$actions[$s] ?? [], $map);
+                }
+            }
+        }
+        $map = self::$actions[$surface] ?? [];
+        $route = ltrim($route, '/');
+        $slash = strpos($route, '/');
+
+        return $map[$route] ?? ($slash !== false ? ($map[substr($route, 0, $slash) . '/*'] ?? null) : null);
+    }
+
+    /** Можно ли текущему пользователю действие интерфейса (для кнопок и ссылок): маршрут без права — можно. */
+    public static function canRoute(string $surface, string $route): bool
+    {
+        $p = self::actionPermission($surface, $route);
+
+        return $p === null || \Yii::$app->user->can($p);
+    }
+
     /** @return array<string,string> таблица => модуль */
     public static function tableOwners(): array
     {

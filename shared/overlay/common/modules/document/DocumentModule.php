@@ -30,6 +30,47 @@ final class DocumentModule extends AppModule
         return ['patient', 'storage'];
     }
 
+    public function permissions(): array
+    {
+        return [
+            'document.view' => 'Документы: просмотр и скачивание',
+            'document.upload' => 'Документы: загрузить, заменить, перевыгрузить',
+            'document.publish' => 'Документы: опубликовать, скрыть, уведомить',
+            'document.attach' => 'Документы: прикрепить к исследованию, открепить',
+            'document.delete' => 'Документы: удалить',
+        ];
+    }
+
+    public function actions(): array
+    {
+        return [
+            'medadmin' => [
+                'document/file' => 'document.view',
+                'document/upload' => 'document.upload',
+                'document/replace' => 'document.upload',
+                'document/reupload' => 'document.upload',
+                'document/publish' => 'document.publish',
+                'document/hide' => 'document.publish',
+                'document/attach' => 'document.attach',
+                'document/detach' => 'document.attach',
+                'document/delete' => 'document.delete',
+            ],
+            'api' => [
+                'documents/index' => 'document.view',
+                'documents/file' => 'document.view',
+                'documents/create' => 'document.upload',
+                'documents/replace' => 'document.upload',
+                'documents/reupload' => 'document.upload',
+                'documents/publish' => 'document.publish',
+                'documents/hide' => 'document.publish',
+                'documents/notify' => 'document.publish',
+                'documents/attach' => 'document.attach',
+                'documents/detach' => 'document.attach',
+                'documents/remove' => 'document.delete',
+            ],
+        ];
+    }
+
     public function tables(): array
     {
         return ['document', 'document_study', 'patient_document', 'patient_document_study', 'patient_document_version'];

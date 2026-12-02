@@ -25,6 +25,35 @@ final class PatientModule extends AppModule
         return 'Пациенты, поиск, карточка, история, ответственные сотрудники';
     }
 
+    public function permissions(): array
+    {
+        return [
+            'patient.view' => 'Пациенты: список, поиск, карточка',
+            'patient.history' => 'Карточка пациента: блок «История»',
+        ];
+    }
+
+    public function actions(): array
+    {
+        return [
+            'medadmin' => [
+                'patient/index' => 'patient.view',
+                'patient/suggest' => 'patient.view',
+                'patient/recent' => 'patient.view',
+                'patient/view' => 'patient.view',
+                'patient/feed' => 'patient.history',
+                'live/ticket' => 'patient.view',
+            ],
+            'api' => [
+                'patients/*' => 'patient.view',
+                'activity/events' => 'patient.history',
+                'activity/patient' => 'patient.history',
+                'notifications/index' => 'patient.history',
+                'live/ticket' => 'patient.view',
+            ],
+        ];
+    }
+
     public function tables(): array
     {
         return ['patient', 'patient_event', 'patient_recent', 'medadmin_personal', 'medadmin_assistant', 'medadmin_helper'];

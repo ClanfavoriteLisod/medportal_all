@@ -59,7 +59,7 @@ $tabs = [
     'activity' => [Yii::t('medadmin', 'Журнал'), null],
 ];
 // приём от пациентов выключен — вкладки нет (кроме случая, когда у этого пациента остались нерассмотренные отправки)
-$isIt = Yii::$app->user->can('manageSystem'); // задания PACS и их журналы — техническая страница: только для администратора системы
+$isIt = \frontend\modules\medadmin\Module::can('download/index'); // задания PACS и их журналы — право pacs.jobs (по умолчанию только IT)
 $showUploads = (bool) Yii::$app->settings->get('upload.enabled') || $openUploads > 0;
 if (!$showUploads) {
     unset($tabs['uploads']);
@@ -67,6 +67,14 @@ if (!$showUploads) {
 if (!$isIt) {
     unset($tabs['downloads']);
 }
+// вкладки по правам модулей (backend → Группы доступа): нет права — нет вкладки
+$can = static fn (string $route): bool => \frontend\modules\medadmin\Module::can($route);
+foreach (['studies' => 'patient/study-block', 'docs' => 'document/file', 'uploads' => 'upload/index', 'notifications' => 'patient/feed', 'activity' => 'patient/feed'] as $tab => $route) {
+    if (!$can($route)) {
+        unset($tabs[$tab]);
+    }
+}
+$firstTab = (string) array_key_first($tabs);
 ?>
 <div class="medadmin-patient-view ma-page">
 <?= $this->render('_header', ['branches' => $branches, 'patient' => $patient, 'primaryCard' => $primaryCard]) ?>
@@ -79,7 +87,7 @@ if (!$isIt) {
 
     <div class="card pv-tabsbar"><ul class="nav nav-tabs" id="pv-tabs">
         <?php foreach ($tabs as $key => [$label, $count]): ?>
-            <li class="nav-item"><a class="nav-link<?= $key === 'studies' ? ' active' : '' ?>" href="#pv-<?= $key ?>" data-pv-tab="<?= $key ?>"><?= Html::encode($label) ?><?= $count !== null && $count !== 0 ? ' <span class="badge text-bg-' . ($key === 'uploads' && $openUploads > 0 ? 'warning' : 'light border') . '">' . Html::encode((string) $count) . '</span>' : '' ?></a></li>
+            <li class="nav-item"><a class="nav-link<?= $key === $firstTab ? ' active' : '' ?>" href="#pv-<?= $key ?>" data-pv-tab="<?= $key ?>"><?= Html::encode($label) ?><?= $count !== null && $count !== 0 ? ' <span class="badge text-bg-' . ($key === 'uploads' && $openUploads > 0 ? 'warning' : 'light border') . '">' . Html::encode((string) $count) . '</span>' : '' ?></a></li>
         <?php endforeach; ?>
         <li class="nav-item ms-auto align-self-center small text-muted" id="pv-live" title="<?= Yii::t('medadmin', 'Статусы на странице обновляются сами, перезагружать её не нужно') ?>"></li>
     </ul></div>
@@ -88,9 +96,9 @@ if (!$isIt) {
 
 <?= $this->render('_portal', ['lockedUntil' => $lockedUntil, 'patient' => $patient, 'shares' => $shares, 'pacs' => $pacs]) ?>
 
-<?= $this->render('_docs', ['avail' => $avail, 'docs' => $docs, 'events' => $events, 'patient' => $patient, 'studyLabels' => $studyLabels, 'ui' => $ui]) ?>
+<?php if (isset($tabs['docs'])): ?><?= $this->render('_docs', ['avail' => $avail, 'docs' => $docs, 'events' => $events, 'patient' => $patient, 'studyLabels' => $studyLabels, 'ui' => $ui]) ?><?php endif; ?>
 
-<?= $this->render('_studies', ['avail' => $avail, 'delivery' => $delivery, 'docs' => $docs, 'events' => $events, 'pacs' => $pacs, 'patient' => $patient, 'studyLabels' => $studyLabels, 'ui' => $ui]) ?>
+<?php if (isset($tabs['studies'])): ?><?= $this->render('_studies', ['avail' => $avail, 'delivery' => $delivery, 'docs' => $docs, 'events' => $events, 'pacs' => $pacs, 'patient' => $patient, 'studyLabels' => $studyLabels, 'ui' => $ui]) ?><?php endif; ?>
 
     <?php if ($isIt): ?>
     <div class="pv-pane d-none" id="pv-downloads">
@@ -102,7 +110,7 @@ if (!$isIt) {
     </div>
     <?php endif; ?>
 
-    <?php if ($showUploads): ?>
+    <?php if (isset($tabs['uploads'])): ?>
     <div class="pv-pane d-none" id="pv-uploads">
         <div class="card ma-intro mb-3"><div class="card-body">
             <h2 class="h6"><?= Yii::t('medadmin', 'Отправлено пациентом') ?></h2>
@@ -112,9 +120,9 @@ if (!$isIt) {
     </div>
     <?php endif; ?>
 
-<?= $this->render('_notifications', ['notifications' => $notifications]) ?>
+<?php if (isset($tabs['notifications'])): ?><?= $this->render('_notifications', ['notifications' => $notifications]) ?><?php endif; ?>
 
-<?= $this->render('_activity', ['feeds' => $feeds, 'activity' => $activity, 'activityNames' => $activityNames, 'loginFailed24' => $loginFailed24, 'patient' => $patient]) ?>
+<?php if (isset($tabs['activity'])): ?><?= $this->render('_activity', ['feeds' => $feeds, 'activity' => $activity, 'activityNames' => $activityNames, 'loginFailed24' => $loginFailed24, 'patient' => $patient]) ?><?php endif; ?>
 </div>
 <div class="modal fade" id="booklet-modal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-scrollable">
@@ -138,5 +146,5 @@ $fastMs = 1000 * max(1, min(60, (int) Yii::$app->settings->get('medadmin.refresh
 $slowMs = max(10000, $fastMs * 5);
 ViewScript::js($this, '@frontend/modules/medadmin/assets/js/datepicker.js'); // календарь полей даты
 ViewScript::js($this, '@frontend/modules/medadmin/assets/js/live.js');
-ViewScript::js($this, '@frontend/modules/medadmin/assets/js/patient-view.js', ['pid' => $pid, 'fastMs' => $fastMs, 'slowMs' => $slowMs, 'liveUrl' => \yii\helpers\Url::to(['/medadmin/live/ticket']), 'blockUrl' => \yii\helpers\Url::to(['/medadmin/patient/study-block']), 'feedUrl' => \yii\helpers\Url::to(['/medadmin/patient/feed'])]);
+ViewScript::js($this, '@frontend/modules/medadmin/assets/js/patient-view.js', ['pid' => $pid, 'firstTab' => $firstTab, 'fastMs' => $fastMs, 'slowMs' => $slowMs, 'liveUrl' => \yii\helpers\Url::to(['/medadmin/live/ticket']), 'blockUrl' => \yii\helpers\Url::to(['/medadmin/patient/study-block']), 'feedUrl' => \yii\helpers\Url::to(['/medadmin/patient/feed'])]);
 ?>

@@ -22,7 +22,7 @@ $f = $filter;
 <div class="medadmin-patient-index ma-page">
     <div class="card ma-head mb-3"><div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h1 class="mb-0"><?= Html::encode($this->title) ?></h1>
-        <?php if (Yii::$app->user->can('manageSystem')): ?><?= Html::a(Yii::t('medadmin', 'Журнал активности на портале'), ['activity'], ['class' => 'btn btn-outline-secondary btn-sm']) ?><?php endif; ?>
+        <?php if (\frontend\modules\medadmin\Module::can('patient/activity')): ?><?= Html::a(Yii::t('medadmin', 'Журнал активности на портале'), ['activity'], ['class' => 'btn btn-outline-secondary btn-sm']) ?><?php endif; ?>
     </div></div>
 
     <?= Html::beginForm(['index'], 'get', ['class' => 'card card-body mb-3']) ?>

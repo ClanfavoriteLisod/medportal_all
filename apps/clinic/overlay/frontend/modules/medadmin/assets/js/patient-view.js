@@ -48,7 +48,7 @@
   function show(name) {
     var found = false;
     panes.forEach(function (p) { var on = p.id === 'pv-' + name; p.classList.toggle('d-none', !on); found = found || on; });
-    if (!found) { name = 'studies'; document.getElementById('pv-studies').classList.remove('d-none'); }
+    if (!found) { name = cfg.firstTab || 'studies'; var first = document.getElementById('pv-' + name); if (first) { first.classList.remove('d-none'); } }
     links.forEach(function (l) { l.classList.toggle('active', l.getAttribute('data-pv-tab') === name); });
     try { sessionStorage.setItem(key, name); } catch (e) {}
     return name;
@@ -91,7 +91,7 @@
     sessionStorage.removeItem(key + '-ret');
   } catch (e) {}
   if (!start && again) { try { start = sessionStorage.getItem(key); } catch (e) {} }
-  show(start || 'studies');
+  show(start || cfg.firstTab || 'studies');
   if (again && !location.hash) {
     try { var sy = parseInt(sessionStorage.getItem(key + '-y') || '0', 10); if (sy > 0) { window.scrollTo(0, sy); } } catch (e) {}
   }

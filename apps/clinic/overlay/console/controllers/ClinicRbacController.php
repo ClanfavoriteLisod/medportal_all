@@ -72,13 +72,20 @@ class ClinicRbacController extends Controller
             return false;
         };
 
+        $newRoles = []; // роли, созданные этим запуском (новая установка) — им права модулей по умолчанию
         if ($auth->getRole('medadmin') !== null || !$granted('accessMedadmin')) {
+            if ($auth->getRole('medadmin') === null) {
+                $newRoles = ['medadmin', 'admin']; // первый запуск: admin тоже ещё без прав модулей
+            }
             $medadmin = $role('medadmin', 'Мед.администратор');
             $child($medadmin, $frontend);
             $child($medadmin, $accessMedadmin);
         }
 
         if ($auth->getRole('doctor') !== null || !$granted('accessDoctor')) {
+            if ($auth->getRole('doctor') === null) {
+                $newRoles[] = 'doctor';
+            }
             $doctor = $role('doctor', 'Врач');
             $child($doctor, $frontend);
             $child($doctor, $accessDoctor);
@@ -88,6 +95,14 @@ class ClinicRbacController extends Controller
         $admin = $auth->getRole('admin');
         if ($admin !== null) {
             $child($admin, $accessMedadmin);
+        }
+
+        // права по действиям (patient.view, study.decide…): существующим ролям их выдала миграция m261203_100001, новым — здесь;
+        // уже настроенные роли не трогаем — права меняют галочками в backend → Группы доступа
+        \common\components\rbac\ClinicGrants::ensurePermissions();
+        if ($newRoles !== []) {
+            $given = \common\components\rbac\ClinicGrants::apply($newRoles);
+            $this->stdout('Права модулей по умолчанию: ' . implode(', ', array_map(static fn (string $r, int $n): string => "{$r} +{$n}", array_keys($given), $given)) . "\n");
         }
 
         // роли — группы доступа 1:1 (spec/MODULES.md, раздел 3); таблицы нет (миграции не выполнены) — пропускаем

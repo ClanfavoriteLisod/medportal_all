@@ -21,14 +21,18 @@ $hid = static fn (string $mode) => Html::hiddenInput('kind', $kind) . Html::hidd
     <summary class="text-muted"><?= Yii::t('medadmin', 'управление сроком') ?></summary>
     <div class="d-flex flex-wrap gap-1 align-items-center mt-1">
         <?php if ($hidden): ?>
-            <?= Html::beginForm(['retention/set-expiry'], 'post', ['class' => 'd-inline']) ?><?= $hid('restore') ?><?= Html::submitButton(Yii::t('medadmin', 'Вернуть пациенту'), ['class' => 'btn btn-sm btn-outline-success']) ?><?= Html::endForm() ?>
+            <?php if (\frontend\modules\medadmin\Module::can('retention/set-expiry')): ?><?= Html::beginForm(['retention/set-expiry'], 'post', ['class' => 'd-inline']) ?><?= $hid('restore') ?><?= Html::submitButton(Yii::t('medadmin', 'Вернуть пациенту'), ['class' => 'btn btn-sm btn-outline-success']) ?><?= Html::endForm() ?><?php endif; ?>
         <?php else: ?>
+            <?php if (\frontend\modules\medadmin\Module::can('retention/set-expiry')): ?>
             <?= Html::beginForm(['retention/set-expiry'], 'post', ['class' => 'd-inline-flex gap-1']) ?><?= $hid('extend') ?>
             <?= Html::input('number', 'value', (string) $extendDays, ['class' => 'form-control form-control-sm', 'style' => 'width:5rem', 'min' => 1, 'max' => 3650]) ?>
             <?= Html::submitButton(Yii::t('medadmin', 'Продлить на дней'), ['class' => 'btn btn-sm btn-outline-primary text-nowrap']) ?><?= Html::endForm() ?>
+            <?php endif; ?>
+            <?php if (\frontend\modules\medadmin\Module::can('retention/set-expiry')): ?>
             <?= Html::beginForm(['retention/set-expiry'], 'post', ['class' => 'd-inline-flex gap-1']) ?><?= $hid('date') ?>
             <?= Html::input('date', 'value', date('Y-m-d', time() + 86400 * max(1, $extendDays)), ['class' => 'form-control form-control-sm', 'style' => 'width:9rem', 'min' => date('Y-m-d', time() + 86400), 'required' => true]) ?>
             <?= Html::submitButton(Yii::t('medadmin', 'Задать дату'), ['class' => 'btn btn-sm btn-outline-primary text-nowrap']) ?><?= Html::endForm() ?>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 </details>

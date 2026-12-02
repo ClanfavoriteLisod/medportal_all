@@ -49,11 +49,9 @@ use yii\helpers\Html;
                                 <div class="pv-foot">
                                     <?php if ($system && !$deleted && $ar->status === 'ready' && $ar->upload_status === 'uploaded'): ?><?= Html::a(Yii::t('medadmin', 'Ссылка на архив'), ['study/archive-download', 'id' => $patient->id, 'iuid' => $st['study_iuid']], ['class' => 'btn btn-sm btn-outline-primary', 'data-booklet' => '1']) ?><?php endif; ?>
                                     <?php if ($canRebuild): ?>
-                                        <?= Html::beginForm(['study/archive-rebuild', 'id' => $patient->id], 'post', ['class' => 'd-inline']) ?><?= Html::hiddenInput('iuid', $st['study_iuid']) ?><?= Html::submitButton(Yii::t('medadmin', 'Создать заново'), ['class' => 'btn btn-sm btn-outline-secondary', 'data-confirm' => Yii::t('medadmin', 'Создать архив заново из PACS?')]) ?><?= Html::endForm() ?>
+                                        <?php if (\frontend\modules\medadmin\Module::can('study/archive-rebuild')): ?><?= Html::beginForm(['study/archive-rebuild', 'id' => $patient->id], 'post', ['class' => 'd-inline']) ?><?= Html::hiddenInput('iuid', $st['study_iuid']) ?><?= Html::submitButton(Yii::t('medadmin', 'Создать заново'), ['class' => 'btn btn-sm btn-outline-secondary', 'data-confirm' => Yii::t('medadmin', 'Создать архив заново из PACS?')]) ?><?= Html::endForm() ?><?php endif; ?>
                                     <?php endif; ?>
-                                    <?php if ($system): ?>
-                                        <?= Html::beginForm(['study/archive-delete', 'id' => $patient->id], 'post', ['class' => 'd-inline']) ?><?= Html::hiddenInput('iuid', $st['study_iuid']) ?><?= Html::submitButton(Yii::t('medadmin', 'Удалить архив'), ['class' => 'btn btn-sm btn-outline-danger', 'data-confirm' => Yii::t('medadmin', 'Удалить архив из хранилища? Пациент потеряет доступ к нему.')]) ?><?= Html::endForm() ?>
-                                    <?php endif; ?>
+                                    <?php if (\frontend\modules\medadmin\Module::can('study/archive-delete')): ?><?= Html::beginForm(['study/archive-delete', 'id' => $patient->id], 'post', ['class' => 'd-inline']) ?><?= Html::hiddenInput('iuid', $st['study_iuid']) ?><?= Html::submitButton(Yii::t('medadmin', 'Удалить архив'), ['class' => 'btn btn-sm btn-outline-danger', 'data-confirm' => Yii::t('medadmin', 'Удалить архив из хранилища? Пациент потеряет доступ к нему.')]) ?><?= Html::endForm() ?><?php endif; ?>
                                 </div>
                             <?php else: ?>
                                 <?php $j0 = $st['job'] ?? null; ?>
@@ -65,7 +63,7 @@ use yii\helpers\Html;
                                 <?php endif; ?>
                                 <?php if ($j0 !== null && $rm === null): ?><div class="small mt-1"><?= Yii::t('medadmin', 'Задание PACS: {status}', ['status' => Html::encode(\common\models\PacsDownloadJob::statusLabels()[(string) $j0->status] ?? (string) $j0->status)]) ?> <?php if ($j0->error && in_array((string) $j0->status, ['queued', 'error'], true)): ?><span class="text-danger"><?= Html::encode((string) $j0->error) ?></span><?php endif; ?></div><?php endif; ?>
                                 <?php if (($st['decision'] ?? null) === 'approved' && ($j0 === null || $j0->status === 'cancelled')): ?>
-                                    <div class="pv-foot"><?= Html::beginForm(['study/archive-rebuild', 'id' => $patient->id], 'post') ?><?= Html::hiddenInput('iuid', $st['study_iuid']) ?><?= Html::submitButton(Yii::t('medadmin', 'Создать архив'), ['class' => 'btn btn-sm btn-outline-secondary', 'title' => Yii::t('medadmin', 'Загрузить из PACS, упаковать и выгрузить')]) ?><?= Html::endForm() ?></div>
+                                    <div class="pv-foot"><?php if (\frontend\modules\medadmin\Module::can('study/archive-rebuild')): ?><?= Html::beginForm(['study/archive-rebuild', 'id' => $patient->id], 'post') ?><?= Html::hiddenInput('iuid', $st['study_iuid']) ?><?= Html::submitButton(Yii::t('medadmin', 'Создать архив'), ['class' => 'btn btn-sm btn-outline-secondary', 'title' => Yii::t('medadmin', 'Загрузить из PACS, упаковать и выгрузить')]) ?><?= Html::endForm() ?><?php endif; ?></div>
                                 <?php endif; ?>
                             <?php endif; ?>
                         <?php

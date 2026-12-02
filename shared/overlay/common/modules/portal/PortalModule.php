@@ -30,6 +30,25 @@ final class PortalModule extends AppModule
         return self::KIND_INTEGRATION;
     }
 
+    public function permissions(): array
+    {
+        return [
+            'portal.activity' => 'Журнал портала по всем пациентам (IT)',
+        ];
+    }
+
+    public function actions(): array
+    {
+        return [
+            'medadmin' => [
+                'patient/activity' => 'portal.activity',
+            ],
+            'api' => [
+                'activity/index' => 'portal.activity',
+            ],
+        ];
+    }
+
     public function workers(): array
     {
         return ['portal-sender', 'portal-fetch'];

@@ -41,30 +41,10 @@ abstract class SecuredController extends Controller
         }
         $behaviors['auth'] = [
             'class' => ApiAuth::class,
-            // права на отдельные маршруты поверх общего доступа (accessMedadmin или accessDoctor); например:
-            // 'admin-x/*' => ['accessMedadmin']. Действия только для администратора добавляются сюда.
+            // права на маршруты — из модулей (AppModule::actions(), интерфейс `api`): например `studies/decision` → `study.decide`;
+            // маршрут без права в модулях — по общему `default` (accessMedadmin). Здесь — только то, чего нет в модулях.
             'rules' => [
-                'patients/*' => ['accessMedadmin'], // как на основном портале: кабинет мед.администратора — только с этим правом
-                'studies/*' => ['accessMedadmin'],
-                'live/*' => ['accessMedadmin'],
-                'studies/decision' => ['accessMedadmin'],
-                'studies/notify' => ['accessMedadmin'],
                 'studies/download-link' => ['manageSystem'], // подписанная ссылка на объект в хранилище — проверка скачивания, только IT
-                'studies/booklet' => ['accessMedadmin'],
-                'studies/booklet-email' => ['accessMedadmin'],
-                'studies/reupload' => ['accessMedadmin'],
-                'studies/rebuild' => ['accessMedadmin'],
-                'studies/archive-delete' => ['manageSystem'], // как в кабинете: удалять архив может только IT
-                'shares/*' => ['accessMedadmin'],
-                'cabinet/*' => ['accessMedadmin'],
-                'activity/*' => ['accessMedadmin'],
-                'activity/index' => ['manageSystem'], // журнал портала по всем пациентам — техническая страница, только IT (журналы одного пациента открыты)
-                'documents/*' => ['accessMedadmin'],
-                'uploads/*' => ['accessMedadmin'],
-                'retention/*' => ['accessMedadmin'],
-                'pacs-studies/*' => ['accessMedadmin'],
-                'jobs/*' => ['manageSystem'], // технические задания PACS — только IT
-                'inbox/*' => ['accessMedadmin', 'accessDoctor', 'manageSystem'], // свои уведомления видит любой сотрудник, включая IT
             ],
         ];
         $behaviors['verbs'] = [

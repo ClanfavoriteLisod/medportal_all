@@ -40,7 +40,7 @@ final class VideoModule extends AppModule
     public function title(): string;                 // «Видео процедур»
     public function requires(): array;               // ['patient', 'storage', 'document']
     public function permissions(): array;            // ['video.view' => 'Смотреть', 'video.add' => 'Добавлять', 'video.publish' => 'Публиковать', 'video.delete' => 'Удалять', 'video.attach-docs' => 'Прикреплять документы']
-    public function actions(): array;                // действие → право: ['video/add' => 'video.add', 'video/publish' => 'video.publish']
+    public function actions(): array;                // [интерфейс => [действие → право]]: ['medadmin' => ['video/add' => 'video.add'], 'api' => [...]] (сделано 2026-12-03: интерфейсы medadmin и api)
     public function sections(): array;               // разделы-экраны для меню рабочего места: [['id' => 'videos', 'label' => 'Записи', 'route' => 'video/index', 'permission' => 'video.view']]
     public function blocks(): array;                 // блоки карточки пациента, см. 4.2
     public function settings(): array;               // настройки модуля (формат settings-schema.php), см. 2.4
@@ -136,6 +136,7 @@ final class VideoModule extends AppModule
 
 - Адрес экземпляра — его код (`/medadmin/…` сохраняет нынешние адреса, закладки и ссылки в уведомлениях, `notify.medadmin_url`). Коды не должны совпадать с занятыми путями (`api`, `site`, `patientapi` …): backend проверяет.
 - Правила доступа строит общий `SecuredController` из таблиц `actions()` модулей + `workplace.<код>`; в контроллерах `behaviors()` не пишем.
+- Сделано (этап 2, шаг 1): `ModuleRegistry::actionPermission($интерфейс, $маршрут)` и `canRoute()`; кабинет — `accessMedadmin` + право действия (`SecuredController` medadmin), кнопки и вкладки карточки — `frontend\modules\medadmin\Module::can('<контроллер>/<действие>')`; API — право действия вместо `accessMedadmin` (`ApiAuth`). 23 права у модулей patient, study, document, cabinet, upload, retention, pacs, portal, staff; выдача по умолчанию — `ClinicGrants` (миграция `m261203_100001` для существующих ролей, `clinic-rbac/init` — для новых).
 - Доступ к действию = модуль включён + право + свой экземпляр рабочего места + свои данные (область данных, 5.1).
 - Кнопки во вьюхах — `can('video.publish')`; отдельной проверки «модуль включён» не нужно (её делает менеджер прав).
 - API v1 остаётся: те же права на те же действия; `/auth/me` отдаёт `permissions` и `modules` — для будущих интерфейсов.

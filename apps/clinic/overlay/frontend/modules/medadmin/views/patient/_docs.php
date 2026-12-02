@@ -15,6 +15,7 @@ use yii\helpers\Html;
     <div class="card mb-3" id="documents"><div class="card-body">
         <h2 class="h6 mb-1"><?= Yii::t('medadmin', 'Добавить документ') ?></h2>
         <div class="form-text mb-2"><?= Yii::t('medadmin', 'Выписки, назначения, заключения. Файл хранится на сервере клиники, копия для пациента — в облаке на срок хранения. Документ можно прикрепить к исследованию (кнопка «К исследованию» в строке документа).') ?></div>
+        <?php if (\frontend\modules\medadmin\Module::can('document/upload')): ?>
         <?= Html::beginForm(['document/upload', 'patientId' => $patient->id], 'post', ['enctype' => 'multipart/form-data', 'class' => 'row g-2 align-items-end']) ?>
             <div class="col-md-3"><label class="form-label"><?= Yii::t('medadmin', 'Файлы (PDF, JPG, PNG)') ?></label><?= Html::fileInput('file[]', null, ['multiple' => true, 'class' => 'form-control', 'accept' => '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png', 'required' => true]) ?></div>
             <div class="col-md-2"><label class="form-label"><?= Yii::t('medadmin', 'Тип') ?></label><?= Html::dropDownList('doc_type', 'other', \common\models\PatientDocument::typeLabels(), ['class' => 'form-select']) ?></div>
@@ -25,6 +26,7 @@ use yii\helpers\Html;
                 <?= Html::submitButton(Yii::t('medadmin', 'Добавить'), ['class' => 'btn btn-primary btn-sm w-100 mt-1']) ?>
             </div>
         <?= Html::endForm() ?>
+        <?php endif; ?>
     </div></div>
 
     <?php if ($docs['total'] > 0): ?>

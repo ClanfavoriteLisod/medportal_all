@@ -25,6 +25,25 @@ final class StaffModule extends AppModule
         return 'Контакты сотрудников и уведомления сотрудникам (мед.администраторам и IT)';
     }
 
+    public function permissions(): array
+    {
+        return [
+            'staff.inbox' => 'Свои уведомления (колокольчик)',
+        ];
+    }
+
+    public function actions(): array
+    {
+        return [
+            'medadmin' => [
+                'inbox/*' => 'staff.inbox',
+            ],
+            'api' => [
+                'inbox/*' => 'staff.inbox',
+            ],
+        ];
+    }
+
     public function workers(): array
     {
         return ['staff-notifier'];

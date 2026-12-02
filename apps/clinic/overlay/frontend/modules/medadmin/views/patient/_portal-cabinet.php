@@ -18,15 +18,21 @@ use yii\helpers\Html;
                 </dl>
                 <div class="form-text mb-2"><?= Yii::t('medadmin', 'Закрытый кабинет не пускает пациента: открытые сеансы закрываются. Удаление убирает кабинет, архивы, документы и отправки пациента из хранилищ и с портала; PACS и МИС не затрагиваются.') ?></div>
                 <div class="pv-foot">
+                    <?php if (\frontend\modules\medadmin\Module::can('cabinet/portal-open')): ?>
                     <?= Html::beginForm(['cabinet/portal-open', 'id' => $patient->id], 'post', ['target' => '_blank']) ?>
                     <?= Html::submitButton(Yii::t('medadmin', 'Открыть как пациент'), ['class' => 'btn btn-outline-primary btn-sm', 'disabled' => !$cab->isActive(), 'title' => $cab->isActive() ? Yii::t('medadmin', 'Откроется в новой вкладке; вход записывается в журнал действий') : Yii::t('medadmin', 'Кабинет закрыт')]) ?>
                     <?= Html::endForm() ?>
+                    <?php endif; ?>
+                    <?php if (\frontend\modules\medadmin\Module::can('cabinet/cabinet-status')): ?>
                     <?= Html::beginForm(['cabinet/cabinet-status', 'id' => $patient->id], 'post') ?>
                     <?= Html::hiddenInput('status', $cab->isActive() ? 'blocked' : 'active') ?>
                     <?= Html::submitButton($cab->isActive() ? Yii::t('medadmin', 'Закрыть кабинет') : Yii::t('medadmin', 'Открыть кабинет'), ['class' => 'btn btn-outline-warning btn-sm', 'data-confirm' => $cab->isActive() ? Yii::t('medadmin', 'Закрыть кабинет? Пациент не сможет войти, открытые сеансы закроются.') : Yii::t('medadmin', 'Открыть кабинет?')]) ?>
                     <?= Html::endForm() ?>
+                    <?php endif; ?>
+                    <?php if (\frontend\modules\medadmin\Module::can('cabinet/cabinet-delete')): ?>
                     <?= Html::beginForm(['cabinet/cabinet-delete', 'id' => $patient->id], 'post') ?>
                     <?= Html::submitButton(Yii::t('medadmin', 'Удалить'), ['class' => 'btn btn-outline-danger btn-sm', 'data-confirm' => Yii::t('medadmin', 'Удалить кабинет? Будет удалён кабинет пациента на портале и всё, что для него подготовлено: архивы исследований, документы и файлы, присланные пациентом, — из хранилищ и с портала. Исследования в PACS и данные в МИС не затрагиваются. Это необратимо.')]) ?>
                     <?= Html::endForm() ?>
+                    <?php endif; ?>
                 </div>
     </div></div>

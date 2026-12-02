@@ -30,6 +30,28 @@ final class PacsModule extends AppModule
         return self::KIND_INTEGRATION;
     }
 
+    public function permissions(): array
+    {
+        return [
+            'pacs.search' => 'Исследования в PACS: поиск',
+            'pacs.jobs' => 'Задания скачивания из PACS и их журналы (IT)',
+        ];
+    }
+
+    public function actions(): array
+    {
+        return [
+            'medadmin' => [
+                'pacs-study/index' => 'pacs.search',
+                'download/*' => 'pacs.jobs',
+            ],
+            'api' => [
+                'pacs-studies/*' => 'pacs.search',
+                'jobs/*' => 'pacs.jobs',
+            ],
+        ];
+    }
+
     public function workers(): array
     {
         return ['pacs-download', 'pacs-compress', 'pacs-prepare'];

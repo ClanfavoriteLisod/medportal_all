@@ -30,6 +30,45 @@ final class StudyModule extends AppModule
         return ['patient', 'pacs', 'storage'];
     }
 
+    public function permissions(): array
+    {
+        return [
+            'study.view' => 'Исследования: просмотр, скачать архив, буклет',
+            'study.decide' => 'Исследования: решение (опубликовать / скрыть)',
+            'study.notify' => 'Исследования: повторное уведомление, буклет на почту',
+            'study.archive' => 'Архивы: перевыгрузить, пересобрать',
+            'study.archive-delete' => 'Архивы: удалить (IT)',
+        ];
+    }
+
+    public function actions(): array
+    {
+        return [
+            'medadmin' => [
+                'patient/study-block' => 'study.view',
+                'study/archive-download' => 'study.view',
+                'study/booklet' => 'study.view',
+                'study/study-decision' => 'study.decide',
+                'study/notify-resend' => 'study.notify',
+                'study/booklet-email' => 'study.notify',
+                'study/archive-reupload' => 'study.archive',
+                'study/archive-rebuild' => 'study.archive',
+                'study/archive-delete' => 'study.archive-delete',
+            ],
+            'api' => [
+                'studies/index' => 'study.view',
+                'studies/progress' => 'study.view',
+                'studies/booklet' => 'study.view',
+                'studies/decision' => 'study.decide',
+                'studies/notify' => 'study.notify',
+                'studies/booklet-email' => 'study.notify',
+                'studies/reupload' => 'study.archive',
+                'studies/rebuild' => 'study.archive',
+                'studies/archive-delete' => 'study.archive-delete',
+            ],
+        ];
+    }
+
     public function workers(): array
     {
         return ['archive-builder', 'archive-upload'];

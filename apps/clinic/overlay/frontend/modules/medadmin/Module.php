@@ -16,4 +16,13 @@ class Module extends BaseModule
     public $controllerNamespace = 'frontend\modules\medadmin\controllers';
 
     public $defaultRoute = 'default';
+
+    /**
+     * Можно ли текущему сотруднику действие кабинета (`document/publish`, `study/archive-delete`…) — право модуля из AppModule::actions().
+     * Для кнопок и ссылок во вьюхах: кнопка видна ровно тогда, когда действие пропустит SecuredController.
+     */
+    public static function can(string $route): bool
+    {
+        return \common\modules\ModuleRegistry::canRoute('medadmin', $route);
+    }
 }

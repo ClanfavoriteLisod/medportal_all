@@ -15,9 +15,11 @@ use yii\helpers\Html;
         <div class="card ma-intro mb-3"><div class="card-body">
             <h2 class="h6"><?= Yii::t('medadmin', 'Кабинет на портале') ?></h2>
             <p class="mb-2 small text-muted"><?= Yii::t('medadmin', 'Кабинет не зарегистрирован. Подтверждённые исследования уже выгружаются, а для каждого создаётся ссылка для пациента (она в блоке исследования); после регистрации кабинета они появятся в нём. После регистрации можно внести телефон (необязательный: он же логин для входа по паролю и номер для SMS) и выдать пароль или ссылку для входа.') ?></p>
+            <?php if (\frontend\modules\medadmin\Module::can('cabinet/cabinet-register')): ?>
             <?= Html::beginForm(['cabinet/cabinet-register', 'id' => $patient->id], 'post') ?>
             <?= Html::submitButton(Yii::t('medadmin', 'Зарегистрировать кабинет'), ['class' => 'btn btn-primary']) ?>
             <?= Html::endForm() ?>
+            <?php endif; ?>
         </div></div>
     <?php else: ?>
     <?php $linkKey = $cab->linkKey(); $portal = \common\models\PortalServer::current(); ?>

@@ -11,7 +11,7 @@ use Yii;
 /**
  * Единый список пунктов бокового меню кабинета мед.администратора: по нему строятся и меню PHP-кабинета (frontend/views/layouts/main.php),
  * и `menu` в GET /auth/me для SPA, поэтому состав и порядок пунктов в обоих кабинетах всегда одинаковы.
- * Пункт виден по праву сотрудника и по настройкам сервера (например, «От пациентов» — только при включённом приёме).
+ * Пункт виден по праву входа в кабинет (accessMedadmin) и праву раздела из модуля (`patient.view`, `pacs.jobs`…), а также по настройкам сервера (например, «От пациентов» — только при включённом приёме).
  */
 final class MedadminMenu
 {
@@ -22,15 +22,15 @@ final class MedadminMenu
     {
         $user = Yii::$app->user;
         $all = [
-            ['key' => 'patients', 'label' => Yii::t('medadmin', 'Пациенты'), 'route' => 'medadmin/patient/index', 'can' => 'accessMedadmin', 'on' => true],
-            ['key' => 'pacs', 'label' => Yii::t('medadmin', 'Исследования в PACS'), 'route' => 'medadmin/pacs-study/index', 'can' => 'accessMedadmin', 'on' => true],
-            ['key' => 'downloads', 'label' => Yii::t('medadmin', 'Скачивания'), 'route' => 'medadmin/download/index', 'can' => 'manageSystem', 'on' => true],
-            ['key' => 'uploads', 'label' => Yii::t('medadmin', 'От пациентов'), 'route' => 'medadmin/upload/index', 'can' => 'accessMedadmin', 'on' => PatientUpload::sectionVisible()],
-            ['key' => 'retention', 'label' => Yii::t('medadmin', 'Сроки хранения'), 'route' => 'medadmin/retention/index', 'can' => 'accessMedadmin', 'on' => true],
+            ['key' => 'patients', 'label' => Yii::t('medadmin', 'Пациенты'), 'route' => 'medadmin/patient/index', 'can' => 'patient.view', 'on' => true],
+            ['key' => 'pacs', 'label' => Yii::t('medadmin', 'Исследования в PACS'), 'route' => 'medadmin/pacs-study/index', 'can' => 'pacs.search', 'on' => true],
+            ['key' => 'downloads', 'label' => Yii::t('medadmin', 'Скачивания'), 'route' => 'medadmin/download/index', 'can' => 'pacs.jobs', 'on' => true],
+            ['key' => 'uploads', 'label' => Yii::t('medadmin', 'От пациентов'), 'route' => 'medadmin/upload/index', 'can' => 'upload.view', 'on' => PatientUpload::sectionVisible()],
+            ['key' => 'retention', 'label' => Yii::t('medadmin', 'Сроки хранения'), 'route' => 'medadmin/retention/index', 'can' => 'retention.view', 'on' => true],
         ];
         $out = [];
         foreach ($all as $i) {
-            if ($i['on'] && $user->can($i['can'])) {
+            if ($i['on'] && $user->can('accessMedadmin') && $user->can($i['can'])) { // вход в кабинет + право раздела (модуля)
                 $out[] = ['key' => $i['key'], 'label' => $i['label'], 'route' => $i['route']];
             }
         }

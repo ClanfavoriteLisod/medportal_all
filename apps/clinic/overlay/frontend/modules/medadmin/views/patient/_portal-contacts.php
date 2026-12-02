@@ -9,6 +9,7 @@ use yii\helpers\Html;
 ?>
         <div class="col-xl-4 col-md-6"><div class="pv-sub d-flex flex-column h-100">
         <div class="pv-cap"><?= Yii::t('medadmin', 'Контакты и уведомления') ?></div>
+        <?php if (\frontend\modules\medadmin\Module::can('cabinet/contacts-save')): ?>
         <?= Html::beginForm(['cabinet/contacts-save', 'id' => $patient->id], 'post') ?>
             <label class="form-label"><?= Yii::t('medadmin', 'Телефон для входа') ?></label>
             <?= Html::textInput('phone', $cab->phone, ['class' => 'form-control form-control-sm mb-2', 'autocomplete' => 'off']) ?>
@@ -26,4 +27,5 @@ use yii\helpers\Html;
             <div class="form-text"><?= Yii::t('medadmin', 'Индивидуальный выключатель; письма отправляются, если включён и общий (Настройки системы → Email), и в кабинете указан адрес.') ?></div>
             <div class="pv-foot"><?= Html::submitButton(Yii::t('medadmin', 'Сохранить'), ['class' => 'btn btn-sm btn-primary']) ?></div>
         <?= Html::endForm() ?>
+        <?php endif; ?>
     </div></div>

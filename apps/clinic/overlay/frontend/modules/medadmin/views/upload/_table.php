@@ -72,19 +72,21 @@ $docIds = $rows === [] ? [] : \common\models\PatientDocument::find()->select(['i
                             <?php endif; ?>
                         <?php endif; ?>
                         <?php if ($u->rejectedByAdmin()): ?>
-                            <?= Html::beginForm(['/medadmin/upload/restore', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Вернуть'), ['class' => 'btn btn-sm btn-outline-success', 'title' => Yii::t('medadmin', 'Вернуть на рассмотрение, чтобы принять и обработать'), 'data-confirm' => Yii::t('medadmin', 'Вернуть отправку на рассмотрение?')]) ?><?= Html::endForm() ?>
+                            <?php if (\frontend\modules\medadmin\Module::can('upload/restore')): ?><?= Html::beginForm(['/medadmin/upload/restore', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Вернуть'), ['class' => 'btn btn-sm btn-outline-success', 'title' => Yii::t('medadmin', 'Вернуть на рассмотрение, чтобы принять и обработать'), 'data-confirm' => Yii::t('medadmin', 'Вернуть отправку на рассмотрение?')]) ?><?= Html::endForm() ?><?php endif; ?>
                         <?php endif; ?>
                         <?php if ($u->status === UploadStatus::REVIEW): ?>
-                            <?= Html::beginForm(['/medadmin/upload/accept', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Принять'), ['class' => 'btn btn-sm btn-success']) ?><?= Html::endForm() ?>
+                            <?php if (\frontend\modules\medadmin\Module::can('upload/accept')): ?><?= Html::beginForm(['/medadmin/upload/accept', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Принять'), ['class' => 'btn btn-sm btn-success']) ?><?= Html::endForm() ?><?php endif; ?>
                         <?php elseif ($u->status === UploadStatus::ACCEPTED): ?>
-                            <?= Html::beginForm(['/medadmin/upload/done', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Перенесено'), ['class' => 'btn btn-sm btn-success', 'data-confirm' => Yii::t('medadmin', 'Файл уже перенесён в {target}? Отправка перейдёт в «Рассмотренные», файл останется в буфере до конца срока хранения.', ['target' => $u->kind === UploadStatus::KIND_STUDY ? 'PACS' : Yii::t('medadmin', 'МИС')])]) ?><?= Html::endForm() ?>
+                            <?php if (\frontend\modules\medadmin\Module::can('upload/done')): ?><?= Html::beginForm(['/medadmin/upload/done', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Перенесено'), ['class' => 'btn btn-sm btn-success', 'data-confirm' => Yii::t('medadmin', 'Файл уже перенесён в {target}? Отправка перейдёт в «Рассмотренные», файл останется в буфере до конца срока хранения.', ['target' => $u->kind === UploadStatus::KIND_STUDY ? 'PACS' : Yii::t('medadmin', 'МИС')])]) ?><?= Html::endForm() ?><?php endif; ?>
                         <?php endif; ?>
-                        <?php if (in_array($u->status, [UploadStatus::REVIEW, UploadStatus::ACCEPTED], true)): ?>
+                        <?php if (in_array($u->status, [UploadStatus::REVIEW, UploadStatus::ACCEPTED], true) && \frontend\modules\medadmin\Module::can('upload/reject')): ?>
                             <details class="d-inline-block align-middle"><summary class="btn btn-sm btn-outline-danger"><?= Yii::t('medadmin', 'Отклонить') ?></summary>
+                                <?php if (\frontend\modules\medadmin\Module::can('upload/reject')): ?>
                                 <?= Html::beginForm(['/medadmin/upload/reject', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'mt-1', 'style' => 'min-width:16rem']) ?>
                                 <?= Html::textarea('reason', '', ['class' => 'form-control form-control-sm mb-1', 'rows' => 2, 'maxlength' => 300, 'placeholder' => Yii::t('medadmin', 'Причина для пациента (на украинском, увидит в кабинете)')]) ?>
                                 <?= Html::submitButton(Yii::t('medadmin', 'Отклонить'), ['class' => 'btn btn-sm btn-danger']) ?>
                                 <?= Html::endForm() ?>
+                                <?php endif; ?>
                             </details>
                         <?php endif; ?>
                     </div>
