@@ -12,6 +12,7 @@ return [
     \common\modules\patient\PatientModule::class,
     \common\modules\study\StudyModule::class,
     \common\modules\document\DocumentModule::class,
+    \common\modules\video\VideoModule::class,
     \common\modules\upload\UploadModule::class,
     \common\modules\cabinet\CabinetModule::class,
     \common\modules\notify\NotifyModule::class,
