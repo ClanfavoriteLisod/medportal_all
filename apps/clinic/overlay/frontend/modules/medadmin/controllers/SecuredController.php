@@ -29,7 +29,7 @@ abstract class SecuredController extends FrontendSecuredController
                 ['actions' => ['error'], 'allow' => true],
                 [
                     'allow' => true,
-                    'roles' => ['accessMedadmin'],
+                    'roles' => [$this->module->entryPermission()], // accessMedadmin или workplace.<код>
                     'matchCallback' => static fn ($rule, $action): bool => ModuleRegistry::canRoute('medadmin', $action->controller->id . '/' . $action->id),
                 ],
             ],

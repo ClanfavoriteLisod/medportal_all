@@ -18,6 +18,32 @@ class Module extends BaseModule
     public $defaultRoute = 'default';
 
     /**
+     * Код рабочего места (spec/MODULES.md, раздел 5): тот же модуль подключается под адресом экземпляра (`/endoscopy/…`, WorkplaceRoutes);
+     * null — встроенный кабинет мед.администратора (`/medadmin`, право accessMedadmin).
+     */
+    public ?string $workplace = null;
+
+    /** Право входа: `workplace.<код>` у рабочего места, accessMedadmin у кабинета мед.администратора. */
+    public function entryPermission(): string
+    {
+        return $this->workplace !== null ? 'workplace.' . $this->workplace : 'accessMedadmin';
+    }
+
+    /** Настройки рабочего места (null — кабинет мед.администратора: все разделы и вкладки). */
+    public function workplaceModel(): ?\common\models\Workplace
+    {
+        return $this->workplace !== null ? \common\models\Workplace::byCode($this->workplace) : null;
+    }
+
+    /** Модуль текущего запроса, если это кабинет или рабочее место. */
+    public static function current(): ?self
+    {
+        $m = \Yii::$app->controller?->module;
+
+        return $m instanceof self ? $m : null;
+    }
+
+    /**
      * Можно ли текущему сотруднику действие кабинета (`document/publish`, `study/archive-delete`…) — право модуля из AppModule::actions().
      * Для кнопок и ссылок во вьюхах: кнопка видна ровно тогда, когда действие пропустит SecuredController.
      */

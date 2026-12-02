@@ -14,12 +14,13 @@ $this->title = $patient->fullname ?: Yii::t('medadmin', 'Пациент {moid}',
 $this->params['breadcrumbs'][] = ['label' => Yii::t('medadmin', 'Пациенты'), 'url' => ['index']];
 $this->params['breadcrumbs'][] = $this->title;
 
-// Вкладки — блоки включённых модулей (AppModule::blocks(), экран medadmin.patient) по порядку; нет права действия блока
+// Вкладки — блоки включённых модулей (AppModule::blocks(), экран medadmin.patient) по порядку; у рабочего места — только выбранные; нет права действия блока
 // (backend → Группы доступа) или блок сам не нужен (например, приём от пациентов выключен) — вкладки нет.
 $blocks = [];
+$onlyBlocks = Module::current()?->workplaceModel()?->blockKeys(); // рабочее место показывает только свои вкладки (backend → Рабочие места)
 foreach (ModuleRegistry::blocks('medadmin.patient') as $key => $block) {
     $route = $block->route();
-    if (($route === null || Module::can($route)) && $block->visible($card)) {
+    if (($onlyBlocks === null || in_array($key, $onlyBlocks, true)) && ($route === null || Module::can($route)) && $block->visible($card)) {
         $blocks[$key] = $block;
     }
 }
@@ -68,5 +69,5 @@ $fastMs = 1000 * max(1, min(60, (int) Yii::$app->settings->get('medadmin.refresh
 $slowMs = max(10000, $fastMs * 5);
 ViewScript::js($this, '@frontend/modules/medadmin/assets/js/datepicker.js'); // календарь полей даты
 ViewScript::js($this, '@frontend/modules/medadmin/assets/js/live.js');
-ViewScript::js($this, '@frontend/modules/medadmin/assets/js/patient-view.js', ['pid' => $pid, 'firstTab' => $firstTab, 'fastMs' => $fastMs, 'slowMs' => $slowMs, 'liveUrl' => \yii\helpers\Url::to(['/medadmin/live/ticket']), 'blockUrl' => \yii\helpers\Url::to(['/medadmin/patient/study-block']), 'feedUrl' => \yii\helpers\Url::to(['/medadmin/patient/feed'])]);
+ViewScript::js($this, '@frontend/modules/medadmin/assets/js/patient-view.js', ['pid' => $pid, 'firstTab' => $firstTab, 'fastMs' => $fastMs, 'slowMs' => $slowMs, 'liveUrl' => \yii\helpers\Url::to(['live/ticket']), 'blockUrl' => \yii\helpers\Url::to(['patient/study-block']), 'feedUrl' => \yii\helpers\Url::to(['patient/feed'])]);
 ?>

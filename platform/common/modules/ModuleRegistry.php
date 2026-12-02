@@ -199,6 +199,28 @@ final class ModuleRegistry
         return array_map(static fn (array $r): CardBlock => new $r[2](), $rows);
     }
 
+    /**
+     * Разделы меню экрана от включённых модулей, по порядку.
+     *
+     * @return array<string,array{label:string,route:string,module:string}> ключ => раздел
+     */
+    public static function sections(string $screen): array
+    {
+        $rows = [];
+        $pos = 0;
+        foreach (self::all() as $id => $m) {
+            if (!self::isEnabled($id)) {
+                continue;
+            }
+            foreach ($m->sections()[$screen] ?? [] as $key => [$label, $route, $order]) {
+                $rows[$key] = [(int) $order, $pos++, ['label' => (string) $label, 'route' => (string) $route, 'module' => $id]];
+            }
+        }
+        uasort($rows, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+
+        return array_map(static fn (array $r): array => $r[2], $rows);
+    }
+
     /** @return array<string,string> таблица => модуль */
     public static function tableOwners(): array
     {

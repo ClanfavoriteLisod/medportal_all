@@ -12,8 +12,9 @@ class HomeController extends SecuredController
 {
     public function actionIndex()
     {
-        if (Yii::$app->user->can('accessMedadmin')) {
-            return $this->redirect(['/medadmin/patient/index']);
+        $mount = \common\components\menu\MedadminMenu::currentMount(); // кабинет мед.администратора или рабочее место сотрудника
+        if ($mount !== null) {
+            return $this->redirect([$mount === 'medadmin' ? '/medadmin/patient/index' : '/' . $mount . '/default/index']);
         }
 
         return $this->render('@frontend/views/site/index');

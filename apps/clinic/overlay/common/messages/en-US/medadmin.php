@@ -1200,4 +1200,6 @@ return [
     'Телефон сохранён, пароль для входа выдан автоматически.' => 'Phone saved; a sign-in password was issued automatically.',
     'Телефон сохранён. Пароль автоматически выдать не удалось: {error}' => 'Phone saved. The password could not be issued automatically: {error}',
     'Если пароль ещё не выдавался, он создаётся автоматически при сохранении номера.' => 'If no password has been issued yet, one is created automatically when the number is saved.',
+    'Мед.администраторы' => 'Medical administrators',
+    'Рабочие места' => 'Workplaces',
 ];

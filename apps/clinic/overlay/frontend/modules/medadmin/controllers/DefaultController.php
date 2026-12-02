@@ -12,6 +12,13 @@ class DefaultController extends SecuredController
 {
     public function actionIndex()
     {
+        if ($this->module->workplace !== null) { // рабочее место: сразу в первый раздел своего меню
+            $first = \common\components\menu\MedadminMenu::items($this->module->workplace)[0] ?? null;
+            if ($first !== null) {
+                return $this->redirect(['/' . $first['route']]);
+            }
+        }
+
         return $this->render('index', ['branches' => Branch::allActive()]);
     }
 }

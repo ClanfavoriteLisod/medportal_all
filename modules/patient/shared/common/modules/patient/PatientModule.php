@@ -54,6 +54,14 @@ final class PatientModule extends AppModule
         ]]);
     }
 
+    /** Разделы меню рабочего места (кабинета). */
+    public function sections(): array
+    {
+        return self::bySide(['clinic' => ['workplace' => [
+            'patients' => [\Yii::t('medadmin', 'Пациенты'), 'patient/index', 10],
+        ]]]);
+    }
+
     /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
     public function blocks(): array
     {

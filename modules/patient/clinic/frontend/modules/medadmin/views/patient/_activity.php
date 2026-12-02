@@ -23,7 +23,7 @@ use yii\helpers\Html;
                     </div>
                 </div></div></div>
                 <div class="col-xl-6" data-pv-block="activity"><div class="card"><div class="card-body">
-                    <h2 class="h6"><?= Yii::t('medadmin', 'Активность пациента на портале') ?> <a class="small fw-normal ms-2" href="<?= Html::encode(\yii\helpers\Url::to(['/medadmin/patient/activity', 'patient' => (int) $patient->id])) ?>"><?= Yii::t('medadmin', 'вся активность с фильтрами') ?></a></h2>
+                    <h2 class="h6"><?= Yii::t('medadmin', 'Активность пациента на портале') ?> <a class="small fw-normal ms-2" href="<?= Html::encode(\yii\helpers\Url::to(['patient/activity', 'patient' => (int) $patient->id])) ?>"><?= Yii::t('medadmin', 'вся активность с фильтрами') ?></a></h2>
                     <div class="pv-feed" data-pv-feed="activity" data-next="<?= (int) $feeds['activity']['next'] ?>" data-more="<?= $feeds['activity']['more'] ? '1' : '0' ?>">
                         <table class="table table-sm align-middle mb-0">
                             <thead><tr><th><?= Yii::t('medadmin', 'Когда') ?></th><th><?= Yii::t('medadmin', 'Событие') ?></th><th>IP</th></tr></thead>

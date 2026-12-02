@@ -116,6 +116,17 @@ abstract class AppModule
         return [];
     }
 
+    /**
+     * Разделы меню экранов модуля: [экран => [ключ => [подпись, маршрут внутри интерфейса, порядок]]]. Например, разделы рабочего места:
+     * `'workplace' => ['patients' => ['Пациенты', 'patient/index', 10]]`. Подпись — уже переведённая (метод вызывается при показе).
+     *
+     * @return array<string,array<string,array{0:string,1:string,2:int}>>
+     */
+    public function sections(): array
+    {
+        return [];
+    }
+
     /** @return string[] имена воркеров (console/config/workers.php), которые принадлежат модулю */
     public function workers(): array
     {

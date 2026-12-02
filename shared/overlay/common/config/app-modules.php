@@ -23,4 +23,5 @@ return [
     \common\modules\mis\MisModule::class,
     \common\modules\sms\SmsModule::class,
     \common\modules\portal\PortalModule::class,
+    \common\modules\workplace\WorkplaceModule::class,
 ];

@@ -57,6 +57,14 @@ final class RetentionModule extends AppModule
         return ['retention'];
     }
 
+    /** Разделы меню рабочего места (кабинета). */
+    public function sections(): array
+    {
+        return self::bySide(['clinic' => ['workplace' => [
+            'retention' => [\Yii::t('medadmin', 'Сроки хранения'), 'retention/index', 50],
+        ]]]);
+    }
+
     /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {

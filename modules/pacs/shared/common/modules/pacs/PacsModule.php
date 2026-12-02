@@ -52,6 +52,15 @@ final class PacsModule extends AppModule
         ]]);
     }
 
+    /** Разделы меню рабочего места (кабинета). */
+    public function sections(): array
+    {
+        return self::bySide(['clinic' => ['workplace' => [
+            'pacs' => [\Yii::t('medadmin', 'Исследования в PACS'), 'pacs-study/index', 20],
+            'downloads' => [\Yii::t('medadmin', 'Скачивания'), 'download/index', 30],
+        ]]]);
+    }
+
     /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
     public function blocks(): array
     {

@@ -18,8 +18,9 @@ class SiteController extends SecuredController
 {
     public function actionIndex()
     {
-        if (Yii::$app->user->can('accessMedadmin')) {
-            return $this->redirect(['/medadmin/patient/index']); // пустая «Главная» ядра мед.администратору не нужна
+        $mount = \common\components\menu\MedadminMenu::currentMount(); // кабинет мед.администратора или рабочее место сотрудника
+        if ($mount !== null) {
+            return $this->redirect([$mount === 'medadmin' ? '/medadmin/patient/index' : '/' . $mount . '/default/index']);
         }
 
         return $this->render('index');

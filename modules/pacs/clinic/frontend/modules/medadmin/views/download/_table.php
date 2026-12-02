@@ -55,7 +55,7 @@ $isAdmin = Yii::$app->user->can('manageSystem'); // журналы задани�
                                 <div class="text-danger"><?= Html::encode(\common\components\i18n\Tr::out($ar->error)) ?></div>
                             <?php endif; ?>
                             <?php if ($ar->status === 'error'): ?>
-                                <?php if (\frontend\modules\medadmin\Module::can('download/archive-retry')): ?><?= Html::beginForm(['/medadmin/download/archive-retry', 'id' => $ar->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Повторить упаковку'), ['class' => 'btn btn-sm btn-outline-primary']) ?><?= Html::endForm() ?><?php endif; ?>
+                                <?php if (\frontend\modules\medadmin\Module::can('download/archive-retry')): ?><?= Html::beginForm(['download/archive-retry', 'id' => $ar->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Повторить упаковку'), ['class' => 'btn btn-sm btn-outline-primary']) ?><?= Html::endForm() ?><?php endif; ?>
                             <?php endif; ?>
                             <?php if ($ar->status === 'ready' && $ar->upload_status === 'uploaded' && $j->patient_id && !\common\components\pacs\ArchiveUploadService::isExpired($ar->expires_at !== null ? (int) $ar->expires_at : null, time())): ?>
                                 <div><?= Html::a(Yii::t('medadmin', 'Загрузить архив'), ['study/archive-download', 'id' => $j->patient_id, 'iuid' => $j->study_iuid], ['target' => '_blank', 'rel' => 'noopener']) ?></div>
@@ -66,7 +66,7 @@ $isAdmin = Yii::$app->user->can('manageSystem'); // журналы задани�
                                     <?= $ar->upload_status === 'uploaded' ? ($ar->expires_at ? Yii::t('medadmin', 'хранится до {date}', ['date' => Html::encode(date('d.m.Y', (int) $ar->expires_at))]) : Yii::t('medadmin', 'срок хранения не ограничен')) : '' ?>
                                     <?= $ar->upload_error ? '<span class="text-danger">' . Html::encode(\common\components\i18n\Tr::out((string) \common\components\pacs\StudyPipeline::visibleError($ar->upload_error))) . '</span>' : '' ?>
                                     <?php if ($ar->upload_status === 'error'): ?>
-                                        <?php if (\frontend\modules\medadmin\Module::can('download/upload-retry')): ?><?= Html::beginForm(['/medadmin/download/upload-retry', 'id' => $ar->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Повторить выгрузку'), ['class' => 'btn btn-sm btn-outline-primary']) ?><?= Html::endForm() ?><?php endif; ?>
+                                        <?php if (\frontend\modules\medadmin\Module::can('download/upload-retry')): ?><?= Html::beginForm(['download/upload-retry', 'id' => $ar->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Повторить выгрузку'), ['class' => 'btn btn-sm btn-outline-primary']) ?><?= Html::endForm() ?><?php endif; ?>
                                     <?php endif; ?>
                                 </div>
                             <?php endif; ?>
@@ -90,9 +90,9 @@ $isAdmin = Yii::$app->user->can('manageSystem'); // журналы задани�
                     </div>
             <div class="mt-2">
                         <?php if (in_array($j->status, ['error', 'cancelled'], true)): ?>
-                            <?php if (\frontend\modules\medadmin\Module::can('download/retry')): ?><?= Html::beginForm(['/medadmin/download/retry', 'id' => $j->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Повторить'), ['class' => 'btn btn-sm btn-outline-primary']) ?><?= Html::endForm() ?><?php endif; ?>
+                            <?php if (\frontend\modules\medadmin\Module::can('download/retry')): ?><?= Html::beginForm(['download/retry', 'id' => $j->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Повторить'), ['class' => 'btn btn-sm btn-outline-primary']) ?><?= Html::endForm() ?><?php endif; ?>
                         <?php elseif (in_array($j->status, ['queued', 'downloaded', 'compressing', 'compressed', 'preparing'], true)): ?>
-                            <?php if (\frontend\modules\medadmin\Module::can('download/cancel')): ?><?= Html::beginForm(['/medadmin/download/cancel', 'id' => $j->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Отменить'), ['class' => 'btn btn-sm btn-outline-secondary']) ?><?= Html::endForm() ?><?php endif; ?>
+                            <?php if (\frontend\modules\medadmin\Module::can('download/cancel')): ?><?= Html::beginForm(['download/cancel', 'id' => $j->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Отменить'), ['class' => 'btn btn-sm btn-outline-secondary']) ?><?= Html::endForm() ?><?php endif; ?>
                         <?php endif; ?>
                     </div>
         </div></div>
