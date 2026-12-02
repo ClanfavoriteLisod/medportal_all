@@ -26,7 +26,8 @@
 #      — хранилища: основным доступом dev становится доступ «только чтение» (ключ портала), если он есть, иначе ключ убирается:
 #        dev читает и выдаёт ссылки на боевые файлы, но удалить или перезаписать их не может (--keep-storage-keys — оставить как есть);
 #        новые файлы dev (архивы, документы, буфер) идут в локальное хранилище dev «dev-local»; назначения портала сняты;
-#   5. применяет миграции dev (php yii migrate) — заодно это проверка миграций на настоящих данных.
+#   5. применяет миграции dev (php yii migrate) — заодно это проверка миграций на настоящих данных;
+#   6. если у dev нет окружения Python для утилит PACS (runtime/dicomtools-env) — копирует его с prod.
 # Воркеры dev после копии НЕ запускаются: запустите нужные сами. Не запускайте на dev приём DICOM (pacs-receiver) на том же порту, что prod.
 set -euo pipefail
 
@@ -160,6 +161,10 @@ if ((FILES && !ONLY)); then
             echo "   $sub: скопировано ($(du -sh "$D/runtime/storage_disk/$sub" | cut -f1))"
         fi
     done
+fi
+# окружение Python для утилит dicomtools (PACS): у prod оно из архива и от каталога не зависит; у dev без него задания PACS падают
+if ((!ONLY)) && [[ -x "$P/runtime/dicomtools-env/python/bin/python" && ! -x "$D/runtime/dicomtools-env/python/bin/python" ]]; then
+    cp -a "$P/runtime/dicomtools-env" "$D/runtime/" && chown -R "$WEB_USER:$WEB_USER" "$D/runtime/dicomtools-env" && echo "   окружение dicomtools (Python для PACS) скопировано"
 fi
 if ((!ONLY)) && [[ -d "$P/runtime/branding" ]]; then
     rsync -a "$P/runtime/branding/" "$D/runtime/branding/" && chown -R "$WEB_USER:$WEB_USER" "$D/runtime/branding" && echo "   логотип скопирован"
