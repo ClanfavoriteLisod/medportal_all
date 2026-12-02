@@ -47,9 +47,12 @@ command -v mysqldump >/dev/null || { echo "нет mysqldump (пакет mariadb-
 PHP="${PHP:-php}"
 command -v "$PHP" >/dev/null || { echo "нет php (PHP=путь к php)" >&2; exit 1; }
 
-mapfile -t DB < <("$PHP" -r '$c = require $argv[1]; $d = $c["components"]["db"]; $dsn = (string) $d["dsn"];
+# без «< <(…)»: на хостинге (CageFS) нет /dev/fd; последняя строка «end» — чтобы пустой пароль не потерялся при $(…)
+DBOUT=$("$PHP" -r '$c = require $argv[1]; $d = $c["components"]["db"]; $dsn = (string) $d["dsn"];
     preg_match("/dbname=([^;]+)/", $dsn, $n); preg_match("/host=([^;]+)/", $dsn, $h); preg_match("/port=([^;]+)/", $dsn, $p); preg_match("/unix_socket=([^;]+)/", $dsn, $s);
-    echo $n[1] ?? "", "\n", $h[1] ?? "", "\n", $p[1] ?? "", "\n", $s[1] ?? "", "\n", $d["username"] ?? "", "\n", $d["password"] ?? "", "\n";' "$DIR/common/config/db.php")
+    echo $n[1] ?? "", "\n", $h[1] ?? "", "\n", $p[1] ?? "", "\n", $s[1] ?? "", "\n", $d["username"] ?? "", "\n", $d["password"] ?? "", "\nend\n";' "$DIR/common/config/db.php")
+mapfile -t DB <<< "$DBOUT"
+[[ "${DB[6]-}" == end ]] || { echo "не удалось прочитать $DIR/common/config/db.php" >&2; exit 1; }
 DBNAME="${DB[0]}"
 [[ -n "$DBNAME" ]] || { echo "в $DIR/common/config/db.php не найдено имя базы (dbname=…)" >&2; exit 1; }
 
@@ -88,7 +91,9 @@ if (( ${#FILES[@]} )); then
 fi
 
 if (( KEEP > 0 )); then
-    mapfile -t OLD < <(ls -1t "$OUT/$NAME"-*.sql.gz 2>/dev/null | tail -n +$((KEEP + 1)))
+    OLD=()
+    OLDLIST=$(ls -1t "$OUT/$NAME"-*.sql.gz 2>/dev/null | tail -n +$((KEEP + 1)) || true)
+    [[ -n "$OLDLIST" ]] && mapfile -t OLD <<< "$OLDLIST"
     for f in "${OLD[@]}"; do
         rm -f "$f" "${f%.sql.gz}-config.tar.gz"
     done
