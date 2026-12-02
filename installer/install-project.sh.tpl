@@ -673,12 +673,12 @@ fi
 step "Проверка"
 if (( ! DRY_RUN )); then
     as_web "$PHP_BIN" "$YII" settings/list >/dev/null && ok "настройки системы читаются (settings/list)" || warn "settings/list не выполнился: php yii migrate, затем повторите."
-    as_web "$PHP_BIN" "$YII" storage/check && ok "хранилище отвечает (storage/check)" || warn "storage/check не прошёл: проверьте backend → Хранилище (или storage-local.php) и docs/AWS-S3.md."
+    as_web "$PHP_BIN" "$YII" storage/check all && ok "хранилища назначений отвечают (storage/check all)" || warn "storage/check all не прошёл: проверьте backend → Хранилища → Назначения («Проверить») и docs/AWS-S3.md."
     if [[ "$PROJECT" == "clinic" ]]; then
         as_web "$PHP_BIN" "$YII" worker/run heartbeat --once >/dev/null && ok "воркер heartbeat выполнился" || warn "worker/run heartbeat --once не выполнился."
     fi
 else
-    info "[dry-run] settings/list, storage/check"
+    info "[dry-run] settings/list, storage/check all"
     [[ "$PROJECT" == "clinic" ]] && info "[dry-run] worker/run heartbeat --once"
 fi
 
@@ -693,7 +693,7 @@ cat <<EOF
   3. Режим разработки (debug, gii): scripts/switch-env.sh dev (обратно — prod); подробно docs/DEV-MODE.md
 EOF
 if [[ "$PROJECT" == "clinic" ]]; then cat <<EOF
-  4. Роль мед.администратора: sudo -u $WEB_USER $PHP_BIN $YII rbac/assign medadmin <id пользователя>; кабинет: <адрес сайта>/medadmin
+  4. Доступ сотрудников: backend → Система → Группы доступа (группа AD → права; мед.администраторы — группа с accessMedadmin); кабинет: <адрес сайта>/medadmin
   5. Импорт из МИС: backend → Система → Подразделения (добавить главную клинику и филиалы, указать тип МИС, подключение и пароль;
      кнопка «Проверить»), затем первичная загрузка: php yii mis/import <id подразделения> --full; docs/MIS-IMPORT.md
      Постоянная работа: systemctl enable --now ${NAME}-worker@mis-import

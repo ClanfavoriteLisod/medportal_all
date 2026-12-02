@@ -14,7 +14,7 @@
 | `doctor` | `accessFrontend`, `accessDoctor` | модуль врачей — позже |
 | `user` | `accessFrontend` | общий Frontend ядра |
 
-Роли и права создаёт `php yii rbac/init` (ядро) и `php yii clinic-rbac/init` (проект); назначить: `php yii rbac/assign medadmin <id>`
+Роли и права создаёт `php yii rbac/init` (ядро) и `php yii clinic-rbac/init` (проект); доступ сотрудникам — backend → Система → Группы доступа (роль = группа AD; вручную: `php yii rbac/assign <роль> <id>`)
 или в Backend (Администрирование → Пользователи / Роли).
 
 ## Настройка входа через домен (модуль «AD / LDAP»)
