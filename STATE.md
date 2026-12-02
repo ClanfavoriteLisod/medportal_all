@@ -20,6 +20,10 @@
 - Я: `git fetch --depth=50 origin +refs/heads/max/<тема>:refs/remotes/origin/max/<тема>` (клон shallow — обычный fetch ветку не видит), смотрю diff, проверяю правила (Core, Yii::t + словари, неиспользуемый код), `php -l`, `tools/i18n-check.py`. Замечания — сначала Максиму; по «давай» дописываю коммитом в его ветку, пушу ветку, затем `git merge --no-ff` в `dev` и push.
 - Перед каждой своей задачей обновлять `dev` с GitHub. Слитые ветки не удалять без его слова; удалить ветку на GitHub я не могу (push --delete → HTTP 403 из этой среды) — удаляет Максим (`git push origin --delete <ветка>` или кнопка на GitHub).
 - Автор коммитов Максима: `ClanfavoriteLisod <clanfavorite@lisod.ua>`.
+- **Теги (точки отката)** — ставит Максим (отсюда push тегов — 403):
+  - `before-modules` → main `5bb6027` — prod **до** обновления 2026-12-02 (модули, группы доступа, хранилища, основа `platform/`). Откат кода: `git checkout before-modules` → `./deploy.sh prod` и `--update` портала на хостинге; базы — из резервных копий `*-before-modules.sql.gz` (клиника: `/var/backups/medportal/`, портал: `~/backups/patient-portal/` на хостинге); `deploy/UPGRADE-MODULES.md`, раздел «Откат».
+  - `step-b-done` → dev `2e8c18a` — шаг Б закончен (основа отделена).
+  - `core-fork-base` → `73f00e7` — основа форка Yii2 Core (`git diff core-fork-base -- platform/` — что изменено в основе).
 
 ## Сборка и файлы
 - **Источник правды — git-репозиторий `ClanfavoriteLisod/medportal_all`** (рабочая ветка `dev`, проверенная — `main`; 2026-11-30 перенесён с учётной записи `neonatee`; push работает — GitHub App Claude установлен на все репозитории). В начале сессии: `add_repo` (owner `ClanfavoriteLisod`, access push) → `git clone --depth 1 --branch dev https://github.com/ClanfavoriteLisod/medportal_all /home/claude/medportal_all` → `register_repo_root` → прочитать `STATE.md` (актуальный — в `dev`). Если GitHub не привязан или клон не получился — читать копию STATE в Project, взять последние `medportal-install.zip` / `patient-portal-install.zip` из файлов Project и править в них напрямую.
