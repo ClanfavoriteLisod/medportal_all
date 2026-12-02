@@ -91,6 +91,74 @@ final class AccessGroups
         return $role;
     }
 
+    /**
+     * Переименовать группу и её роль RBAC (например, под имя группы AD: medadmin → G_PatAdministrator). Права, участники
+     * и группы каталога остаются (выдачи ролей и вложенность переносит DbManager::update). Защищённые группы не переименовываются.
+     *
+     * @throws InvalidArgumentException имя занято, неверное или группа защищена
+     */
+    public static function rename(AccessGroup $group, string $newName): void
+    {
+        $old = $group->name;
+        $newName = trim($newName);
+        if ($newName === $old) {
+            return;
+        }
+        if ($group->isProtected()) {
+            throw new InvalidArgumentException('Группу «' . $old . '» переименовать нельзя.');
+        }
+        $auth = Yii::$app->authManager;
+        if ($auth->getRole($newName) !== null || $auth->getPermission($newName) !== null) {
+            throw new InvalidArgumentException('Имя «' . $newName . '» уже занято ролью или правом.');
+        }
+        $group->name = $newName;
+        if (!$group->validate(['name'])) {
+            $group->name = $old;
+            throw new InvalidArgumentException(implode(' ', $group->getErrorSummary(true)));
+        }
+        $tx = Yii::$app->db->beginTransaction();
+        try {
+            $role = self::ensureRole(new AccessGroup(['name' => $old, 'title' => $group->title]));
+            $role->name = $newName;
+            $auth->update($old, $role);
+            // внешние ключи RBAC с ON UPDATE CASCADE переносят выдачи и вложенность сами; на базе без них — вручную (иначе 0 строк)
+            $db = Yii::$app->db;
+            $db->createCommand()->update($auth->assignmentTable, ['item_name' => $newName], ['item_name' => $old])->execute();
+            $db->createCommand()->update($auth->itemChildTable, ['parent' => $newName], ['parent' => $old])->execute();
+            $db->createCommand()->update($auth->itemChildTable, ['child' => $newName], ['child' => $old])->execute();
+            $auth->invalidateCache();
+            $group->updateAttributes(['name' => $newName, 'updated_at' => time()]);
+            AuditLog::log('rbac_role', $newName, AuditLog::ACTION_UPDATE, ['name' => [$old, $newName]]);
+            $tx->commit();
+        } catch (\Throwable $e) {
+            $tx->rollBack();
+            $group->name = $old;
+            throw $e;
+        }
+    }
+
+    /**
+     * Пользователи, чьи роли дают право $permission (с учётом вложенности), кроме ролей, которые дают ещё и $without.
+     * Так «все мед.администраторы» = роли с accessMedadmin без manageSystem — не зависит от имени роли.
+     *
+     * @return int[]
+     */
+    public static function roleUserIds(string $permission, ?string $without = null): array
+    {
+        $auth = Yii::$app->authManager;
+        $ids = [];
+        foreach ($auth->getRoles() as $role) {
+            $perms = $auth->getPermissionsByRole($role->name);
+            if (isset($perms[$permission]) && ($without === null || !isset($perms[$without]))) {
+                foreach ($auth->getUserIdsByRole($role->name) as $id) {
+                    $ids[(int) $id] = true;
+                }
+            }
+        }
+
+        return array_keys($ids);
+    }
+
     /** Удалить группу и её роль. Нельзя — роли ядра и группы с участниками. */
     public static function delete(AccessGroup $group): void
     {

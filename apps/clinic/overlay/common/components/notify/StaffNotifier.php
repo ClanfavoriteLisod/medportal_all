@@ -78,7 +78,12 @@ final class StaffNotifier
     /** Активные пользователи с ролью. @return int[] */
     public static function userIds(string $role): array
     {
-        $ids = array_map('intval', Yii::$app->authManager->getUserIdsByRole($role));
+        return self::active(array_map('intval', Yii::$app->authManager->getUserIdsByRole($role)));
+    }
+
+    /** Из списка — только активные учётки. @param int[] $ids @return int[] */
+    private static function active(array $ids): array
+    {
         if ($ids === []) {
             return [];
         }
@@ -91,7 +96,7 @@ final class StaffNotifier
      */
     public static function forPatient(?int $patientId, ?int $actor = null, string $studyIuid = ''): array
     {
-        $all = self::userIds('medadmin');
+        $all = self::active(\common\models\MedadminPersonal::medadminIds());
         $want = [];
         if ($actor !== null && $actor > 0) {
             $want[] = $actor;

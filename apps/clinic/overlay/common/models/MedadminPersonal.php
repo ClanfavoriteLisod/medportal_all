@@ -6,7 +6,7 @@ use Yii;
 use yii\db\ActiveRecord;
 
 /**
- * Пометка «личная учётка» у мед.администратора (роль medadmin). Группа каталога может включать и общие учётки
+ * Пометка «личная учётка» у мед.администратора (группа с правом accessMedadmin). Группа каталога может включать и общие учётки
  * («Амбулаторна хіміотерапія»): в списки «Администратор» (фильтр пациентов) попадают только помеченные.
  *
  * @property int $user_id
@@ -25,10 +25,21 @@ class MedadminPersonal extends ActiveRecord
         return array_map('intval', static::find()->select('user_id')->column());
     }
 
-    /** Пользователи роли medadmin, активные и помеченные как личные: [id => ФИО]. */
+    /**
+     * Все мед.администраторы: участники групп с правом accessMedadmin, кроме групп с manageSystem (IT).
+     * По правам, а не по имени роли: группу можно назвать как в AD (G_PatAdministrator).
+     *
+     * @return int[]
+     */
+    public static function medadminIds(): array
+    {
+        return \common\components\rbac\AccessGroups::roleUserIds('accessMedadmin', 'manageSystem');
+    }
+
+    /** Мед.администраторы, активные и помеченные как личные: [id => ФИО]. */
     public static function adminNames(): array
     {
-        $ids = array_values(array_intersect(array_map('intval', Yii::$app->authManager->getUserIdsByRole('medadmin')), self::userIds()));
+        $ids = array_values(array_intersect(self::medadminIds(), self::userIds()));
         $users = [];
         if ($ids !== []) {
             foreach (User::find()->where(['id' => $ids, 'status' => User::STATUS_ACTIVE])->all() as $u) {

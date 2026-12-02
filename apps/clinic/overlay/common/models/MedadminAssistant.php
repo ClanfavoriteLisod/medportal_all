@@ -65,11 +65,11 @@ class MedadminAssistant extends ActiveRecord
         return array_values(array_unique(array_merge($userIds, self::assistantsOf($userIds), self::adminsOfMany($userIds))));
     }
 
-    /** Кого можно отметить помощником: активные учётки группы medadmin, не помеченные личными. [id => «ФИО (логин)»] */
+    /** Кого можно отметить помощником: активные мед.администраторы, не помеченные личными. [id => «ФИО (логин)»] */
     public static function candidates(): array
     {
         $out = [];
-        $ids = array_diff(array_map('intval', Yii::$app->authManager->getUserIdsByRole('medadmin')), MedadminPersonal::userIds());
+        $ids = array_diff(MedadminPersonal::medadminIds(), MedadminPersonal::userIds());
         if ($ids !== []) {
             foreach (User::find()->where(['id' => $ids, 'status' => User::STATUS_ACTIVE])->with('profile')->all() as $u) {
                 $out[(int) $u->id] = $u->displayName . ' (' . $u->username . ')';

@@ -4,7 +4,7 @@
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
-/** @var array<int,string> $admins мед.администраторы (роль medadmin): id => «ФИО (логин)» */
+/** @var array<int,string> $admins мед.администраторы (группы с правом accessMedadmin): id => «ФИО (логин)» */
 /** @var int[] $personal id помеченных как личные */
 /** @var array<int,string> $candidates учётки группы medadmin, не помеченные личными: id => «ФИО (логин)» */
 /** @var int[] $helpers id отмеченных помощниками */
@@ -34,7 +34,7 @@ $this->params['breadcrumbs'][] = $this->title;
                 <?php foreach ($admins as $id => $label): ?>
                     <div class="col-md-4"><label class="form-check"><?= Html::checkbox('personal[]', in_array($id, $personal, true), ['value' => $id, 'class' => 'form-check-input']) ?> <?= Html::encode($label) ?></label></div>
                 <?php endforeach; ?>
-                <?php if ($admins === []): ?><div class="col text-muted">Нет пользователей с ролью medadmin.</div><?php endif; ?>
+                <?php if ($admins === []): ?><div class="col text-muted">Нет мед.администраторов (группы с правом accessMedadmin).</div><?php endif; ?>
             </div>
         </div>
     </div>

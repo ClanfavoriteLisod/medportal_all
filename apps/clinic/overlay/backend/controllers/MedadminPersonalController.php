@@ -8,7 +8,7 @@ use Yii;
 use yii\web\MethodNotAllowedHttpException;
 
 /**
- * Личные учётки мед.администраторов: в группе каталога (роль medadmin) бывают и общие учётки (отделение, кабинет).
+ * Личные учётки мед.администраторов: в группе мед.администраторов (право accessMedadmin) бывают и общие учётки (отделение, кабинет).
  * Помеченные как личные попадают в список «Администратор» фильтра пациентов. Доступ — право manageSystem (SecuredController).
  */
 class MedadminPersonalController extends SecuredController
@@ -40,7 +40,7 @@ class MedadminPersonalController extends SecuredController
     public function actionIndex()
     {
         if (Yii::$app->request->isPost) {
-            $candidates = array_map('intval', Yii::$app->authManager->getUserIdsByRole('medadmin'));
+            $candidates = MedadminPersonal::medadminIds();
             MedadminPersonal::replace($candidates, array_map('intval', (array) Yii::$app->request->post('personal', [])));
             \common\models\MedadminAssistant::prune(); // ставший личным перестаёт быть помощником
             Yii::$app->session->setFlash('success', 'Пометки сохранены.');
@@ -49,7 +49,7 @@ class MedadminPersonalController extends SecuredController
         }
 
         $admins = [];
-        foreach (User::find()->where(['id' => Yii::$app->authManager->getUserIdsByRole('medadmin'), 'status' => User::STATUS_ACTIVE])->with('profile')->all() as $u) {
+        foreach (User::find()->where(['id' => MedadminPersonal::medadminIds(), 'status' => User::STATUS_ACTIVE])->with('profile')->all() as $u) {
             $admins[(int) $u->id] = $u->displayName . ' (' . $u->username . ')';
         }
         asort($admins);

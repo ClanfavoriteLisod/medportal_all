@@ -133,6 +133,26 @@ class AccessGroupController extends SecuredController
         return $this->redirect(['update', 'id' => $id]);
     }
 
+    /** Переименовать группу и её роль (имя как у группы AD). */
+    public function actionRename(int $id)
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new MethodNotAllowedHttpException('Только POST.');
+        }
+        $model = $this->find($id);
+        $old = $model->name;
+        try {
+            AccessGroups::rename($model, (string) Yii::$app->request->post('name', ''));
+            if ($model->name !== $old) {
+                Yii::$app->session->setFlash('success', 'Роль переименована: ' . $old . ' → ' . $model->name . '. Права, участники и группы каталога сохранены.');
+            }
+        } catch (InvalidArgumentException $e) {
+            Yii::$app->session->setFlash('danger', $e->getMessage());
+        }
+
+        return $this->redirect(['update', 'id' => $id]);
+    }
+
     public function actionDelete(int $id)
     {
         if (!Yii::$app->request->isPost) {

@@ -37,6 +37,20 @@ $this->params['breadcrumbs'][] = $this->title;
         <div class="alert alert-danger"><?= Html::encode(implode(' ', $model->getErrorSummary(true))) ?></div>
     <?php endif; ?>
 
+    <?php if (!$model->isProtected()): ?>
+        <details class="mb-3">
+            <summary class="text-muted">Переименовать роль</summary>
+            <div class="card card-body mt-2">
+                <?= Html::beginForm(['rename', 'id' => $model->id], 'post', ['class' => 'd-flex gap-2 align-items-start']) ?>
+                <?php $cn = preg_match('/^CN=([^,]+)/i', (string) ($model->dns()[0] ?? ''), $m) === 1 ? $m[1] : ''; ?>
+                <?= Html::textInput('name', $cn !== '' ? $cn : $model->name, ['class' => 'form-control', 'style' => 'max-width: 24rem', 'required' => true]) ?>
+                <?= Html::submitButton('Переименовать', ['class' => 'btn btn-outline-primary', 'data-confirm' => 'Переименовать роль ' . $model->name . '?']) ?>
+                <?= Html::endForm() ?>
+                <div class="form-text">Имя роли — как у группы AD (подставлено CN первой группы каталога). Права, участники и группы каталога сохраняются; код ищет сотрудников по правам, а не по имени роли.</div>
+            </div>
+        </details>
+    <?php endif; ?>
+
     <?= Html::beginForm(['update', 'id' => $model->id], 'post') ?>
     <div class="card mb-3">
         <div class="card-body">

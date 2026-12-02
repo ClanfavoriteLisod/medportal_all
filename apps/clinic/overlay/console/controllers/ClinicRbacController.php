@@ -17,7 +17,8 @@ use yii\console\ExitCode;
  *   роль  doctor         — accessFrontend + accessDoctor
  *
  * Роли оформляются группами доступа (backend → Система → Группы доступа), если групп для них ещё нет.
- * Безопасно запускать повторно: существующее не трогает.
+ * Безопасно запускать повторно: существующее не трогает. Роль, переименованную под группу AD (medadmin → G_PatAdministrator),
+ * заново не создаёт: роль считается на месте, если право accessMedadmin / accessDoctor уже даёт какая-то роль, кроме admin.
  */
 class ClinicRbacController extends Controller
 {
@@ -60,13 +61,28 @@ class ClinicRbacController extends Controller
         $accessMedadmin = $permission('accessMedadmin', 'Модуль мед.администратора');
         $accessDoctor = $permission('accessDoctor', 'Модуль врачей');
 
-        $medadmin = $role('medadmin', 'Мед.администратор');
-        $child($medadmin, $frontend);
-        $child($medadmin, $accessMedadmin);
+        // есть ли роль (кроме admin), которая уже даёт право — тогда роль переименована, а не потеряна
+        $granted = static function (string $permissionName) use ($auth): bool {
+            foreach ($auth->getRoles() as $r) {
+                if ($r->name !== 'admin' && isset($auth->getPermissionsByRole($r->name)[$permissionName])) {
+                    return true;
+                }
+            }
 
-        $doctor = $role('doctor', 'Врач');
-        $child($doctor, $frontend);
-        $child($doctor, $accessDoctor);
+            return false;
+        };
+
+        if ($auth->getRole('medadmin') !== null || !$granted('accessMedadmin')) {
+            $medadmin = $role('medadmin', 'Мед.администратор');
+            $child($medadmin, $frontend);
+            $child($medadmin, $accessMedadmin);
+        }
+
+        if ($auth->getRole('doctor') !== null || !$granted('accessDoctor')) {
+            $doctor = $role('doctor', 'Врач');
+            $child($doctor, $frontend);
+            $child($doctor, $accessDoctor);
+        }
 
         // admin видит всё, в том числе модуль мед.администратора
         $admin = $auth->getRole('admin');
@@ -82,7 +98,7 @@ class ClinicRbacController extends Controller
             }
         }
 
-        $this->stdout("Готово: роли medadmin и doctor, права accessMedadmin и accessDoctor на месте.\n");
+        $this->stdout("Готово: права accessMedadmin и accessDoctor и роли с ними на месте.\n");
 
         return ExitCode::OK;
     }

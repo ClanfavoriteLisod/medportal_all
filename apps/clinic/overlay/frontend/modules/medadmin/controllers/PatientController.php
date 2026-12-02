@@ -298,7 +298,7 @@ class PatientController extends PatientBaseController
         return \common\components\pacs\StudyProgress::delivery($pacs['studies'] ?? []);
     }
 
-    /** @return array<int,string> id => имя: пользователи с ролью medadmin (кому можно передать пациента) */
+    /** @return array<int,string> id => имя: мед.администраторы (кому можно передать пациента) */
     /** Личные мед.администраторы (общие учётки группы в список не попадают — см. MedadminPersonal). */
     private function medadminUsers(): array
     {
