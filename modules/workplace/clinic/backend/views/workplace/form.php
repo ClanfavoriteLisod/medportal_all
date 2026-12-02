@@ -11,6 +11,7 @@ use yii\helpers\Html;
 /** @var string[] $granted группы (роли) с правом workplace.<код> */
 /** @var array<string,array{label:string,route:string,module:string}> $sections разделы меню модулей */
 /** @var array<string,string> $blocks вкладки карточки пациента: ключ => подпись */
+/** @var array<string,array> $schema настройки модулей для рабочего места (Workplace::optionSchema) */
 
 $this->title = $w->isNewRecord ? 'Новое рабочее место' : $w->title;
 $this->params['breadcrumbs'][] = ['label' => 'Рабочие места', 'url' => ['index']];
@@ -53,19 +54,6 @@ $selBlocks = $w->blockKeys();
         <div class="col-md-4 d-flex align-items-end">
             <label class="form-check"><?= Html::hiddenInput('Workplace[enabled]', 0) ?><?= Html::checkbox('Workplace[enabled]', (bool) $w->enabled, ['class' => 'form-check-input', 'value' => 1]) ?> Включено</label>
         </div>
-        <div class="col-md-6">
-            <label class="form-label">Область данных</label>
-            <?= Html::dropDownList('Workplace[scope]', $w->scope, Workplace::SCOPES, ['class' => 'form-select']) ?>
-            <div class="form-text">«Только данные этого рабочего места» — записи видео и очереди отделения; пациентов ищут по всей клинике.</div>
-        </div>
-        <div class="col-md-6">
-            <label class="form-label">Публикация видео</label>
-            <?= Html::dropDownList('Workplace[publish_policy]', $w->publish_policy, Workplace::POLICIES, ['class' => 'form-select']) ?>
-        </div>
-        <div class="col-12">
-            <label class="form-label">Частые названия процедур (по одному в строке)</label>
-            <?= Html::textarea('Workplace[title_presets]', (string) $w->title_presets, ['class' => 'form-control', 'rows' => 3, 'placeholder' => "Гастроскопія\nКолоноскопія"]) ?>
-        </div>
     </div></div></div>
 
     <div class="row g-3">
@@ -91,6 +79,37 @@ $selBlocks = $w->blockKeys();
             <?php endforeach; ?>
         </div></div></div>
     </div>
+    <?php
+    // настройки модулей — только тех, что это место использует (их разделы или вкладки отмечены); у новых мест — после первого сохранения
+    $byModule = [];
+    foreach ($schema as $key => $def) {
+        if (!$w->isNewRecord && $w->usesModule($def['module'])) {
+            $byModule[$def['module']][$key] = $def;
+        }
+    }
+    ?>
+    <?php foreach ($byModule as $moduleId => $defs): ?>
+        <div class="card mt-3"><div class="card-body">
+            <h2 class="h6">Настройки модуля «<?= Html::encode(\common\modules\ModuleRegistry::get($moduleId)?->title() ?? $moduleId) ?>» для этого места</h2>
+            <div class="row g-3">
+            <?php foreach ($defs as $key => $def): $val = $w->option($key); $name = 'options[' . $key . ']'; ?>
+                <div class="<?= ($def['type'] ?? '') === 'text' ? 'col-12' : 'col-md-6' ?>">
+                    <label class="form-label"><?= Html::encode($def['label'] ?? $key) ?></label>
+                    <?php if (($def['type'] ?? '') === 'bool'): ?>
+                        <?= Html::dropDownList($name, $val ? '1' : '0', ['1' => 'да', '0' => 'нет'], ['class' => 'form-select']) ?>
+                    <?php elseif (($def['type'] ?? '') === 'enum'): ?>
+                        <?= Html::dropDownList($name, (string) $val, (array) $def['options'], ['class' => 'form-select']) ?>
+                    <?php elseif (($def['type'] ?? '') === 'text'): ?>
+                        <?= Html::textarea($name, (string) $val, ['class' => 'form-control', 'rows' => 3]) ?>
+                    <?php else: ?>
+                        <?= Html::textInput($name, (string) $val, ['class' => 'form-control']) ?>
+                    <?php endif; ?>
+                    <?php if (!empty($def['help'])): ?><div class="form-text"><?= Html::encode($def['help']) ?></div><?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+            </div>
+        </div></div>
+    <?php endforeach; ?>
     <?= Html::submitButton($w->isNewRecord ? 'Создать' : 'Сохранить', ['class' => 'btn btn-primary my-3']) ?>
     <?= Html::endForm() ?>
 </div>

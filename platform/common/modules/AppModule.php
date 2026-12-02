@@ -107,6 +107,18 @@ abstract class AppModule
     }
 
     /**
+     * Настройки модуля для одного рабочего места (экземпляра кабинета): ключ => описание в формате settings.php (`type` bool|enum|int|string|text,
+     * `default`, `label`, `options`, `help`). Показываются в карточке рабочего места, только если модуль там используется (его разделы или вкладки).
+     * Например, у «Видео» — кто публикует и частые названия процедур; у рабочих мест без видео этих полей нет.
+     *
+     * @return array<string,array>
+     */
+    public function workplaceSettings(): array
+    {
+        return [];
+    }
+
+    /**
      * Блоки экранов модуля: [экран => [ключ => [класс CardBlock, порядок]]]. Экран собирает блоки включённых модулей (ModuleRegistry::blocks).
      *
      * @return array<string,array<string,array{0:class-string<CardBlock>,1:int}>>

@@ -26,7 +26,7 @@ class WorkplaceController extends SecuredController
 
     public function actionCreate()
     {
-        return $this->form(new Workplace(['enabled' => true, 'scope' => 'own', 'publish_policy' => 'self']));
+        return $this->form(new Workplace(['enabled' => true]));
     }
 
     public function actionUpdate(int $id)
@@ -62,6 +62,7 @@ class WorkplaceController extends SecuredController
         foreach (ModuleRegistry::blocks('medadmin.patient') as $key => $b) {
             $blocks[$key] = $b->label();
         }
+        $schema = Workplace::optionSchema();
         $isNew = $w->isNewRecord;
         $granted = [];
         if (!$isNew && ($p = $auth->getPermission($w->permission())) !== null) {
@@ -80,13 +81,25 @@ class WorkplaceController extends SecuredController
                 'code' => $isNew ? trim((string) ($post['code'] ?? '')) : $w->code, // код = адрес и имя права: после создания не меняется
                 'title' => trim((string) ($post['title'] ?? '')),
                 'enabled' => (bool) ($post['enabled'] ?? false),
-                'scope' => (string) ($post['scope'] ?? 'own'),
-                'publish_policy' => (string) ($post['publish_policy'] ?? 'self'),
-                'title_presets' => trim((string) ($post['title_presets'] ?? '')),
             ]);
             $pick = static fn (string $name, array $allowed): ?string => ($v = array_values(array_intersect((array) $request->post($name, []), $allowed))) === [] || count($v) === count($allowed) ? null : json_encode($v);
             $w->sections = $pick('sections', array_keys($sections)); // все отмечены (или ни одного) — «все разделы», и новые разделы появятся сами
             $w->blocks = $pick('blocks', array_keys($blocks));
+            // настройки модулей: только описанные модулями (AppModule::workplaceSettings()); прочие ключи прежних значений сохраняются
+            $values = $w->optionValues();
+            foreach ((array) $request->post('options', []) as $key => $value) {
+                $def = $schema[$key] ?? null;
+                if ($def === null) {
+                    continue;
+                }
+                $values[$key] = match ($def['type'] ?? 'string') {
+                    'bool' => (bool) $value,
+                    'int' => (int) $value,
+                    'enum' => array_key_exists((string) $value, (array) ($def['options'] ?? [])) ? (string) $value : ($def['default'] ?? null),
+                    default => trim((string) $value),
+                };
+            }
+            $w->options = $values === [] ? null : json_encode($values, JSON_UNESCAPED_UNICODE);
             $want = array_values(array_intersect((array) $request->post('groups', []), array_map(static fn ($g) => $g->name, $groups)));
             if ($w->validate()) {
                 $tx = Yii::$app->db->beginTransaction();
@@ -127,7 +140,7 @@ class WorkplaceController extends SecuredController
             $granted = $want;
         }
 
-        return $this->render('form', ['w' => $w, 'groups' => $groups, 'granted' => $granted, 'sections' => $sections, 'blocks' => $blocks]);
+        return $this->render('form', ['w' => $w, 'groups' => $groups, 'granted' => $granted, 'sections' => $sections, 'blocks' => $blocks, 'schema' => $schema]);
     }
 
     private function find(int $id): Workplace
