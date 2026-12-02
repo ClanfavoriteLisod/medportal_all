@@ -5,7 +5,7 @@ namespace common\components\storage;
 use yii\base\Component;
 
 /**
- * Хранилище в памяти процесса: для тестов и для работы без облака (например, на этапе 0).
+ * Хранилище в памяти процесса: для тестов и для работы без облака.
  * Подписанных ссылок не умеет — выдаёт условный адрес memory://ключ?expires=…
  */
 class MemoryStorage extends Component implements StorageInterface, MultipartStorageInterface

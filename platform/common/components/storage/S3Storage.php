@@ -7,13 +7,12 @@ use Aws\S3\S3Client;
 use yii\base\Component;
 
 /**
- * Драйвер Amazon S3 (основной, О-11). Настраивается компонентом `storage` в common/config/storage-local.php
- * (там же ключи; файл не попадает в git). Для каждого бакета — свой компонент (`storage` — бакет «данные»,
- * `bufferStorage` — бакет «буфер»).
+ * Драйвер Amazon S3 и совместимых (R2 и т. п.). Настраивается компонентом приложения, например `storage` в common/config/storage-local.php
+ * (там же ключи; файл не попадает в git). Для каждого бакета — свой компонент.
  *
  *   'storage' => [
  *       'class' => \common\components\storage\S3Storage::class,
- *       'bucket' => 'clinic-data', 'region' => 'eu-central-1',
+ *       'bucket' => 'app-data', 'region' => 'eu-central-1',
  *       'key' => '...', 'secret' => '...',
  *       'encryption' => 'AES256',      // SSE-S3; для SSE-KMS — 'aws:kms' и kmsKeyId
  *   ]
@@ -198,7 +197,7 @@ class S3Storage extends Component implements StorageInterface, MultipartStorageI
 
     /**
      * Форма POST-политики S3: подписанные условия фиксируют ключ, тип и размер (content-length-range), срок действия — ttl. Бакету нужно CORS-правило
-     * для POST с адреса портала (docs/AWS-S3.md).
+     * для POST с адреса сайта приложения.
      */
     public function presignUpload(string $key, int $ttlSeconds, int $maxSize, string $contentType = 'application/octet-stream'): array
     {

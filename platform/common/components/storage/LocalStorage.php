@@ -8,7 +8,7 @@ use yii\base\InvalidConfigException;
 /**
  * Хранилище на локальном диске: для разработки и для старта без Amazon S3 (пока нет ключей).
  * Файлы лежат в каталоге $root; «подписанная» ссылка ведёт на действие local-storage/download самого
- * приложения (frontend/controllers/LocalStorageController): адрес с меткой срока и подписью HMAC.
+ * приложения (контроллер LocalStorageController приложения): адрес с меткой срока и подписью HMAC.
  *
  *   'storage' => [
  *       'class' => \common\components\storage\LocalStorage::class,
@@ -17,7 +17,7 @@ use yii\base\InvalidConfigException;
  *       'downloadPath' => '/storage-local/download',
  *   ]
  *
- * В продакшене с реальными пациентами хранилищем должен быть S3 (раздел 7 ТЗ): этот драйвер не даёт
+ * Для важных данных в продакшене лучше S3: этот драйвер не даёт
  * резервирования и держит файлы на самом сервере приложения.
  */
 class LocalStorage extends Component implements StorageInterface
@@ -217,7 +217,7 @@ class LocalStorage extends Component implements StorageInterface
         return self::signature($this->secret(), $key, $expires, $downloadName);
     }
 
-    /** Подпись ссылки на скачивание; её же считает портал (ClinicStorage), когда файлы лежат на сервере клиники. */
+    /** Подпись ссылки на скачивание; её же может считать другое приложение с тем же секретом (выдаёт ссылки на этот сервер). */
     public static function signature(string $secret, string $key, int $expires, ?string $downloadName): string
     {
         return hash_hmac('sha256', $key . "\n" . $expires . "\n" . (string) $downloadName, $secret);

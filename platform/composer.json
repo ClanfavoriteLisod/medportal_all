@@ -16,6 +16,7 @@
         "ext-mbstring": "*",
         "yiisoft/yii2": "~2.0.54",
         "yiisoft/yii2-symfonymailer": "~2.0.3",
+        "aws/aws-sdk-php": "^3.300",
         "phpoffice/phpspreadsheet": "^5.10",
         "kartik-v/yii2-date-range": "dev-master",
         "kartik-v/yii2-datecontrol": "dev-master",

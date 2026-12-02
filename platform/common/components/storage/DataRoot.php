@@ -8,15 +8,15 @@ namespace common\components\storage;
 use Yii;
 
 /**
- * Корень данных проекта по исследованиям и документам: <проект>/runtime/storage_disk.
+ * Каталог тяжёлых данных проекта: <проект>/runtime/storage_disk (алиас @core-runtime — common/config/bootstrap.php).
  *
- * Сюда пишет всё тяжёлое: хранилище (LocalStorage), оригиналы документов, загрузки пациентов, скачивание из PACS,
- * готовые архивы и временные файлы обработки. На сервере клиники сюда монтируется отдельный диск (setup-data-disk.sh).
+ * Сюда пишет всё тяжёлое: хранилище (LocalStorage), файлы приложения, временные файлы обработки (WorkDir).
+ * На сервере сюда можно смонтировать отдельный диск (скрипт приложения, например setup-data-disk.sh).
  * Остальное (кэш, сессии, журналы, отладка) пишется в runtime как обычно и от диска не зависит.
  *
  * Диск «обязателен», если рядом с проектом есть файл .data-disk-required (его создаёт setup-data-disk.sh). Тогда без диска
- * (на нём лежит отметка .data-disk) работа с файлами ждёт: воркеры не берут задания, загрузки отклоняются, а портал и
- * кабинет продолжают работать. Без файла .data-disk-required (разработка, хостинг) каталог — обычная папка проекта.
+ * (на нём лежит отметка .data-disk) работа с файлами ждёт (воркеры не берут задания, загрузки отклоняются), а остальное
+ * продолжает работать. Без файла .data-disk-required (разработка, хостинг) каталог — обычная папка проекта.
  */
 final class DataRoot
 {
@@ -35,7 +35,7 @@ final class DataRoot
         return self::runtime() . '/' . self::DIR;
     }
 
-    /** Подкаталог данных: documents, upload-spool, pacs-download, pacs-archives, storage/data, tmp. */
+    /** Подкаталог данных (например storage/data, tmp; свои — у приложения). */
     public static function sub(string $name): string
     {
         return self::path() . '/' . ltrim($name, '/');
@@ -69,7 +69,7 @@ final class DataRoot
     public static function assertReady(): void
     {
         if (!self::ready()) {
-            throw new DataDiskUnavailable('Диск данных недоступен (' . self::path() . '): работа с файлами исследований и документов приостановлена до его подключения.');
+            throw new DataDiskUnavailable('Диск данных недоступен (' . self::path() . '): работа с файлами приостановлена до его подключения.');
         }
     }
 

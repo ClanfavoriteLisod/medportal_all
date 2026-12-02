@@ -90,7 +90,7 @@
 | `common/config/settings-schema.php` | **схема всех настроек** (ключ → тип, умолчание, группа, подпись). Группы по префиксам: `archive`, `pacs`, `storage`, `mis`, `sms`, `email`, `upload`, `consent`, `document`, `share`, `patient_api` и др. |
 | `common/config/settings-groups.php`, `app-settings-groups.php` | группы настроек основы и приложения (подзаголовки на страницах модулей) |
 | `common/components/settings` | `SettingsService` — чтение/запись настроек |
-| `common/components/storage` | хранилища: `S3Storage`, `LocalStorage`, реестр профилей `StorageRegistry`, проверка `StorageTester` |
+| `common/components/storage` | профили хранилищ: реестр `StorageRegistry`, `StorageProfileConfig`, `ClinicStorage` (портал → файлы на сервере клиники), `StorageCheck`, `StorageUsage`. Драйверы (`S3Storage`, `LocalStorage`, `MemoryStorage`), `StorageTester`, `DataRoot`, `WorkDir` — в основе |
 | `common/components/sync` | `ClinicSignature` (подпись HMAC), `EventApi` (типы событий портала), `PortalCommand` (валидация команд), `AccessKey`, `LinkKeyBox` |
 | `common/components/upload` | `UploadRules`, `ZipInspector`, `DicomHeader`, `DocumentInspector`, `UploadApi`, `UploadStatus` |
 | `common/components/security` | `SecretBox` (шифрование секретов в БД), `LoginThrottle` |
