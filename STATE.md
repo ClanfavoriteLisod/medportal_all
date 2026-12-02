@@ -31,6 +31,7 @@
 - Меню backend, bootstrap, компоненты — прямо в файлах (`apps/clinic/overlay/backend/views/layouts/main.php`, `apps/<проект>/overlay/common/config/project.php`); `patch-project.php` больше нет.
 - Установщик после обновления перезапускает работающие воркеры и делает `systemctl reload apache2` (opcache). `--no-worker-restart` (установщик и `deploy.sh`) — воркеры не перезапускаются, в конце выводится команда `systemctl restart …`.
 - Стенд: MariaDB умирает между ходами (`mysqld_safe`), root без пароля через сокет (`host=localhost`).
+- Прогон кода с Yii здесь: composer/packagist закрыты прокси, но GitHub открыт — `git clone -q --depth 1 --branch 2.0.54 https://github.com/yiisoft/yii2 /tmp/yii2src`, консольное приложение поверх собранного `dist/<набор>/app` (алиасы @common/@console, `params['secretKey']`), миграции и классы вызываются напрямую (без bootstrap-пакетов: виды backend так не проверить).
 
 ## Архитектура (ключевое)
 - **PACS**: слой `PacsSchema` (V2 dcm4chee 2.x и V5 dcm4chee-arc 5.x), поле `pacs_server.db_schema`; единые алиасы `s` (study), `p` (patient). Подключения к PACS: `PacsServer::db()` с переподключением после простоя 3 с, `resetDb()`, `closeAll()` после каждого прохода воркера (`ClinicWorkerHooks::tickEnd`). Размер исследования из PACS не проверяется.
