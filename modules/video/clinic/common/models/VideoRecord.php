@@ -1,0 +1,147 @@
+<?php
+// namespace common\models
+
+declare(strict_types=1);
+
+namespace common\models;
+
+use Yii;
+use yii\db\ActiveRecord;
+
+/**
+ * Запись видео процедуры (spec/MODULES.md, 7.2): файл из общей папки (источник), привязанный к пациенту вручную в окне «Додати відео».
+ * Путь: queued → copying → preparing → uploading → review → published | hidden; ошибка — failed; удалена — deleted.
+ * Копирует, готовит и выгружает воркер (шаг 4); исходник в общей папке не меняется никогда.
+ *
+ * @property int $id
+ * @property string $uid
+ * @property int $patient_id
+ * @property int|null $workplace_id рабочее место, где привязали (null — кабинет мед.администратора)
+ * @property int|null $source_id
+ * @property string $source_path путь файла относительно источника (последний известный)
+ * @property int $size
+ * @property string $fingerprint размер + sha1 первых и последних 4 МБ: тот же файл, даже если папку переименовали
+ * @property int|null $recorded_at
+ * @property string $title
+ * @property int|null $doctor_id
+ * @property string|null $comment
+ * @property bool $mute прибрать звук
+ * @property string $status
+ * @property string|null $local_path
+ * @property string|null $storage_code
+ * @property string|null $storage_key
+ * @property string|null $poster_key
+ * @property int|null $duration секунд
+ * @property int|null $width
+ * @property int|null $height
+ * @property int|null $published_by
+ * @property int|null $published_at
+ * @property int|null $expires_at
+ * @property string|null $error
+ * @property int|null $created_by
+ * @property int $created_at
+ * @property int $updated_at
+ * @property int|null $deleted_at
+ * @property int|null $deleted_by
+ *
+ * @property-read Patient $patient
+ * @property-read VideoSource|null $source
+ * @property-read Workplace|null $workplace
+ * @property-read User|null $doctor
+ * @property-read User|null $creator
+ */
+class VideoRecord extends ActiveRecord
+{
+    public const QUEUED = 'queued';
+    public const COPYING = 'copying';
+    public const PREPARING = 'preparing';
+    public const UPLOADING = 'uploading';
+    public const REVIEW = 'review';
+    public const PUBLISHED = 'published';
+    public const HIDDEN = 'hidden';
+    public const FAILED = 'failed';
+    public const DELETED = 'deleted';
+
+    /** Ещё в работе у воркеров. */
+    public const ACTIVE = [self::QUEUED, self::COPYING, self::PREPARING, self::UPLOADING];
+
+    public static function tableName(): string
+    {
+        return '{{%video_record}}';
+    }
+
+    public function behaviors(): array
+    {
+        return [\yii\behaviors\TimestampBehavior::class];
+    }
+
+    public function getPatient()
+    {
+        return $this->hasOne(Patient::class, ['id' => 'patient_id']);
+    }
+
+    public function getSource()
+    {
+        return $this->hasOne(VideoSource::class, ['id' => 'source_id']);
+    }
+
+    public function getWorkplace()
+    {
+        return $this->hasOne(Workplace::class, ['id' => 'workplace_id']);
+    }
+
+    public function getDoctor()
+    {
+        return $this->hasOne(User::class, ['id' => 'doctor_id']);
+    }
+
+    public function getCreator()
+    {
+        return $this->hasOne(User::class, ['id' => 'created_by']);
+    }
+
+    /** @return array<string,string> статус => подпись (кабинет) */
+    public static function statusLabels(): array
+    {
+        return [
+            self::QUEUED => Yii::t('medadmin', 'в очереди'),
+            self::COPYING => Yii::t('medadmin', 'копируется'),
+            self::PREPARING => Yii::t('medadmin', 'подготовка'),
+            self::UPLOADING => Yii::t('medadmin', 'выгрузка'),
+            self::REVIEW => Yii::t('medadmin', 'на проверке'),
+            self::PUBLISHED => Yii::t('medadmin', 'опубликовано'),
+            self::HIDDEN => Yii::t('medadmin', 'скрыто'),
+            self::FAILED => Yii::t('medadmin', 'ошибка'),
+            self::DELETED => Yii::t('medadmin', 'удалено'),
+        ];
+    }
+
+    /** Цвет значка статуса (bootstrap). */
+    public function statusTone(): string
+    {
+        return match ($this->status) {
+            self::PUBLISHED => 'success',
+            self::REVIEW => 'warning',
+            self::FAILED => 'danger',
+            self::HIDDEN, self::DELETED => 'secondary',
+            default => 'info',
+        };
+    }
+
+    public function statusLabel(): string
+    {
+        return self::statusLabels()[$this->status] ?? $this->status;
+    }
+
+    /** @return int[] документы пациента, прикреплённые к видео */
+    public function documentIds(): array
+    {
+        return array_map('intval', (new \yii\db\Query())->select('document_id')->from('{{%video_document}}')->where(['video_id' => $this->id])->column(static::getDb()));
+    }
+
+    /** Не удалённые записи. */
+    public static function alive(): \yii\db\ActiveQuery
+    {
+        return self::find()->andWhere(['<>', '{{%video_record}}.status', self::DELETED]);
+    }
+}

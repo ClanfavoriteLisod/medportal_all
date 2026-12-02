@@ -9,12 +9,12 @@ use Yii;
 
 /**
  * Читаемый текст событий журнала для API: UID исследований в тексте заменяются подписью «тип · дата» (из решений по исследованиям пациента),
- * а код раздела (cabinet, study, document, upload) — названием раздела. Тот же приём, что у окон истории основного сайта (PatientViewHelper::evText).
+ * а код раздела (cabinet, study, document, upload, video) — названием раздела. Тот же приём, что у окон истории основного сайта (PatientViewHelper::evText).
  */
 final class EventText
 {
     /** Подписи разделов журнала. */
-    private const SECTIONS = ['cabinet' => 'Кабинет', 'study' => 'Исследование', 'document' => 'Документ', 'upload' => 'Отправка', 'patient' => 'Пациент'];
+    private const SECTIONS = ['cabinet' => 'Кабинет', 'study' => 'Исследование', 'document' => 'Документ', 'upload' => 'Отправка', 'patient' => 'Пациент', 'video' => 'Видео'];
 
     /** Название раздела по коду сущности события (неизвестный код возвращается как есть). */
     public static function section(string $entity): string

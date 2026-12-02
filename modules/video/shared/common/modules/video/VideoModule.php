@@ -44,6 +44,37 @@ final class VideoModule extends AppModule
         ]]);
     }
 
+    public function actions(): array
+    {
+        return self::bySide(['clinic' => [
+            'medadmin' => [
+                'video/index' => 'video.view',
+                'video/browse' => 'video.add',
+                'video/preview' => 'video.add',
+                'video/add' => 'video.add',
+                'video/delete' => 'video.delete',
+            ],
+        ]]);
+    }
+
+    /** Раздел меню рабочего места (кабинета). */
+    public function sections(): array
+    {
+        return self::bySide(['clinic' => ['workplace' => [
+            'videos' => [\Yii::t('medadmin', 'Записи'), 'video/index', 15],
+        ]]]);
+    }
+
+    /** Вкладка карточки пациента в кабинете (экран medadmin.patient): после исследований. */
+    public function blocks(): array
+    {
+        return self::bySide(['clinic' => [
+            'medadmin.patient' => [
+                'videos' => [\frontend\modules\medadmin\blocks\VideoBlock::class, 15],
+            ],
+        ]]);
+    }
+
     /** Настройки для рабочего места (карточка места в backend; видны, если у групп места есть права видео). */
     public function workplaceSettings(): array
     {
@@ -65,6 +96,6 @@ final class VideoModule extends AppModule
 
     public function tables(): array
     {
-        return self::bySide(['clinic' => ['video_source', 'video_source_workplace']]);
+        return self::bySide(['clinic' => ['video_source', 'video_source_workplace', 'video_record', 'video_document']]);
     }
 }

@@ -60,6 +60,7 @@ abstract class SecuredController extends FrontendSecuredController
             'sms-toggle' => ['post'],
             'contacts-save' => ['post'],
             'email-save' => ['post'],
+            'email-mis' => ['post'],
             'notify-phone-save' => ['post'],
             'notify-resend' => ['post'],
             'email-toggle' => ['post'],
@@ -79,6 +80,7 @@ abstract class SecuredController extends FrontendSecuredController
             'done' => ['post'],
             'restore' => ['post'],
             'set-expiry' => ['post'],
+            'add' => ['post'],
         ]);
 
         return $behaviors;

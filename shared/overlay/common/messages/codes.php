@@ -224,6 +224,8 @@ return [
         'unsupported_type_type' => 'Неподдерживаемый тип: {type}',
         'until_date' => 'до {date}',
         'upload_time_expired_please_try_again' => 'Время на загрузку истекло. Попробуйте ещё раз.',
+        'video_deleted_title' => 'видео удалено: {title}',
+        'video_linked_title_file' => 'видео привязано: {title} ({file})',
         'viewed' => 'просмотрен',
         'what' => '{what} (было: {was})',
         'what_file' => '{what}: {file}',
