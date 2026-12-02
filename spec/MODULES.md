@@ -147,6 +147,7 @@ final class VideoModule extends AppModule
 - Пример `G_Endoscopy_unit`: `workplace.endoscopy`, `patient.search`, `patient.view`, `study.search`, `study.view`, `video.view|add|publish|attach-docs`, `document.view|upload|attach` → видит шапку, исследования (только просмотр), видео, документы; блоков «Кабинет» и «История» нет. Дали `patient.history` — блок появляется без изменений кода.
 - Различия между экземплярами: мелкие — параметр блока в настройках экземпляра; сильные — подмена одной вьюхи блока (`pathMap` темы); общее всё равно правится в одном месте.
 - Перенос: на этапе 2 разделы нынешней карточки `medadmin` по одному выносятся в блоки и общие контроллеры модулей; кабинет начинает использовать их же (внешне без изменений).
+- Сделано (этап 2, шаг 2, 2026-12-03): `AppModule::blocks()` → `[экран => [ключ => [класс CardBlock, порядок]]]`, `ModuleRegistry::blocks('medadmin.patient')` — блоки включённых модулей по порядку; интерфейс `common\modules\CardBlock` (label, route — право действия, visible, badge, render). Вкладки карточки кабинета: `studies` (study, 10), `docs` (document, 20), `main` (patient, 30), `portal` (cabinet, 40), `downloads` (pacs, 50), `uploads` (upload, 60), `notifications` (notify, 80), `activity` (patient, 90) — классы `frontend\modules\medadmin\blocks\*Block`; данные — `PatientCard` (загрузка по первому обращению: скрытый блок запросов не делает). Выбор блоков экземпляром рабочего места — этап 3.
 
 ## 5. Модуль «Рабочее место» (`workplace`)
 

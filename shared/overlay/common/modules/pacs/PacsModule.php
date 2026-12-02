@@ -52,6 +52,16 @@ final class PacsModule extends AppModule
         ];
     }
 
+    /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
+    public function blocks(): array
+    {
+        return [
+            'medadmin.patient' => [
+                'downloads' => [\frontend\modules\medadmin\blocks\DownloadsBlock::class, 50],
+            ],
+        ];
+    }
+
     public function workers(): array
     {
         return ['pacs-download', 'pacs-compress', 'pacs-prepare'];

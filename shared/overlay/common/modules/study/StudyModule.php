@@ -69,6 +69,16 @@ final class StudyModule extends AppModule
         ];
     }
 
+    /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
+    public function blocks(): array
+    {
+        return [
+            'medadmin.patient' => [
+                'studies' => [\frontend\modules\medadmin\blocks\StudiesBlock::class, 10],
+            ],
+        ];
+    }
+
     public function workers(): array
     {
         return ['archive-builder', 'archive-upload'];

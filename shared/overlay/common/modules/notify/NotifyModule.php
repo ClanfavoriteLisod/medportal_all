@@ -30,6 +30,16 @@ final class NotifyModule extends AppModule
         return ['patient', 'mail'];
     }
 
+    /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
+    public function blocks(): array
+    {
+        return [
+            'medadmin.patient' => [
+                'notifications' => [\frontend\modules\medadmin\blocks\NotificationsBlock::class, 80],
+            ],
+        ];
+    }
+
     public function workers(): array
     {
         return ['notification-sender'];

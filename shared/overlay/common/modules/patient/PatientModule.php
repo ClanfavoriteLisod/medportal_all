@@ -54,6 +54,17 @@ final class PatientModule extends AppModule
         ];
     }
 
+    /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
+    public function blocks(): array
+    {
+        return [
+            'medadmin.patient' => [
+                'main' => [\frontend\modules\medadmin\blocks\MainBlock::class, 30],
+                'activity' => [\frontend\modules\medadmin\blocks\ActivityBlock::class, 90],
+            ],
+        ];
+    }
+
     public function tables(): array
     {
         return ['patient', 'patient_event', 'patient_recent', 'medadmin_personal', 'medadmin_assistant', 'medadmin_helper'];

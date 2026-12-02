@@ -8,6 +8,7 @@ use common\models\Patient;
 use common\models\PatientCabinet;
 use common\models\PatientMisCard;
 use common\models\User;
+use frontend\modules\medadmin\components\PatientCard;
 use Yii;
 use yii\data\ActiveDataProvider;
 
@@ -99,20 +100,17 @@ class PatientController extends PatientBaseController
         \common\components\cabinet\GuestLinks::ensureAll($patient); // у подтверждённых исследований с готовым архивом есть ссылка
         $cards = PatientMisCard::find()->where(['patient_id' => $patient->id])->orderBy(['branch_id' => SORT_ASC])->all();
         $pacs = \common\components\pacs\PacsStudyFinder::forPatient($patient, $cards, Branch::find()->indexBy('id')->all());
-        $labels = [];
-        foreach ($pacs['studies'] ?? [] as $st0) {
-            $labels[(string) $st0['study_iuid']] = trim(trim((string) ($st0['mods_in_study'] ?? '') . ' ' . (string) ($st0['study_desc'] ?? '')) . ' · ' . substr((string) ($st0['study_datetime'] ?? ''), 0, 16), ' ·');
-        }
+        $labels = PatientCard::labelsOf($pacs);
         $pacs['studies'] = array_values(array_filter($pacs['studies'] ?? [], static fn (array $st): bool => (string) $st['study_iuid'] === $uid));
         if ($pacs['studies'] === []) {
             throw new \yii\web\NotFoundHttpException(Yii::t('medadmin', 'Исследование не найдено.'));
         }
-        $docs = $this->documentList($patient);
+        $docs = PatientCard::documentList($patient);
         Yii::$app->response->headers->set('Cache-Control', 'no-store');
 
         return $this->renderPartial('_study', [
-            'avail' => $this->availability($pacs, $docs),
-            'delivery' => $this->delivery($pacs),
+            'avail' => PatientCard::availability($pacs, $docs),
+            'delivery' => \common\components\pacs\StudyProgress::delivery($pacs['studies'] ?? []),
             'docs' => $docs,
             'events' => \common\models\PatientEvent::forPatient((int) $patient->id),
             'patient' => $patient,
@@ -193,35 +191,9 @@ class PatientController extends PatientBaseController
         if (!Yii::$app->request->isAjax) { // фоновое обновление карточки — не «открытие»
             \common\components\patient\PatientRecent::touch((int) Yii::$app->user->id, (int) $patient->id);
         }
-        $cards = PatientMisCard::find()->where(['patient_id' => $patient->id])->orderBy(['branch_id' => SORT_ASC])->all();
-        $pacs = \common\components\pacs\PacsStudyFinder::forPatient($patient, $cards, Branch::find()->indexBy('id')->all());
-        $docs = $this->documentList($patient);
-        $jobs = \common\models\PacsDownloadJob::find()->where(['patient_id' => $patient->id])->orderBy(['id' => SORT_DESC])->limit(100)->all();
-        $activity = \common\models\PortalActivity::find()->where(['patient_id' => $patient->id])->andWhere(['<>', 'type', 'page.view'])->orderBy(['id' => SORT_DESC])->limit(50)->all();
 
-        return $this->render('view', [
-            'events' => \common\models\PatientEvent::forPatient((int) $patient->id),
-            'shares' => \common\models\PortalShare::sharedByPatient((int) $patient->id),
-            'jobs' => $jobs,
-            'notifications' => \common\components\notify\NotificationHistory::forPatient((int) $patient->id),
-            'jobArchives' => \common\models\StudyArchive::forJobs(array_map(static fn ($j) => (int) $j->id, $jobs)),
-            'uploads' => \common\models\PatientUpload::find()->where(['patient_id' => $patient->id])->orderBy(['id' => SORT_DESC])->limit(100)->all(),
-            'patient' => $patient,
-            'cards' => $cards,
-            'branches' => Branch::find()->indexBy('id')->all(),
-            'cardAdmins' => PatientAdmins::forCards($cards),
-            'viewerBranches' => PatientAdmins::branchesOf((int) Yii::$app->user->id),
-            'pacs' => $pacs,
-            'docs' => $docs,
-            'avail' => $this->availability($pacs, $docs),
-            'delivery' => $this->delivery($pacs),
-            'portalContact' => PatientAdmins::contact($patient),
-            'activity' => $activity,
-            'feeds' => ['events' => $this->feedPage($patient, 'events', 0), 'activity' => $this->feedPage($patient, 'activity', 0)],
-            'lockedUntil' => \common\models\PortalActivity::lockedUntil((int) $patient->id),
-            'activityNames' => \common\models\PortalActivity::names($activity),
-            'loginFailed24' => (int) \common\models\PortalActivity::find()->where(['patient_id' => $patient->id, 'type' => 'login.failed'])->andWhere(['>=', 'created_at', time() - 86400])->count(),
-        ]);
+        // вкладки карточки — блоки модулей; данные каждый блок берёт из PatientCard по первому обращению
+        return $this->render('view', ['card' => new PatientCard($patient, fn (Patient $p, string $feed, int $before): array => $this->feedPage($p, $feed, $before))]);
     }
 
     /** Фильтры списка из строки запроса (общие для списка и подсказок). */
@@ -250,53 +222,8 @@ class PatientController extends PatientBaseController
         return \common\components\patient\PatientListQuery::build($f, (int) Yii::$app->user->id);
     }
 
-    /**
-     * Документы пациента для карточки (А-7): список с фильтром по типу, дате (GET dfrom, dto) и статусу (GET dstatus), состояние публикации,
-     * привязки к исследованиям. Фильтр читается вручную (форма присылает пустые значения).
-     *
-     * @return array{all:\common\models\PatientDocument[],items:\common\models\PatientDocument[],status:array<string,array{0:string,1:string}>,links:array<int,string[]>,byStudy:array<string,\common\models\PatientDocument[]>,filter:array<string,string>,total:int}
-     */
-    private function documentList(Patient $patient): array
-    {
-        $r = Yii::$app->request;
-        $filter = ['dtype' => (string) $r->get('dtype', ''), 'dstatus' => (string) $r->get('dstatus', ''), 'dfrom' => (string) $r->get('dfrom', ''), 'dto' => (string) $r->get('dto', '')];
-        return \common\components\document\DocumentList::forPatient($patient, $filter);
-    }
 
-    /**
-     * Есть ли файлы в текущем хранилище: для готовых архивов исследований и облачных копий документов (по одному запросу exists на объект). Показывается в карточке,
-     * чтобы после смены хранилища или потери объекта было видно, что скачать нельзя.
-     *
-     * @return array{archive:array<int,array{0:string,1:?string}>,doc:array<int,array{0:string,1:?string}>}
-     */
-    private function availability(array $pacs, array $docs): array
-    {
-        $out = ['archive' => [], 'doc' => []];
-        foreach ($pacs['studies'] ?? [] as $st) {
-            $ar = $st['archive'] ?? null;
-            if ($ar !== null && $ar->status === \common\models\StudyArchive::READY && $ar->upload_status === \common\models\StudyArchive::UP_DONE && $ar->storage_key !== null) {
-                $out['archive'][(int) $ar->id] = \common\components\storage\StorageCheck::check((string) $ar->storage_key, $ar->storage_code);
-            }
-        }
-        foreach ($docs['all'] as $d) {
-            if ($d->cloudCurrent()) {
-                $out['doc'][(int) $d->id] = \common\components\storage\StorageCheck::check((string) $d->storage_key, $d->storage_code);
-            }
-        }
 
-        return $out;
-    }
-
-    /**
-     * Состояние передачи исследования на портал: study_iuid => queued | sent | dead. «Передано» засчитывается только если последняя команда несла статус «ready»
-     * (иначе это старое «готовится», а команда с архивом ещё впереди).
-     *
-     * @return array<string,string>
-     */
-    private function delivery(array $pacs): array
-    {
-        return \common\components\pacs\StudyProgress::delivery($pacs['studies'] ?? []);
-    }
 
     /** @return array<int,string> id => имя: мед.администраторы (кому можно передать пациента) */
     /** Личные мед.администраторы (общие учётки группы в список не попадают — см. MedadminPersonal). */

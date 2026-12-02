@@ -79,6 +79,16 @@ abstract class AppModule
         return is_file($file) ? (array) require $file : [];
     }
 
+    /**
+     * Блоки экранов модуля: [экран => [ключ => [класс CardBlock, порядок]]]. Экран собирает блоки включённых модулей (ModuleRegistry::blocks).
+     *
+     * @return array<string,array<string,array{0:class-string<CardBlock>,1:int}>>
+     */
+    public function blocks(): array
+    {
+        return [];
+    }
+
     /** @return string[] имена воркеров (console/config/workers.php), которые принадлежат модулю */
     public function workers(): array
     {

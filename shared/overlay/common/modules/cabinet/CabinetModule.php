@@ -77,6 +77,16 @@ final class CabinetModule extends AppModule
         ];
     }
 
+    /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
+    public function blocks(): array
+    {
+        return [
+            'medadmin.patient' => [
+                'portal' => [\frontend\modules\medadmin\blocks\PortalBlock::class, 40],
+            ],
+        ];
+    }
+
     public function tables(): array
     {
         return ['patient_cabinet', 'patient_consent', 'patient_login_attempt'];

@@ -65,6 +65,16 @@ final class UploadModule extends AppModule
         ];
     }
 
+    /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
+    public function blocks(): array
+    {
+        return [
+            'medadmin.patient' => [
+                'uploads' => [\frontend\modules\medadmin\blocks\UploadsBlock::class, 60],
+            ],
+        ];
+    }
+
     public function workers(): array
     {
         return ['upload-intake'];
