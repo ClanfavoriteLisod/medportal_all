@@ -685,7 +685,7 @@ if (( WARNINGS )); then printf '%sГотово, замечаний: %s (см. в
 cat <<EOF
 
 Дальше (проект «$TITLE», $DOC_ROOT):
-  1. Хранилище (S3) — backend → Хранилище (профили, ключи вводятся там) или прежний файл common/config/storage-local.php; инструкция docs/AWS-S3.md. Без ключей файлы лежат на диске данных (runtime/storage_disk/storage).
+  1. Хранилища (S3, R2, диск) — backend → Хранилища: хранилище, его «Доступы» (ключи) и «Назначения» (для чего какое); инструкция docs/AWS-S3.md. Без хранилищ в backend файлы лежат на диске данных (runtime/storage_disk/storage).
   1а. Отдельный диск для файлов (виртуалка): sudo ./setup-data-disk.sh --dir $DOC_ROOT — монтирует диск в $DOC_ROOT/runtime/storage_disk (документы, исследования, архивы, загрузки; --device обязателен); docs/DATA-DISK.md
   2. Настройки системы — backend → «Система» → «Настройки системы», либо sudo -u $WEB_USER $PHP_BIN $YII settings/list
   3. Режим разработки (debug, gii): scripts/switch-env.sh dev (обратно — prod); подробно docs/DEV-MODE.md
@@ -697,10 +697,10 @@ if [[ "$PROJECT" == "clinic" ]]; then cat <<EOF
      Постоянная работа: systemctl enable --now ${NAME}-worker@mis-import
   6. PACS: backend → Система → PACS (база, DICOM, приёмники, WADO); скачивание и архивы: systemctl enable --now ${NAME}-worker@pacs-download ${NAME}-worker@pacs-compress ${NAME}-worker@pacs-prepare ${NAME}-worker@archive-builder ${NAME}-worker@archive-upload; docs/PACS-DICOM.md
   7. Портал пациента: backend → Система → Портал пациента (адрес, номер ключа и секрет — с портала: php yii portal/clinic-key); отправка: systemctl enable --now ${NAME}-worker@portal-sender; docs/PORTAL-SYNC.md
-  8. SMS пациентам (отправляет клиника): отправитель, домен шлюза и вид номера — backend → Настройки системы → SMS; почта наружу — SMTP в common/config/main-components.php (по умолчанию письма пишутся в файл); проверка: sudo -u $WEB_USER $PHP_BIN $YII sms/test +380…; отправка: systemctl enable --now ${NAME}-worker@notification-sender (SMS и email одним воркером); docs/PORTAL-SYNC.md
+  8. SMS пациентам (отправляет клиника): отправитель, домен шлюза и вид номера — backend → Настройки системы → SMS; почта наружу — backend → Модули → Почта (ящики SMTP; ящик для SMS — настройка sms.mail_account); проверка: sudo -u $WEB_USER $PHP_BIN $YII sms/test +380…; отправка: systemctl enable --now ${NAME}-worker@notification-sender (SMS и email одним воркером); docs/PORTAL-SYNC.md
   9. Воркеры и очереди: backend → Воркеры и очереди — состояние каждого воркера и их заданий
   10. Документы пациентов: php.ini — upload_max_filesize ≥ 25M и post_max_size ≥ 30M (nginx: client_max_body_size 30m); cron раз в сутки: ${PHP_BIN} ${YII} document/purge; docs/PORTAL-SYNC.md (раздел «Документы»)
-  11. Отправки от пациентов: профиль хранилища «Буфер» (backend → Хранилище, назначение «Буфер»), настройка upload.enabled, воркер: systemctl enable --now ${NAME}-worker@upload-intake; страница «От пациентов» во frontend; CORS бакета — docs/AWS-S3.md
+  11. Отправки от пациентов: backend → Хранилища → Назначения: «Буфер отправок пациентов» и «Портал: запись в буфер», настройка upload.enabled, воркер: systemctl enable --now ${NAME}-worker@upload-intake; страница «От пациентов» во frontend; CORS бакета — docs/AWS-S3.md
   12. Сроки хранения: политика — Настройки системы → «Хранилище и сроки хранения» (storage.expiry_policy, document.expiry_policy); воркеры: systemctl enable --now ${NAME}-worker@retention ${NAME}-worker@portal-fetch; кабинет: /medadmin/retention; docs/PORTAL-SYNC.md (раздел «Сроки хранения»)
   13. Живые обновления (по желанию): воркер systemctl enable --now ${NAME}-worker@live-hub, Apache ProxyPass /live/ — docs/LIVE.md
 EOF
