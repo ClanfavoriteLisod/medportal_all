@@ -3,7 +3,7 @@
 # (пациенты, исследования, документы, пользователи, подразделения и подключения к МИС, настройки), чтобы dev не настраивать заново
 # и не грузить МИС по новой. Код dev не трогается: сначала обновите dev (./deploy.sh dev), потом запускайте этот скрипт.
 #
-#   scp deploy/clone-prod-to-dev.sh root@192.168.5.19:/root/ && ssh root@192.168.5.19 bash /root/clone-prod-to-dev.sh
+#   scp deploy/clone-prod-to-dev.sh root@192.168.5.19:/root/ && ssh -t root@192.168.5.19 bash /root/clone-prod-to-dev.sh
 #
 #   --neutralize-only     ничего не копировать: только обезвредить базу dev (шаги 4 и 6). Для репетиции обновления prod:
 #                         dev на коде main → этот скрипт (копия prod) → ./deploy.sh dev (миграции нового кода на данных prod)
@@ -76,7 +76,8 @@ else
     ((FILES)) && echo "== файлы: documents и storage из runtime/storage_disk prod → dev"
 fi
 if ((!YES)); then
-    read -r -p "Продолжить? Введите имя dev-проекта ($DEV): " ans
+    printf 'Продолжить? Введите имя dev-проекта (%s) и Enter: ' "$DEV" >&2 # read -p без терминала (ssh без -t) подсказку не выводит
+    read -r ans
     [[ "$ans" == "$DEV" ]] || { echo "отменено"; exit 1; }
 fi
 
