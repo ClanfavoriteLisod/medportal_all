@@ -13,11 +13,8 @@ declare(strict_types=1);
  * Ссылки LocalStorage подписываются ключом из файла <каталог>.sign-key (создаётся сам при первом обращении).
  * Для реальных пациентов хранилищем должен быть S3 (раздел 7 ТЗ, docs/AWS-S3.md).
  */
-// Файлы лежат в каталоге данных runtime/storage_disk (туда монтируется отдельный диск, setup-data-disk.sh; без диска запись ждёт). Каталог — общий runtime в КОРНЕ проекта (алиас @core-runtime, common/config/bootstrap.php), а не @runtime приложения: файл пишет консоль (воркеры), а отдаёт
-// веб-часть, и у backend, frontend и console @runtime разные. Если Core без этого алиаса — он задаётся здесь (тот же путь).
-if (Yii::getAlias('@core-runtime', false) === false) {
-    Yii::setAlias('@core-runtime', dirname(__DIR__, 2) . '/runtime');
-}
+// Файлы лежат в каталоге данных runtime/storage_disk (туда монтируется отдельный диск, setup-data-disk.sh; без диска запись ждёт). Каталог — общий runtime в КОРНЕ проекта (алиас @core-runtime задаёт основа, common/config/bootstrap.php), а не @runtime приложения: файл пишет консоль (воркеры), а отдаёт
+// веб-часть, и у backend, frontend и console @runtime разные.
 
 return [
     'storage' => [

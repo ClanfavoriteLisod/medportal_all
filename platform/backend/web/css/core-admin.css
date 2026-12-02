@@ -1,0 +1,136 @@
+/*
+ * Стили Backend. Подключаются через AppAsset (backend/assets/AppAsset.php)
+ * после Bootstrap, поэтому выигрывают каскад.
+ *
+ * html { font-size: 14px } — специально на <html>, не на <body>: все
+ * rem-based размеры Bootstrap (кнопки, бейджи, отступы) считаются от
+ * корневого <html>, не от <body>.
+ */
+
+:root {
+            --adm-sidebar-bg: #1b2a4a;
+            --adm-sidebar-bg-active: #2a3f6b;
+            --adm-sidebar-text: #b9c3dc;
+            --adm-sidebar-text-active: #ffffff;
+            --adm-accent: #3b82f6;
+            --adm-topbar-bg: #ffffff;
+            --adm-content-bg: #f4f6fa;
+        }
+        html, body { height: 100%; }
+        html { font-size: 14px; }
+        body {
+            background: var(--adm-content-bg);
+        }
+
+        /* --- верхняя панель --- */
+        .adm-topbar {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 56px;
+            background: var(--adm-topbar-bg);
+            border-bottom: 1px solid #e2e6ee;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px 0 12px;
+            z-index: 1000;
+            box-shadow: 0 1px 3px rgba(0,0,0,.05);
+        }
+        .adm-topbar-brand {
+            font-weight: 700;
+            font-size: 18px;
+            color: var(--adm-sidebar-bg);
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .adm-topbar-brand:hover { color: var(--adm-sidebar-bg); text-decoration: none; }
+        .adm-topbar-brand .dot { color: var(--adm-accent); }
+        .adm-topbar-right { color: #8a93a6; font-size: 13px; }
+        .adm-topbar-left { display: flex; align-items: center; gap: 10px; }
+        .adm-toggle {
+            border: 1px solid #d5dbe8; background: #fff; color: #1b2a4a;
+            border-radius: 6px; width: 36px; height: 36px; font-size: 18px; line-height: 1; cursor: pointer;
+        }
+        .adm-toggle:hover { background: #eef1f8; }
+
+        /* --- боковое меню --- */
+        .adm-sidebar {
+            position: fixed;
+            top: 56px; bottom: 0; left: 0;
+            width: 220px;
+            background: var(--adm-sidebar-bg);
+            overflow-y: auto;
+            padding: 12px 0 30px;
+            transition: transform .2s ease;
+            z-index: 900;
+        }
+        .adm-sidebar-section { margin-bottom: 6px; }
+        .adm-sidebar-title {
+            color: #7c88a8;
+            text-transform: uppercase;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .05em;
+            padding: 10px 18px 6px;
+        }
+        .adm-sidebar-link {
+            display: block;
+            padding: 8px 18px 8px 20px;
+            color: var(--adm-sidebar-text);
+            text-decoration: none;
+            border-left: 3px solid transparent;
+            font-size: 13.5px;
+        }
+        .adm-sidebar-link:hover {
+            background: rgba(255,255,255,.05);
+            color: #fff;
+            text-decoration: none;
+        }
+        .adm-sidebar-link.active {
+            background: var(--adm-sidebar-bg-active);
+            color: var(--adm-sidebar-text-active);
+            border-left-color: var(--adm-accent);
+            font-weight: 600;
+        }
+        .adm-sidebar-link { font-size: 13.5px; }
+
+        /* --- контент --- */
+        .adm-content-wrap {
+            margin-left: 220px;
+            padding-top: 56px;
+            min-height: 100%;
+            transition: margin-left .2s ease;
+        }
+        /* свёрнутое меню: боковая панель уезжает, контент на всю ширину */
+        body.adm-collapsed .adm-sidebar { transform: translateX(-100%); }
+        body.adm-collapsed .adm-content-wrap { margin-left: 0; }
+        @media (max-width: 767.98px) {
+            .adm-content-wrap { margin-left: 0; }
+            .adm-sidebar { transform: translateX(-100%); box-shadow: 0 0 20px rgba(0,0,0,.25); }
+            body.adm-open .adm-sidebar { transform: translateX(0); }
+        }
+        .adm-content {
+            padding: 24px 28px 40px;
+        }
+        .adm-content-card {
+            background: #fff;
+            border: 1px solid #e2e6ee;
+            border-radius: 4px;
+            padding: 20px 24px;
+            box-shadow: 0 1px 2px rgba(0,0,0,.03);
+        }
+        .breadcrumb {
+            background: transparent;
+            padding: 0 0 12px;
+            margin-bottom: 0;
+        }
+        h1 { font-size: 22px; margin-top: 4px; }
+
+        /* --- печать: только контент, без меню и шапки --- */
+        @media print {
+            body { background: #fff !important; }
+            .adm-topbar, .adm-sidebar, .breadcrumb, .alert, .d-print-none { display: none !important; }
+            .adm-content-wrap { margin-left: 0 !important; padding-top: 0 !important; }
+            .adm-content { padding: 0 !important; }
+            .adm-content-card { border: 0 !important; box-shadow: none !important; padding: 0 !important; }
+        }

@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# Сборка установщиков: ./build.sh [путь/к/yii2-core.zip]
+# Сборка установщиков: ./build.sh
 # Результат: dist/medportal-install.zip (клиника) и dist/patient-portal-install.zip (портал).
-# Слои: shared/overlay (общее) + <проект>/overlay (перекрывает общее по тому же пути) + <проект>/scripts + core/ (общие скрипты, patch-project, Core).
-# Установщик проекта собирается из shared/install-project.sh.tpl со значениями из <проект>/installer.conf.
-# Перед сборкой — проверки tools/i18n-check.py и tools/gen-codes.py --check (SKIP_CHECKS=1 — без них).
-# Core не меняем: изменения только в overlay. Путь внутрь dist/ в параметре не указывать.
+#
+# Дерево приложения (app/ в наборе) собирается из слоёв репозитория, каждый следующий перекрывает предыдущий по тому же пути:
+#   platform/                основа (бывший Yii2 Core, форк от тега core-fork-base; правится прямо здесь)
+#   shared/overlay/          общее для клиники и портала
+#   apps/<проект>/overlay/   только этот проект
+# затем удаляются пути из apps/<проект>/remove.txt (файлы нижних слоёв, которых у проекта нет).
+# Берутся только файлы, отслеживаемые git (и новые, ещё не закоммиченные) — мусор рабочей копии в набор не попадает.
+# Рядом с app/: установщик из installer/install-project.sh.tpl со значениями из apps/<проект>/installer.conf,
+# tools/project-setup.php (ключи при установке, обновление установленного проекта), apps/<проект>/scripts/.
+# Перед сборкой — проверки tools/i18n-check.py, tools/gen-codes.py --check (SKIP_CHECKS=1 — без них) и самостоятельности
+# основы (apps/empty = только platform: tools/platform-check.py, схема настроек, php -l).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-core_zip="${1:-$here/core/yii2-core.zip}"
-[ -f "$core_zip" ] || { echo "нет архива Core: $core_zip" >&2; exit 1; }
-case "$(readlink -f "$core_zip")" in "$here"/dist/*) echo "не передавайте путь внутри dist/" >&2; exit 1;; esac
 mkdir -p "$here/dist"
 
 # Проверки перед сборкой: переводы (tools/i18n-check.py) и коды текстов БД (tools/gen-codes.py --check).
@@ -26,9 +30,9 @@ if [ "${SKIP_CHECKS:-0}" != 1 ]; then
   fi
 fi
 
-# Установщик проекта из общего шаблона: shared/install-project.sh.tpl + <проект>/installer.conf (KEY=значение) → <набор>/<SCRIPT>.
+# Установщик проекта из общего шаблона: installer/install-project.sh.tpl + apps/<проект>/installer.conf (KEY=значение) → <набор>/<SCRIPT>.
 render_installer() { # каталог_проекта каталог_набора
-  local conf="$here/$1/installer.conf" tpl="$here/shared/install-project.sh.tpl" args=() k v script=""
+  local conf="$here/$1/installer.conf" tpl="$here/installer/install-project.sh.tpl" args=() k v script=""
   [ -f "$conf" ] || return 0
   while IFS='=' read -r k v || [ -n "$k" ]; do
     k="${k%$'\r'}"; v="${v%$'\r'}"
@@ -44,17 +48,44 @@ render_installer() { # каталог_проекта каталог_набора
   fi
 }
 
-build() { # имя_проекта каталог_проекта
+# Скопировать слой: файлы из git (отслеживаемые и новые, без игнорируемых), с сохранением прав.
+copy_layer() { # каталог_слоя_в_репозитории каталог_назначения
+  local src="$1" dst="$2" f
+  [ -d "$here/$src" ] || return 0
+  while IFS= read -r -d '' f; do
+    [ -e "$here/$src/$f" ] || continue   # удалён в рабочей копии, но ещё не закоммичен
+    mkdir -p "$dst/$(dirname "$f")"
+    cp -a "$here/$src/$f" "$dst/$f"
+  done < <(cd "$here/$src" && git ls-files -z --cached --others --exclude-standard -- .)
+}
+
+# Дерево приложения проекта: platform + shared + apps/<проект>, минус remove.txt.
+assemble() { # каталог_проекта каталог_назначения
+  local dir="$1" dst="$2" rel
+  copy_layer platform "$dst"
+  [ "$dir" = apps/empty ] || copy_layer shared/overlay "$dst"   # пустое приложение — только основа
+  copy_layer "$dir/overlay" "$dst"
+  if [ -f "$here/$dir/remove.txt" ]; then
+    while IFS= read -r rel || [ -n "$rel" ]; do
+      rel="${rel%$'\r'}"
+      [[ -z "$rel" || "$rel" == \#* || "$rel" == *..* ]] && continue
+      rm -f -- "$dst/$rel"
+    done < "$here/$dir/remove.txt"
+  fi
+}
+
+build() { # имя_набора каталог_проекта
+  echo "сборка $1 (копирование файлов слоёв; на Windows — несколько минут)…"
   local name="$1" dir="$2" out="$here/dist/$1"
   rm -rf "$out" "$out.zip"
-  mkdir -p "$out/overlay" "$out/tools"
-  cp -a "$here/shared/overlay/." "$out/overlay/"
-  [ -d "$here/$dir/overlay" ] && cp -a "$here/$dir/overlay/." "$out/overlay/"
+  mkdir -p "$out/app" "$out/tools"
+  assemble "$dir" "$out/app"
   cp -a "$here/$dir/scripts/." "$out/"
   render_installer "$dir" "$out"
-  cp -a "$here/core/core-install.sh" "$here/core/fix-permissions.sh" "$out/"
-  cp -a "$here/core/tools/." "$out/tools/"
-  cp -a "$core_zip" "$out/yii2-core.zip"
+  cp -a "$here/installer/project-setup.php" "$out/tools/"
+  [ -f "$here/$dir/remove.txt" ] && cp -a "$here/$dir/remove.txt" "$out/tools/remove.txt"
+  cp -a "$here/installer/fix-permissions.sh" "$out/"
+  cp -a "$here/installer/backup-db.sh" "$out/"
   find "$out" -name '*.sh' -exec chmod +x {} +
   if command -v zip >/dev/null 2>&1; then
     (cd "$here/dist" && zip -qr -y "$name.zip" "$name")
@@ -63,5 +94,24 @@ build() { # имя_проекта каталог_проекта
     echo "собран $here/dist/$name (zip не найден: архив не создан; для deploy.sh он не нужен)"
   fi
 }
-build medportal-install clinic
-build patient-portal-install patient-portal
+# Основа сама по себе (apps/empty — только platform): классы, на которые ссылается код, есть в platform/;
+# схема настроек собирается без модулей приложения; php -l. Затащили в основу медицинский класс — сборка остановится.
+check_platform() {
+  local tmp; tmp="$(mktemp -d)"
+  assemble apps/empty "$tmp"
+  local ok=1
+  if [ "${SKIP_CHECKS:-0}" != 1 ] && venv_python 2>/dev/null; then
+    "${PY[@]}" "$here/tools/platform-check.py" "$tmp" || ok=0
+  fi
+  if command -v php >/dev/null 2>&1; then
+    echo "проверка основы: схема настроек и php -l (на Windows — минута-две)…"
+    php -r 'require $argv[1];' "$tmp/common/config/settings-schema.php" || { echo "основа: схема настроек не собирается без приложения" >&2; ok=0; }
+    while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "основа: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp" -name '*.php' -print0)
+  fi
+  rm -rf "$tmp"
+  [ "$ok" = 1 ] || { echo "сборка остановлена: основа (platform/) не самостоятельна" >&2; exit 1; }
+}
+check_platform
+
+build medportal-install apps/clinic
+build patient-portal-install apps/patient-portal

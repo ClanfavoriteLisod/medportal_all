@@ -197,6 +197,7 @@ return [
         'sms_patient' => 'SMS пациенту включены',
         'sms_patient_off' => 'SMS пациенту выключены',
         'some_studies_already_clinic_dup' => 'Часть исследований уже есть в клинике: {dup} из {total} (отмечены в списке).',
+        'storage_off_no_storage_selected' => 'Хранилище выключено: для этого назначения хранилище не выбрано (backend → Хранилища → Назначения).',
         'storage_off_there_no_active_profile' => 'Хранилище выключено: активного профиля нет. Включите профиль в backend → Хранилище («Сделать активным»).',
         'study_being_downloaded_and_packed' => 'исследование скачивается и упаковывается заново',
         'study_booklet_printed' => 'распечатан буклет исследования',

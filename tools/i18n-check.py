@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Проверка словарей перевода (uk-UA, en-US) против исходников клиники, портала и SPA.
+"""Проверка словарей перевода (uk-UA, en-US) против исходников клиники и портала.
 
     python3 tools/i18n-check.py              отчёт; код выхода 1, если есть ошибки
     python3 tools/i18n-check.py --unused     ещё и полный список неиспользуемых ключей
@@ -7,18 +7,18 @@
 
 Что проверяется (ключ словаря — русский текст):
   1. У каждого Yii::t('medadmin'|'portal', '…') в PHP есть перевод в обоих словарях этой категории.
-  2. У каждого текста SPA ('…' | t, i18n.t('…'), tr('…')) есть перевод в обоих словарях medadmin
-     (SPA получает словарь medadmin через GET /api/v1/i18n/<язык>); у pt('…') в assets/js портала — в словарях portal.
+  2. У pt('…') в assets/js портала — перевод в словарях portal; у mt('…') в JS кабинета — в словарях medadmin.
+     (SPA убран 2026-12-01; если папка spa/ появится снова, её тексты '…' | t, i18n.t('…'), tr('…') тоже проверяются.)
   3. У каждого русского ключа из codes.php (тексты в БД, Tr::src / Tr::fmt) есть перевод в словарях его категории.
   4. Параметры {name} в переводе те же, что в ключе; в английском переводе нет кириллицы; нет повторяющихся
      ключей; словари uk-UA и en-US содержат одни и те же ключи; в коде портала пациента нет украинского текста
      мимо словаря. Учитываются также mt('…') в JS кабинета (medadmin) и PortalLang::t('…') (portal).
-  5. Неиспользуемые ключи: ключ не встречается в исходниках ни одной строкой в кавычках (в т.ч. в таблицах статусов SPA и
+  5. Неиспользуемые ключи: ключ не встречается в исходниках ни одной строкой в кавычках (в т.ч. в таблицах статусов и
      codes.php) — предупреждение, их можно удалить.
 
 Динамические ключи (Yii::t('medadmin', $label)) статически не видны: такие тексты должны где-то лежать
 строкой-литералом, иначе ключ попадёт в «неиспользуемые».
-Словарь 'app' (ядро) не проверяется: в overlay есть только его en-US часть.
+Словарь 'app' (основа, platform/common/messages) не проверяется.
 """
 import os
 import re
@@ -28,11 +28,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANGS = ('uk-UA', 'en-US')
 # категория -> каталог messages, где лежат её словари
 DICTS = {
-    'medadmin': 'clinic/overlay/common/messages',
+    'medadmin': 'apps/clinic/overlay/common/messages',
     'portal': 'shared/overlay/common/messages',
 }
 CODES = 'shared/overlay/common/messages/codes.php'
-PHP_DIRS = ('shared/overlay', 'clinic/overlay', 'patient-portal/overlay')
+PHP_DIRS = ('platform', 'shared/overlay', 'apps/clinic/overlay', 'apps/patient-portal/overlay')
 SPA_DIR = 'spa/medadmin-spa/src'
 SKIP_DIRS = {'node_modules', 'vendor', 'site', '.angular', 'dist', 'messages', 'third-party'}
 
@@ -117,7 +117,7 @@ def main(argv):
             text = open(p, encoding='utf-8').read()
             blob.append(text)
             text = nocomments(text)
-            if base == 'patient-portal/overlay':  # украинский текст в коде портала мимо словаря
+            if base == 'apps/patient-portal/overlay':  # украинский текст в коде портала мимо словаря
                 for n, line in enumerate(text.splitlines(), 1):
                     if not re.match(r'\s*(//|#|\*)', line) and uk_lit.search(line):
                         errors.append(f'{rel(p)}:{n}: украинский текст в коде мимо словаря (нужен русский ключ и перевод в portal.php)')
@@ -136,7 +136,7 @@ def main(argv):
                 used.setdefault((cat, key), f'{rel(p)}:{line_of(text, m.start())}')
     spa_pipe = re.compile(SQ + r"\s*\|\s*t\b")
     spa_call = re.compile(r"(?:\.t|\btr)\(\s*" + SQ)
-    for p in walk(SPA_DIR, ('.html', '.ts')):
+    for p in (walk(SPA_DIR, ('.html', '.ts')) if os.path.isdir(os.path.join(ROOT, SPA_DIR)) else ()):
         text = open(p, encoding='utf-8').read()
         blob.append(text)
         text = nocomments(text)

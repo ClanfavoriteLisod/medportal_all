@@ -1,0 +1,42 @@
+<?php
+// namespace common\modules\pacs
+
+declare(strict_types=1);
+
+namespace common\modules\pacs;
+
+use common\modules\AppModule;
+
+/** PACS: Серверы PACS (dcm4chee 2.x / 5.x), приёмники, скачивание и подготовка исследований. Настройки — settings.php рядом. */
+final class PacsModule extends AppModule
+{
+    public function id(): string
+    {
+        return 'pacs';
+    }
+
+    public function title(): string
+    {
+        return 'PACS';
+    }
+
+    public function description(): string
+    {
+        return 'Серверы PACS (dcm4chee 2.x / 5.x), приёмники, скачивание и подготовка исследований';
+    }
+
+    public function kind(): string
+    {
+        return self::KIND_INTEGRATION;
+    }
+
+    public function workers(): array
+    {
+        return ['pacs-download', 'pacs-compress', 'pacs-prepare'];
+    }
+
+    public function tables(): array
+    {
+        return ['pacs_server', 'pacs_receiver', 'pacs_download_job', 'pacs_study_size'];
+    }
+}
