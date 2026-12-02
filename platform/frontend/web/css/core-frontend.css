@@ -274,3 +274,9 @@
             html[data-bs-theme="dark"] .modal-header,
             html[data-bs-theme="dark"] .modal-footer { border-color: var(--fe-border); }
         }
+
+/* переключатель языка в шапке */
+.fe-lang { display: inline-flex; gap: .15rem; }
+.fe-lang-item { padding: 0 .35rem; border-radius: 6px; font-size: 12px; text-decoration: none; opacity: .65; color: inherit; }
+.fe-lang-item:hover { opacity: 1; }
+.fe-lang-item.active { opacity: 1; font-weight: 600; color: var(--fe-accent-dark, #1f7a4d); background: rgba(31, 122, 77, .16); }

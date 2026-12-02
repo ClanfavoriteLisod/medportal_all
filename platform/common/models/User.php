@@ -193,13 +193,12 @@ class User extends ActiveRecord implements IdentityInterface
         return in_array($theme, UserProfile::themes(), true) ? $theme : UserProfile::THEME_LIGHT;
     }
 
-    /** @return array<string,string> код локали => подпись для переключателя языка */
+    /** @return array<string,string> код локали => подпись для переключателя языка (параметр `languages`, common/config/params.php и app-params.php) */
     public static function availableLanguages(): array
     {
-        return [
-            'uk-UA' => 'Українська',
-            'ru-RU' => 'Русский',
-        ];
+        $list = Yii::$app !== null ? (Yii::$app->params['languages'] ?? null) : null;
+
+        return is_array($list) && $list !== [] ? $list : ['uk-UA' => 'Українська', 'ru-RU' => 'Русский'];
     }
 
     /**

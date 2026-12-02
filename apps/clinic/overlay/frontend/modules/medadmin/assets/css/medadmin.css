@@ -201,12 +201,6 @@ html[data-bs-theme="dark"] .fe-content-card:has(> .ma-page) { background: transp
 .ma-toasts { position: fixed; right: 1rem; bottom: 1rem; z-index: 2000; display: flex; flex-direction: column; gap: .5rem; width: 26rem; max-width: calc(100vw - 2rem); }
 .ma-toasts .alert { margin: 0; border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
 
-/* переключатель языка (портал и SPA) */
-.ma-lang { display: inline-flex; gap: .15rem; }
-.ma-lang-item { padding: 0 .35rem; border-radius: 6px; font-size: 12px; text-decoration: none; opacity: .65; }
-.ma-lang-item:hover { opacity: 1; }
-.ma-lang-item.active { opacity: 1; font-weight: 600; background: rgba(127, 127, 127, .22); }
-
 /* QR-код ссылки входа (карточка пациента) */
 .pv-qr { width: 9.5rem; margin: .25rem 0 .35rem; border-radius: 8px; overflow: hidden; line-height: 0; }
 .pv-qr svg { width: 100%; height: auto; display: block; }

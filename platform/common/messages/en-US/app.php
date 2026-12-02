@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Словарь ядра 'app' на английском — только то, что видит сотрудник в кабинете мед.администратора (frontend: меню, вход, заголовки).
+ * Словарь основы 'app' на английском — только то, что видит сотрудник во frontend (меню, вход, заголовки).
  * Ключ — русский текст; нет записи — показывается сам ключ (backend остаётся русским).
  */
 return [
@@ -41,6 +41,6 @@ return [
     'Тёмная тема' => 'Dark theme',
     'Учётная запись не заведена в системе или отключена. Обратитесь к администратору.' => 'The account is not set up in the system or is disabled. Contact the administrator.',
     'ФИО' => 'Full name',
-    'Это стартовая страница Frontend — разделы проекта добавляются в меню (layouts/main.php).' => 'This is the Frontend start page — project sections are added to the menu (layouts/main.php).',
+    'Это стартовая страница Frontend — разделы проекта добавляются в меню (frontend/config/app-menu.php).' => 'This is the Frontend start page — project sections are added to the menu (frontend/config/app-menu.php).',
     'Язык интерфейса' => 'Interface language',
 ];

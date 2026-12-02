@@ -66,22 +66,15 @@ $this->beginPage();
 </div>
 
 <div class="adm-sidebar">
-
+    <?php /* Разделы — backend/config/menu.php (основа) + app-menu.php (приложение), см. NavMenu. */ ?>
+    <?php foreach (\common\components\web\NavMenu::sections('@backend/config') as $menuSection): ?>
     <div class="adm-sidebar-section">
-        <div class="adm-sidebar-title"><?= Yii::t('app', 'Панель') ?></div>
-        <?= $navLink(Yii::t('app', 'Дашборд'), '/dashboard/index', 'dashboard/index') ?>
+        <div class="adm-sidebar-title"><?= Html::encode($menuSection['title']) ?></div>
+        <?php foreach ($menuSection['items'] as $menuItem): ?>
+        <?= $navLink($menuItem['label'], '/' . $menuItem['route'], $menuItem['route']) ?>
+        <?php endforeach; ?>
     </div>
-
-    <?php /* Разделы проекта добавляются сюда — по одному <div class="adm-sidebar-section"> на раздел, ссылки через $navLink(). */ ?>
-
-    <div class="adm-sidebar-section">
-        <div class="adm-sidebar-title"><?= Yii::t('app', 'Администрирование') ?></div>
-        <?= $navLink(Yii::t('app', 'Пользователи'), '/user/index', 'user/index') ?>
-        <?= $navLink(Yii::t('app', 'Роли'), '/role/index', 'role/index') ?>
-        <?= $navLink(Yii::t('app', 'Права'), '/permission/index', 'permission/index') ?>
-        <?= $navLink(Yii::t('app', 'Журнал аудита'), '/audit-log/index', 'audit-log/index') ?>
-    </div>
-
+    <?php endforeach; ?>
 </div>
 
 <div class="adm-content-wrap">
@@ -120,6 +113,33 @@ document.getElementById('adm-sidebar-toggle').addEventListener('click', function
     var collapsed = document.body.classList.toggle('adm-collapsed');
     try { localStorage.setItem('admSidebarCollapsed', collapsed ? '1' : '0'); } catch (e) {}
 });
+JS);
+?>
+<?php
+$this->registerCss(<<<'CSS'
+body:not(.adm-collapsed) .adm-sidebar-title { cursor: pointer; user-select: none; display: flex; justify-content: space-between; align-items: center; }
+body:not(.adm-collapsed) .adm-sidebar-title::after { content: ''; width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; opacity: .7; margin-right: .25rem; }
+body:not(.adm-collapsed) .adm-sidebar-section.adm-closed .adm-sidebar-title::after { transform: rotate(-45deg); }
+body:not(.adm-collapsed) .adm-sidebar-section.adm-closed .adm-sidebar-link { display: none; }
+CSS);
+$this->registerJs(<<<'JS'
+(function () {
+    var secs = document.querySelectorAll('.adm-sidebar-section');
+    var open = null;
+    try { open = JSON.parse(localStorage.getItem('admSidebarOpen')); } catch (e) {}
+    function save() {
+        var o = [];
+        secs.forEach(function (s) { if (!s.classList.contains('adm-closed')) { o.push(s.querySelector('.adm-sidebar-title').textContent.trim()); } });
+        try { localStorage.setItem('admSidebarOpen', JSON.stringify(o)); } catch (e) {}
+    }
+    secs.forEach(function (s) {
+        var t = s.querySelector('.adm-sidebar-title');
+        if (!t) { return; }
+        var keep = s.querySelector('.adm-sidebar-link.active') !== null || (Array.isArray(open) && open.indexOf(t.textContent.trim()) !== -1);
+        if (!keep) { s.classList.add('adm-closed'); }
+        t.addEventListener('click', function () { s.classList.toggle('adm-closed'); save(); });
+    });
+})();
 JS);
 ?>
 <?php $this->endBody() ?>

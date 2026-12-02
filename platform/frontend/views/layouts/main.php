@@ -10,7 +10,7 @@ use yii\widgets\Breadcrumbs;
 
 \frontend\assets\AppAsset::register($this);
 
-$route = Yii::$app->controller->id . '/' . Yii::$app->controller->action->id;
+$route = Yii::$app->controller->action->uniqueId; // полный маршрут с модулем: <модуль>/<контроллер>/<действие>
 
 // Тема интерфейса — из профиля пользователя (БД), см. User::currentTheme().
 // Ставится сервером прямо в <html>, поэтому страница приходит сразу в нужной
@@ -55,6 +55,13 @@ $this->beginPage();
         <a class="fe-brand" href="<?= Html::encode(Url::to(['/site/index'])) ?>"><?= Html::encode(Yii::$app->name) ?></a>
     </div>
     <div class="fe-user">
+        <?php
+        // дополнения приложения в шапке (слева от темы): frontend/views/layouts/_topbar.php, если есть
+        $topbarExtra = Yii::getAlias('@frontend/views/layouts/_topbar.php');
+        if (is_file($topbarExtra)) {
+            echo $this->renderFile($topbarExtra);
+        }
+        ?>
         <?php if (!Yii::$app->user->isGuest): // тема хранится в профиле — у гостя профиля нет, переключать нечего ?>
             <button type="button" class="fe-theme-toggle" id="fe-theme-toggle"
                     data-url="<?= Html::encode(Url::to(['/site/set-theme'])) ?>"
@@ -68,13 +75,12 @@ $this->beginPage();
             </button>
             &nbsp;·&nbsp;
         <?php endif; ?>
+        <?= \common\components\rbac\ViewAs::switcher() ?>
+        <span class="fe-lang">
         <?php foreach (\common\models\User::availableLanguages() as $langCode => $langLabel): ?>
-            <?php if ($langCode === Yii::$app->language): ?>
-                <strong><?= Html::encode(substr($langCode, 0, 2)) ?></strong>
-            <?php else: ?>
-                <?= Html::a(Html::encode(substr($langCode, 0, 2)), ['/site/set-language', 'lang' => $langCode], ['title' => $langLabel, 'class' => 'text-muted']) ?>
-            <?php endif; ?>
+            <?= Html::a(Html::encode(strtoupper(substr($langCode, 0, 2))), ['/site/set-language', 'lang' => $langCode], ['title' => $langLabel, 'class' => 'fe-lang-item' . ($langCode === Yii::$app->language ? ' active' : '')]) ?>
         <?php endforeach; ?>
+        </span>
         <?php if (!Yii::$app->user->isGuest): ?>
             &nbsp;·&nbsp;<?= Html::encode(Yii::$app->user->identity->displayName) ?>
             &nbsp;·&nbsp;<?= Html::a(Yii::t('app', 'Выйти'), ['/site/logout'], ['data-method' => 'post']) ?>
@@ -83,9 +89,13 @@ $this->beginPage();
 </div>
 
 <nav class="fe-sidebar" id="fe-sidebar">
-    <div class="fe-side-title"><?= Yii::t('app', 'Разделы') ?></div>
-    <?= $navLink(Yii::t('app', 'Главная'), '/site/index', 'site/index') ?>
-    <?php /* Разделы проекта добавляются сюда: $navLink(подпись, '/контроллер/действие', 'контроллер/действие'). */ ?>
+    <?php /* Разделы — frontend/config/menu.php (основа) + app-menu.php (приложение), см. NavMenu. */ ?>
+    <?php foreach (\common\components\web\NavMenu::sections('@frontend/config') as $menuSection): ?>
+    <div class="fe-side-title"><?= Html::encode($menuSection['title']) ?></div>
+    <?php foreach ($menuSection['items'] as $menuItem): ?>
+    <?= $navLink($menuItem['label'], '/' . $menuItem['route'], $menuItem['route']) ?>
+    <?php endforeach; ?>
+    <?php endforeach; ?>
 </nav>
 
 <main class="fe-main">

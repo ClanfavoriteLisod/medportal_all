@@ -6,7 +6,7 @@ namespace common\components\i18n;
 use Yii;
 
 /**
- * Тексты кабинета, которые сохраняются в БД (ошибки, причины, примечания, журнал), хранятся КОДАМИ, а не русским текстом.
+ * Тексты интерфейса, которые сохраняются в БД (ошибки, причины, примечания, журнал), хранятся КОДАМИ, а не русским текстом.
  * В коде текст пишется по-русски (Tr::src / Tr::fmt возвращают его как есть, на нём работают проверки и регулярные выражения),
  * а при записи в БД Tr::store() (модели — в beforeSave через Tr::storeAttrs) превращает его в код:
  *
@@ -16,10 +16,12 @@ use Yii;
  *
  * Код — латиница, цифры, «_», «.», «-»; параметры — как в query-строке (только «%», «&», «=» и перевод строки экранируются);
  * значение параметра тоже может быть кодом. Соответствие код ↔ русский ключ словаря — common/messages/codes.php
- * (создаёт и дополняет tools/gen-codes.py, существующие коды не меняются). Русский ключ словаря остаётся источником перевода.
+ * (у приложения; создаёт и дополняет tools/gen-codes.py, существующие коды не меняются): [категория словаря => [код => русский ключ]].
+ * Русский ключ словаря остаётся источником перевода. Нет файла — кодов нет, Tr::out() переводит текст по словарю как есть.
  *
  * Записи, сделанные до перехода на коды (русский текст), и тексты без кода выводятся как раньше: по ключу словаря
  * или по шаблону «отправка «{name}»: {from} → {to}»; а Tr::store() превращает такой текст в код, если он известен.
+ * Словарь по умолчанию — параметр `tr.category` (common/config/params.php, у приложения — app-params.php).
  */
 final class Tr
 {
@@ -29,6 +31,8 @@ final class Tr
     private static $codes;
     /** @var array<string,array{0:string,1:string[],2:string}[]> шаблоны русских ключей, у которых есть код: [regex, имена, код] */
     private static $tplCodes;
+    /** @var string[]|null */
+    private static $categories;
 
     /** Пометка русского текста (ключ словаря), который уходит в БД: возвращает его без изменений. Код ему даёт Tr::store() при записи. */
     public static function src(string $ru): string
@@ -126,7 +130,7 @@ final class Tr
             }
         }
 
-        return [$m[1], $codes[0][$m[1]], $codes[2][$m[1]] ?? 'medadmin', $params];
+        return [$m[1], $codes[0][$m[1]], $codes[2][$m[1]] ?? self::defaultCategory(), $params];
     }
 
     /** @return array{0:array<string,string>,1:array<string,string>,2:array<string,string>} */
@@ -173,11 +177,12 @@ final class Tr
     /**
      * Текст, сохранённый в БД (код или старый русский текст), на языке пользователя (или на заданном).
      *
-     * @param string|null $category словарь для русских текстов без кода: 'medadmin' — кабинет сотрудника, 'portal' — то, что видит пациент
+     * @param string|null $category словарь для русских текстов без кода; по умолчанию — параметр `tr.category`
      * @param string|null $lang     язык результата; по умолчанию — язык приложения
      */
-    public static function out(?string $stored, string $category = 'medadmin', ?string $lang = null): string
+    public static function out(?string $stored, ?string $category = null, ?string $lang = null): string
     {
+        $category = $category ?? self::defaultCategory();
         $text = (string) $stored;
         $lang = $lang ?? (string) Yii::$app->language;
         if ($text === '') {
@@ -197,8 +202,8 @@ final class Tr
                 return strtr($key, $map);
             }
 
-            // ключ может быть только в словаре другой стороны (портал ↔ кабинет): ищем перевод в обоих
-            foreach ([$cat, $cat === 'portal' ? 'medadmin' : 'portal'] as $c) {
+            // ключ может быть только в другом словаре (например, текст одной стороны показан на другой): ищем во всех словарях кодов
+            foreach (array_unique([$cat, ...self::categories()]) as $c) {
                 if (self::hasMessage($c, $key, $lang)) {
                     return Yii::t($c, $key, $params, $lang);
                 }
@@ -225,6 +230,18 @@ final class Tr
         }
 
         return $text;
+    }
+
+    /** @return string[] категории словарей из codes.php */
+    private static function categories(): array
+    {
+        return self::$categories ??= array_values(array_unique(self::codes()[2]));
+    }
+
+    /** Словарь по умолчанию (параметр `tr.category`). */
+    private static function defaultCategory(): string
+    {
+        return (string) (Yii::$app->params['tr.category'] ?? 'app');
     }
 
     /** Есть ли у ключа перевод в словаре категории. */
