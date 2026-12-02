@@ -57,11 +57,6 @@ class WorkplaceController extends SecuredController
         $request = Yii::$app->request;
         $auth = Yii::$app->authManager;
         $groups = AccessGroup::find()->orderBy(['title' => SORT_ASC])->all();
-        $sections = ModuleRegistry::sections('workplace');
-        $blocks = [];
-        foreach (ModuleRegistry::blocks('medadmin.patient') as $key => $b) {
-            $blocks[$key] = $b->label();
-        }
         $schema = Workplace::optionSchema();
         $isNew = $w->isNewRecord;
         $granted = [];
@@ -82,10 +77,6 @@ class WorkplaceController extends SecuredController
                 'title' => trim((string) ($post['title'] ?? '')),
                 'enabled' => (bool) ($post['enabled'] ?? false),
             ]);
-            // все отмечены — null («все», новые разделы появятся сами); ни одного — [] (ничего)
-            $pick = static fn (string $name, array $allowed): ?string => count($v = array_values(array_intersect((array) $request->post($name, []), $allowed))) === count($allowed) && $allowed !== [] ? null : json_encode($v);
-            $w->sections = $pick('sections', array_keys($sections));
-            $w->blocks = $pick('blocks', array_keys($blocks));
             // настройки модулей: только описанные модулями (AppModule::workplaceSettings()); прочие ключи прежних значений сохраняются
             $values = $w->optionValues();
             foreach ((array) $request->post('options', []) as $key => $value) {
@@ -141,7 +132,41 @@ class WorkplaceController extends SecuredController
             $granted = $want;
         }
 
-        return $this->render('form', ['w' => $w, 'groups' => $groups, 'granted' => $granted, 'sections' => $sections, 'blocks' => $blocks, 'schema' => $schema]);
+        return $this->render('form', ['w' => $w, 'groups' => $groups, 'granted' => $granted, 'schema' => $schema, 'preview' => $isNew ? null : self::preview($w)]);
+    }
+
+    /**
+     * Что будет на месте по правам его групп: разделы меню и вкладки карточки (подпись => группы, которым видно).
+     *
+     * @return array{sections: array<string,string[]>, blocks: array<string,string[]>}
+     */
+    private static function preview(Workplace $w): array
+    {
+        $auth = Yii::$app->authManager;
+        $perms = [];
+        foreach ($w->groupNames() as $name) {
+            $perms[$name] = $auth->getPermissionsByRole($name);
+        }
+        $who = static function (?string $perm) use ($perms): array {
+            $out = [];
+            foreach ($perms as $name => $list) {
+                if ($perm === null || isset($list[$perm])) {
+                    $out[] = $name;
+                }
+            }
+
+            return $out;
+        };
+        $out = ['sections' => [], 'blocks' => []];
+        foreach (ModuleRegistry::sections('workplace') as $s) {
+            $out['sections'][$s['label']] = $who(ModuleRegistry::actionPermission('medadmin', $s['route']));
+        }
+        foreach (ModuleRegistry::blocks('medadmin.patient') as $b) {
+            $route = $b->route();
+            $out['blocks'][$b->label()] = $who($route === null ? null : ModuleRegistry::actionPermission('medadmin', $route));
+        }
+
+        return $out;
     }
 
     private function find(int $id): Workplace

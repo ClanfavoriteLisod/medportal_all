@@ -9,15 +9,12 @@ use yii\helpers\Html;
 /** @var Workplace $w */
 /** @var AccessGroup[] $groups */
 /** @var string[] $granted группы (роли) с правом workplace.<код> */
-/** @var array<string,array{label:string,route:string,module:string}> $sections разделы меню модулей */
-/** @var array<string,string> $blocks вкладки карточки пациента: ключ => подпись */
+/** @var array{sections: array<string,string[]>, blocks: array<string,string[]>}|null $preview что видно на месте: подпись => группы */
 /** @var array<string,array> $schema настройки модулей для рабочего места (Workplace::optionSchema) */
 
 $this->title = $w->isNewRecord ? 'Новое рабочее место' : $w->title;
 $this->params['breadcrumbs'][] = ['label' => 'Рабочие места', 'url' => ['index']];
 $this->params['breadcrumbs'][] = $this->title;
-$selSections = $w->sectionKeys();
-$selBlocks = $w->blockKeys();
 ?>
 <div class="workplace-form">
     <div class="d-flex justify-content-between align-items-center mb-2">
@@ -59,28 +56,23 @@ $selBlocks = $w->blockKeys();
     <div class="row g-3">
         <div class="col-md-4"><div class="card h-100"><div class="card-body">
             <h2 class="h6">Группы с доступом</h2>
-            <div class="form-text mb-2">Получают право <code>workplace.<?= Html::encode($w->code ?: 'код') ?></code>. Права внутри — в «Группах доступа».</div>
+            <div class="form-text mb-2">Получают право <code>workplace.<?= Html::encode($w->code ?: 'код') ?></code>. Что им видно и можно — права в «<?= Html::a('Группах доступа', ['/access-group/index']) ?>».</div>
             <?php foreach ($groups as $g): ?>
                 <label class="form-check"><?= Html::checkbox('groups[]', in_array($g->name, $granted, true), ['value' => $g->name, 'class' => 'form-check-input']) ?> <?= Html::encode($g->title) ?> <code class="small"><?= Html::encode($g->name) ?></code></label>
             <?php endforeach; ?>
         </div></div></div>
+        <?php foreach ($preview === null ? [] : ['sections' => 'Разделы меню', 'blocks' => 'Вкладки карточки пациента'] as $part => $title): ?>
         <div class="col-md-4"><div class="card h-100"><div class="card-body">
-            <h2 class="h6">Разделы меню</h2>
-            <div class="form-text mb-2">Все отмечены — все разделы (новые появятся сами).</div>
-            <?php foreach ($sections as $key => $s): ?>
-                <label class="form-check"><?= Html::checkbox('sections[]', $selSections === null || in_array($key, $selSections, true), ['value' => $key, 'class' => 'form-check-input']) ?> <?= Html::encode($s['label']) ?></label>
+            <h2 class="h6"><?= $title ?></h2>
+            <div class="form-text mb-2">По правам групп места (меняются в «Группах доступа»).</div>
+            <?php foreach ($preview[$part] as $label => $who): ?>
+                <div class="<?= $who === [] ? 'text-muted' : '' ?>"><?= $who === [] ? '—' : '✓' ?> <?= Html::encode($label) ?><?php if ($who !== [] && count($who) < count($granted)): ?> <span class="small text-muted">(<?= Html::encode(implode(', ', $who)) ?>)</span><?php endif; ?></div>
             <?php endforeach; ?>
         </div></div></div>
-        <div class="col-md-4"><div class="card h-100"><div class="card-body">
-            <h2 class="h6">Вкладки карточки пациента</h2>
-            <div class="form-text mb-2">Видны, только если у сотрудника есть право на вкладку.</div>
-            <?php foreach ($blocks as $key => $label): ?>
-                <label class="form-check"><?= Html::checkbox('blocks[]', $selBlocks === null || in_array($key, $selBlocks, true), ['value' => $key, 'class' => 'form-check-input']) ?> <?= Html::encode($label) ?></label>
-            <?php endforeach; ?>
-        </div></div></div>
+        <?php endforeach; ?>
     </div>
     <?php
-    // настройки модулей — только тех, что это место использует (их разделы или вкладки отмечены); у новых мест — после первого сохранения
+    // настройки модулей — только тех, чьи права есть у групп места; у новых мест — после первого сохранения
     $byModule = [];
     foreach ($schema as $key => $def) {
         if (!$w->isNewRecord && $w->usesModule($def['module'])) {

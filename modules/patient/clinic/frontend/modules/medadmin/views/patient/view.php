@@ -17,10 +17,9 @@ $this->params['breadcrumbs'][] = $this->title;
 // Вкладки — блоки включённых модулей (AppModule::blocks(), экран medadmin.patient) по порядку; у рабочего места — только выбранные; нет права действия блока
 // (backend → Группы доступа) или блок сам не нужен (например, приём от пациентов выключен) — вкладки нет.
 $blocks = [];
-$onlyBlocks = Module::current()?->workplaceModel()?->blockKeys(); // рабочее место показывает только свои вкладки (backend → Рабочие места)
 foreach (ModuleRegistry::blocks('medadmin.patient') as $key => $block) {
     $route = $block->route();
-    if (($onlyBlocks === null || in_array($key, $onlyBlocks, true)) && ($route === null || Module::can($route)) && $block->visible($card)) {
+    if (($route === null || Module::can($route)) && $block->visible($card)) {
         $blocks[$key] = $block;
     }
 }

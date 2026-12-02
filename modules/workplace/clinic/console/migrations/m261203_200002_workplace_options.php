@@ -21,7 +21,7 @@ class m261203_200002_workplace_options extends Migration
             }
         }
         if ($t->getColumn('options') === null) {
-            $this->addColumn('{{%workplace}}', 'options', $this->text()->null()->after('blocks'));
+            $this->addColumn('{{%workplace}}', 'options', $this->text()->null());
         }
 
         return true;

@@ -17,8 +17,8 @@ use Yii;
 final class MedadminMenu
 {
     /**
-     * Пункты меню кабинета или рабочего места: разделы модулей (ModuleRegistry::sections('workplace')), у рабочего места — только его
-     * разделы; виден раздел, если есть право входа (accessMedadmin / workplace.<код>) и право действия раздела (`patient/index` → patient.view…).
+     * Пункты меню кабинета или рабочего места: разделы модулей (ModuleRegistry::sections('workplace'));
+     * виден раздел, если есть право входа (accessMedadmin / workplace.<код>) и право действия раздела (`patient/index` → patient.view…).
      *
      * @param string|null $workplace код рабочего места; null — модуль текущего запроса, вне кабинета — первое доступное сотруднику
      * @return list<array{key:string,label:string,route:string}> пункты в порядке показа (route — полный: `<код>/<контроллер>/<действие>`)
@@ -34,12 +34,8 @@ final class MedadminMenu
         if (!$user->can($w !== null ? $w->permission() : 'accessMedadmin')) {
             return [];
         }
-        $only = $w?->sectionKeys();
         $out = [];
         foreach (ModuleRegistry::sections('workplace') as $key => $sec) {
-            if ($only !== null && !in_array($key, $only, true)) {
-                continue;
-            }
             if ($key === 'uploads' && !PatientUpload::sectionVisible()) {
                 continue;
             }

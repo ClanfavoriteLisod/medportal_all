@@ -17,6 +17,12 @@ final class PortalBlock extends PatientBlock
         return Yii::t('medadmin', 'Кабинет на портале');
     }
 
+    /** Вкладка — тем, кто ведёт кабинеты пациентов (cabinet.manage); у остальных её нет. */
+    public function route(): ?string
+    {
+        return 'cabinet/cabinet-save';
+    }
+
     /** @param PatientCard $ctx */
     public function render(View $view, object $ctx): string
     {

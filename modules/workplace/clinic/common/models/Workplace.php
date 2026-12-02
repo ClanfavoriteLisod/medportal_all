@@ -11,13 +11,12 @@ use yii\db\ActiveRecord;
 
 /**
  * Рабочее место (spec/MODULES.md, раздел 5): экземпляр кабинета сотрудников со своим адресом `/<code>/…` и правом `workplace.<code>`.
+ * Что на месте видно и можно делать (разделы меню, вкладки карточки, кнопки), решают права групп доступа, у которых есть это право.
  *
  * @property int $id
  * @property string $code
  * @property string $title
  * @property bool $enabled
- * @property string|null $sections JSON: ключи разделов меню (ModuleRegistry::sections('workplace')); null — все, [] — ни одного
- * @property string|null $blocks JSON: ключи вкладок карточки (ModuleRegistry::blocks('medadmin.patient')); null — все, [] — ни одной
  * @property string|null $options JSON: настройки модулей для этого места (AppModule::workplaceSettings()), ключ => значение
  * @property int $created_at
  * @property int $updated_at
@@ -26,6 +25,9 @@ class Workplace extends ActiveRecord
 {
     /** Адреса, занятые приложением: модули и контроллеры frontend, служебные пути. */
     public const RESERVED = ['medadmin', 'api', 'patientapi', 'site', 'home', 'local-storage', 'storage-local', 'admin', 'debug', 'gii', 'assets', 'css', 'js', 'images', 'live', 'workplace'];
+
+    /** @var array<string,true>|null */
+    private $groupPermissionCache;
 
     /** @var array<string,self>|null включённые рабочие места по коду (на запрос) */
     private static $enabledCache;
@@ -49,7 +51,7 @@ class Workplace extends ActiveRecord
             ['code', 'unique'],
             ['title', 'string', 'max' => 128],
             ['enabled', 'boolean'],
-            [['sections', 'blocks', 'options'], 'string'],
+            ['options', 'string'],
         ];
     }
 
@@ -64,16 +66,38 @@ class Workplace extends ActiveRecord
         return 'workplace.' . $this->code;
     }
 
-    /** @return string[]|null ключи разделов меню; null — все */
-    public function sectionKeys(): ?array
+    /** @return string[] группы доступа (имена ролей), у которых есть право этого места */
+    public function groupNames(): array
     {
-        return self::keys($this->sections);
+        $auth = Yii::$app->authManager;
+        $p = $this->code ? $auth->getPermission($this->permission()) : null;
+        if ($p === null) {
+            return [];
+        }
+        $out = [];
+        foreach (AccessGroup::find()->select('name')->column() as $name) {
+            $role = $auth->getRole($name);
+            if ($role !== null && $auth->hasChild($role, $p)) {
+                $out[] = $name;
+            }
+        }
+
+        return $out;
     }
 
-    /** @return string[]|null ключи вкладок карточки; null — все */
-    public function blockKeys(): ?array
+    /** @return array<string,true> права, которые есть хотя бы у одной группы места */
+    public function groupPermissions(): array
     {
-        return self::keys($this->blocks);
+        if ($this->groupPermissionCache === null) {
+            $this->groupPermissionCache = [];
+            foreach ($this->groupNames() as $name) {
+                foreach (array_keys(Yii::$app->authManager->getPermissionsByRole($name)) as $perm) {
+                    $this->groupPermissionCache[$perm] = true;
+                }
+            }
+        }
+
+        return $this->groupPermissionCache;
     }
 
     /**
@@ -114,31 +138,12 @@ class Workplace extends ActiveRecord
         return $out;
     }
 
-    /** Используется ли модуль этим местом: отмечен его раздел меню или вкладка карточки (настройки модуля нужны только тогда). */
+    /** Используется ли модуль этим местом: у групп места есть хоть одно право модуля (настройки модуля нужны только тогда). */
     public function usesModule(string $moduleId): bool
     {
-        $sections = $this->sectionKeys();
-        foreach (ModuleRegistry::sections('workplace') as $key => $s) {
-            if ($s['module'] === $moduleId && ($sections === null || in_array($key, $sections, true))) {
-                return true;
-            }
-        }
-        $blocks = $this->blockKeys();
         $m = ModuleRegistry::get($moduleId);
-        foreach (array_keys($m !== null ? ($m->blocks()['medadmin.patient'] ?? []) : []) as $key) {
-            if ($blocks === null || in_array($key, $blocks, true)) {
-                return true;
-            }
-        }
 
-        return false;
-    }
-
-    private static function keys(?string $json): ?array
-    {
-        $list = $json !== null && $json !== '' ? json_decode($json, true) : null;
-
-        return is_array($list) ? array_values(array_map('strval', $list)) : null; // [] — ничего не выбрано
+        return $m !== null && array_intersect_key($m->permissions(), $this->groupPermissions()) !== [];
     }
 
     /** @return array<string,self> включённые рабочие места; нет таблицы (миграции не выполнены) — пусто */
