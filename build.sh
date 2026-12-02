@@ -4,6 +4,7 @@
 #   ./build.sh clinic                только клиника (или medportal-install)
 #   ./build.sh portal                только портал (или patient-portal-install)
 #   ./build.sh clinic --no-zip       без zip-архива (deploy.sh берёт каталог dist/<набор>, архив ему не нужен)
+# Проверка основы (platform/) запоминается и повторяется, только когда platform/ изменилась; FORCE_CHECKS=1 — проверить заново.
 #
 # Дерево приложения (app/ в наборе) собирается из слоёв репозитория, каждый следующий перекрывает предыдущий по тому же пути:
 #   platform/                основа (бывший Yii2 Core, форк от тега core-fork-base; правится прямо здесь)
@@ -115,7 +116,19 @@ build() { # имя_набора каталог_проекта
 }
 # Основа сама по себе (apps/empty — только platform): классы, на которые ссылается код, есть в platform/;
 # схема настроек собирается без модулей приложения; php -l. Затащили в основу медицинский класс — сборка остановится.
+# Проверка долгая (копия основы + php -l по каждому файлу), поэтому результат запоминается: пока platform/ не менялась
+# (то же дерево в git и те же незакоммиченные правки), повторно не проверяем. Принудительно: FORCE_CHECKS=1 bash build.sh
+platform_key() {
+  { git -C "$here" rev-parse HEAD:platform 2>/dev/null; git -C "$here" status --porcelain -- platform 2>/dev/null
+    git -C "$here" diff -- platform 2>/dev/null; } | { sha1sum 2>/dev/null || shasum; } | cut -c1-40
+}
 check_platform() {
+  local key stamp="$here/dist/.platform-check-ok"
+  key="$(platform_key)"
+  if [ "${FORCE_CHECKS:-0}" != 1 ] && [ -n "$key" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$key" ]; then
+    echo "проверка основы: platform/ не менялась с прошлой проверки — пропущена (FORCE_CHECKS=1 — проверить заново)"
+    return 0
+  fi
   local tmp; tmp="$(mktemp -d)"
   assemble apps/empty "$tmp"
   local ok=1
@@ -128,7 +141,8 @@ check_platform() {
     while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "основа: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp" -name '*.php' -print0)
   fi
   rm -rf "$tmp"
-  [ "$ok" = 1 ] || { echo "сборка остановлена: основа (platform/) не самостоятельна" >&2; exit 1; }
+  [ "$ok" = 1 ] || { rm -f "$stamp"; echo "сборка остановлена: основа (platform/) не самостоятельна" >&2; exit 1; }
+  [ -n "$key" ] && echo "$key" > "$stamp"
 }
 check_platform
 

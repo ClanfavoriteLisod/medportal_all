@@ -41,7 +41,7 @@
 bash build.sh            # оба набора
 bash build.sh clinic     # только клиника; portal — только портал; --no-zip — без архива
 ```
-Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `installer/install-project.sh.tpl`. В наборе: `app/` — дерево приложения целиком (platform + shared + проект, только файлы git), `tools/project-setup.php`, установщик.
+Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash build.sh`. Проверка основы (`platform/`: копия, схема настроек, `php -l`) запоминается в `dist/.platform-check-ok` и повторяется только после изменений в `platform/`; заново — `FORCE_CHECKS=1 bash build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `installer/install-project.sh.tpl`. В наборе: `app/` — дерево приложения целиком (platform + shared + проект, только файлы git), `tools/project-setup.php`, установщик.
 
 Результат:
 - `dist/medportal-install.zip` — клиника;
