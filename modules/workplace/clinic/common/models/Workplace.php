@@ -16,8 +16,8 @@ use yii\db\ActiveRecord;
  * @property string $code
  * @property string $title
  * @property bool $enabled
- * @property string|null $sections JSON: ключи разделов меню (ModuleRegistry::sections('workplace')); пусто — все
- * @property string|null $blocks JSON: ключи вкладок карточки (ModuleRegistry::blocks('medadmin.patient')); пусто — все
+ * @property string|null $sections JSON: ключи разделов меню (ModuleRegistry::sections('workplace')); null — все, [] — ни одного
+ * @property string|null $blocks JSON: ключи вкладок карточки (ModuleRegistry::blocks('medadmin.patient')); null — все, [] — ни одной
  * @property string|null $options JSON: настройки модулей для этого места (AppModule::workplaceSettings()), ключ => значение
  * @property int $created_at
  * @property int $updated_at
@@ -138,7 +138,7 @@ class Workplace extends ActiveRecord
     {
         $list = $json !== null && $json !== '' ? json_decode($json, true) : null;
 
-        return is_array($list) && $list !== [] ? array_values(array_map('strval', $list)) : null;
+        return is_array($list) ? array_values(array_map('strval', $list)) : null; // [] — ничего не выбрано
     }
 
     /** @return array<string,self> включённые рабочие места; нет таблицы (миграции не выполнены) — пусто */

@@ -82,8 +82,9 @@ class WorkplaceController extends SecuredController
                 'title' => trim((string) ($post['title'] ?? '')),
                 'enabled' => (bool) ($post['enabled'] ?? false),
             ]);
-            $pick = static fn (string $name, array $allowed): ?string => ($v = array_values(array_intersect((array) $request->post($name, []), $allowed))) === [] || count($v) === count($allowed) ? null : json_encode($v);
-            $w->sections = $pick('sections', array_keys($sections)); // все отмечены (или ни одного) — «все разделы», и новые разделы появятся сами
+            // все отмечены — null («все», новые разделы появятся сами); ни одного — [] (ничего)
+            $pick = static fn (string $name, array $allowed): ?string => count($v = array_values(array_intersect((array) $request->post($name, []), $allowed))) === count($allowed) && $allowed !== [] ? null : json_encode($v);
+            $w->sections = $pick('sections', array_keys($sections));
             $w->blocks = $pick('blocks', array_keys($blocks));
             // настройки модулей: только описанные модулями (AppModule::workplaceSettings()); прочие ключи прежних значений сохраняются
             $values = $w->optionValues();
