@@ -10,7 +10,7 @@ use yii\db\Query;
  *   клиника — активный main → study и document; активный buffer → upload; ключ портала → доступ «Портал» (main — чтение, buffer — запись);
  *             main с передачей порталу → строки portal (доступ «Портал»; local с адресом — его ключ подписи; без ключа — права роли сервера портала);
  *             активный buffer с передачей порталу → portal_upload;
- *   портал  — активный buffer → upload (хранилища и доступы портал получает от клиники).
+ *   портал  — активный buffer → upload; ключи (перенесены основой как «Основной») → «От клиники»: у буфера запись, у остальных чтение.
  * Затем удаляются purpose, portal_access_key, portal_secret, portal_sync (is_active — m261202_200003 основы).
  */
 class m261202_200002_storage_purposes extends Migration
@@ -43,7 +43,14 @@ class m261202_200002_storage_purposes extends Migration
                 }
             }
         }
-        if (isset($cols['portal_access_key'], $cols['portal_secret'], $cols['portal_sync'])) {
+        if (!StoragePurposes::has('study') && isset($cols['purpose'])) {
+            // портал: ключи получены от клиники — у буфера с записью, у остальных только на чтение (так клиника и передаёт)
+            foreach ($rows as $r) {
+                $this->update('{{%storage_access}}', ['name' => 'От клиники', 'mode' => (string) ($r['purpose'] ?: 'main') === 'buffer' ? 'write' : 'read',
+                    'note' => 'передано клиникой'], ['profile_id' => (int) $r['id']]);
+            }
+        }
+        if (isset($cols['portal_access_key'], $cols['portal_secret'], $cols['portal_sync']) && StoragePurposes::has('study')) {
             foreach ($rows as $r) {
                 $purpose = isset($cols['purpose']) ? (string) ($r['purpose'] ?: 'main') : 'main';
                 $portalAccess = null;
