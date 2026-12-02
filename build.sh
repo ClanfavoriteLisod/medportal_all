@@ -8,7 +8,8 @@
 #
 # Дерево приложения (app/ в наборе) собирается из слоёв репозитория, каждый следующий перекрывает предыдущий по тому же пути:
 #   platform/                основа (бывший Yii2 Core, форк от тега core-fork-base; правится прямо здесь)
-#   shared/overlay/          общее для клиники и портала
+#   shared/overlay/          общее для клиники и портала (то, что ещё не разложено по модулям)
+#   modules/<id>/shared/     модуль: общее клиники и портала; modules/<id>/clinic/ и /portal/ — только этого приложения
 #   apps/<проект>/overlay/   только этот проект
 # затем удаляются пути из apps/<проект>/remove.txt (файлы нижних слоёв, которых у проекта нет).
 # Берутся только файлы, отслеживаемые git (и новые, ещё не закоммиченные) — мусор рабочей копии в набор не попадает.
@@ -78,10 +79,23 @@ copy_layer() { # каталог_слоя_в_репозитории катало�
 }
 
 # Дерево приложения проекта: platform + shared + apps/<проект>, минус remove.txt.
+# Сторона приложения в modules/<id>/: клиника — clinic/, портал — portal/ (общее обеих — shared/).
+app_side() { case "$1" in apps/clinic) echo clinic ;; apps/patient-portal) echo portal ;; *) echo "" ;; esac; }
+
 assemble() { # каталог_проекта каталог_назначения
-  local dir="$1" dst="$2" rel
+  local dir="$1" dst="$2" rel side m
   copy_layer platform "$dst"
   [ "$dir" = apps/empty ] || copy_layer shared/overlay "$dst"   # пустое приложение — только основа
+  # модули (spec/MODULES.md, 11.0): modules/<id>/shared — общее клиники и портала, modules/<id>/<сторона> — только этого приложения;
+  # пути внутри — как в дереве приложения (common/…, frontend/…), поэтому классы и namespace не меняются
+  side="$(app_side "$dir")"
+  if [ -n "$side" ] && [ -d "$here/modules" ]; then
+    for m in "$here"/modules/*/; do
+      m="${m%/}"; m="${m#"$here/"}"
+      copy_layer "$m/shared" "$dst"
+      copy_layer "$m/$side" "$dst"
+    done
+  fi
   copy_layer "$dir/overlay" "$dst"
   if [ -f "$here/$dir/remove.txt" ]; then
     while IFS= read -r rel || [ -n "$rel" ]; do

@@ -271,12 +271,13 @@ Backend → «Рабочие места»: список, «Создать», к�
 ```
 platform/                 основа — форк Yii2 Core (тег core-fork-base); правится прямо, БЕЗ предметных вещей:
                           пользователи, RBAC, аудит, настройки, реестр модулей, группы доступа, LDAP, почта, воркеры, i18n
-modules/<id>/             (шаг Б) модуль целиком: Module.php, settings.php, common/, clinic/, portal/ — сторона каждого приложения
+modules/<id>/             модуль целиком: shared/ (общее клиники и портала), clinic/, portal/ — сторона приложения;
+                          внутри — пути дерева приложения (common/…, frontend/…), namespace не меняются (этап 2, шаг 3)
 shared/overlay/           пока: общее клиники и портала (по шагу Б расходится по platform/ и modules/)
 apps/clinic/              overlay/ (только клиника), installer.conf, scripts/
 apps/patient-portal/      overlay/, remove.txt (чего у портала нет), installer.conf, scripts/
 installer/                шаблон установщика, project-setup.php (ключи при установке, обновление), fix-permissions.sh
-build.sh                  дерево app/ = platform + shared + apps/<проект> (+ modules по списку приложения — шаг Б)
+build.sh                  дерево app/ = platform + shared/overlay + modules/*/{shared,<сторона>} + apps/<проект>/overlay
 ```
 - **Шаг А (сделан)**: Core в `platform/`, правки бывшего `patch-project.php` — прямо в файлах, сборка из репозитория; поведение не менялось
   (собранные деревья совпали с прежним наложением файл в файл).
