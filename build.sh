@@ -75,6 +75,7 @@ assemble() { # каталог_проекта каталог_назначения
 }
 
 build() { # имя_набора каталог_проекта
+  echo "сборка $1 (копирование файлов слоёв; на Windows — несколько минут)…"
   local name="$1" dir="$2" out="$here/dist/$1"
   rm -rf "$out" "$out.zip"
   mkdir -p "$out/app" "$out/tools"
@@ -102,6 +103,7 @@ check_platform() {
     "${PY[@]}" "$here/tools/platform-check.py" "$tmp" || ok=0
   fi
   if command -v php >/dev/null 2>&1; then
+    echo "проверка основы: схема настроек и php -l (на Windows — минута-две)…"
     php -r 'require $argv[1];' "$tmp/common/config/settings-schema.php" || { echo "основа: схема настроек не собирается без приложения" >&2; ok=0; }
     while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "основа: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp" -name '*.php' -print0)
   fi
