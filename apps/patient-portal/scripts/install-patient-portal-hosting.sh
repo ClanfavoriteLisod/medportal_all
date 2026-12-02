@@ -179,7 +179,7 @@ migrate_tolerant() { # migrate_tolerant [--migrationPath=...]  (как в осн
     local out failed n=0
     (( DRY_RUN )) && { info "[dry-run] php yii migrate/up --interactive=0 $*"; return 0; }
     while (( n++ < 100 )); do
-        if out="$(as_yii migrate/up --interactive=0 "$@" 2>&1)"; then sed 's/^/    /' <<<"$out" | tail -4; ok "миграции выполнены${1:+ ($1)}"; return 0; fi
+        if out="$(as_yii migrate/up --interactive=0 "$@" 2>&1)"; then grep -vE '^\s*> ' <<<"$out" | sed 's/^/    /'; ok "миграции выполнены${1:+ ($1)}"; return 0; fi
         failed="$(grep -oE '\*\*\* failed to apply m[0-9]{6}_[0-9]{6}_[A-Za-z0-9_]+' <<<"$out" | tail -1 | awk '{print $NF}')"
         if [[ -n "$failed" ]] && grep -qiE "already exists|Duplicate (column|key)|SQLSTATE\[42S0[12]\]|SQLSTATE\[42S21\]|1050|1060|1061" <<<"$out"; then
             warn "миграция $failed уже применена (объекты существуют): помечаю выполненной."
