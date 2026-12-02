@@ -4,6 +4,8 @@
 
     python tools/platform-check.py ДЕРЕВО      (build.sh собирает дерево apps/empty — только platform — и вызывает проверку)
 
+Ещё ловится неполное имя класса без use (`ViewScript::js`, `new Foo(`, `Foo::class`) в файле с namespace: по правилам PHP это класс
+того же пространства имён — его файл тоже должен быть в дереве.
 Не считаются: строки с class_exists(...) (необязательная зависимость), комментарии.
 Выход 1 и список, если основа ссылается на класс, которого в ней нет (например, затащили медицинский класс из shared/apps).
 """
@@ -13,6 +15,10 @@ import sys
 
 ROOTS = ('common', 'backend', 'frontend', 'console')
 REF = re.compile(r'(?<![\w\\])\\?((?:common|backend|frontend|console)(?:\\[A-Za-z_][A-Za-z0-9_]*)+)')
+NS = re.compile(r'^\s*namespace\s+((?:common|backend|frontend|console)(?:\\\w+)*)\s*;', re.M)
+USE = re.compile(r'^\s*use\s+([\w\\]+?)(?:\s+as\s+(\w+))?\s*;', re.M)
+BARE = re.compile(r'(?<![\w\\$>:])(?:new\s+)?([A-Z][A-Za-z0-9_]*)(?=\s*(?:::|\())')
+SKIP_BARE = {'self', 'static', 'parent', 'Yii'}
 
 
 def main() -> int:
@@ -29,7 +35,26 @@ def main() -> int:
             if not f.endswith('.php'):
                 continue
             path = os.path.join(d, f)
-            for no, line in enumerate(open(path, encoding='utf-8', errors='replace'), 1):
+            text = open(path, encoding='utf-8', errors='replace').read()
+            nsm = NS.search(text)
+            imported = {(m.group(2) or m.group(1).split('\\')[-1]) for m in USE.finditer(text)}
+            for no, line in enumerate(text.splitlines(), 1):
+                s = line.strip()
+                if nsm is None or s.startswith(('*', '//', '/*', '#', 'namespace ', 'use ')) or 'class_exists(' in s:
+                    continue
+                s = re.sub(r"'(?:[^'\\\\]|\\\\.)*'", "''", s.split(' // ')[0])  # без строк и комментария в конце строки
+                for m in BARE.finditer(s):
+                    name = m.group(1)
+                    if name in SKIP_BARE or name in imported:
+                        continue
+                    is_new = m.group(0).startswith('new')
+                    after = s[m.end():].lstrip()
+                    if not is_new and not after.startswith('::'):
+                        continue  # вызов функции Foo(...) — не класс
+                    parts = nsm.group(1).split('\\') + [name]
+                    if not os.path.isfile(os.path.join(tree, *parts) + '.php'):
+                        missing.setdefault('\\'.join(parts), []).append(f'{os.path.relpath(path, tree)}:{no}')
+            for no, line in enumerate(text.splitlines(), 1):
                 s = line.strip()
                 if s.startswith(('*', '//', '/*', '#')) or 'class_exists(' in s:
                     continue

@@ -99,7 +99,7 @@ class ArchiveUploadService
             $a->upload_progress = 0;
             $a->save(false);
             $last = [0, 0.0];
-            $code = \common\components\storage\StorageRegistry::codeForUpload(); // новые выгрузки — в активное хранилище; запись запомнит его
+            $code = \common\components\storage\StorageRegistry::codeForUpload('study'); // новые выгрузки — в хранилище назначения «Архивы исследований»; запись запомнит его
             $r = self::transfer(\common\components\storage\StorageRegistry::forCode($code), $key, (string) $a->path, function (int $pct) use ($a, &$last): void {
                 if ($pct !== $last[0] && microtime(true) - $last[1] >= 2.0) {
                     $last = [$pct, microtime(true)];

@@ -68,7 +68,7 @@ class UploadController extends SecuredController
         if ($v['errors'] !== []) {
             return $this->json(422, ['error' => $v['errors'][0]]);
         }
-        $profile = StorageRegistry::activeProfile('buffer');
+        $profile = StorageRegistry::profileFor('upload');
         if ($profile === null) {
             return $this->json(503, ['error' => Yii::t('portal', 'Отправка временно недоступна. Обратитесь к своему администратору.')]);
         }
@@ -311,7 +311,7 @@ class UploadController extends SecuredController
     /** Доступно ли пациенту: включено в настройках и есть профиль хранилища «буфер». */
     public static function available(): bool
     {
-        return (bool) Yii::$app->settings->get('upload.enabled') && StorageRegistry::activeProfile('buffer') !== null;
+        return (bool) Yii::$app->settings->get('upload.enabled') && StorageRegistry::profileFor('upload') !== null;
     }
 
     /** @return array{enabled:bool,max_study_bytes:int,max_doc_bytes:int,per_day:int,pending_max:int} */

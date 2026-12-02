@@ -13,7 +13,6 @@ use common\models\Branch;
 use common\models\MisImportState;
 use common\models\PacsServer;
 use common\models\PortalServer;
-use common\models\StorageProfile;
 use Yii;
 
 /**
@@ -122,12 +121,12 @@ final class ConnectionStatus
     private static function storages(): array
     {
         $out = [];
-        $profiles = StorageProfile::find()->where(['is_active' => 1])->all();
-        if ($profiles === []) {
-            return [self::row('Хранилища', 'Хранилища', 'warn', 'нет активных профилей хранилища')];
+        $inUse = StorageRegistry::inUse();
+        if ($inUse === []) {
+            return [self::row('Хранилища', 'Хранилища', 'warn', 'ни в одном назначении не выбрано хранилище')];
         }
-        foreach ($profiles as $p) {
-            $what = $p->purpose === 'buffer' ? 'буфер' : 'основное';
+        foreach ($inUse as ['profile' => $p, 'purposes' => $purposes]) {
+            $what = implode(', ', $purposes);
             $out[] = self::probe('Хранилища', 'Хранилище «' . $p->name . '» (' . $what . ')', static function () use ($p): string {
                 $r = StorageTester::run(StorageRegistry::forCode((string) $p->code));
                 if (!$r['ok']) {

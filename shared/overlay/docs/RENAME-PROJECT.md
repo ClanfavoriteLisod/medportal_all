@@ -20,7 +20,7 @@ sudo grep -rIl "$WEB/$OLD" "$WEB/$NEW" --include=*.php --include=*.conf --includ
     --exclude-dir=vendor --exclude-dir=runtime --exclude-dir=.git
 # в найденных файлах (обычно common/config/*-local.php, environments, .htaccess) замените путь на $WEB/$NEW:
 sudo sed -i "s#$WEB/$OLD#$WEB/$NEW#g" <файлы из списка>
-# абсолютные пути в настройках (pacs.python_path и каталоги профилей хранилища) и в БД: если они указывали на $WEB/$OLD —
+# абсолютные пути в настройках (pacs.python_path и каталоги хранилищ) и в БД: если они указывали на $WEB/$OLD —
 # исправьте в backend → Система → Настройки / Хранилище. Быстрая проверка по дампу:
 mariadb-dump --no-create-info ИМЯ_БД | grep -c "$WEB/$OLD"   # 0 — править нечего
 

@@ -54,6 +54,9 @@ class AuditLog extends ActiveRecord
             'rbac_role' => Yii::t('app', 'Роль RBAC'),
             'rbac_permission' => Yii::t('app', 'Право RBAC'),
             'setting' => Yii::t('app', 'Настройка системы'),
+            'storage_profile' => Yii::t('app', 'Хранилище'),
+            'storage_access' => Yii::t('app', 'Доступ к хранилищу'),
+            'storage_assignment' => Yii::t('app', 'Назначение хранилища'),
         ];
         $app = dirname(__DIR__) . '/config/audit-labels.php';
 

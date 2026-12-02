@@ -80,7 +80,7 @@ $this->beginPage();
         <?= $navLink(Yii::t('app', 'Группы доступа'), '/access-group/index', 'access-group/index') ?>
         <?= $navLink(Yii::t('app', 'Права пользователей'), '/user-access/index', 'user-access/index') ?>
         <?= $navLink(Yii::t('app', 'Оформление портала'), '/branding/index', 'branding/index') ?>
-        <?= $navLink(Yii::t('app', 'Хранилище'), '/storage/index', 'storage/index') ?>
+        <?= $navLink(Yii::t('app', 'Хранилища'), '/storage/index', 'storage/index') ?>
     </div>
     <div class="adm-sidebar-section">
         <div class="adm-sidebar-title"><?= Yii::t('app', 'Клиника') ?></div>

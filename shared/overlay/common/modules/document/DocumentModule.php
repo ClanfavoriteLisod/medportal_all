@@ -35,6 +35,15 @@ final class DocumentModule extends AppModule
         return ['document', 'document_study', 'patient_document', 'patient_document_study', 'patient_document_version'];
     }
 
+    /** Облачные копии документов: клиника — patient_document, портал — document. */
+    public function storageRefs(): array
+    {
+        return [
+            ['table' => '{{%patient_document}}', 'code' => 'storage_code', 'key' => 'storage_key', 'label' => 'документов', 'adopt' => true],
+            ['table' => '{{%document}}', 'code' => 'storage_code', 'key' => 'storage_key', 'label' => 'документов', 'adopt' => true],
+        ];
+    }
+
     public function portal(): bool
     {
         return true;

@@ -45,7 +45,7 @@ final class StorageCheck
         try {
             StorageRegistry::forCode($code)->delete($key);
         } catch (\Throwable $e) {
-            Yii::warning('Не удалось удалить объект ' . $key . ': ' . $e->getMessage(), 'portal');
+            Yii::warning('Не удалось удалить объект ' . $key . ': ' . $e->getMessage(), 'storage');
         }
     }
 }

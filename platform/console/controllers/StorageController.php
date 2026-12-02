@@ -10,11 +10,12 @@ use yii\console\Controller;
 use yii\console\ExitCode;
 
 /**
- * Проверка хранилищ (этап 0, критерий приёмки: файл уходит в бакет и читается по подписанной ссылке).
+ * Проверка хранилища: файл уходит в хранилище и читается по подписанной ссылке.
  *
- *   php yii storage/check                  # бакет «данные»
- *   php yii storage/check bufferStorage    # бакет «буфер»
- *   php yii storage/check profile:main     # профиль хранилища из backend → Хранилище (код после «profile:»)
+ *   php yii storage/check                  # компонент `storage` из файла настроек (прежнее хранилище)
+ *   php yii storage/check bufferStorage    # другой компонент из файла настроек
+ *   php yii storage/check profile:main     # хранилище из backend → Хранилища (код после «profile:»), основным доступом
+ *   php yii storage/check purpose:study    # хранилище назначения (код назначения после «purpose:»)
  *
  * Кладёт тестовый объект, проверяет exists/size/get, выдаёт подписанную ссылку и удаляет объект.
  */
@@ -22,9 +23,9 @@ class StorageController extends Controller
 {
     public function actionCheck(string $component = 'storage'): int
     {
-        if (str_starts_with($component, 'profile:')) {
+        if (str_starts_with($component, 'profile:') || str_starts_with($component, 'purpose:')) {
             try {
-                $storage = StorageRegistry::forCode(substr($component, 8));
+                $storage = str_starts_with($component, 'profile:') ? StorageRegistry::forCode(substr($component, 8)) : StorageRegistry::for(substr($component, 8));
             } catch (StorageException $e) {
                 $this->stderr($e->getMessage() . "\n");
 

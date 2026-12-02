@@ -10,6 +10,9 @@ use common\models\PatientDocument;
 use common\models\PatientStudyApproval;
 use common\models\PortalOutbox;
 use common\components\portal\Branding;
+use common\components\storage\StorageAssignments;
+use common\components\storage\StorageProfileConfig;
+use common\models\StorageAccess;
 use common\models\StorageProfile;
 use common\models\User;
 use common\models\StudyArchive;
@@ -63,15 +66,79 @@ final class PortalPublisher
         return $item !== null;
     }
 
-    /** Профиль хранилища для портала (если передача включена; иначе портал его убирает). */
-    public static function storageProfile(StorageProfile $profile): bool
+    /**
+     * Хранилища для портала — по назначениям «Портал: чтение файлов» (portal, чтение) и «Портал: запись в буфер» (portal_upload): каждое — командой
+     * storage.upsert с доступом, выбранным для портала (ключ клиники с записью порталу не уходит). Хранилища, которые портал получал, а теперь
+     * не должен, — storage.delete. Вызывается при любом изменении хранилищ (ClinicStorageHooks) и в полной передаче.
+     *
+     * @param string|null $deletedCode код удалённого хранилища (или прежний код при смене кода)
+     * @return int число поставленных команд
+     */
+    public static function storages(?string $deletedCode = null): int
     {
-        if (!(int) $profile->portal_sync) {
-            return self::storageDeleted((string) $profile->code);
+        $send = [];
+        foreach (StorageAssignments::rows('portal') as $row) {
+            if ($row->profile !== null) {
+                $send[(string) $row->profile->code] = self::storagePayload($row->profile, $row->access, 'main', false);
+            }
         }
-        PortalOutbox::deleteAll(['entity_key' => 'storage:' . $profile->code, 'status' => PortalOutbox::QUEUED, 'type' => PortalCommand::STORAGE_DELETE]);
+        $buffer = StorageAssignments::rows('portal_upload')[0] ?? null;
+        if ($buffer?->profile !== null) {
+            $send[(string) $buffer->profile->code] = self::storagePayload($buffer->profile, $buffer->access, 'buffer', true); // буфер важнее: ключ с записью читает тоже
+        }
+        $n = 0;
+        foreach ($send as $code => $payload) {
+            PortalOutbox::deleteAll(['entity_key' => 'storage:' . $code, 'status' => PortalOutbox::QUEUED, 'type' => PortalCommand::STORAGE_DELETE]);
+            $n += (int) (PortalOutbox::enqueue(PortalCommand::STORAGE_UPSERT, $payload, 'storage:' . $code) !== null);
+        }
+        $codes = StorageProfile::find()->select('code')->column();
+        if ($deletedCode !== null) {
+            $codes[] = $deletedCode;
+        }
+        foreach (array_unique($codes) as $code) {
+            if (!isset($send[$code]) && self::portalHasStorage((string) $code)) {
+                $n += (int) self::storageDeleted((string) $code);
+            }
+        }
 
-        return PortalOutbox::enqueue(PortalCommand::STORAGE_UPSERT, $profile->portalPayload(), 'storage:' . $profile->code) !== null;
+        return $n;
+    }
+
+    /** Портал получал хранилище (последняя команда по нему — upsert): тогда его нужно убрать командой delete. */
+    private static function portalHasStorage(string $code): bool
+    {
+        $last = PortalOutbox::find()->select('type')->where(['entity_key' => 'storage:' . $code])->orderBy(['id' => SORT_DESC])->scalar();
+
+        return $last === PortalCommand::STORAGE_UPSERT;
+    }
+
+    /**
+     * Хранилище для команды storage.upsert: поля хранилища и доступ ПОРТАЛА (null — права роли сервера портала). Локальный диск клиники с публичным
+     * адресом уходит как «remote»: портал выдаёт пациенту подписанные ссылки на адрес клиники (ключ подписи — основной доступ хранилища).
+     * purpose/active — прежний формат: buffer + true у портала значит «сюда отправки пациентов» (назначение upload портала).
+     */
+    public static function storagePayload(StorageProfile $p, ?StorageAccess $access, string $purpose, bool $active): array
+    {
+        $nz = static fn($v) => $v === null || trim((string) $v) === '' ? null : trim((string) $v);
+        if ($p->servesLinks() && $purpose === 'main') {
+            $p->ensureSignAccess();
+            $p->refresh();
+
+            return [
+                'code' => (string) $p->code, 'name' => (string) $p->name, 'purpose' => 'main', 'active' => $active, 'driver' => StorageProfileConfig::REMOTE_DRIVER,
+                'bucket' => null, 'region' => null, 'endpoint' => trim((string) $p->endpoint), 'path_style' => false, 'prefix' => null, 'access_key' => null,
+                'secret' => $p->access?->plainSecret(), 'encryption' => 'none', 'kms_key_id' => null, 'local_root' => null,
+            ];
+        }
+        $key = trim((string) $access?->access_key);
+        $r2 = $p->driver === 'r2';
+
+        return [
+            'code' => (string) $p->code, 'name' => (string) $p->name, 'purpose' => $purpose, 'active' => $active, 'driver' => (string) $p->driver,
+            'bucket' => $nz($p->bucket), 'region' => $r2 ? 'auto' : $nz($p->region), 'endpoint' => $r2 ? StorageProfileConfig::r2Endpoint((string) $p->endpoint) : $nz($p->endpoint), 'path_style' => $r2 ? true : (bool) $p->path_style,
+            'prefix' => $nz($p->prefix), 'access_key' => $key !== '' ? $key : null, 'secret' => $key !== '' ? $access?->plainSecret() : null,
+            'encryption' => $r2 ? 'none' : (string) ($p->encryption ?: 'AES256'), 'kms_key_id' => $nz($p->kms_key_id), 'local_root' => $nz($p->local_root),
+        ];
     }
 
     public static function storageDeleted(string $code): bool
@@ -85,9 +152,7 @@ final class PortalPublisher
     public static function syncAll(): int
     {
         $n = (int) self::settings() + (int) self::branding();
-        foreach (StorageProfile::find()->all() as $profile) {
-            $n += (int) self::storageProfile($profile);
-        }
+        $n += self::storages();
 
         return $n;
     }

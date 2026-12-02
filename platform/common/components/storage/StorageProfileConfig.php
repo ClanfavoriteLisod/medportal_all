@@ -5,17 +5,16 @@ declare(strict_types=1);
 namespace common\components\storage;
 
 /**
- * Строка профиля хранилища → конфигурация компонента (S3Storage или LocalStorage) и проверка введённых значений. Без базы и без Yii: проверяется тестами.
+ * Строка хранилища (+ ключ доступа) → конфигурация компонента (S3Storage, LocalStorage, RemoteStorage) и проверка введённых значений.
+ * Без базы и без Yii: проверяется тестами.
  */
 final class StorageProfileConfig
 {
     public const DRIVERS = ['s3' => 'Amazon S3 (или совместимое)', 'r2' => 'Cloudflare R2', 'local' => 'Локальный диск сервера (только для разработки)'];
-    /** Файлы на другом сервере, только подписанные ссылки (RemoteStorage). Есть только на портале: клиника сама превращает свой «local» с адресом для скачивания в «remote». */
+    /** Файлы на другом сервере, только подписанные ссылки (RemoteStorage). Создаёт не администратор: хранилище «local» с публичным адресом передаётся другой стороне как «remote». */
     public const REMOTE_DRIVER = 'remote';
     /** Прежнее имя драйвера «remote» (до 2026-12-02): принимается от клиники и из БД, пока не обновлены обе стороны. */
     public const REMOTE_DRIVER_OLD = 'clinic';
-    /** Назначение профиля: основное хранилище (архивы, документы) или буфер (отправки пациентов). */
-    public const PURPOSES = ['main' => 'Основное (архивы исследований и документы)', 'buffer' => 'Буфер (отправки от пациентов)'];
     public const ENCRYPTION = ['AES256' => 'SSE-S3 (AES256)', 'aws:kms' => 'SSE-KMS', 'none' => 'не требовать (бакет шифрует сам)'];
 
     /** Имя драйвера с учётом прежнего («clinic» → «remote»). */
@@ -26,15 +25,15 @@ final class StorageProfileConfig
         return $d === self::REMOTE_DRIVER_OLD ? self::REMOTE_DRIVER : $d;
     }
 
-    /** Код профиля: попадает в записи и в команды порталу. */
+    /** Код хранилища: попадает в записи и в команды другой стороне. */
     public static function validCode(string $code): bool
     {
         return preg_match('/^[a-z0-9][a-z0-9_\-]{1,31}$/', $code) === 1 && !in_array($code, ['default', 'legacy'], true);
     }
 
     /**
-     * @param array<string,mixed> $row строка storage_profile
-     * @param string|null $secret расшифрованный секретный ключ
+     * @param array<string,mixed> $row строка storage_profile + access_key доступа
+     * @param string|null $secret расшифрованный секрет доступа (у local/remote — ключ подписи ссылок)
      * @return array<string,mixed> конфигурация для Yii::createObject
      * @throws \InvalidArgumentException
      */
@@ -114,8 +113,8 @@ final class StorageProfileConfig
         return $p === '' ? '' : $p . '/';
     }
 
-    /** Проверка формы профиля: список ошибок для администратора. @return string[] */
-    public static function validate(array $row, bool $secretGiven): array
+    /** Проверка полей хранилища (без ключей): список ошибок для администратора. @return string[] */
+    public static function validate(array $row): array
     {
         $e = [];
         if (!self::validCode((string) ($row['code'] ?? ''))) {
@@ -124,16 +123,10 @@ final class StorageProfileConfig
         if (trim((string) ($row['name'] ?? '')) === '') {
             $e[] = 'Укажите название.';
         }
-        if (!isset(self::PURPOSES[(string) ($row['purpose'] ?? 'main')])) {
-            $e[] = 'Выберите назначение: основное или буфер.';
-        }
         $driver = self::driver((string) ($row['driver'] ?? ''));
         if ($driver === self::REMOTE_DRIVER) {
             if (preg_match('#^https?://[^\s/]+#i', trim((string) ($row['endpoint'] ?? ''))) !== 1) {
                 $e[] = 'Адрес сервера с файлами для скачивания: https://хост[:порт].';
-            }
-            if (!$secretGiven) {
-                $e[] = 'Нужен ключ подписи ссылок.';
             }
         } elseif (!isset(self::DRIVERS[$driver])) {
             $e[] = 'Выберите драйвер.';
@@ -144,15 +137,9 @@ final class StorageProfileConfig
             if (self::r2Endpoint((string) ($row['endpoint'] ?? '')) === '') {
                 $e[] = 'Account ID Cloudflare (32 символа) или адрес https://<id>.r2.cloudflarestorage.com.';
             }
-            if (trim((string) ($row['access_key'] ?? '')) === '' || !$secretGiven) {
-                $e[] = 'Для R2 нужны Access Key ID и Secret Access Key (R2 → Manage API tokens).';
-            }
         } elseif ($driver === 's3') {
             if (preg_match('/^[a-z0-9][a-z0-9.\-]{1,61}[a-z0-9]$/', trim((string) ($row['bucket'] ?? ''))) !== 1) {
                 $e[] = 'Бакет: 3–63 символа, строчные латинские буквы, цифры, «.» и «-».';
-            }
-            if (trim((string) ($row['access_key'] ?? '')) !== '' && !$secretGiven) {
-                $e[] = 'Для ключа доступа нужен и секретный ключ.';
             }
             $ep = trim((string) ($row['endpoint'] ?? ''));
             if ($ep !== '' && preg_match('#^https?://[^\s/]+#i', $ep) !== 1) {
@@ -173,5 +160,30 @@ final class StorageProfileConfig
         }
 
         return $e;
+    }
+
+    /**
+     * Проверка доступа для драйвера хранилища. @return string[]
+     *
+     * @param bool $secretGiven секрет задан (новый или сохранённый)
+     */
+    public static function validateAccess(string $driver, ?string $accessKey, bool $secretGiven): array
+    {
+        $driver = self::driver($driver);
+        $key = trim((string) $accessKey);
+        if ($driver === 'r2' && ($key === '' || !$secretGiven)) {
+            return ['Для R2 нужны Access Key ID и Secret Access Key (R2 → Manage API tokens).'];
+        }
+        if ($driver === 's3' && $key !== '' && !$secretGiven) {
+            return ['Для ключа доступа нужен и секретный ключ.'];
+        }
+        if ($driver === 's3' && $key === '' && $secretGiven) {
+            return ['Для секретного ключа нужен и ключ доступа (Access Key ID).'];
+        }
+        if ($driver === self::REMOTE_DRIVER && !$secretGiven) {
+            return ['Нужен ключ подписи ссылок.'];
+        }
+
+        return [];
     }
 }

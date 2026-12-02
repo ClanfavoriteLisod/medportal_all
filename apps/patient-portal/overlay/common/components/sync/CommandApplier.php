@@ -157,31 +157,58 @@ final class CommandApplier
         $m->save(false);
     }
 
-    /** Профиль хранилища от клиники: портал читает файлы по коду профиля. Ключ — только на чтение; секрет хранится зашифрованным. */
+    /**
+     * Хранилище от клиники: портал читает файлы по коду хранилища. Доступ (ключ портала, у «remote» — ключ подписи ссылок) — единственный доступ хранилища
+     * на портале и его основной; пустой ключ — права роли сервера портала. purpose/active: buffer + true — сюда отправки пациентов (назначение upload).
+     */
     private function storageUpsert(array $p): void
     {
         $code = (string) $p['code'];
         $m = \common\models\StorageProfile::findOne(['code' => $code]) ?? new \common\models\StorageProfile(['code' => $code]);
-        $row = ['code' => $code, 'name' => $p['name'], 'purpose' => $p['purpose'] ?? 'main', 'driver' => \common\components\storage\StorageProfileConfig::driver($p['driver']), 'bucket' => $p['bucket'] ?? null, 'region' => $p['region'] ?? null, 'endpoint' => $p['endpoint'] ?? null,
-            'path_style' => !empty($p['path_style']) ? 1 : 0, 'prefix' => $p['prefix'] ?? null, 'access_key' => $p['access_key'] ?? null, 'encryption' => $p['encryption'] ?? 'AES256',
+        $driver = \common\components\storage\StorageProfileConfig::driver((string) $p['driver']);
+        $row = ['code' => $code, 'name' => $p['name'], 'driver' => $driver, 'bucket' => $p['bucket'] ?? null, 'region' => $p['region'] ?? null, 'endpoint' => $p['endpoint'] ?? null,
+            'path_style' => !empty($p['path_style']) ? 1 : 0, 'prefix' => $p['prefix'] ?? null, 'encryption' => $p['encryption'] ?? 'AES256',
             'kms_key_id' => $p['kms_key_id'] ?? null, 'local_root' => $p['local_root'] ?? null];
+        $key = trim((string) ($p['access_key'] ?? ''));
         $secret = isset($p['secret']) && $p['secret'] !== '' ? (string) $p['secret'] : null;
-        $errors = \common\components\storage\StorageProfileConfig::validate($row, $secret !== null || ($m->secret !== null && $m->secret !== ''));
+        $access = $m->isNewRecord ? null : $m->access;
+        $errors = array_merge(\common\components\storage\StorageProfileConfig::validate($row),
+            \common\components\storage\StorageProfileConfig::validateAccess($driver, $key, $secret !== null || (($key !== '' || $driver === 'remote') && $access !== null && (string) $access->secret !== '')));
         if ($errors !== []) {
             throw new CommandException(422, 'invalid_storage', implode(' ', $errors));
         }
         $m->setAttributes($row, false);
-        // активный профиль назначения (в первую очередь «буфер» для отправок пациентов) определяет клиника; у каждого назначения он один
-        $m->is_active = !empty($p['active']) ? 1 : 0;
         $m->note = 'передано клиникой';
-        if ($secret !== null) {
-            $m->newSecret = $secret;
-        } elseif (($row['access_key'] ?? '') === '') {
-            $m->secret = null; // ключ убрали — портал работает с правами роли сервера
-        }
         $m->save(false);
-        if ((int) $m->is_active === 1) {
-            \common\models\StorageProfile::updateAll(['is_active' => 0], ['and', ['purpose' => $m->purpose], ['<>', 'id', $m->id]]);
+        $buffer = ($p['purpose'] ?? 'main') === 'buffer';
+        if ($key === '' && $secret === null && $driver !== 'remote') {
+            // ключ убрали — портал работает с правами роли сервера
+            if ($access !== null) {
+                $m->updateAttributes(['access_id' => null]);
+                $access->delete();
+            }
+        } else {
+            $access ??= new \common\models\StorageAccess(['profile_id' => (int) $m->id, 'name' => 'От клиники']);
+            $access->mode = $buffer ? \common\models\StorageAccess::WRITE : \common\models\StorageAccess::READ;
+            $access->access_key = $key !== '' ? $key : null;
+            $access->note = 'передано клиникой';
+            if ($secret !== null) {
+                $access->newSecret = $secret;
+            }
+            $access->save(false);
+            if ((int) $m->access_id !== (int) $access->id) {
+                $m->updateAttributes(['access_id' => $access->id]);
+            }
+        }
+        // назначение «буфер» (upload) определяет клиника: у портала оно одно
+        $upload = \common\models\StorageAssignment::findOne(['purpose' => 'upload']);
+        if ($buffer && !empty($p['active'])) {
+            $upload ??= new \common\models\StorageAssignment(['purpose' => 'upload']);
+            $upload->profile_id = (int) $m->id;
+            $upload->access_id = null;
+            $upload->save(false);
+        } elseif ($upload !== null && (int) $upload->profile_id === (int) $m->id) {
+            $upload->delete();
         }
         \common\components\storage\StorageRegistry::reset();
     }

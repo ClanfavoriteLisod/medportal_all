@@ -5,6 +5,7 @@ namespace backend\controllers;
 use common\components\security\SecretBox;
 use common\models\AuditLog;
 use common\models\MailAccount;
+use common\models\StorageAccess;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\Response;
@@ -19,6 +20,7 @@ class SecretController extends SecuredController
     /** Что можно показать: ключ => [модель, столбцы]. Секреты приложения — в common/config/secret-fields.php (тот же формат). */
     private const ALLOWED = [
         'mail' => [MailAccount::class, ['password']],
+        'storage' => [StorageAccess::class, ['secret']],
     ];
 
     /** @return array<string,array{0:class-string,1:string[]}> */

@@ -35,8 +35,8 @@ class StorageOrphansController extends Controller
         foreach (StudyArchive::find()->select('storage_code')->distinct()->column() as $c) {
             $codes[(string) $c] = $c === null || $c === '' ? null : (string) $c;
         }
-        $codes[''] = null; // активное хранилище (записи без кода)
-        $active = StorageRegistry::activeCode();
+        $codes[''] = null; // хранилище архивов (записи без кода)
+        $active = StorageRegistry::codeFor('study');
         $total = 0;
         $bytes = 0;
         foreach (array_unique(array_map(static fn ($c) => $c ?? $active, $codes)) as $code) {

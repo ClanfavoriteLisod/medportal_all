@@ -46,11 +46,10 @@ final class UploadIntake
         if (PortalServer::current() === null) {
             return [Yii::t('medadmin', 'Портал не настроен: пациент не увидит «Отправить своё».')];
         }
-        $buffer = \common\models\StorageProfile::findOne(['is_active' => 1, 'purpose' => 'buffer']);
-        if ($buffer === null) {
-            $out[] = Yii::t('medadmin', 'Нет активного хранилища с назначением «буфер»: пациент не увидит «Отправить своё». Добавьте его в backend → Хранилище.');
-        } elseif (!(int) $buffer->portal_sync) {
-            $out[] = Yii::t('medadmin', 'У хранилища «буфер» выключена передача порталу: портал не сможет принимать файлы пациента.');
+        if (StorageRegistry::profileFor('upload') === null) {
+            $out[] = Yii::t('medadmin', 'Не выбрано хранилище для буфера отправок пациентов: пациент не увидит «Отправить своё». Выберите его в backend → Хранилища → Назначения.');
+        } elseif (\common\components\storage\StorageAssignments::rows('portal_upload') === []) {
+            $out[] = Yii::t('medadmin', 'Порталу не передан доступ к буферу (backend → Хранилища → Назначения → «Портал: запись в буфер»): портал не сможет принимать файлы пациента.');
         }
         $last = \common\models\PortalOutbox::find()->where(['entity_key' => 'settings'])->orderBy(['id' => SORT_DESC])->one();
         if ($last !== null && $last->status === \common\models\PortalOutbox::DEAD) {

@@ -90,7 +90,7 @@
 | `common/config/settings-schema.php` | **схема всех настроек** (ключ → тип, умолчание, группа, подпись). Группы по префиксам: `archive`, `pacs`, `storage`, `mis`, `sms`, `email`, `upload`, `consent`, `document`, `share`, `patient_api` и др. |
 | `common/config/settings-groups.php`, `app-settings-groups.php` | группы настроек основы и приложения (подзаголовки на страницах модулей) |
 | `common/components/settings` | `SettingsService` — чтение/запись настроек |
-| `common/components/storage` | профили хранилищ: реестр `StorageRegistry`, `StorageProfileConfig`, `StorageCheck`, `StorageUsage`. Драйверы (`S3Storage`, `LocalStorage`, `RemoteStorage` — портал → ссылки на файлы сервера клиники, драйвер `remote`, прежнее имя `clinic`; `MemoryStorage`), `StorageTester`, `DataRoot`, `WorkDir` — в основе |
+| `common/components/storage` | в основе — модуль «Хранилища»: хранилища, доступы, назначения (`StorageRegistry::for('study')`, `StoragePurposes`, `StorageAssignments`, `StorageUsage` по `AppModule::storageRefs()`), драйверы (`S3Storage`, `LocalStorage`, `RemoteStorage` — портал → ссылки на файлы сервера клиники, драйвер `remote`; `MemoryStorage`), `StorageTester`, `DataRoot`, `WorkDir`. У клиники — `ClinicStorageHooks` (изменения → `PortalPublisher::storages()`) и `common/config/storage-purposes.php` |
 | `common/components/sync` | `ClinicSignature` (подпись HMAC), `EventApi` (типы событий портала), `PortalCommand` (валидация команд), `AccessKey`, `LinkKeyBox` |
 | `common/components/upload` | `UploadRules`, `ZipInspector`, `DicomHeader`, `DocumentInspector`, `UploadApi`, `UploadStatus` |
 | `common/components/security` | `SecretBox` (шифрование секретов в БД), `LoginThrottle` |
@@ -143,7 +143,7 @@ Controller / Worker  →  Service (components)  →  Model (ActiveRecord)  →  
 | Уведомления | `notification` | единая очередь и история SMS и email (поле `channel`); уникальна по (пациент, канал, ref_uid, вид) — повтор события не дублирует сообщение; показывается во вкладке «Уведомления» карточки пациента |
 | Недавно открытые | `patient_recent` | журнал сотрудника: (user_id, patient_id) → когда открыл карточку; хранится 30 последних, в пустом поле поиска показываются 5 (`PatientRecent`) |
 | Журналы | `patient_event`, `worker_state` | журнал по объектам пациента (исследование, документ, кабинет, отправка); состояние воркеров |
-| Общие | `setting`, `storage_profile`, `login_attempt` | настройки, профили хранилищ, попытки входа |
+| Общие | `setting`, `storage_profile`, `storage_access`, `storage_assignment`, `login_attempt` | настройки, хранилища, их доступы и назначения, попытки входа |
 
 Миграции лежат в `console/migrations` (клиника) и `shared/overlay/console/migrations` (общие). Правило: миграция проверяет, есть ли колонка/таблица, прежде чем создавать; значения по умолчанию существующих строк не трогает без необходимости.
 

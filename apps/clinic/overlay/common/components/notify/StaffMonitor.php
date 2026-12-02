@@ -185,8 +185,8 @@ final class StaffMonitor
     private static function storages(): int
     {
         $n = 0;
-        foreach (\common\models\StorageProfile::find()->where(['is_active' => 1])->all() as $p) {
-            $code = (string) $p->code;
+        foreach (\common\components\storage\StorageRegistry::inUse() as $code => ['profile' => $p]) {
+            $code = (string) $code;
             if (time() - (self::$storageAt[$code] ?? 0) < 900) {
                 if (isset(self::$storageBad[$code])) {
                     self::$seen['storage.down|' . $code] = true; // сбой ещё не проверялся заново

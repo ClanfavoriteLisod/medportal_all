@@ -40,6 +40,15 @@ final class StudyModule extends AppModule
         return ['study', 'study_archive', 'study_event', 'study_share', 'patient_study_approval'];
     }
 
+    /** Архивы исследований: клиника — study_archive, портал — study. */
+    public function storageRefs(): array
+    {
+        return [
+            ['table' => '{{%study_archive}}', 'code' => 'storage_code', 'key' => 'storage_key', 'label' => 'архивов', 'adopt' => true],
+            ['table' => '{{%study}}', 'code' => 'archive_storage', 'key' => 'archive_key', 'label' => 'архивов', 'adopt' => true],
+        ];
+    }
+
     public function portal(): bool
     {
         return true;

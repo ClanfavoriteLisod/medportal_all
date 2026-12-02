@@ -21,7 +21,6 @@ return [
     \common\modules\api\ApiModule::class,
     \common\modules\pacs\PacsModule::class,
     \common\modules\mis\MisModule::class,
-    \common\modules\storage\StorageModule::class,
     \common\modules\sms\SmsModule::class,
     \common\modules\portal\PortalModule::class,
 ];

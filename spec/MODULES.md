@@ -291,8 +291,8 @@ build.sh                  дерево app/ = platform + shared + apps/<прое
   (`apps/patient-portal/overlay/common/config/modules-off.php`; `ModuleRegistry::offByDefault()`): LDAP нет, почта — из файла, как раньше.
   Включить на портале — `php yii module/enable <id>`, но настроек ldap.*/mail.source у портала нет (они только клиники) — пока работает как выключено.
 - Сделано в шаге Б: `BaseWorker`, `WorkerController`, `HeartbeatWorker` — в основе; реестр = `console/config/workers.php` (основа) + `app-workers.php` (приложение); приложение дополняет проход через компонент `workerHooks` (клиника: `worker_state`, диск данных, закрытие PACS, быстрый выход MIS).
-- Сделано в шаге Б: драйверы хранилищ (`StorageInterface`, `MultipartStorageInterface`, `LocalStorage`, `S3Storage`, `MemoryStorage`, `RemoteStorage` — драйвер `remote`, прежде `clinic`/`ClinicStorage`, `StorageTester`, `StorageException`) и каталог данных (`DataRoot`, `DataDiskUnavailable`, `WorkDir`, алиас `@core-runtime` в `bootstrap.php`) — в основе; `aws/aws-sdk-php` — в composer основы. Профили (`storage_profile`, `StorageRegistry`, `StorageProfileConfig`, `StorageCheck`, `StorageUsage`), модуль `storage`, backend «Хранилище» — пока в shared/клинике: в профиле поля портала (`portal_access_key`, `portal_sync`), передача профиля порталу с драйвером `remote`, назначения main/buffer, счётчики по таблицам исследований и документов; перенос — после разделения профиля на общее и портальное.
-- Осталось в шаге Б: профили хранилищ (см. выше), `Tr`/словари, `User` (клиника добавляет en-US), шапки frontend/backend, пункты меню backend (в шапке клиники).
+- Сделано в шаге Б: драйверы хранилищ (`StorageInterface`, `MultipartStorageInterface`, `LocalStorage`, `S3Storage`, `MemoryStorage`, `RemoteStorage` — драйвер `remote`, прежде `clinic`/`ClinicStorage`, `StorageTester`, `StorageException`) и каталог данных (`DataRoot`, `DataDiskUnavailable`, `WorkDir`, алиас `@core-runtime` в `bootstrap.php`) — в основе; `aws/aws-sdk-php` — в composer основы. Модуль «Хранилища» целиком — в основе (раздел 12, сделано 2026-12-02): хранилища, доступы, назначения, backend «Хранилища», `StorageRegistry`, `StorageUsage` по `storageRefs()` модулей; у клиники — `storage-purposes.php` и `ClinicStorageHooks` (передача порталу).
+- Осталось в шаге Б: `Tr`/словари, `User` (клиника добавляет en-US), шапки frontend/backend, пункты меню backend (в шапке клиники).
 - **Шаг Б (дальше, с этапа 2)**: общее не медицинское из `shared/` → `platform/`; предметное → `modules/<id>/` по одному модулю.
   Заменяет этап 4 (раскладка кода по папкам модулей). Проверка чистоты: пустое приложение `apps/empty` (только platform) собирается и проходит `php -l`.
 - Повторное использование: новый проект = `platform/` + свои `modules/` + `apps/<новый>/`. Сервер тревог и ZkTime остаются на своём Core.
@@ -326,3 +326,50 @@ apps/clinic/overlay/
 Один модуль изнутри (`common/modules/video/`): `VideoModule.php` (описание), `models/` (`VideoRecord`, `VideoSource`, `VideoDocument`), `services/` (`VideoService` — с проверкой прав, `VideoFiles` — папки источника, отпечаток, предпросмотр), `controllers/` (`VideoController`, `SourceController`), `views/` (экраны и `blocks/`), `backend/` (страница «Источники»), `workers/` (`VideoCopyWorker`, `VideoPrepareWorker`, `VideoUploadWorker`), `migrations/`, при необходимости `messages/`. Вьюхи начинаются со строки `// namespace common\modules\<id>\views\<папка>`.
 
 Запрос `GET /endoscopy/video/add?patient=5`: `WorkplaceUrlRule` → экземпляр «Ендоскопія» в `WorkplaceContext` → `VideoController::add`; общий `SecuredController` требует `workplace.endoscopy` + `video.add` (из `actions()`); `can()` → `ViewAsAuthManager` (модуль включён? права групп + личные); `VideoService` ещё раз проверяет право и область данных; вьюха модуля в layout рабочего места, меню — `MenuBuilder`.
+
+## 12. Модуль «Хранилища» (`storage`, основа; согласовано и сделано 2026-12-02)
+
+Всё про файлы — на одной странице backend «Хранилища», три вкладки. Основа (`platform/`) содержит драйверы, таблицы, реестр, страницу;
+приложение объявляет только свои назначения. Другой проект на основе получает ту же страницу со своими назначениями (хотя бы одно, `main`).
+
+### 12.1. Хранилища (`storage_profile`)
+Где лежат файлы: код, название, драйвер (`s3` | `r2` | `local` | `remote` — только у получателя, см. 12.4), бакет, регион, endpoint, path-style,
+префикс, шифрование, KMS, каталог (`local`), публичный адрес для скачивания (`local` → ссылки для другого сервера). **Ключей здесь нет.**
+- `access_id` — **основной доступ**: им работает само приложение (выгрузка, чтение старых записей, проверка). Пусто — права роли сервера (IAM role; у R2 нельзя).
+- Код не меняется, если на хранилище ссылаются записи. Удалить нельзя, пока есть записи или назначения.
+- Прежнее хранилище из файла (`storage-local.php`, код `default`) остаётся для записей без кода, как сейчас.
+
+### 12.2. Доступы (`storage_access`, кнопка «Доступы» у хранилища)
+Название, ключ, секрет (SecretBox, кнопка «Показать»), режим **«чтение»** или **«запись»** (запись включает чтение), заметка.
+- `local`: доступ — ключ подписи ссылок (создаётся сам при задании публичного адреса); режим не проверяется — ссылка всегда только на чтение.
+- «Проверить» у доступа: «запись» — полный тест (`StorageTester::run`), «чтение» — чтение и подписанная ссылка без записи.
+- Смена ключей без простоя: новый доступ → выбрать его → проверить → удалить старый. Используемый доступ удалить нельзя.
+
+### 12.3. Назначения (`storage_assignment`, `common/config/storage-purposes.php` приложения)
+Таблица «для чего → хранилище [+ доступ]». Строки объявляет приложение (файл перекрывает файл основы с одним назначением `main`):
+```php
+'study'  => ['label' => 'Архивы исследований', 'mode' => 'write'],                  // своё: только хранилище, доступ — основной
+'portal' => ['label' => 'Портал: чтение файлов', 'mode' => 'read', 'for' => 'other', 'list' => true, 'follows' => ['study', 'document']],
+'portal_upload' => ['label' => 'Портал: запись в буфер', 'mode' => 'write', 'for' => 'other', 'same_as' => 'upload'],
+```
+- `for` = `self` (по умолчанию): приложение пишет само — выбирается только хранилище; его основной доступ должен подходить по режиму.
+  `for` = `other`: для другой стороны (портал) — выбирается хранилище и доступ (пусто — права роли сервера той стороны; у R2 нельзя).
+- `list`: несколько строк (портал читает и старые хранилища). `follows`: хранилище, выбранное в этих назначениях, добавляется в список само
+  (доступ — выбрать; для `local` — его ключ подписи). Убрать из списка нельзя, пока в хранилище есть записи.
+- `same_as`: хранилище берётся из другого назначения, выбирается только доступ.
+- Пусто — назначение выключено: новые выгрузки завершаются ошибкой «Хранилище выключено…» (как сейчас без активного профиля).
+- Смена хранилища: новые файлы идут в новое, старые записи помнят свой код (`storage_code`).
+- Код: `StorageRegistry::for('study')`, `codeForUpload('study')`, `forCode($code)` — как раньше, но по назначению вместо `main`/`buffer`.
+
+### 12.4. Медпортал
+- Клиника: `study`, `document` (по умолчанию одно хранилище, можно разные), `upload` (буфер), `portal`, `portal_upload`; потом `video`.
+- Портал: только `upload`. Хранилища и доступы портал получает от клиники командой `storage.upsert` (формат прежний: доступ портала в
+  `access_key`/`secret`, `purpose`/`active`: `buffer`+`true` — назначение `upload` портала). На портале страницы хранилищ нет (нет backend).
+- `local` с публичным адресом уходит порталу драйвером `remote` (ссылки на клинику).
+- Подсчёт записей: модуль объявляет, какие таблицы ссылаются на хранилище (`AppModule::storageRefs()`); `StorageUsage` основы считает по ним.
+
+### 12.5. Переход (миграции)
+1. Основа: `storage_access`, `storage_assignment`, `storage_profile.access_id`; ключ/секрет профиля → доступ «Основной» («запись»).
+2. Медпортал: ключ портала → доступ «Портал» («чтение»); активный `main` → `study` и `document`, активный `buffer` → `upload`;
+   `portal_sync` → строки `portal` (доступ «Портал» или пусто), буфер → `portal_upload`. Затем удаляются `purpose`, `is_active`,
+   `access_key`, `secret`, `portal_access_key`, `portal_secret`, `portal_sync`. На портале — `buffer`+активный → `upload`.

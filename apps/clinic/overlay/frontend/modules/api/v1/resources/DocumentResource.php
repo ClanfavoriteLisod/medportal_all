@@ -30,7 +30,7 @@ final class DocumentResource
             'published' => (bool) $d->published,
             'status' => ['code' => $status[0], 'label' => $status[1]],
             'cloud_current' => $d->cloudCurrent(),
-            'can_reupload' => $d->retention_state === 'deleted' || ($d->cloudCurrent() && (string) $d->storage_code !== '' && $d->storage_code !== \common\components\storage\StorageRegistry::activeCode()),
+            'can_reupload' => $d->retention_state === 'deleted' || ($d->cloudCurrent() && (string) $d->storage_code !== '' && $d->storage_code !== \common\components\storage\StorageRegistry::codeFor('document')),
             'source' => (string) $d->source,
             'studies' => array_values($studies),
             'uploaded_at' => (int) $d->uploaded_at,

@@ -219,7 +219,12 @@ final class StudyPipeline
      */
     public static function visibleError(?string $error): ?string
     {
-        if (!\common\components\storage\StorageRegistry::isOffMessage($error)) {
+        // «хранилище выключено»: текст начинается с OFF_PREFIX или лежит в БД кодом (Tr::store) — прежний текст (до 2026-12-02) или нынешний
+        $off = \common\components\storage\StorageRegistry::isOffMessage($error) || ($error !== null && in_array($error, array_filter([
+            \common\components\i18n\Tr::codeOf(\common\components\i18n\Tr::src('Хранилище выключено: активного профиля нет. Включите профиль в backend → Хранилище («Сделать активным»).')),
+            \common\components\i18n\Tr::codeOf(\common\components\i18n\Tr::src('Хранилище выключено: для этого назначения хранилище не выбрано (backend → Хранилища → Назначения).')),
+        ]), true));
+        if (!$off) {
             return $error;
         }
         $web = \Yii::$app instanceof \yii\web\Application;

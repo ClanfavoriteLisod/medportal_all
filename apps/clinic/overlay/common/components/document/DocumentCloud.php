@@ -67,7 +67,7 @@ class DocumentCloud
         }
         $key = StorageKeys::document(Patient::findOne((int) $doc->patient_id)?->moid, (int) $doc->patient_id, (string) $doc->uid, (int) $doc->version, PortalCommand::DOC_MIME[$doc->mime] ?? 'bin');
         try {
-            $code = StorageRegistry::codeForUpload(); // новая выгрузка — в активное хранилище (выключено — ошибка)
+            $code = StorageRegistry::codeForUpload('document'); // новая выгрузка — в хранилище назначения «Документы пациентов» (не задано — ошибка)
             $storage = StorageRegistry::forCode($code);
         } catch (\Throwable $e) {
             throw new DocumentException($e->getMessage());

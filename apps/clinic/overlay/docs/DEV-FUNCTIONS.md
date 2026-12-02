@@ -127,7 +127,7 @@
 |---|---|---|
 | клиника → портал | постановка команды | `PortalPublisher::*` ⇒ `portal_outbox` (`PortalOutbox`) |
 | клиника → портал | отправка по порядку | `[worker] portal-sender` → `PortalSender` → `PortalClient` (HMAC `ClinicSignature`, HTTPS, путь `/clinicapi/commands`); коды: 2xx — отправлено; 400/404/410/413/422 — отклонено, очередь идёт дальше; нет связи, 5xx, 401/403, 409, 429 — стоим и повторяем (10 с … 15 мин) |
-| клиника → портал | полный снимок | `[cli] portal/resync`, `PortalPublisher::syncAll()`; настройки портала — `settingsPayload/settingsChanged` при правке в backend; логотип — `branding()`; профили хранилищ — `storageProfile()` |
+| клиника → портал | полный снимок | `[cli] portal/resync`, `PortalPublisher::syncAll()`; настройки портала — `settingsPayload/settingsChanged` при правке в backend; логотип — `branding()`; хранилища — `storages()` (по назначениям «Портал: …», при любом изменении — `ClinicStorageHooks`) |
 | портал → клиника | события | `[worker] portal-fetch` → `PortalEvents` ⇒ `portal_activity`, `patient_event`, `retention_request`, поля пациента/кабинета |
 | портал → клиника | файлы | `upload-intake` (раздел 5) |
 | диагностика | `[cli] portal/ping`, `status`, `queue`, `flush`, `retry`; backend «Портал» | проверка связи и очереди |

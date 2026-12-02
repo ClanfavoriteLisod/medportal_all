@@ -55,6 +55,7 @@ return [
         'staffContactSync' => ['class' => \common\components\notify\StaffContactSync::class],
         'ldapConfig' => ['class' => \common\components\ldap\LdapConfig::class],
         'workerHooks' => ['class' => \common\components\worker\ClinicWorkerHooks::class],
+        'storageHooks' => ['class' => \common\components\storage\ClinicStorageHooks::class],
         'mailConfig' => ['class' => \common\components\mail\MailConfig::class],
     ]),
 ];
