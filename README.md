@@ -21,7 +21,8 @@
 |---|---|
 | `platform/` | основа (форк Yii2 Core): правится прямо, без предметных вещей |
 | `shared/overlay/` | общее для клиники и портала (поверх platform) |
-| `apps/clinic/overlay/`, `apps/patient-portal/overlay/` | проект: поверх shared; `remove.txt` — файлы нижних слоёв, которых у проекта нет |
+| `modules/<id>/` | модуль целиком (patient, study, document, cabinet, upload, pacs, mis, portal, notify, sms, staff, retention, api, live): `shared/` — общее клиники и портала, `clinic/`, `portal/` — сторона приложения; пути внутри — как в дереве приложения |
+| `apps/clinic/overlay/`, `apps/patient-portal/overlay/` | оболочка приложения (конфигурация, кабинет/портал, общие страницы): поверх shared и modules; `remove.txt` — файлы нижних слоёв, которых у проекта нет |
 | `apps/empty/` | основа без приложения: `build.sh` проверяет, что `platform/` самостоятельна |
 | `apps/<проект>/installer.conf`, `apps/<проект>/scripts/` | значения установщика; прочие файлы набора: README, `setup-data-disk.sh`, установщик портала для хостинга |
 | `installer/` | шаблон установщика `install-project.sh.tpl`, `project-setup.php` (ключи и обновление установленного проекта), `fix-permissions.sh` |
@@ -123,12 +124,12 @@ git push -u origin max/<тема>
 |---|---|
 | Установка и диски | [CLINIC-INSTALL](apps/clinic/overlay/docs/CLINIC-INSTALL.md), [DATA-DISK](apps/clinic/overlay/docs/DATA-DISK.md) |
 | Руководство мед.администратора | [MEDADMIN-GUIDE](apps/clinic/overlay/docs/MEDADMIN-GUIDE.md) |
-| Архитектура для разработчика | [DEV-ARCHITECTURE](apps/clinic/overlay/docs/DEV-ARCHITECTURE.md), [DEV-FUNCTIONS](apps/clinic/overlay/docs/DEV-FUNCTIONS.md), [UI](apps/clinic/overlay/docs/UI.md), [WORKERS](apps/clinic/overlay/docs/WORKERS.md), [LIVE](apps/clinic/overlay/docs/LIVE.md) |
-| API | [API](apps/clinic/overlay/docs/API.md), [openapi.yaml](apps/clinic/overlay/docs/openapi.yaml), [PATIENT-API](apps/clinic/overlay/docs/PATIENT-API.md), [QUEUE-API](apps/clinic/overlay/docs/QUEUE-API.md) |
-| Вход сотрудников | [STAFF-LOGIN](apps/clinic/overlay/docs/STAFF-LOGIN.md), [KERBEROS-SSO](apps/clinic/overlay/docs/KERBEROS-SSO.md), [API-SSO](apps/clinic/overlay/docs/API-SSO.md) |
-| Интеграции | [PACS-DICOM](apps/clinic/overlay/docs/PACS-DICOM.md), [MIS-IMPORT](apps/clinic/overlay/docs/MIS-IMPORT.md), [CLOUDFLARE-R2](apps/clinic/overlay/docs/CLOUDFLARE-R2.md) |
+| Архитектура для разработчика | [DEV-ARCHITECTURE](apps/clinic/overlay/docs/DEV-ARCHITECTURE.md), [DEV-FUNCTIONS](apps/clinic/overlay/docs/DEV-FUNCTIONS.md), [UI](apps/clinic/overlay/docs/UI.md), [WORKERS](apps/clinic/overlay/docs/WORKERS.md), [LIVE](modules/live/clinic/docs/LIVE.md) |
+| API | [API](modules/api/clinic/docs/API.md), [openapi.yaml](modules/api/clinic/docs/openapi.yaml), [PATIENT-API](modules/api/clinic/docs/PATIENT-API.md), [QUEUE-API](modules/api/clinic/docs/QUEUE-API.md) |
+| Вход сотрудников | [STAFF-LOGIN](apps/clinic/overlay/docs/STAFF-LOGIN.md), [KERBEROS-SSO](apps/clinic/overlay/docs/KERBEROS-SSO.md), [API-SSO](modules/api/clinic/docs/API-SSO.md) |
+| Интеграции | [PACS-DICOM](modules/pacs/clinic/docs/PACS-DICOM.md), [MIS-IMPORT](modules/mis/clinic/docs/MIS-IMPORT.md), [CLOUDFLARE-R2](apps/clinic/overlay/docs/CLOUDFLARE-R2.md) |
 
-**Общее** (`shared/overlay/docs/`): [PORTAL-SYNC](shared/overlay/docs/PORTAL-SYNC.md), [AWS-S3](shared/overlay/docs/AWS-S3.md), [MARIADB](shared/overlay/docs/MARIADB.md), [DEV-MODE](shared/overlay/docs/DEV-MODE.md), [RENAME-PROJECT](shared/overlay/docs/RENAME-PROJECT.md).
+**Общее** (`shared/overlay/docs/`): [PORTAL-SYNC](modules/portal/shared/docs/PORTAL-SYNC.md), [AWS-S3](shared/overlay/docs/AWS-S3.md), [MARIADB](shared/overlay/docs/MARIADB.md), [DEV-MODE](shared/overlay/docs/DEV-MODE.md), [RENAME-PROJECT](shared/overlay/docs/RENAME-PROJECT.md).
 
 **Портал** (`apps/patient-portal/overlay/docs/`): [PORTAL-INSTALL](apps/patient-portal/overlay/docs/PORTAL-INSTALL.md).
 
