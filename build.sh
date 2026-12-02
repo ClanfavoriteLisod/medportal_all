@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Сборка установщиков: ./build.sh
-# Результат: dist/medportal-install.zip (клиника) и dist/patient-portal-install.zip (портал).
+# Сборка установщиков:
+#   ./build.sh                       оба набора: dist/medportal-install.zip (клиника) и dist/patient-portal-install.zip (портал)
+#   ./build.sh clinic                только клиника (или medportal-install)
+#   ./build.sh portal                только портал (или patient-portal-install)
+#   ./build.sh clinic --no-zip       без zip-архива (deploy.sh берёт каталог dist/<набор>, архив ему не нужен)
 #
 # Дерево приложения (app/ в наборе) собирается из слоёв репозитория, каждый следующий перекрывает предыдущий по тому же пути:
 #   platform/                основа (бывший Yii2 Core, форк от тега core-fork-base; правится прямо здесь)
@@ -15,6 +18,20 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$here/dist"
+
+TARGETS=() ZIP=1
+while (( $# )); do
+  case "$1" in
+    clinic|medportal|medportal-install) TARGETS+=(clinic) ;;
+    portal|patient-portal|patient-portal-install) TARGETS+=(portal) ;;
+    all) TARGETS+=(clinic portal) ;;
+    --no-zip) ZIP=0 ;;
+    -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
+    *) echo "неизвестный параметр: $1 (clinic | portal | all | --no-zip)" >&2; exit 2 ;;
+  esac
+  shift
+done
+(( ${#TARGETS[@]} )) || TARGETS=(clinic portal)
 
 # Проверки перед сборкой: переводы (tools/i18n-check.py) и коды текстов БД (tools/gen-codes.py --check).
 # Ошибка останавливает сборку. Пропустить: SKIP_CHECKS=1 bash build.sh
@@ -87,7 +104,9 @@ build() { # имя_набора каталог_проекта
   cp -a "$here/installer/fix-permissions.sh" "$out/"
   cp -a "$here/installer/backup-db.sh" "$out/"
   find "$out" -name '*.sh' -exec chmod +x {} +
-  if command -v zip >/dev/null 2>&1; then
+  if (( ! ZIP )); then
+    echo "собран $here/dist/$name (без zip)"
+  elif command -v zip >/dev/null 2>&1; then
     (cd "$here/dist" && zip -qr -y "$name.zip" "$name")
     echo "собран $here/dist/$name.zip"
   else
@@ -113,5 +132,9 @@ check_platform() {
 }
 check_platform
 
-build medportal-install apps/clinic
-build patient-portal-install apps/patient-portal
+for t in "${TARGETS[@]}"; do
+  case "$t" in
+    clinic) build medportal-install apps/clinic ;;
+    portal) build patient-portal-install apps/patient-portal ;;
+  esac
+done
