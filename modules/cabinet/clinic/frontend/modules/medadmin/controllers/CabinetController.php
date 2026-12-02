@@ -67,15 +67,19 @@ class CabinetController extends PatientBaseController
             $msgs = [];
             $phone = (string) $req->post('phone');
             $np = (string) $req->post('notify_phone');
-            $mail = (string) $req->post('notify_email');
             if ($phone !== (string) $cab->phone) {
                 $msgs[] = CabinetActions::savePhone($patient, $phone);
             }
             if ($np !== (string) $cab->notify_phone) {
                 $msgs[] = CabinetActions::saveNotifyPhone($patient, $np);
             }
-            if ($mail !== (string) $cab->notify_email) {
-                $msgs[] = CabinetActions::saveEmail($patient, $mail);
+            if ($req->post('emails_form') !== null) { // список адресов для писем: отметки, новый адрес, удаление одного
+                $m = CabinetActions::saveEmails($patient, (array) $req->post('emails_on', []), (string) $req->post('email_add'), $req->post('email_remove') !== null ? (string) $req->post('email_remove') : null);
+                if ($m !== null) {
+                    $msgs[] = $m;
+                }
+            } elseif ($req->post('notify_email') !== null && (string) $req->post('notify_email') !== (string) $cab->notify_email) {
+                $msgs[] = CabinetActions::saveEmail($patient, (string) $req->post('notify_email'));
             }
             if ((bool) $req->post('sms_enabled') !== (bool) $patient->sms_enabled) {
                 $msgs[] = CabinetActions::toggleSms($patient, (bool) $req->post('sms_enabled'));
@@ -94,6 +98,14 @@ class CabinetController extends PatientBaseController
         $patient = $this->findPatient($id);
 
         return $this->done($patient, static fn () => CabinetActions::saveEmail($patient, (string) Yii::$app->request->post('notify_email')));
+    }
+
+    /** «Подтянуть из МИС»: адреса из карточек МИС пациента, которых нет в кабинете, добавляются отмеченными. */
+    public function actionEmailMis(int $id)
+    {
+        $patient = $this->findPatient($id);
+
+        return $this->done($patient, static fn () => CabinetActions::pullMisEmails($patient));
     }
 
     /** Индивидуальный выключатель email-уведомлений пациенту (как у SMS). */

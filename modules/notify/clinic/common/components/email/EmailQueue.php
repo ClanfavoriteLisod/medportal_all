@@ -55,7 +55,8 @@ final class EmailQueue
     {
         $s = Yii::$app->settings;
         $cabinet = $p->cabinet;
-        if (!(bool) $s->get('email.enabled') || !(int) $p->email_enabled || $cabinet === null || !$cabinet->isActive() || (string) $cabinet->notify_email === '') {
+        $to = $cabinet !== null ? $cabinet->activeEmails() : [];
+        if (!(bool) $s->get('email.enabled') || !(int) $p->email_enabled || $cabinet === null || !$cabinet->isActive() || $to === []) {
             return false;
         }
         $study = !str_starts_with($kind, 'document'); // тексты разные: пациент сразу видит, что именно добавлено — исследование или документ
@@ -70,6 +71,11 @@ final class EmailQueue
         if ($url !== '') {
             $text .= "\n\n" . $url;
         }
-        return Notification::queue((int) $p->id, Notification::EMAIL, $refUid, $kind, (string) $cabinet->notify_email, $text, $subject);
+        $queued = false;
+        foreach ($to as $address) { // на каждый отмеченный адрес кабинета — своё письмо (повтор на тот же адрес не ставится)
+            $queued = Notification::queue((int) $p->id, Notification::EMAIL, $refUid, $kind, $address, $text, $subject) || $queued;
+        }
+
+        return $queued;
     }
 }

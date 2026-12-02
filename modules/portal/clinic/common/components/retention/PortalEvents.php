@@ -167,7 +167,7 @@ class PortalEvents
         \common\models\PatientEvent::cabinet($patientId, 'password_changed', Tr::src('пациент сменил пароль на портале'));
     }
 
-    /** Пациент сам указал номер для SMS и адрес для писем: значения из события записываются в кабинет (как если бы их внёс администратор). Некорректное значение пропускается. */
+    /** Пациент сам указал номер для SMS и адрес для писем: номер записывается в кабинет, адрес становится основным (остальные адреса кабинета — без отметки). Некорректное значение пропускается. */
     private static function notifyContacts(int $patientId, ?array $data): void
     {
         $cab = \common\models\PatientCabinet::findOne(['patient_id' => $patientId]);
@@ -183,7 +183,9 @@ class PortalEvents
         if ((string) $cab->notify_phone === (string) $phone && (string) $cab->notify_email === (string) $email) {
             return;
         }
-        $cab->updateAttributes(['notify_phone' => $phone, 'notify_email' => $email, 'updated_at' => time()]);
+        // на портале у пациента один адрес: он становится основным и отмеченным, у остальных адресов кабинета отметка снимается
+        $cab->setPrimaryEmail($email, \common\models\PatientCabinet::EMAIL_PORTAL);
+        $cab->updateAttributes(['notify_phone' => $phone, 'notify_email' => $cab->notify_email, 'notify_emails' => $cab->notify_emails, 'updated_at' => time()]);
         \common\models\PatientEvent::cabinet($patientId, 'notify_contacts', Tr::fmt('пациент на портале: номер для SMS {phone}, email {email}', ['phone' => $phone ?? '—', 'email' => $email ?? '—']));
     }
 

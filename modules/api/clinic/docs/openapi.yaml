@@ -290,7 +290,11 @@ paths:
               properties:
                 phone: {type: string, description: "+380…; пустая строка убирает номер"}
                 notify_phone: {type: string}
-                notify_email: {type: string}
+                notify_email: {type: string, description: "один адрес: становится основным и отмеченным, у остальных адресов отметка снимается; пустая строка — снять все отметки"}
+                notify_emails:
+                  type: array
+                  description: весь список адресов для писем по порядку (письма уходят на все отмеченные)
+                  items: {type: object, required: [email], properties: {email: {type: string}, enabled: {type: boolean, default: true}}}
                 status: {type: string, enum: [active, blocked]}
                 sms_enabled: {type: boolean}
                 email_enabled: {type: boolean}
@@ -802,7 +806,10 @@ components:
         status: {type: string, enum: [active, blocked]}
         phone: {type: string, nullable: true}
         notify_phone: {type: string, nullable: true}
-        notify_email: {type: string, nullable: true}
+        notify_email: {type: string, nullable: true, description: основной адрес — первый отмеченный (его видит пациент на портале)}
+        notify_emails:
+          type: array
+          items: {type: object, properties: {email: {type: string}, enabled: {type: boolean}, source: {type: string, enum: [mis, manual, portal]}}}
         sms_enabled: {type: boolean}
         email_enabled: {type: boolean}
         password_issued_at: {type: integer, nullable: true}

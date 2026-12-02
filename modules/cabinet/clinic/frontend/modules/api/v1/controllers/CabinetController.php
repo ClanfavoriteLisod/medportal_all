@@ -14,7 +14,8 @@ use Yii;
 /**
  * Кабинет пациента на портале (только мед.администратор). Действия — общий сервис `CabinetActions`, тот же, что у кнопок кабинета:
  *   GET /patients/{id}/cabinet — кабинет (нет кабинета → data: null);   GET /patients/{id}/cabinet/booklet — буклет для печати {html} (?lang=uk-UA|ru-RU|en-US — язык, открытый на странице по умолчанию; по умолчанию язык пациента);   GET /patients/{id}/cabinet/credentials — пароль и ссылка входа;
- *   POST /patients/{id}/cabinet — зарегистрировать;   PATCH — изменить поля (phone, notify_phone, notify_email, status, sms_enabled, email_enabled);
+ *   POST /patients/{id}/cabinet — зарегистрировать;   PATCH — изменить поля (phone, notify_phone, notify_emails, notify_email, status, sms_enabled, email_enabled);
+ *   notify_emails — весь список адресов для писем [{email, enabled}]; notify_email — один адрес: становится основным, у остальных снимается отметка;
  *   DELETE — удалить кабинет;   POST …/cabinet/password — выдать пароль;   POST …/cabinet/link — выдать ссылку входа;
  *   POST …/cabinet/unlock — снять блокировку входа;   POST …/cabinet/open — адрес входа в кабинет глазами пациента.
  */
@@ -94,6 +95,21 @@ class CabinetController extends SecuredController
                 $fields['notify_email'] = $e->getMessage();
             }
         }
+        if (array_key_exists('notify_emails', $body)) {
+            if (!is_array($body['notify_emails']) || !array_is_list($body['notify_emails'])) {
+                $fields['notify_emails'] = Yii::t('medadmin', 'список [{email, enabled}]');
+            } else {
+                foreach ($body['notify_emails'] as $i => $row) {
+                    try {
+                        if (!is_array($row) || PatientCabinet::normalizeEmail(is_string($row['email'] ?? null) ? $row['email'] : '') === null || (array_key_exists('enabled', $row) && !is_bool($row['enabled']))) {
+                            throw new \InvalidArgumentException(Yii::t('medadmin', 'список [{email, enabled}]'));
+                        }
+                    } catch (\InvalidArgumentException $e) {
+                        $fields['notify_emails[' . $i . ']'] = $e->getMessage();
+                    }
+                }
+            }
+        }
         if (array_key_exists('status', $body) && !in_array($body['status'], [PatientCabinet::ACTIVE, PatientCabinet::BLOCKED], true)) {
             $fields['status'] = Yii::t('medadmin', 'active или blocked');
         }
@@ -105,7 +121,7 @@ class CabinetController extends SecuredController
         if ($fields !== []) {
             return $this->fail(422, 'invalid', Yii::t('medadmin', 'Некорректные поля.'), $fields);
         }
-        $contactKeys = ['phone', 'notify_phone', 'notify_email', 'status'];
+        $contactKeys = ['phone', 'notify_phone', 'notify_emails', 'notify_email', 'status'];
         if ($cabinet === null && array_intersect($contactKeys, array_keys($body)) !== []) {
             return $this->fail(404, 'not_found', Yii::t('medadmin', 'Кабинет пациента не зарегистрирован.'));
         }
@@ -115,6 +131,9 @@ class CabinetController extends SecuredController
             }
             if (array_key_exists('notify_phone', $body)) {
                 CabinetActions::saveNotifyPhone($patient, (string) $body['notify_phone']);
+            }
+            if (array_key_exists('notify_emails', $body)) {
+                CabinetActions::replaceEmails($patient, $body['notify_emails']);
             }
             if (array_key_exists('notify_email', $body)) {
                 CabinetActions::saveEmail($patient, (string) $body['notify_email']);

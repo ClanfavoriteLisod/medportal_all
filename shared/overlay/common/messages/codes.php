@@ -146,6 +146,8 @@ return [
         'not_zip_archive_only_zip_accepted' => 'Это не ZIP-архив (допускается только .zip).',
         'note_date' => '{note}: {date}',
         'notification_email_old_new' => 'email для уведомлений: {old} → {new}',
+        'notification_emails_from_mis_list' => 'адреса для писем из МИС: {list}',
+        'notification_emails_old_new' => 'адреса для писем: {old} → {new}',
         'notification_sent_again_channels' => 'уведомление отправлено повторно{channels}',
         'off' => 'выключены',
         'on' => 'включены',

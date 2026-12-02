@@ -23,34 +23,38 @@ final class BookletMail
     /** @throws CabinetActionException нет адреса, подтверждения, срока хранения или ссылки; почта не приняла письмо */
     public static function study(Patient $patient, string $studyUid, bool $toMe = false): string
     {
-        $to = $toMe ? self::staffAddress() : self::address($patient);
+        $to = $toMe ? [self::staffAddress()] : self::addresses($patient);
         $d = StudyBooklet::context($patient, $studyUid);
         $lang = PortalLang::of($patient->language);
         $m = BookletSheet::study($d, $lang);
         $subject = self::subject(PortalLang::t('Исследование', [], $lang));
         if ($toMe) {
-            return self::copyToStaff($patient, $to, $subject, $m, $lang);
+            return self::copyToStaff($patient, $to[0], $subject, $m, $lang);
         }
-        self::deliver($patient, $studyUid, $to, $subject, $m, $lang, 'booklet');
+        foreach ($to as $address) {
+            self::deliver($patient, $studyUid, $address, $subject, $m, $lang, 'booklet');
+        }
         PatientEvent::study((int) $patient->id, $studyUid, 'booklet_mail', Tr::src('буклет исследования отправлен на почту пациента'));
 
-        return Yii::t('medadmin', 'Письмо с буклетом отправлено: {email}.', ['email' => $to]);
+        return Yii::t('medadmin', 'Письмо с буклетом отправлено: {email}.', ['email' => implode(', ', $to)]);
     }
 
     /** @throws CabinetActionException нет адреса, ссылки и пароля; почта не приняла письмо */
     public static function cabinet(Patient $patient, bool $toMe = false): string
     {
-        $to = $toMe ? self::staffAddress() : self::address($patient);
+        $to = $toMe ? [self::staffAddress()] : self::addresses($patient);
         $d = Booklet::context($patient);
         $lang = PortalLang::of($patient->language);
         $m = BookletSheet::cabinet($d, $lang);
         if ($toMe) {
-            return self::copyToStaff($patient, $to, self::subject($m['title']), $m, $lang);
+            return self::copyToStaff($patient, $to[0], self::subject($m['title']), $m, $lang);
         }
-        self::deliver($patient, 'cabinet', $to, self::subject($m['title']), $m, $lang, 'booklet');
+        foreach ($to as $address) {
+            self::deliver($patient, 'cabinet', $address, self::subject($m['title']), $m, $lang, 'booklet');
+        }
         PatientEvent::cabinet((int) $patient->id, 'booklet_mail', Tr::src('буклет входа отправлен на почту пациента'));
 
-        return Yii::t('medadmin', 'Письмо с буклетом отправлено: {email}.', ['email' => $to]);
+        return Yii::t('medadmin', 'Письмо с буклетом отправлено: {email}.', ['email' => implode(', ', $to)]);
     }
 
     /**
@@ -107,10 +111,11 @@ final class BookletMail
         return Yii::t('medadmin', 'Письмо с буклетом отправлено вам: {email}.', ['email' => $to]);
     }
 
-    private static function address(Patient $patient): string
+    /** @return string[] отмеченные адреса кабинета; письмо уходит на каждый */
+    private static function addresses(Patient $patient): array
     {
-        $to = trim((string) $patient->cabinet?->notify_email);
-        if ($to === '') {
+        $to = $patient->cabinet?->activeEmails() ?? [];
+        if ($to === []) {
             throw new CabinetActionException(Yii::t('medadmin', 'У пациента не указан адрес электронной почты: внесите его в кабинете пациента.'));
         }
         if (!filter_var(\common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account'), FILTER_VALIDATE_EMAIL)) {

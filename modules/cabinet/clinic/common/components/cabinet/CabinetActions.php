@@ -34,6 +34,20 @@ final class CabinetActions
         self::requirePortal();
         $cabinet = CabinetService::register($patient, null, $userId);
         $patient->populateRelation('cabinet', $cabinet);
+        // адреса для писем — сразу из карточек МИС (все найденные отмечены); сбой здесь регистрацию не отменяет
+        $mailNote = '';
+        try {
+            $found = self::misEmails($patient);
+            if ($found !== []) {
+                $cabinet->setEmails(array_map(static fn ($e) => ['email' => $e, 'on' => true, 'src' => PatientCabinet::EMAIL_MIS], $found));
+                $cabinet->updateAttributes(['notify_emails' => $cabinet->notify_emails, 'notify_email' => $cabinet->notify_email, 'updated_at' => time()]);
+                PatientEvent::cabinet((int) $patient->id, 'email', Tr::fmt('адреса для писем из МИС: {list}', ['list' => implode(', ', $found)]));
+                self::publishPatient($patient);
+                $mailNote = ' ' . Yii::t('medadmin', 'Адреса для писем из МИС: {list}.', ['list' => implode(', ', $found)]);
+            }
+        } catch (\Throwable $e) {
+            Yii::warning('Адреса из МИС для кабинета ' . $patient->id . ': ' . $e->getMessage(), 'portal');
+        }
         // ссылка для входа выдаётся сразу: пациенту можно отдать её без телефона и пароля; сбой выдачи регистрацию не отменяет
         $linkNote = '';
         try {
@@ -42,7 +56,7 @@ final class CabinetActions
             $linkNote = ' ' . Yii::t('medadmin', 'Ссылку для входа выдать не удалось: {error}', ['error' => $e->getMessage()]);
         }
 
-        return Yii::t('medadmin', 'Кабинет зарегистрирован, ссылка для входа выдана. Теперь можно внести телефон и выдать пациенту пароль.') . $linkNote;
+        return Yii::t('medadmin', 'Кабинет зарегистрирован, ссылка для входа выдана. Теперь можно внести телефон и выдать пациенту пароль.') . $mailNote . $linkNote;
     }
 
     /** Удаление кабинета со стиранием подготовленных для портала файлов. */
@@ -98,17 +112,150 @@ final class CabinetActions
         return $status === PatientCabinet::BLOCKED ? Yii::t('medadmin', 'Кабинет закрыт: пациент не сможет войти на портал.') : Yii::t('medadmin', 'Кабинет открыт.');
     }
 
-    /** Email для уведомлений; пустое значение убирает адрес. */
+    /**
+     * Один адрес для писем (прежнее поле notify_email в API): он отмечается и становится основным, у остальных адресов отметка снимается.
+     * Пустое значение снимает отметку со всех — письма приходить не будут.
+     */
     public static function saveEmail(Patient $patient, ?string $raw): string
     {
         $cabinet = self::cabinet($patient);
         $email = self::normalize(static fn () => PatientCabinet::normalizeEmail((string) $raw));
-        $old = $cabinet->notify_email;
-        $cabinet->updateAttributes(['notify_email' => $email, 'updated_at' => time()]);
-        PatientEvent::cabinet((int) $patient->id, 'email', Tr::fmt('email для уведомлений: {old} → {new}', ['old' => ($old ?? '') !== '' ? $old : '—', 'new' => $email ?? '—']));
-        self::publishPatient($patient); // пациент видит свой адрес в кабинете
+        $before = $cabinet->activeEmails();
+        $cabinet->setPrimaryEmail($email, PatientCabinet::EMAIL_MANUAL);
+        self::storeEmails($patient, $cabinet, $before);
 
         return $email === null ? Yii::t('medadmin', 'Email убран: письма приходить не будут.') : Yii::t('medadmin', 'Email сохранён.');
+    }
+
+    /**
+     * Адреса для писем из карточки кабинета: отметки «отправлять», новый адрес (можно несколько через запятую), удаление одного.
+     *
+     * @param string[] $on отмеченные адреса
+     * @return string|null сообщение; null — ничего не поменялось
+     */
+    public static function saveEmails(Patient $patient, array $on, string $add = '', ?string $remove = null): ?string
+    {
+        $cabinet = self::cabinet($patient);
+        $prev = $cabinet->emails();
+        $before = $cabinet->activeEmails();
+        $on = array_flip(array_map(static fn ($e) => mb_strtolower(trim((string) $e)), $on));
+        $remove = $remove !== null ? mb_strtolower(trim($remove)) : null;
+        $list = [];
+        foreach ($cabinet->emails() as $r) {
+            if ($r['email'] !== $remove) {
+                $list[] = ['on' => isset($on[$r['email']])] + $r;
+            }
+        }
+        if (trim($add) !== '') {
+            $parsed = PatientCabinet::parseEmails($add);
+            if ($parsed === []) {
+                throw new CabinetActionException(Yii::t('medadmin', 'Email: введите корректный адрес, например name@example.com.'), 422);
+            }
+            foreach ($parsed as $e) {
+                $list[] = ['email' => $e, 'on' => true, 'src' => PatientCabinet::EMAIL_MANUAL];
+            }
+            $list = self::addOrCheck([], $list);
+        }
+        $cabinet->setEmails($list);
+        if ($cabinet->emails() === $prev) {
+            return null;
+        }
+        self::storeEmails($patient, $cabinet, $before);
+
+        return $cabinet->activeEmails() === [] && $cabinet->emails() !== []
+            ? Yii::t('medadmin', 'Адреса сохранены, но ни один не отмечен: письма приходить не будут.')
+            : Yii::t('medadmin', 'Адреса для писем сохранены.');
+    }
+
+    /**
+     * Весь список адресов из API: [{email, enabled}] по порядку; у известных адресов источник сохраняется, новые — «внёс сотрудник».
+     *
+     * @param array<int,mixed> $rows
+     */
+    public static function replaceEmails(Patient $patient, array $rows): string
+    {
+        $cabinet = self::cabinet($patient);
+        $before = $cabinet->activeEmails();
+        $src = array_column($cabinet->emails(), 'src', 'email');
+        $list = [];
+        foreach ($rows as $row) {
+            $email = self::normalize(static fn () => PatientCabinet::normalizeEmail(is_array($row) && is_string($row['email'] ?? null) ? $row['email'] : ''));
+            if ($email === null) {
+                throw new CabinetActionException(Yii::t('medadmin', 'Email: введите корректный адрес, например name@example.com.'), 422);
+            }
+            $list[] = ['email' => $email, 'on' => !is_array($row) || !array_key_exists('enabled', $row) || (bool) $row['enabled'], 'src' => $src[$email] ?? PatientCabinet::EMAIL_MANUAL];
+        }
+        $cabinet->setEmails($list);
+        self::storeEmails($patient, $cabinet, $before);
+
+        return Yii::t('medadmin', 'Адреса для писем сохранены.');
+    }
+
+    /** «Подтянуть из МИС»: адреса из карточек МИС пациента, которых ещё нет в кабинете, добавляются отмеченными. */
+    public static function pullMisEmails(Patient $patient): string
+    {
+        $cabinet = self::cabinet($patient);
+        $found = self::misEmails($patient);
+        if ($found === []) {
+            return Yii::t('medadmin', 'В карточках МИС пациента адресов электронной почты нет.');
+        }
+        $have = array_column($cabinet->emails(), 'email');
+        $new = array_values(array_diff($found, $have));
+        if ($new === []) {
+            return Yii::t('medadmin', 'Новых адресов в МИС нет: все уже в списке.');
+        }
+        $before = $cabinet->activeEmails();
+        $cabinet->setEmails(array_merge($cabinet->emails(), array_map(static fn ($e) => ['email' => $e, 'on' => true, 'src' => PatientCabinet::EMAIL_MIS], $new)));
+        self::storeEmails($patient, $cabinet, $before, Tr::fmt('адреса для писем из МИС: {list}', ['list' => implode(', ', $new)]));
+
+        return Yii::t('medadmin', 'Из МИС добавлено адресов: {n} ({list}).', ['n' => count($new), 'list' => implode(', ', $new)]);
+    }
+
+    /** @return string[] адреса из поля email всех карточек МИС пациента (разобранные, без повторов) */
+    public static function misEmails(Patient $patient): array
+    {
+        $out = [];
+        foreach ($patient->cards as $card) {
+            foreach (PatientCabinet::parseEmails((string) $card->email) as $e) {
+                $out[$e] = $e;
+            }
+        }
+
+        return array_values($out);
+    }
+
+    /**
+     * Повторы при добавлении: адрес, который уже есть, не дублируется, а отмечается.
+     *
+     * @param list<array{email: string, on: bool, src: string}> $acc
+     * @param list<array{email: string, on: bool, src: string}> $list
+     * @return list<array{email: string, on: bool, src: string}>
+     */
+    private static function addOrCheck(array $acc, array $list): array
+    {
+        $pos = [];
+        foreach ($list as $r) {
+            if (isset($pos[$r['email']])) {
+                $acc[$pos[$r['email']]]['on'] = $acc[$pos[$r['email']]]['on'] || $r['on'];
+            } else {
+                $pos[$r['email']] = count($acc);
+                $acc[] = $r;
+            }
+        }
+
+        return $acc;
+    }
+
+    /** Сохранить адреса кабинета, записать в журнал (было → стало) и, если сменился основной адрес, передать на портал. */
+    private static function storeEmails(Patient $patient, PatientCabinet $cabinet, array $before, ?string $event = null): void
+    {
+        $primaryChanged = $cabinet->isAttributeChanged('notify_email', false);
+        $cabinet->updateAttributes(['notify_emails' => $cabinet->notify_emails, 'notify_email' => $cabinet->notify_email, 'updated_at' => time()]);
+        $after = $cabinet->activeEmails();
+        PatientEvent::cabinet((int) $patient->id, 'email', $event ?? Tr::fmt('адреса для писем: {old} → {new}', ['old' => $before !== [] ? implode(', ', $before) : '—', 'new' => $after !== [] ? implode(', ', $after) : '—']));
+        if ($primaryChanged) {
+            self::publishPatient($patient); // основной адрес пациент видит на портале
+        }
     }
 
     /** Номер для SMS-уведомлений (отдельно от телефона-логина); пустое значение убирает номер. */

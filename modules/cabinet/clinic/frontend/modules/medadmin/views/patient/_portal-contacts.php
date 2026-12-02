@@ -1,7 +1,9 @@
 <?php
 // namespace frontend\modules\medadmin\views\patient
 
+use common\models\PatientCabinet;
 use yii\helpers\Html;
+use yii\helpers\Url;
 
 /** @var yii\web\View $this */
 /** @var common\models\PatientCabinet|null $cab кабинет пациента */
@@ -11,6 +13,8 @@ use yii\helpers\Html;
         <div class="pv-cap"><?= Yii::t('medadmin', 'Контакты и уведомления') ?></div>
         <?php if (\frontend\modules\medadmin\Module::can('cabinet/contacts-save')): ?>
         <?= Html::beginForm(['cabinet/contacts-save', 'id' => $patient->id], 'post') ?>
+            <?php // Enter в поле — «Сохранить», а не первая кнопка «убрать адрес» ниже: браузер берёт первую кнопку формы ?>
+            <button type="submit" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden"></button>
             <label class="form-label"><?= Yii::t('medadmin', 'Телефон для входа') ?></label>
             <?= Html::textInput('phone', $cab->phone, ['class' => 'form-control form-control-sm mb-2', 'autocomplete' => 'off']) ?>
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Это логин для входа по паролю и привязка кабинета; SMS на него не отправляются (номер для SMS — ниже). Один номер может быть в нескольких кабинетах (семья).') ?></div>
@@ -18,13 +22,24 @@ use yii\helpers\Html;
             <label class="form-label"><?= Yii::t('medadmin', 'Телефон для SMS') ?></label>
             <?= Html::textInput('notify_phone', $cab->notify_phone, ['class' => 'form-control form-control-sm mb-2', 'autocomplete' => 'off']) ?>
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Отдельный номер только для уведомлений; его также может указать сам пациент на портале.') ?></div>
-            <label class="form-label"><?= Yii::t('medadmin', 'E-mail') ?></label>
-            <?= Html::input('email', 'notify_email', $cab->notify_email, ['class' => 'form-control form-control-sm mb-2', 'maxlength' => 254, 'autocomplete' => 'off']) ?>
-            <div class="form-text mb-2"><?= Yii::t('medadmin', 'Адрес только для уведомлений (не логин); пациент видит его на портале и может изменить сам.') ?></div>
+            <label class="form-label"><?= Yii::t('medadmin', 'E-mail для писем') ?></label>
+            <?= Html::hiddenInput('emails_form', 1) ?>
+            <?php $srcLabel = [PatientCabinet::EMAIL_MIS => Yii::t('medadmin', 'МИС'), PatientCabinet::EMAIL_PORTAL => Yii::t('medadmin', 'портал')]; ?>
+            <?php foreach ($cab->emails() as $i => $row): ?>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <div class="form-check mb-0 flex-grow-1 text-break"><?= Html::checkbox('emails_on[]', $row['on'], ['value' => $row['email'], 'class' => 'form-check-input', 'id' => 'f-em-' . $i]) ?><label class="form-check-label" for="f-em-<?= $i ?>"><?= Html::encode($row['email']) ?></label><?php if (isset($srcLabel[$row['src']])): ?> <span class="badge text-bg-light border"><?= Html::encode($srcLabel[$row['src']]) ?></span><?php endif; ?></div>
+                    <?= Html::submitButton('&times;', ['name' => 'email_remove', 'value' => $row['email'], 'class' => 'btn btn-sm btn-link text-danger p-0 px-1', 'title' => Yii::t('medadmin', 'Убрать адрес'), 'data-confirm' => Yii::t('medadmin', 'Убрать адрес {email}?', ['email' => $row['email']])]) ?>
+                </div>
+            <?php endforeach; ?>
+            <div class="d-flex gap-2 mb-1 mt-1">
+                <?= Html::textInput('email_add', '', ['class' => 'form-control form-control-sm', 'maxlength' => 1000, 'autocomplete' => 'off', 'placeholder' => Yii::t('medadmin', 'добавить адрес')]) ?>
+                <?= Html::submitButton(Yii::t('medadmin', 'Из МИС'), ['class' => 'btn btn-sm btn-outline-secondary text-nowrap', 'formaction' => Url::to(['cabinet/email-mis', 'id' => $patient->id]), 'title' => Yii::t('medadmin', 'Подтянуть адреса из карточек МИС пациента (новые добавятся отмеченными)')]) ?>
+            </div>
+            <div class="form-text mb-2"><?= Yii::t('medadmin', 'Письма уходят на все отмеченные адреса (не логин). Первый отмеченный пациент видит на портале и может изменить сам — тогда отметка остаётся только у его адреса.') ?></div>
             <div class="form-check"><?= Html::checkbox('sms_enabled', (bool) $patient->sms_enabled, ['class' => 'form-check-input', 'id' => 'f-sms']) ?><label class="form-check-label" for="f-sms"><?= Yii::t('medadmin', 'Отправлять пациенту SMS («исследование готово», «новый документ»)') ?></label></div>
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Индивидуальный выключатель; SMS отправляются, если включён и общий (Настройки системы → SMS), и указан номер для SMS.') ?></div>
             <div class="form-check"><?= Html::checkbox('email_enabled', (bool) $patient->email_enabled, ['class' => 'form-check-input', 'id' => 'f-em']) ?><label class="form-check-label" for="f-em"><?= Yii::t('medadmin', 'Отправлять пациенту email («исследование готово», «новый документ»)') ?></label></div>
-            <div class="form-text"><?= Yii::t('medadmin', 'Индивидуальный выключатель; письма отправляются, если включён и общий (Настройки системы → Email), и в кабинете указан адрес.') ?></div>
+            <div class="form-text"><?= Yii::t('medadmin', 'Индивидуальный выключатель; письма отправляются, если включён и общий (Настройки системы → Email), и в кабинете отмечен хотя бы один адрес.') ?></div>
             <div class="pv-foot"><?= Html::submitButton(Yii::t('medadmin', 'Сохранить'), ['class' => 'btn btn-sm btn-primary']) ?></div>
         <?= Html::endForm() ?>
         <?php endif; ?>
