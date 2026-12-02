@@ -32,15 +32,15 @@ final class RetentionModule extends AppModule
 
     public function permissions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'retention.view' => 'Сроки хранения: просмотр',
             'retention.manage' => 'Сроки хранения: изменить срок',
-        ];
+        ]]);
     }
 
     public function actions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin' => [
                 'retention/index' => 'retention.view',
                 'retention/set-expiry' => 'retention.manage',
@@ -49,7 +49,7 @@ final class RetentionModule extends AppModule
                 'retention/index' => 'retention.view',
                 'retention/expiry' => 'retention.manage',
             ],
-        ];
+        ]]);
     }
 
     public function workers(): array
@@ -57,8 +57,9 @@ final class RetentionModule extends AppModule
         return ['retention'];
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['retention_request'];
+        return self::bySide(['clinic' => ['retention_request']]);
     }
 }

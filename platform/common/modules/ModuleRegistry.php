@@ -208,8 +208,10 @@ final class ModuleRegistry
                 $owners[$t] = $id;
             }
         }
+        // таблицы самого приложения (не модульные): common/config/app-tables.php — [таблица => модуль]
+        $file = dirname(__DIR__) . '/config/app-tables.php';
 
-        return $owners;
+        return is_file($file) ? array_merge($owners, (array) require $file) : $owners;
     }
 
     /** @return string[] включённые модули, которые требуют модуль $id */

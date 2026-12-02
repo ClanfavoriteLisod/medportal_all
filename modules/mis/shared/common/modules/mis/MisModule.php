@@ -40,8 +40,9 @@ final class MisModule extends AppModule
         return ['mis-import'];
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['mis_import_state', 'mis_user', 'patient_mis_card'];
+        return self::bySide(['clinic' => ['mis_import_state', 'mis_user', 'patient_mis_card', 'branch', 'staff_branch_id']]);
     }
 }

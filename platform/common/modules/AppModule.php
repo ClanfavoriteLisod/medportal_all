@@ -48,6 +48,33 @@ abstract class AppModule
         return [];
     }
 
+    /**
+     * Приложение, в котором работает код (параметр `app.side`: например, `clinic` или `portal`); пусто — неизвестно (схема настроек до запуска Yii).
+     * Модуль может быть в нескольких приложениях с разными таблицами, правами и экранами — их выбирает bySide().
+     */
+    public static function side(): string
+    {
+        return class_exists('Yii', false) && \Yii::$app !== null ? (string) (\Yii::$app->params['app.side'] ?? '') : '';
+    }
+
+    /**
+     * Значение по приложению: ['*' => общее, 'clinic' => …, 'portal' => …] → общее + своё; приложение неизвестно — всё вместе.
+     *
+     * @param array<string,array> $map
+     */
+    protected static function bySide(array $map): array
+    {
+        $side = self::side();
+        $out = $map['*'] ?? [];
+        foreach ($map as $s => $list) {
+            if ($s !== '*' && ($side === '' || $s === $side)) {
+                $out = array_merge($out, $list);
+            }
+        }
+
+        return $out;
+    }
+
     /** @return array<string,string> права модуля: `<id>.<действие>` => подпись */
     public function permissions(): array
     {
@@ -95,7 +122,7 @@ abstract class AppModule
         return [];
     }
 
-    /** @return string[] таблицы БД модуля (без префикса tablePrefix); у общего модуля — таблицы всех приложений (клиники и портала), в базе одного приложения части может не быть */
+    /** @return string[] таблицы БД модуля в этом приложении (без префикса tablePrefix); у модуля нескольких приложений — через bySide() */
     public function tables(): array
     {
         return [];

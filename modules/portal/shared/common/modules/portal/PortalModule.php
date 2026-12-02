@@ -32,21 +32,21 @@ final class PortalModule extends AppModule
 
     public function permissions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'portal.activity' => 'Журнал портала по всем пациентам (IT)',
-        ];
+        ]]);
     }
 
     public function actions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin' => [
                 'patient/activity' => 'portal.activity',
             ],
             'api' => [
                 'activity/index' => 'portal.activity',
             ],
-        ];
+        ]]);
     }
 
     public function workers(): array
@@ -54,8 +54,9 @@ final class PortalModule extends AppModule
         return ['portal-sender', 'portal-fetch'];
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['portal_server', 'portal_outbox', 'portal_event', 'portal_activity', 'portal_share'];
+        return self::bySide(['clinic' => ['portal_server', 'portal_outbox', 'portal_activity', 'portal_share'], 'portal' => ['portal_event']]);
     }
 }

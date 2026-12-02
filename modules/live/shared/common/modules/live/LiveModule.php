@@ -30,8 +30,9 @@ final class LiveModule extends AppModule
         return ['live-hub'];
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['live_ticket'];
+        return self::bySide(['clinic' => ['live_ticket']]);
     }
 }

@@ -32,18 +32,18 @@ final class DocumentModule extends AppModule
 
     public function permissions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'document.view' => 'Документы: просмотр и скачивание',
             'document.upload' => 'Документы: загрузить, заменить, перевыгрузить',
             'document.publish' => 'Документы: опубликовать, скрыть, уведомить',
             'document.attach' => 'Документы: прикрепить к исследованию, открепить',
             'document.delete' => 'Документы: удалить',
-        ];
+        ]]);
     }
 
     public function actions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin' => [
                 'document/file' => 'document.view',
                 'document/upload' => 'document.upload',
@@ -68,22 +68,23 @@ final class DocumentModule extends AppModule
                 'documents/detach' => 'document.attach',
                 'documents/remove' => 'document.delete',
             ],
-        ];
+        ]]);
     }
 
     /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
     public function blocks(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin.patient' => [
                 'docs' => [\frontend\modules\medadmin\blocks\DocsBlock::class, 20],
             ],
-        ];
+        ]]);
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['document', 'document_study', 'patient_document', 'patient_document_study', 'patient_document_version'];
+        return self::bySide(['clinic' => ['patient_document', 'patient_document_study', 'patient_document_version'], 'portal' => ['document', 'document_study']]);
     }
 
     /** Облачные копии документов: клиника — patient_document, портал — document. */

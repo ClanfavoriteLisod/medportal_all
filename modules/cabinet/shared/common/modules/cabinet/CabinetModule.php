@@ -32,15 +32,15 @@ final class CabinetModule extends AppModule
 
     public function permissions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'cabinet.manage' => 'Кабинет пациента: создать, изменить, удалить; контакты, SMS и почта; закрыть доступ по ссылке',
             'cabinet.login' => 'Кабинет пациента: пароль, ссылка входа, буклет входа, разблокировка, «Открыть кабинет»',
-        ];
+        ]]);
     }
 
     public function actions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin' => [
                 'cabinet/cabinet-register' => 'cabinet.manage',
                 'cabinet/cabinet-save' => 'cabinet.manage',
@@ -74,22 +74,23 @@ final class CabinetModule extends AppModule
                 'cabinet/unlock' => 'cabinet.login',
                 'cabinet/open' => 'cabinet.login',
             ],
-        ];
+        ]]);
     }
 
     /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
     public function blocks(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin.patient' => [
                 'portal' => [\frontend\modules\medadmin\blocks\PortalBlock::class, 40],
             ],
-        ];
+        ]]);
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['patient_cabinet', 'patient_consent', 'patient_login_attempt'];
+        return self::bySide(['*' => ['patient_cabinet'], 'portal' => ['patient_consent', 'patient_login_attempt']]);
     }
 
     public function portal(): bool

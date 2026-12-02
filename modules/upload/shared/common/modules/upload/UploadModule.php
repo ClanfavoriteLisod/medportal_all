@@ -32,16 +32,16 @@ final class UploadModule extends AppModule
 
     public function permissions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'upload.view' => 'От пациентов: список, просмотр, скачать',
             'upload.decide' => 'От пациентов: принять, отклонить, вернуть, готово',
             'upload.delete' => 'От пациентов: удалить отправку',
-        ];
+        ]]);
     }
 
     public function actions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin' => [
                 'upload/index' => 'upload.view',
                 'upload/view' => 'upload.view',
@@ -62,17 +62,17 @@ final class UploadModule extends AppModule
                 'uploads/done' => 'upload.decide',
                 'uploads/remove' => 'upload.delete',
             ],
-        ];
+        ]]);
     }
 
     /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
     public function blocks(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin.patient' => [
                 'uploads' => [\frontend\modules\medadmin\blocks\UploadsBlock::class, 60],
             ],
-        ];
+        ]]);
     }
 
     public function workers(): array
@@ -80,9 +80,10 @@ final class UploadModule extends AppModule
         return ['upload-intake'];
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['patient_upload', 'patient_upload_study'];
+        return self::bySide(['*' => ['patient_upload'], 'clinic' => ['patient_upload_study']]);
     }
 
     public function portal(): bool

@@ -25,8 +25,9 @@ final class ApiModule extends AppModule
         return 'API v1 для программ и будущих интерфейсов, вход по токену и через домен';
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['api_token', 'api_nonce', 'api_command', 'api_sso_code'];
+        return self::bySide(['clinic' => ['api_token', 'api_sso_code'], 'portal' => ['api_nonce', 'api_command']]);
     }
 }

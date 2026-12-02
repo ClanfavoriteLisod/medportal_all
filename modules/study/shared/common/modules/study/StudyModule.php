@@ -32,18 +32,18 @@ final class StudyModule extends AppModule
 
     public function permissions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'study.view' => 'Исследования: просмотр, скачать архив, буклет',
             'study.decide' => 'Исследования: решение (опубликовать / скрыть)',
             'study.notify' => 'Исследования: повторное уведомление, буклет на почту',
             'study.archive' => 'Архивы: перевыгрузить, пересобрать',
             'study.archive-delete' => 'Архивы: удалить (IT)',
-        ];
+        ]]);
     }
 
     public function actions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin' => [
                 'patient/study-block' => 'study.view',
                 'study/archive-download' => 'study.view',
@@ -66,17 +66,17 @@ final class StudyModule extends AppModule
                 'studies/rebuild' => 'study.archive',
                 'studies/archive-delete' => 'study.archive-delete',
             ],
-        ];
+        ]]);
     }
 
     /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
     public function blocks(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin.patient' => [
                 'studies' => [\frontend\modules\medadmin\blocks\StudiesBlock::class, 10],
             ],
-        ];
+        ]]);
     }
 
     public function workers(): array
@@ -84,9 +84,10 @@ final class StudyModule extends AppModule
         return ['archive-builder', 'archive-upload'];
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['study', 'study_archive', 'study_share', 'patient_study_approval'];
+        return self::bySide(['clinic' => ['study_archive', 'patient_study_approval', 'history_worker_archive'], 'portal' => ['study', 'study_share']]);
     }
 
     /** Архивы исследований: клиника — study_archive, портал — study. */

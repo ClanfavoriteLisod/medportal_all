@@ -33,11 +33,11 @@ final class NotifyModule extends AppModule
     /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
     public function blocks(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin.patient' => [
                 'notifications' => [\frontend\modules\medadmin\blocks\NotificationsBlock::class, 80],
             ],
-        ];
+        ]]);
     }
 
     public function workers(): array
@@ -45,8 +45,9 @@ final class NotifyModule extends AppModule
         return ['notification-sender'];
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['notification'];
+        return self::bySide(['clinic' => ['notification']]);
     }
 }

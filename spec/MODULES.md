@@ -302,6 +302,8 @@ build.sh                  дерево app/ = platform + shared/overlay + module
 
 ### 11.1. Модули (целевое; пока часть кода в `apps/clinic/overlay`)
 
+Модуль в нескольких приложениях: параметр `app.side` приложения (`clinic`, `portal`), `AppModule::bySide(['*' => …, 'clinic' => …, 'portal' => …])` — таблицы, права, действия и блоки своего приложения; таблицы самого приложения — `common/config/app-tables.php`.
+
 Сделано (этап 2, шаг 3, 2026-12-03): код разложен по `modules/<id>/{shared,clinic,portal}` — 14 модулей (patient, study, document, cabinet, upload, pacs, mis, portal, notify, sms, staff, retention, api, live), ~450 файлов: классы модулей, компоненты, модели, миграции, воркеры, контроллеры и вьюхи кабинета/API/backend, документация модуля. В `apps/<проект>/overlay` осталась оболочка: конфигурация, каркас кабинета `medadmin` и API (Module, SecuredController, шапка), воркеры и мониторинг системы, общие документы. Перенос — только пути: собранные деревья совпали файл в файл. Схема ниже — исходный план (по папкам `common/modules/`), фактическая раскладка — `modules/<id>/`.
 ```
 apps/clinic/overlay/

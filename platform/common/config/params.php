@@ -8,6 +8,7 @@ declare(strict_types=1);
  *
  * languages   — языки интерфейса сотрудника (код локали => подпись в переключателе), User::availableLanguages();
  * tr.category — словарь по умолчанию для Tr::out() (тексты из БД без кода).
+ * app.side    — какое это приложение (`clinic`, `portal`…): модули по нему выбирают свои таблицы, права и экраны (AppModule::bySide).
  */
 $params = [
     'languages' => [
@@ -15,6 +16,7 @@ $params = [
         'ru-RU' => 'Русский',
     ],
     'tr.category' => 'app',
+    'app.side' => '',
 ];
 
 return is_file(__DIR__ . '/app-params.php') ? array_replace($params, (array) require __DIR__ . '/app-params.php') : $params;

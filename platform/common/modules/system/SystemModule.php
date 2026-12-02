@@ -37,6 +37,6 @@ final class SystemModule extends AppModule
 
     public function tables(): array
     {
-        return ['setting', 'login_attempt', 'worker_state', 'history_worker_archive', 'branch', 'system_module', 'system_secret'];
+        return ['setting', 'login_attempt', 'system_module', 'system_secret'];
     }
 }

@@ -32,15 +32,15 @@ final class PacsModule extends AppModule
 
     public function permissions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'pacs.search' => 'Исследования в PACS: поиск',
             'pacs.jobs' => 'Задания скачивания из PACS и их журналы (IT)',
-        ];
+        ]]);
     }
 
     public function actions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin' => [
                 'pacs-study/index' => 'pacs.search',
                 'download/*' => 'pacs.jobs',
@@ -49,17 +49,17 @@ final class PacsModule extends AppModule
                 'pacs-studies/*' => 'pacs.search',
                 'jobs/*' => 'pacs.jobs',
             ],
-        ];
+        ]]);
     }
 
     /** Вкладки карточки пациента в кабинете (экран medadmin.patient). */
     public function blocks(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin.patient' => [
                 'downloads' => [\frontend\modules\medadmin\blocks\DownloadsBlock::class, 50],
             ],
-        ];
+        ]]);
     }
 
     public function workers(): array
@@ -67,8 +67,9 @@ final class PacsModule extends AppModule
         return ['pacs-download', 'pacs-compress', 'pacs-prepare'];
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['pacs_server', 'pacs_receiver', 'pacs_download_job', 'pacs_study_size'];
+        return self::bySide(['clinic' => ['pacs_server', 'pacs_receiver', 'pacs_download_job', 'pacs_study_size']]);
     }
 }

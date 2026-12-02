@@ -27,21 +27,21 @@ final class StaffModule extends AppModule
 
     public function permissions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'staff.inbox' => 'Свои уведомления (колокольчик)',
-        ];
+        ]]);
     }
 
     public function actions(): array
     {
-        return [
+        return self::bySide(['clinic' => [
             'medadmin' => [
                 'inbox/*' => 'staff.inbox',
             ],
             'api' => [
                 'inbox/*' => 'staff.inbox',
             ],
-        ];
+        ]]);
     }
 
     public function workers(): array
@@ -49,8 +49,9 @@ final class StaffModule extends AppModule
         return ['staff-notifier'];
     }
 
+    /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return ['staff_contact', 'staff_branch_id', 'staff_notification', 'staff_notify_kind', 'staff_notify_pref'];
+        return self::bySide(['clinic' => ['staff_contact', 'staff_notification', 'staff_notify_kind', 'staff_notify_pref']]);
     }
 }
