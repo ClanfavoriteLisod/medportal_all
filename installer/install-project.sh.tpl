@@ -281,7 +281,9 @@ migrate_tolerant() { # migrate_tolerant [--migrationPath=...]
     if (( DRY_RUN )); then info "[dry-run] (от $WEB_USER) php yii migrate/up --interactive=0 $*"; return 0; fi
     while (( n++ < 100 )); do
         if out="$(yii_run migrate/up --interactive=0 "$@" 2>&1)"; then
-            sed 's/^/    /' <<<"$out" | tail -6
+            # всё, что пишут миграции (что перенесено, предупреждения), без строк отдельных SQL-операций «> …»; полный вывод — в журнал
+            printf '%s\n' "$out" > "/tmp/${NAME}-migrate-$(date +%Y%m%d-%H%M%S).log" 2>/dev/null || true
+            grep -vE '^\s*> ' <<<"$out" | sed 's/^/    /'
             ok "миграции выполнены${1:+ ($1)}"
             return 0
         fi
