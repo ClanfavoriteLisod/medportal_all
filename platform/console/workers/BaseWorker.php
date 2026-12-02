@@ -2,7 +2,7 @@
 
 namespace console\workers;
 
-use common\components\worker\WorkerState;
+use common\components\worker\WorkerHooks;
 use Throwable;
 use Yii;
 
@@ -14,6 +14,10 @@ use Yii;
  * имя настройки в intervalSetting (тогда интервал можно менять в Backend без перезапуска).
  *
  * Запуск: php yii worker/run <имя>   (имя — из console/config/workers.php); в проде — systemd (scripts/systemd).
+ *
+ * Приложение дополняет жизненный цикл компонентом `workerHooks` (наследник WorkerHooks): состояние воркеров для страницы
+ * мониторинга, своя причина паузы (например, нет диска данных), уборка после прохода. Без компонента — ничего лишнего.
+ * Модуль воркера выключен (ModuleRegistry) — проходы пропускаются, воркер ждёт включения.
  */
 abstract class BaseWorker
 {
@@ -32,14 +36,14 @@ abstract class BaseWorker
     /** @var bool воркер сам занимает всё время (event loop внутри tick()): паузу между проходами не делаем */
     protected $continuous = false;
 
-    /** @var bool воркер работает с файлами на диске данных (runtime/storage_disk): без диска проходы пропускаются, воркер ждёт его */
+    /** @var bool воркер работает с файлами на диске данных (runtime/storage_disk): без диска проходы пропускаются (решает workerHooks), воркер ждёт его */
     protected $needsDataDisk = false;
 
     /** @var bool */
     private $stop = false;
 
-    /** @var bool в журнал о недоступном диске уже написано (пишем один раз за простой) */
-    private $diskWarned = false;
+    /** @var string|null сообщение о возобновлении после паузы по причине приложения (WorkerHooks::pauseReason); null — паузы нет */
+    private $pausedResume;
 
     /** @var bool в журнал о выключенном модуле уже написано (пишем один раз за простой) */
     private $moduleWarned = false;
@@ -49,6 +53,12 @@ abstract class BaseWorker
 
     /** Один проход: взять работу, сделать, записать результат. Исключения ловит run(). */
     abstract public function tick(): void;
+
+    /** Воркеру нужен диск данных (для WorkerHooks приложения). */
+    public function needsDataDisk(): bool
+    {
+        return (bool) $this->needsDataDisk;
+    }
 
     /** Интервал между проходами, секунд. */
     public function interval(): int
@@ -74,12 +84,13 @@ abstract class BaseWorker
         }
         $this->installSignalHandlers();
         Yii::info("Воркер «{$this->name}» запущен.", 'worker');
-        WorkerState::started((string) $this->name, $this->interval());
+        $hooks = WorkerHooks::current();
+        $hooks->started($this);
 
         do {
             $failed = false;
             $error = null;
-            WorkerState::tickBegin((string) $this->name);
+            $hooks->tickBegin($this);
             $this->refreshDb(); // после рестарта MariaDB старое соединение мертво: Yii само его не восстанавливает
             try {
                 if (Yii::$app->has('settings')) {
@@ -92,20 +103,22 @@ abstract class BaseWorker
                         $module = \common\modules\ModuleRegistry::moduleOfWorker((string) $this->name);
                         Yii::info("Воркер «{$this->name}»: модуль «{$module}» выключен, проходы приостановлены.", 'worker');
                     }
-                } elseif ($this->needsDataDisk && !\common\components\storage\DataRoot::ready()) {
-                    if (!$this->diskWarned) {
-                        $this->diskWarned = true;
-                        Yii::warning("Воркер «{$this->name}»: диск данных недоступен, проходы приостановлены до его подключения.", 'worker');
-                        fwrite(STDERR, "Воркер «{$this->name}»: диск данных недоступен, жду подключения." . PHP_EOL);
+                } elseif (($pause = $hooks->pauseReason($this)) !== null) {
+                    if ($this->pausedResume === null) {
+                        $this->pausedResume = (string) ($pause['resume'] ?? "Воркер «{$this->name}»: проходы возобновлены.");
+                        Yii::warning((string) $pause['pause'], 'worker');
+                        if (($pause['stderr'] ?? '') !== '') {
+                            fwrite(STDERR, $pause['stderr'] . PHP_EOL);
+                        }
                     }
                 } else {
                     if ($this->moduleWarned) {
                         $this->moduleWarned = false;
                         Yii::info("Воркер «{$this->name}»: модуль снова включён.", 'worker');
                     }
-                    if ($this->diskWarned) {
-                        $this->diskWarned = false;
-                        Yii::info("Воркер «{$this->name}»: диск данных снова доступен.", 'worker');
+                    if ($this->pausedResume !== null) {
+                        Yii::info($this->pausedResume, 'worker');
+                        $this->pausedResume = null;
                     }
                     $this->tick();
                 }
@@ -115,8 +128,7 @@ abstract class BaseWorker
                 $error = get_class($e) . ': ' . $e->getMessage();
                 Yii::error("Воркер «{$this->name}»: " . $error, 'worker');
             }
-            \common\models\PacsServer::closeAll(); // между проходами подключений к базам PACS не держим
-            WorkerState::tickEnd((string) $this->name, $error, $this->interval());
+            $hooks->tickEnd($this, $error);
             if ($once) {
                 return $failed ? 1 : 0;
             }
@@ -125,7 +137,7 @@ abstract class BaseWorker
             }
         } while (!$this->stop);
 
-        WorkerState::stopped((string) $this->name);
+        $hooks->stopped($this);
         Yii::info("Воркер «{$this->name}» остановлен.", 'worker');
 
         return 0;

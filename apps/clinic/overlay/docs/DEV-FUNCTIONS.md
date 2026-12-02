@@ -165,7 +165,7 @@
 
 ## 11. Воркеры и их мониторинг
 
-Реестр: `console/config/workers.php`; 12 записей: `mis-import`, `pacs-download`, `pacs-compress`, `pacs-prepare`, `archive-builder`, `archive-upload`, `portal-sender`, `notification-sender`, `upload-intake`, `portal-fetch`, `retention` (+ пробный `heartbeat`). Описание, интервалы, systemd — `WORKERS.md`.
+Реестр: `console/config/workers.php` основы + `app-workers.php` клиники; 12 записей: `mis-import`, `pacs-download`, `pacs-compress`, `pacs-prepare`, `archive-builder`, `archive-upload`, `portal-sender`, `notification-sender`, `upload-intake`, `portal-fetch`, `retention` (+ пробный `heartbeat`). Описание, интервалы, systemd — `WORKERS.md`.
 
 Мониторинг: каждый воркер пишет о себе в `worker_state` (`WorkerState`); страница backend «Воркеры и очереди» (`WorkerStatusController`) показывает жив ли воркер, очередь и проблемные задания (`WorkerOverview`, `WorkerJobList`) и даёт ручные действия (`WorkerJobs::actions/apply` — отменить, повторить, убрать из очереди).
 

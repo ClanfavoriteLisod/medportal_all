@@ -60,7 +60,7 @@
 | `common/models` | ActiveRecord-модели таблиц клиники (см. 4) |
 | `common/mail` | шаблоны писем пациентам |
 | `console/controllers` | CLI-команды (`php yii <контроллер>/<действие>`) |
-| `console/workers` | воркеры; реестр — `console/config/workers.php` |
+| `console/workers` | воркеры; реестр — `console/config/app-workers.php` (основа: `workers.php`, `BaseWorker`, `heartbeat`) |
 | `console/migrations` | миграции клиники (повторно запускаемые: проверяют наличие колонок/таблиц) |
 | `scripts/systemd` | шаблон юнита воркера; `scripts/setup-dicomtools.sh` — установка Python-утилит DICOM |
 | `third-party` | Python `dicomtools`, браузерный просмотрщик `VIEWER.html` |
@@ -193,7 +193,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 | Новое поле у пациента/кабинета | миграция в `apps/clinic/overlay/console/migrations` (и в портале, если поле уходит туда); docblock модели; `PortalPublisher::patientPayload` / `cabinetPayload`; валидация в `shared/.../sync/PortalCommand.php`; применение на портале в `CommandApplier` |
 | Новое событие портала → клинике | константа и список `TYPES` в `shared/.../sync/EventApi.php`; обработка в `retention/PortalEvents.php` (`case`); подпись и группа в `models/PortalActivity.php` |
 | Новая команда клиника → портал | метод в `PortalPublisher`, правило в `PortalCommand`, обработка в `CommandApplier` портала; строка в `shared/overlay/docs/PORTAL-SYNC.md` |
-| Новый воркер | класс в `console/workers` (наследник `BaseWorker`, метод `tick()`), строка в `console/config/workers.php`, при необходимости настройка интервала; описать в `WORKERS.md` |
+| Новый воркер | класс в `console/workers` (наследник `BaseWorker`, метод `tick()`), строка в `console/config/app-workers.php`, при необходимости настройка интервала; описать в `WORKERS.md` |
 | Новый шаг подготовки исследования | `StudyPipeline` (шаги, веса `WEIGHTS`, `activeStep`), воркер и статусы в `PacsDownloadJob`/`StudyArchive`, отображение в `views/patient/_study-steps.php` |
 | Новая страница мед.админа | контроллер в `frontend/modules/medadmin/controllers` (наследник `SecuredController`), view с комментарием `// namespace`, глаголы POST — в списке `SecuredController`; пункт меню |
 | Новый источник МИС | класс-источник (`MisSourceInterface` / `BaseSource`) и строка в `MisTypes` |

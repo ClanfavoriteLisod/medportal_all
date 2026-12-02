@@ -54,6 +54,7 @@ return [
         'clinicLoginRedirect' => ['class' => \common\components\security\ClinicLoginRedirect::class],
         'staffContactSync' => ['class' => \common\components\notify\StaffContactSync::class],
         'ldapConfig' => ['class' => \common\components\ldap\LdapConfig::class],
+        'workerHooks' => ['class' => \common\components\worker\ClinicWorkerHooks::class],
         'mailConfig' => ['class' => \common\components\mail\MailConfig::class],
     ]),
 ];

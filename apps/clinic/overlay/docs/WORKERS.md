@@ -9,7 +9,7 @@
 ```
 php yii worker/run <имя>          # крутится до SIGTERM (так запускает systemd)
 php yii worker/run <имя> --once   # один проход и выход (проверка, cron)
-php yii worker/list               # имена из console/config/workers.php
+php yii worker/list               # имена из console/config/workers.php (основа) и app-workers.php
 ```
 
 Что делает `BaseWorker::run()`:
@@ -19,6 +19,10 @@ php yii worker/list               # имена из console/config/workers.php
 3. **Цикл.** На каждом проходе: отметка начала в `worker_state` → перечитывание настроек (`settings->reload()`, правка в backend подхватывается без перезапуска) → `tick()` в `try/catch` → отметка конца (с текстом ошибки, если была).
 4. **Сбой не останавливает воркер.** Исключение логируется (категория `worker`) и записывается в `worker_state`; после ошибки пауза `errorBackoff` (30 с), после успеха — интервал. Недоступный ресурс (портал, PACS, МИС) не засыпается запросами.
 5. **Интервал.** Либо `defaultInterval` класса, либо настройка из `intervalSetting` реестра (меняется в backend без перезапуска), либо свой `interval()` (так у `mis-import`).
+6. **Пауза без ошибки.** Модуль воркера выключен (backend → Модули) — проходы пропускаются до включения. Клиника добавляет свою причину: воркеру с `needsDataDisk` нужен диск данных.
+
+`BaseWorker` — в основе (`platform/`); то, что нужно только клинике (`worker_state` для страницы мониторинга, пауза без диска данных,
+закрытие подключений к PACS после прохода, быстрый выход после ODBC), — компонент `workerHooks` (`ClinicWorkerHooks`, наследник `WorkerHooks`).
 
 Запуск в проде — systemd, шаблон `scripts/systemd/PROJECT-worker@.service` (установщик кладёт его как `<проект>-worker@.service`). Один экземпляр на воркера, имя после `@` — из реестра:
 
@@ -30,7 +34,7 @@ systemctl enable --now <проект>-worker@portal-sender
 
 ## 2. Реестр и интервалы
 
-Реестр — `console/config/workers.php` (имя → класс и, при необходимости, `intervalSetting`).
+Реестр — `console/config/workers.php` основы и `app-workers.php` клиники (имя → класс и, при необходимости, `intervalSetting`).
 
 | Воркер | Интервал по умолчанию | Что делает |
 |---|---|---|
@@ -193,7 +197,7 @@ notification-sender  ──► SMS и email «на портале есть но�
 ## 7. Как добавить воркер
 
 1. Класс в `console/workers/`, наследник `BaseWorker`, метод `tick()` (при необходимости `defaultInterval`).
-2. Запись в `console/config/workers.php` (при необходимости `intervalSetting` и настройка в схеме настроек).
+2. Запись в `console/config/app-workers.php` (при необходимости `intervalSetting` и настройка в схеме настроек).
 3. Проверка: `php yii worker/run <имя> --once`.
 4. Включение: `systemctl enable --now <проект>-worker@<имя>`.
 

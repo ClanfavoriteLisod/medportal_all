@@ -290,7 +290,8 @@ build.sh                  дерево app/ = platform + shared + apps/<прое
   Группы настроек: `settings-groups.php` основы + `app-settings-groups.php` приложения. **На портале `ldap` и `mail` выключены по умолчанию**
   (`apps/patient-portal/overlay/common/config/modules-off.php`; `ModuleRegistry::offByDefault()`): LDAP нет, почта — из файла, как раньше.
   Включить на портале — `php yii module/enable <id>`, но настроек ldap.*/mail.source у портала нет (они только клиники) — пока работает как выключено.
-- Осталось в шаге Б: `BaseWorker` (у клиники и портала разные), хранилища, `Tr`/словари, `User` (клиника добавляет en-US), шапки frontend/backend, пункты меню backend (в шапке клиники).
+- Сделано в шаге Б: `BaseWorker`, `WorkerController`, `HeartbeatWorker` — в основе; реестр = `console/config/workers.php` (основа) + `app-workers.php` (приложение); приложение дополняет проход через компонент `workerHooks` (клиника: `worker_state`, диск данных, закрытие PACS, быстрый выход MIS).
+- Осталось в шаге Б: хранилища, `Tr`/словари, `User` (клиника добавляет en-US), шапки frontend/backend, пункты меню backend (в шапке клиники).
 - **Шаг Б (дальше, с этапа 2)**: общее не медицинское из `shared/` → `platform/`; предметное → `modules/<id>/` по одному модулю.
   Заменяет этап 4 (раскладка кода по папкам модулей). Проверка чистоты: пустое приложение `apps/empty` (только platform) собирается и проходит `php -l`.
 - Повторное использование: новый проект = `platform/` + свои `modules/` + `apps/<новый>/`. Сервер тревог и ZkTime остаются на своём Core.

@@ -45,18 +45,18 @@ class WorkerController extends Controller
         $worker = Yii::createObject($registry[$name]);
         $worker->name = $name;
 
-        $code = $worker->run($this->once);
-        // после ODBC (импорт из МИС) процесс завершается без останова PHP: иначе при закрытии соединения может быть Segmentation fault
-        if (class_exists(\common\components\mis\MisImportService::class)) {
-            \common\components\mis\MisImportService::fastExit($code);
-        }
-
-        return $code;
+        return \common\components\worker\WorkerHooks::current()->afterRun($worker, $worker->run($this->once));
     }
 
     /** @return array<string,array> */
     private function registry(): array
     {
-        return require Yii::getAlias('@console/config/workers.php');
+        $registry = (array) require Yii::getAlias('@console/config/workers.php');      // основа
+        $app = Yii::getAlias('@console/config/app-workers.php');                       // приложение
+        if (is_file($app)) {
+            $registry = array_merge($registry, (array) require $app);
+        }
+
+        return $registry;
     }
 }
