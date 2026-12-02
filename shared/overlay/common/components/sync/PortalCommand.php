@@ -218,8 +218,8 @@ final class PortalCommand
                 if (isset($p['purpose']) && !in_array($p['purpose'], ['main', 'buffer'], true)) {
                     $e[] = 'purpose: main или buffer.';
                 }
-                if (!isset($p['driver']) || !in_array($p['driver'], ['s3', 'r2', 'local', 'clinic'], true)) {
-                    $e[] = 'driver: s3, r2, local или clinic.';
+                if (!isset($p['driver']) || !in_array($p['driver'], ['s3', 'r2', 'local', 'remote', 'clinic'], true)) {
+                    $e[] = 'driver: s3, r2, local или remote.';
                 }
                 foreach (['bucket' => 63, 'region' => 32, 'endpoint' => 255, 'prefix' => 100, 'access_key' => 128, 'secret' => 256, 'kms_key_id' => 2048, 'local_root' => 255] as $f => $max) {
                     self::str($p, $f, $max, false, $e);
@@ -246,8 +246,8 @@ final class PortalCommand
                     }
                 } elseif (($p['driver'] ?? null) === 'local' && (!isset($p['local_root']) || !is_string($p['local_root']) || $p['local_root'] === '' || str_contains($p['local_root'], '..'))) {
                     $e[] = 'local_root: каталог без «..».';
-                } elseif (($p['driver'] ?? null) === 'clinic' && (!isset($p['endpoint']) || !is_string($p['endpoint']) || preg_match('#^https?://[^\s/]+#i', $p['endpoint']) !== 1 || !isset($p['secret']) || $p['secret'] === '')) {
-                    $e[] = 'clinic: нужны endpoint (адрес клиники) и secret (ключ подписи).';
+                } elseif (in_array($p['driver'] ?? null, ['remote', 'clinic'], true) && (!isset($p['endpoint']) || !is_string($p['endpoint']) || preg_match('#^https?://[^\s/]+#i', $p['endpoint']) !== 1 || !isset($p['secret']) || $p['secret'] === '')) {
+                    $e[] = 'remote: нужны endpoint (адрес сервера с файлами) и secret (ключ подписи).';
                 }
                 break;
             case self::PATIENT_CREDENTIALS:

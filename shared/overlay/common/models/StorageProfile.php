@@ -13,7 +13,7 @@ use yii\db\ActiveRecord;
  * @property int $id
  * @property string $code
  * @property string $name
- * @property string $driver s3 | r2 | local
+ * @property string $driver s3 | r2 | local | remote (только на портале; прежнее имя clinic)
  * @property string $purpose main (основное) | buffer (буфер отправок пациентов)
  * @property string|null $bucket
  * @property string|null $region
@@ -116,14 +116,14 @@ class StorageProfile extends ActiveRecord
         $nz = static fn($v) => $v === null || trim((string) $v) === '' ? null : trim((string) $v);
 
         if ($this->driver === 'local' && trim((string) $this->endpoint) !== '' && ($this->purpose ?: 'main') === 'main') {
-            // файлы на диске клиники: порталу — подписанные ссылки на адрес клиники (ClinicStorage), а не каталог, которого у него нет
+            // файлы на диске клиники: порталу — подписанные ссылки на адрес клиники (RemoteStorage, драйвер «remote»), а не каталог, которого у него нет
             if ($this->secret === null || $this->secret === '') {
                 $this->ensureSignKey();
                 $this->save(false);
             }
 
             return [
-                'code' => (string) $this->code, 'name' => (string) $this->name, 'purpose' => 'main', 'active' => (bool) $this->is_active, 'driver' => StorageProfileConfig::PORTAL_DRIVER,
+                'code' => (string) $this->code, 'name' => (string) $this->name, 'purpose' => 'main', 'active' => (bool) $this->is_active, 'driver' => StorageProfileConfig::REMOTE_DRIVER,
                 'bucket' => null, 'region' => null, 'endpoint' => trim((string) $this->endpoint), 'path_style' => false, 'prefix' => null, 'access_key' => null,
                 'secret' => $this->plainSecret(), 'encryption' => 'none', 'kms_key_id' => null, 'local_root' => null,
             ];

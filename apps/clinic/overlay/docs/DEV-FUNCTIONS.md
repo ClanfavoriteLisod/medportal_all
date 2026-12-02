@@ -64,7 +64,7 @@
 | Сжатие без потерь | `pacs-compress` | `PacsCompressService` → `RecompressFormat` | `compressing → compressed` | пропускается, если `archive.recompress` выключено |
 | Подготовка просмотра | `pacs-prepare` | `PacsPrepareService` → `ArchiveViewer` | `preparing → done` | `DICOMDIR`, кадры JPEG, `VIEWER.html` |
 | Упаковка | `archive-builder` | `ArchiveBuilderService` → `SevenZip`, `ArchivePassword`, `ArchiveNamer` | архив `queued → running → ready` | ZIP с паролем 6–8 цифр + проверка `7z t`; папка задания удаляется |
-| Выгрузка | `archive-upload` | `ArchiveUploadService` → `ClinicStorage` | `upload_status: pending → uploading → uploaded` | объект в S3/на диске, сверка размера, срок хранения |
+| Выгрузка | `archive-upload` | `ArchiveUploadService` → `StorageRegistry` | `upload_status: pending → uploading → uploaded` | объект в S3/на диске, сверка размера, срок хранения |
 | Передача порталу и уведомления | в конце выгрузки | `PortalPublisher::archiveReady`, `SmsQueue::studyReady`, `EmailQueue::studyReady` | команда `queued → sent` | пациент видит архив, получает SMS/email |
 
 Число снимков при скачивании: больше, чем в базе PACS → ожидание до `pacs.count_wait_min` (`PacsDownloadService::reconcileCount`, `CountPending`), без расхода попыток.
@@ -156,7 +156,7 @@
 
 ## 10. Хранилища и секреты
 
-* `ClinicStorage` выбирает профиль (`StorageRegistry`): активный — для новых выгрузок, старые записи помнят свой профиль (скачиваются и удаляются из «своего»). Назначения: «данные» (архивы, документы) и «буфер» (отправки пациентов).
+* Профиль выбирает `StorageRegistry`: активный — для новых выгрузок, старые записи помнят свой профиль (скачиваются и удаляются из «своего»). Назначения: «данные» (архивы, документы) и «буфер» (отправки пациентов).
 * `S3Storage` (multipart с повтором частей) и `LocalStorage` (скачивание/загрузка через `frontend/.../LocalStorageController`).
 * Секреты (пароль МИС, PACS, секрет HMAC, ключ S3, пароль архива) — в БД зашифрованы `SecretBox` и в формах не показываются.
 * `[cli] storage-orphans` — находит в хранилище архивы без записи в БД.

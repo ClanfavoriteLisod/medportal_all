@@ -162,7 +162,7 @@ final class CommandApplier
     {
         $code = (string) $p['code'];
         $m = \common\models\StorageProfile::findOne(['code' => $code]) ?? new \common\models\StorageProfile(['code' => $code]);
-        $row = ['code' => $code, 'name' => $p['name'], 'purpose' => $p['purpose'] ?? 'main', 'driver' => $p['driver'], 'bucket' => $p['bucket'] ?? null, 'region' => $p['region'] ?? null, 'endpoint' => $p['endpoint'] ?? null,
+        $row = ['code' => $code, 'name' => $p['name'], 'purpose' => $p['purpose'] ?? 'main', 'driver' => \common\components\storage\StorageProfileConfig::driver($p['driver']), 'bucket' => $p['bucket'] ?? null, 'region' => $p['region'] ?? null, 'endpoint' => $p['endpoint'] ?? null,
             'path_style' => !empty($p['path_style']) ? 1 : 0, 'prefix' => $p['prefix'] ?? null, 'access_key' => $p['access_key'] ?? null, 'encryption' => $p['encryption'] ?? 'AES256',
             'kms_key_id' => $p['kms_key_id'] ?? null, 'local_root' => $p['local_root'] ?? null];
         $secret = isset($p['secret']) && $p['secret'] !== '' ? (string) $p['secret'] : null;

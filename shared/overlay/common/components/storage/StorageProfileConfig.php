@@ -10,11 +10,21 @@ namespace common\components\storage;
 final class StorageProfileConfig
 {
     public const DRIVERS = ['s3' => 'Amazon S3 (или совместимое)', 'r2' => 'Cloudflare R2', 'local' => 'Локальный диск сервера (только для разработки)'];
-    /** Драйвер, который есть только на портале: клиника сама превращает свой «local» с адресом для скачивания в «clinic» (ClinicStorage). */
-    public const PORTAL_DRIVER = 'clinic';
+    /** Файлы на другом сервере, только подписанные ссылки (RemoteStorage). Есть только на портале: клиника сама превращает свой «local» с адресом для скачивания в «remote». */
+    public const REMOTE_DRIVER = 'remote';
+    /** Прежнее имя драйвера «remote» (до 2026-12-02): принимается от клиники и из БД, пока не обновлены обе стороны. */
+    public const REMOTE_DRIVER_OLD = 'clinic';
     /** Назначение профиля: основное хранилище (архивы, документы) или буфер (отправки пациентов). */
     public const PURPOSES = ['main' => 'Основное (архивы исследований и документы)', 'buffer' => 'Буфер (отправки от пациентов)'];
     public const ENCRYPTION = ['AES256' => 'SSE-S3 (AES256)', 'aws:kms' => 'SSE-KMS', 'none' => 'не требовать (бакет шифрует сам)'];
+
+    /** Имя драйвера с учётом прежнего («clinic» → «remote»). */
+    public static function driver(?string $driver): string
+    {
+        $d = (string) $driver;
+
+        return $d === self::REMOTE_DRIVER_OLD ? self::REMOTE_DRIVER : $d;
+    }
 
     /** Код профиля: попадает в записи и в команды порталу. */
     public static function validCode(string $code): bool
@@ -30,7 +40,7 @@ final class StorageProfileConfig
      */
     public static function component(array $row, ?string $secret, ?string $code = null): array
     {
-        $driver = (string) ($row['driver'] ?? 's3');
+        $driver = self::driver((string) ($row['driver'] ?? 's3'));
         if ($driver === 'local') {
             $root = trim((string) ($row['local_root'] ?? ''));
             if ($root === '') {
@@ -39,8 +49,8 @@ final class StorageProfileConfig
 
             return ['class' => LocalStorage::class, 'root' => $root, 'signKey' => $secret, 'downloadParams' => $code !== null ? ['profile' => $code] : []];
         }
-        if ($driver === self::PORTAL_DRIVER) {
-            return ['class' => ClinicStorage::class, 'baseUrl' => trim((string) ($row['endpoint'] ?? '')), 'signKey' => $secret, 'profile' => (string) $code];
+        if ($driver === self::REMOTE_DRIVER) {
+            return ['class' => RemoteStorage::class, 'baseUrl' => trim((string) ($row['endpoint'] ?? '')), 'signKey' => $secret, 'profile' => (string) $code];
         }
         if ($driver === 'r2') {
             $bucket = trim((string) ($row['bucket'] ?? ''));
@@ -117,10 +127,10 @@ final class StorageProfileConfig
         if (!isset(self::PURPOSES[(string) ($row['purpose'] ?? 'main')])) {
             $e[] = 'Выберите назначение: основное или буфер.';
         }
-        $driver = (string) ($row['driver'] ?? '');
-        if ($driver === self::PORTAL_DRIVER) {
+        $driver = self::driver((string) ($row['driver'] ?? ''));
+        if ($driver === self::REMOTE_DRIVER) {
             if (preg_match('#^https?://[^\s/]+#i', trim((string) ($row['endpoint'] ?? ''))) !== 1) {
-                $e[] = 'Адрес клиники для скачивания: https://хост[:порт].';
+                $e[] = 'Адрес сервера с файлами для скачивания: https://хост[:порт].';
             }
             if (!$secretGiven) {
                 $e[] = 'Нужен ключ подписи ссылок.';
@@ -158,7 +168,7 @@ final class StorageProfileConfig
             }
             $ep = trim((string) ($row['endpoint'] ?? ''));
             if ($ep !== '' && preg_match('#^https?://[^\s/]+#i', $ep) !== 1) {
-                $e[] = 'Адрес клиники для скачивания: https://хост[:порт].';
+                $e[] = 'Адрес сервера с файлами для скачивания: https://хост[:порт].';
             }
         }
 

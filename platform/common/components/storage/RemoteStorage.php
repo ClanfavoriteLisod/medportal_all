@@ -5,25 +5,25 @@ namespace common\components\storage;
 use yii\base\Component;
 
 /**
- * Хранилище на диске сервера КЛИНИКИ, каким его видит ПОРТАЛ: файлов у портала нет, он только выдаёт пациенту подписанную ссылку на адрес клиники
- * (`<адрес клиники>/storage-local/download?...`), по которой файл отдаёт LocalStorageController клиники. К клинике портал не обращается:
- * по ссылке идёт браузер пациента. Подпись считается общим секретом профиля (тот же, что у LocalStorage клиники).
- * Профиль создаёт не администратор: клиника передаёт его порталу сама из профиля с драйвером «local» и заполненным адресом для скачивания.
+ * Хранилище LocalStorage ДРУГОГО сервера (драйвер «remote»): своих файлов нет, выдаётся только подписанная ссылка на тот сервер
+ * (`<адрес>/storage-local/download?...`), по которой файл отдаёт его LocalStorageController. К тому серверу это приложение не обращается:
+ * по ссылке идёт браузер пользователя. Подпись считается общим секретом профиля (тот же, что у LocalStorage того сервера).
+ * Пример: портал выдаёт ссылки на файлы, лежащие на сервере клиники (профиль ему передаёт клиника).
  */
-class ClinicStorage extends Component implements StorageInterface
+class RemoteStorage extends Component implements StorageInterface
 {
-    /** @var string адрес клиники, доступный из интернета: https://хост[:порт] */
+    /** @var string адрес сервера с файлами, доступный из интернета: https://хост[:порт] */
     public $baseUrl;
     /** @var string общий секрет подписи ссылок */
     public $signKey;
-    /** @var string код профиля: клиника по нему находит нужное хранилище */
+    /** @var string код профиля: тот сервер по нему находит нужное хранилище */
     public $profile = '';
     public $downloadPath = '/storage-local/download';
 
     public function presignDownload(string $key, int $ttlSeconds, ?string $downloadName = null, bool $inline = false): string
     {
         if (trim((string) $this->baseUrl) === '' || (string) $this->signKey === '') {
-            throw new StorageException('Хранилище клиники: не задан адрес или ключ подписи.');
+            throw new StorageException('Удалённое хранилище: не задан адрес или ключ подписи.');
         }
         $expires = time() + max(1, $ttlSeconds);
         $query = ($this->profile !== '' ? ['profile' => $this->profile] : []) + ['key' => $key, 'expires' => $expires, 'sig' => LocalStorage::signature((string) $this->signKey, $key, $expires, $downloadName)];
@@ -37,7 +37,7 @@ class ClinicStorage extends Component implements StorageInterface
         return rtrim((string) $this->baseUrl, '/') . $this->downloadPath . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
     }
 
-    /** Наличие файла портал проверить не может (к клинике он не обращается); клиника не передаёт порталу записи без файла. */
+    /** Наличие файла проверить нельзя (к тому серверу приложение не обращается): считается, что запись без файла сюда не передают. */
     public function exists(string $key): bool
     {
         return true;
@@ -90,6 +90,6 @@ class ClinicStorage extends Component implements StorageInterface
 
     private function unavailable(): StorageException
     {
-        return new StorageException('Файлы лежат на сервере клиники: с портала доступна только ссылка на скачивание.');
+        return new StorageException('Файлы лежат на другом сервере: доступна только ссылка на скачивание.');
     }
 }
