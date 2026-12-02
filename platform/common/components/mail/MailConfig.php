@@ -28,7 +28,7 @@ class MailConfig extends Component implements BootstrapInterface
 
             return;
         }
-        $original = $app->getComponents(false)['mailer'] ?? null;
+        $original = $app->getComponents(true)['mailer'] ?? null;
         $app->set('mailer', static function () use ($original): MailerInterface {
             try {
                 if (MailAccounts::source() === 'db' && ($a = MailAccounts::account()) !== null) {
@@ -57,7 +57,7 @@ class MailConfig extends Component implements BootstrapInterface
     public static function fileDefinitions(): array
     {
         if (self::$file === null) {
-            $components = Yii::$app->getComponents(false);
+            $components = Yii::$app->getComponents(true); // true — определения (false в Yii — только уже созданные объекты)
             $di = Yii::$container->getDefinitions()[MailerInterface::class] ?? null;
             self::$file = [
                 'mailer' => $components['mailer'] ?? null,

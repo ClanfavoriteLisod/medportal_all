@@ -97,7 +97,7 @@ echo "   таблиц: $(sql "SHOW TABLES" | wc -l)"
 
 echo "== 3. ключ шифрования секретов"
 PL_P="$P/common/config/params-local.php"; PL_D="$D/common/config/params-local.php"
-cp -p "$PL_D" "$PL_D.before-clone"
+[[ -f "$PL_D.before-clone" ]] || cp -p "$PL_D" "$PL_D.before-clone" # первый запуск: исходный файл dev
 php -r '$k = (require $argv[1])["secretKey"] ?? ""; if (strlen($k) < 32) { fwrite(STDERR, "нет secretKey в prod\n"); exit(1); }
     $s = file_get_contents($argv[2]); $n = 0;
     $s = preg_replace("/([\x27\"]secretKey[\x27\"]\s*=>\s*)[\x27\"][^\x27\"]*[\x27\"]/", "\${1}" . var_export($k, true), $s, 1, $n);
@@ -107,7 +107,7 @@ echo "   secretKey prod → dev (прежний файл: $PL_D.before-clone)"
 # настройки LDAP и почты из файла — как у prod: миграции переноса в backend (m261201_120001, m261201_130001) пройдут на dev так же, как пройдут на prod
 MC_P="$P/common/config/main-components.php"; MC_D="$D/common/config/main-components.php"
 if [[ -f "$MC_P" ]]; then
-    [[ -f "$MC_D" ]] && cp -p "$MC_D" "$MC_D.before-clone"
+    [[ -f "$MC_D" && ! -f "$MC_D.before-clone" ]] && cp -p "$MC_D" "$MC_D.before-clone"
     cp -p "$MC_P" "$MC_D"
     echo "   main-components.php prod → dev (LDAP и почта из файла; прежний: $MC_D.before-clone). storage-local.php НЕ копируется: в нём ключи записи prod"
 fi

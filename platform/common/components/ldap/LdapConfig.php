@@ -76,7 +76,7 @@ class LdapConfig extends Component implements BootstrapInterface
     public static function fileDefinition(): ?array
     {
         if (!self::$captured) {
-            $def = Yii::$app->getComponents(false)['ldap'] ?? null;
+            $def = Yii::$app->getComponents(true)['ldap'] ?? null; // true — определения (false в Yii — только уже созданные объекты)
             if (is_string($def)) {
                 $def = ['class' => $def];
             }
