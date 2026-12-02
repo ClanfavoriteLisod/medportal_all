@@ -21,7 +21,7 @@
 - Перед каждой своей задачей обновлять `dev` с GitHub. Слитые ветки не удалять без его слова; удалить ветку на GitHub я не могу (push --delete → HTTP 403 из этой среды) — удаляет Максим (`git push origin --delete <ветка>` или кнопка на GitHub).
 - Автор коммитов Максима: `ClanfavoriteLisod <clanfavorite@lisod.ua>`.
 - **Теги (точки отката)** — ставит Максим (отсюда push тегов — 403):
-  - `before-modules` → main `5bb6027` — prod **до** обновления 2026-12-02 (модули, группы доступа, хранилища, основа `platform/`). Откат кода: `git checkout before-modules` → `./deploy.sh prod` и `--update` портала на хостинге; базы — из резервных копий `*-before-modules.sql.gz` (клиника: `/var/backups/medportal/`, портал: `~/backups/patient-portal/` на хостинге); `deploy/UPGRADE-MODULES.md`, раздел «Откат».
+  - `before-modules` → main `5bb6027` — prod **до** обновления 2026-12-02 (модули, группы доступа, хранилища, основа `platform/`). Откат кода: `git checkout before-modules` → `./deploy.sh prod` и `--update` портала на хостинге; базы — из резервных копий `*-before-modules.sql.gz` (клиника: `/var/backups/medportal/`, портал: `~/backups/` на хостинге); `deploy/UPGRADE-MODULES.md`, раздел «Откат».
   - `step-b-done` → dev `2e8c18a` — шаг Б закончен (основа отделена).
   - `core-fork-base` → `73f00e7` — основа форка Yii2 Core (`git diff core-fork-base -- platform/` — что изменено в основе).
 
