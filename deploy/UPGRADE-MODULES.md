@@ -23,12 +23,18 @@
 
 ## 1. Резервные копии
 
-1. Портал на хостинге: дамп базы (phpMyAdmin → «Экспорт» или `mysqldump`) и копия `common/config/params-local.php`.
+Скрипт `backup-db.sh` лежит в наборе установки рядом с установщиком (на сервере — `/root/medportal-install/`, на хостинге — в залитом наборе).
+Он сохраняет базу (`.sql.gz`, проверенный) и настройки проекта (`-config.tar.gz`: params-local с ключом шифрования, main-components, db, storage-local, логотип).
+
+1. Портал на хостинге (без root; если `mysqldump` на хостинге нет — дамп через phpMyAdmin и копия `common/config/params-local.php`):
+   ```
+   ./backup-db.sh --dir <каталог портала> --name patient-portal --out ~/backups --label before-modules
+   ```
 2. Клиника, на сервере:
    ```
-   mysqldump --single-transaction --routines --triggers clinic | gzip > /root/clinic-before-modules.sql.gz
-   cp -p /var/www/medportal/public/common/config/main-components.php /root/main-components.before-modules.php
+   /root/medportal-install/backup-db.sh --name medportal --label before-modules
    ```
+   Копии — в `/var/backups/medportal/medportal-<дата>-before-modules.sql.gz` и `…-config.tar.gz`.
 3. Тег на текущем `main` — точка отката кода:
    ```
    git checkout main && git pull
@@ -87,9 +93,9 @@ Backend клиники:
 
 ## Откат
 
-1. Залить резервные дампы баз (клиника и портал).
+1. Залить резервные копии баз: `gunzip -c /var/backups/medportal/medportal-<дата>-before-modules.sql.gz | mysql clinic` (портал — так же на хостинге или через phpMyAdmin).
 2. Код: `git checkout before-modules`, затем `./deploy.sh prod` (клиника) и набор той же версии на хостинг (`--update`).
-3. Вернуть `main-components.php`, если его меняли: `cp /root/main-components.before-modules.php /var/www/medportal/public/common/config/main-components.php`.
+3. Вернуть настройки, если их меняли: `tar -xzf /var/backups/medportal/medportal-<дата>-before-modules-config.tar.gz -C /var/www/medportal/public`.
 
 ## Простой
 

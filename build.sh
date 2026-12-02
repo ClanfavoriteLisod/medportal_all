@@ -85,6 +85,7 @@ build() { # имя_набора каталог_проекта
   cp -a "$here/installer/project-setup.php" "$out/tools/"
   [ -f "$here/$dir/remove.txt" ] && cp -a "$here/$dir/remove.txt" "$out/tools/remove.txt"
   cp -a "$here/installer/fix-permissions.sh" "$out/"
+  cp -a "$here/installer/backup-db.sh" "$out/"
   find "$out" -name '*.sh' -exec chmod +x {} +
   if command -v zip >/dev/null 2>&1; then
     (cd "$here/dist" && zip -qr -y "$name.zip" "$name")
