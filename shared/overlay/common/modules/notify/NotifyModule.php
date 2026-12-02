@@ -37,6 +37,6 @@ final class NotifyModule extends AppModule
 
     public function tables(): array
     {
-        return ['notification'];
+        return ['notification', 'email_message'];
     }
 }

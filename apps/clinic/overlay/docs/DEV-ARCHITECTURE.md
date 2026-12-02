@@ -88,7 +88,7 @@
 | Путь | Назначение |
 |---|---|
 | `common/config/settings-schema.php` | **схема всех настроек** (ключ → тип, умолчание, группа, подпись). Группы по префиксам: `archive`, `pacs`, `storage`, `mis`, `sms`, `email`, `upload`, `consent`, `document`, `share`, `patient_api` и др. |
-| `common/config/settings-groups.php` | две вкладки backend: «Портал пациента» и «Система клиники» и их группы |
+| `common/config/settings-groups.php`, `app-settings-groups.php` | группы настроек основы и приложения (подзаголовки на страницах модулей) |
 | `common/components/settings` | `SettingsService` — чтение/запись настроек |
 | `common/components/storage` | хранилища: `S3Storage`, `LocalStorage`, реестр профилей `StorageRegistry`, проверка `StorageTester` |
 | `common/components/sync` | `ClinicSignature` (подпись HMAC), `EventApi` (типы событий портала), `PortalCommand` (валидация команд), `AccessKey`, `LinkKeyBox` |
@@ -189,7 +189,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 
 | Задача | Где править |
 |---|---|
-| Новая настройка | `settings.php` своего модуля (`common/modules/<id>/settings.php`; группа — в `settings-groups.php`); читать через `Yii::$app->settings->get('ключ')`. Если настройка нужна порталу — ключ с `portal` в имени уходит ему автоматически (`PortalPublisher::settingsPayload`) |
+| Новая настройка | `settings.php` своего модуля (`common/modules/<id>/settings.php`; группа — в `settings-groups.php` основы или `app-settings-groups.php`); читать через `Yii::$app->settings->get('ключ')`. Если настройка нужна порталу — ключ с `portal` в имени уходит ему автоматически (`PortalPublisher::settingsPayload`) |
 | Новое поле у пациента/кабинета | миграция в `apps/clinic/overlay/console/migrations` (и в портале, если поле уходит туда); docblock модели; `PortalPublisher::patientPayload` / `cabinetPayload`; валидация в `shared/.../sync/PortalCommand.php`; применение на портале в `CommandApplier` |
 | Новое событие портала → клинике | константа и список `TYPES` в `shared/.../sync/EventApi.php`; обработка в `retention/PortalEvents.php` (`case`); подпись и группа в `models/PortalActivity.php` |
 | Новая команда клиника → портал | метод в `PortalPublisher`, правило в `PortalCommand`, обработка в `CommandApplier` портала; строка в `shared/overlay/docs/PORTAL-SYNC.md` |

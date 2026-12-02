@@ -16,7 +16,7 @@ declare(strict_types=1);
  *   projects где параметр используется: clinic и/или portal
  *   options  для enum: значение => подпись
  *   ref      требование ТЗ
- *   group    группа на странице настроек (список групп — settings-groups.php); обязательна
+ *   group    группа на странице настроек (список групп — settings-groups.php основы и app-settings-groups.php приложения); обязательна
  *   advanced true — показывается свёрнутым в блоке «Дополнительно» своей группы
  *   module   модуль-владелец (добавляет ModuleRegistry)
  */

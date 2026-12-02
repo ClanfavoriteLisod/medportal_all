@@ -2,7 +2,6 @@
 
 namespace backend\controllers;
 
-use common\components\email\EmailSender;
 use common\components\mail\MailAccounts;
 use common\models\MailAccount;
 use Yii;
@@ -83,7 +82,7 @@ class MailAccountController extends SecuredController
                         ? 'Письмо записано в файл (runtime/mail) — наружу ящик «в файл» не отправляет.'
                         : "Письмо передано серверу {$model->host}: проверьте ящик {$to}.");
                 } else {
-                    $why = EmailSender::mailLog($mark);
+                    $why = MailAccounts::logSince($mark);
                     Yii::$app->session->setFlash('danger', 'Сервер не принял письмо' . ($why !== '' ? ': ' . $why : ' (причина — в журнале runtime/logs).'));
                 }
             } catch (\Throwable $e) {

@@ -23,6 +23,5 @@ return [
     \common\modules\mis\MisModule::class,
     \common\modules\storage\StorageModule::class,
     \common\modules\sms\SmsModule::class,
-    \common\modules\mail\MailModule::class,
     \common\modules\portal\PortalModule::class,
 ];

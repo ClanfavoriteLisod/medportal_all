@@ -85,14 +85,7 @@ final class EmailSender
     /** Причина отказа, которую почтовый компонент записал в лог (отказ SMTP-сервера, ошибка входа, TLS): последнее предупреждение или ошибка почты после метки. */
     public static function mailLog(int $from): string
     {
-        $found = '';
-        foreach (array_slice(Yii::getLogger()->messages, $from) as $m) {
-            if (in_array($m[1], [\yii\log\Logger::LEVEL_WARNING, \yii\log\Logger::LEVEL_ERROR], true) && stripos((string) $m[2], 'mailer') !== false) {
-                $found = is_string($m[0]) ? $m[0] : (($m[0] instanceof \Throwable) ? $m[0]->getMessage() : '');
-            }
-        }
-
-        return mb_strimwidth(trim(preg_replace('/\s+/u', ' ', $found) ?? ''), 0, 400, '…');
+        return \common\components\mail\MailAccounts::logSince($from);
     }
 
     /** Строка без управляющих символов и переводов строк (тема письма). */

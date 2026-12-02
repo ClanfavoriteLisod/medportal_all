@@ -13,16 +13,24 @@ use yii\mail\MailerInterface;
  *
  *   mail.source = db    — компонент `mailer` приложения = ящик по умолчанию (MailConfig); письма пациентам и сотрудникам —
  *                         ящик notify.mail_account (пусто — по умолчанию); SMS — ящик sms.mail_account (пусто — по умолчанию).
- *   mail.source = file  — как раньше: `mailer` и `smsMailer` из файла конфигурации сервера.
+ *   mail.source = file  — как раньше: `mailer` и `smsMailer` из файла конфигурации сервера (так же при выключенном модуле «Почта»).
  */
 final class MailAccounts
 {
     /** @var array<string,MailerInterface> код ящика => компонент (на время запроса / прохода воркера) */
     private static array $mailers = [];
 
+    /** db — ящики модуля «Почта»; file — почта из файла конфигурации (так же, если модуль выключен или настройки нет в этом приложении). */
     public static function source(): string
     {
-        return Yii::$app->settings->get('mail.source') === 'db' ? 'db' : 'file';
+        if (!\common\modules\ModuleRegistry::isEnabled('mail')) {
+            return 'file';
+        }
+        try {
+            return Yii::$app->settings->get('mail.source') === 'db' ? 'db' : 'file';
+        } catch (\Throwable $e) {
+            return 'file';
+        }
     }
 
     /** @return array<string,string> код => подпись, для выбора ящика в настройках ('' — ящик по умолчанию) */
@@ -119,6 +127,19 @@ final class MailAccounts
         }
 
         return $address;
+    }
+
+    /** Последнее предупреждение или ошибка почты в журнале, начиная с сообщения номер $from (Yii::getLogger()->messages): причина отказа сервера. */
+    public static function logSince(int $from): string
+    {
+        $found = '';
+        foreach (array_slice(Yii::getLogger()->messages, $from) as $m) {
+            if (in_array($m[1], [\yii\log\Logger::LEVEL_WARNING, \yii\log\Logger::LEVEL_ERROR], true) && stripos((string) $m[2], 'mailer') !== false) {
+                $found = is_string($m[0]) ? $m[0] : (($m[0] instanceof \Throwable) ? $m[0]->getMessage() : '');
+            }
+        }
+
+        return mb_strimwidth(trim(preg_replace('/\s+/u', ' ', $found) ?? ''), 0, 400, '…');
     }
 
     /** Сбросить кэш компонентов (после правки ящика). */

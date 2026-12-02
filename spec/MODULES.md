@@ -283,8 +283,14 @@ build.sh                  дерево app/ = platform + shared + apps/<прое
   `AppName`, `ViewAs`/`ViewAsAuthManager`, консоль `settings`, `admin`, `db-charset`, миграции `setting` и `login_attempt`, `switch-env.sh`.
   Точки расширения вместо копий файлов: `common/config/project.php` (необязателен), `app-modules.php`, `audit-labels.php`,
   `frontend/config/modules.php` и `url-rules.php` (правило `''` — главная). `build.sh` проверяет основу саму по себе (`apps/empty`, `tools/platform-check.py`).
-  Осталось: LDAP/почта/группы доступа клиники (`LdapConfig`, `MailConfig`, `AccessGroups`, их страницы и миграции) — пока в `apps/clinic` (перенос добавит их порталу),
-  `BaseWorker` (у клиники и портала разные), хранилища, `Tr`/словари, `User` (клиника добавляет en-US), шапки frontend/backend.
+- **Шаг Б, часть 2 (сделана 2026-12-02)**: в `platform/` — модули `mail` (почтовые ящики; `email.enabled`/`email.sender` и таблица `email_message`
+  отошли модулю `notify`), группы доступа и личные права (`AccessGroups`, `AccessGroup`), LDAP из backend (`LdapConfig`, `LdapDirectory`),
+  почта (`MailAccounts`, `MailConfig`, `MailAccount`), `SystemSecret`, `SecretField` + `SecretController` (секреты приложения — `secret-fields.php`),
+  backend «Модули», «Группы доступа», «Права пользователей», «Настройки системы», ящики почты; консоль `module`; миграции этапа 1.
+  Группы настроек: `settings-groups.php` основы + `app-settings-groups.php` приложения. **На портале `ldap` и `mail` выключены по умолчанию**
+  (`apps/patient-portal/overlay/common/config/modules-off.php`; `ModuleRegistry::offByDefault()`): LDAP нет, почта — из файла, как раньше.
+  Включить на портале — `php yii module/enable <id>`, но настроек ldap.*/mail.source у портала нет (они только клиники) — пока работает как выключено.
+- Осталось в шаге Б: `BaseWorker` (у клиники и портала разные), хранилища, `Tr`/словари, `User` (клиника добавляет en-US), шапки frontend/backend, пункты меню backend (в шапке клиники).
 - **Шаг Б (дальше, с этапа 2)**: общее не медицинское из `shared/` → `platform/`; предметное → `modules/<id>/` по одному модулю.
   Заменяет этап 4 (раскладка кода по папкам модулей). Проверка чистоты: пустое приложение `apps/empty` (только platform) собирается и проходит `php -l`.
 - Повторное использование: новый проект = `platform/` + свои `modules/` + `apps/<новый>/`. Сервер тревог и ZkTime остаются на своём Core.

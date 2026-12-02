@@ -33,15 +33,19 @@ class SettingController extends SecuredController
     }
 
     /**
-     * Настройки модуля по группам страницы настроек (settings-groups.php): группа => title, rows, advanced.
+     * Настройки модуля по группам (settings-groups.php основы, затем app-settings-groups.php приложения): группа => title, rows, advanced.
      * Строка: name, def, value, customized. Настройка без известной группы — в «Прочее».
      */
     public static function groups(string $module): array
     {
         $settings = Yii::$app->settings;
         $titles = [];
-        foreach ((array) require Yii::getAlias('@common/config/settings-groups.php') as $t) {
-            $titles += $t['groups'];
+        foreach (['@common/config/settings-groups.php', '@common/config/app-settings-groups.php'] as $file) {
+            $file = Yii::getAlias($file);
+            foreach (is_file($file) ? (array) require $file : [] as $id => $t) {
+                // плоский список id => название или вкладка ['title' => …, 'groups' => [id => название]]
+                $titles += is_array($t) ? (array) ($t['groups'] ?? []) : [$id => (string) $t];
+            }
         }
         $groups = [];
         foreach (array_keys($titles) as $gid) {

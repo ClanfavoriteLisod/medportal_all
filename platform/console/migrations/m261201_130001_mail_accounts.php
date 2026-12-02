@@ -50,6 +50,11 @@ class m261201_130001_mail_accounts extends Migration
     private function importFileConfig(): void
     {
         $settings = Yii::$app->settings;
+        if (!array_key_exists('mail.source', $settings->definitions())) {
+            echo "    настройки mail.source в этом приложении нет (почта не переносится из файла).\n";
+
+            return;
+        }
         if ((new Query())->from('{{%setting}}')->where(['name' => 'mail.source'])->exists($this->db)) {
             echo "    mail.source уже задан — почта из файла не переносится.\n";
 

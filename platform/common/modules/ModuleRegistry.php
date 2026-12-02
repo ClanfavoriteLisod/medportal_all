@@ -63,7 +63,26 @@ final class ModuleRegistry
             return true;
         }
 
-        return self::states()[$id] ?? true;
+        return self::states()[$id] ?? !in_array($id, self::offByDefault(), true);
+    }
+
+    /** @var string[]|null */
+    private static ?array $off = null;
+
+    /**
+     * Модули, выключенные по умолчанию в этом приложении (пока в system_module нет строки): common/config/modules-off.php.
+     * Например, на портале — ldap и mail (включить можно командой php yii module/enable <id>).
+     *
+     * @return string[]
+     */
+    public static function offByDefault(): array
+    {
+        if (self::$off === null) {
+            $file = dirname(__DIR__) . '/config/modules-off.php';
+            self::$off = is_file($file) ? array_values(array_map('strval', (array) require $file)) : [];
+        }
+
+        return self::$off;
     }
 
     /** Модуль, которому принадлежит право (`video.add` → `video`); null — право не модульное (старые accessMedadmin, manageSystem…). */

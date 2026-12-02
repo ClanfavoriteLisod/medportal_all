@@ -71,6 +71,11 @@ class m261201_120001_ldap_settings_db extends Migration
     private function importFileConfig(): void
     {
         $settings = Yii::$app->settings;
+        if (!array_key_exists('ldap.source', $settings->definitions())) {
+            echo "    настройки ldap.source в этом приложении нет (LDAP не переносится из файла).\n";
+
+            return;
+        }
         if ((new Query())->from('{{%setting}}')->where(['name' => 'ldap.source'])->exists($this->db)) {
             echo "    ldap.source уже задан — секция ldap файла не копируется.\n";
 

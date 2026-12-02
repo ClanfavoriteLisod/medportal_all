@@ -90,7 +90,11 @@ class LdapConfig extends Component implements BootstrapInterface
     /** Откуда берутся настройки: db | file. */
     public static function source(): string
     {
-        return Yii::$app->settings->get('ldap.source') === 'db' ? 'db' : 'file';
+        try {
+            return Yii::$app->settings->get('ldap.source') === 'db' ? 'db' : 'file';
+        } catch (\Throwable $e) {
+            return 'file'; // настройки модуля нет в этом приложении
+        }
     }
 
     /** Компонент для приложения: по источнику настроек; при ошибке — выключенный. */

@@ -4,11 +4,7 @@ namespace backend\controllers;
 
 use common\components\security\SecretBox;
 use common\models\AuditLog;
-use common\models\Branch;
 use common\models\MailAccount;
-use common\models\PacsServer;
-use common\models\PortalServer;
-use common\models\StorageProfile;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\Response;
@@ -20,14 +16,18 @@ use yii\web\Response;
  */
 class SecretController extends SecuredController
 {
-    /** Что можно показать: ключ => [модель, столбцы]. */
+    /** Что можно показать: ключ => [модель, столбцы]. Секреты приложения — в common/config/secret-fields.php (тот же формат). */
     private const ALLOWED = [
-        'pacs' => [PacsServer::class, ['password', 'web_password', 'web_token']],
-        'branch' => [Branch::class, ['mis_password']],
-        'storage' => [StorageProfile::class, ['secret', 'portal_secret']],
-        'portal' => [PortalServer::class, ['secret']],
         'mail' => [MailAccount::class, ['password']],
     ];
+
+    /** @return array<string,array{0:class-string,1:string[]}> */
+    private static function allowed(): array
+    {
+        $app = Yii::getAlias('@common/config/secret-fields.php');
+
+        return self::ALLOWED + (is_file($app) ? (array) require $app : []);
+    }
 
     public function actionReveal()
     {
@@ -40,12 +40,13 @@ class SecretController extends SecuredController
         $kind = (string) Yii::$app->request->post('kind');
         $column = (string) Yii::$app->request->post('column');
         $id = (int) Yii::$app->request->post('id');
-        if (!isset(self::ALLOWED[$kind]) || !in_array($column, self::ALLOWED[$kind][1], true) || $id <= 0) {
+        $allowed = self::allowed();
+        if (!isset($allowed[$kind]) || !in_array($column, $allowed[$kind][1], true) || $id <= 0) {
             $response->statusCode = 400;
 
             return ['error' => 'Неверный запрос.'];
         }
-        $class = self::ALLOWED[$kind][0];
+        $class = $allowed[$kind][0];
         $model = $class::findOne($id);
         if ($model === null) {
             $response->statusCode = 404;
