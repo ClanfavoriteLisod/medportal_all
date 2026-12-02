@@ -47,6 +47,8 @@ $this->beginPage();
     <div class="adm-topbar-left">
         <button type="button" class="adm-toggle" id="adm-sidebar-toggle" title="<?= Html::encode(Yii::t('app', 'Свернуть/развернуть меню')) ?>" aria-label="<?= Html::encode(Yii::t('app', 'Меню')) ?>">&#9776;</button>
         <a class="adm-topbar-brand" href="<?= Html::encode(Url::to(['/dashboard/index'])) ?>"><?= Html::encode(Yii::$app->name) ?></a>
+        <?php /* установленная сборка: ветка и коммит (common/config/build.php пишет build.sh); подробности — в подсказке и `php yii version` */ ?>
+        <span class="badge rounded-pill text-bg-<?= \common\components\BuildInfo::tone() ?> adm-build" title="<?= Html::encode(\common\components\BuildInfo::details()) ?>"><?= Html::encode(\common\components\BuildInfo::label()) ?></span>
     </div>
     <div class="adm-topbar-right">
         <?= Yii::$app->formatter->asDatetime('now', 'php:d.m.Y H:i') ?>

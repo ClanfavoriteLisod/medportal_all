@@ -92,12 +92,33 @@ assemble() { # каталог_проекта каталог_назначения
   fi
 }
 
+# Какая сборка: ветка, коммит, время — в набор (common/config/build.php; в git его нет). Показывается в шапке backend и `php yii version`.
+write_build_info() { # файл
+  local branch commit cdate dirty
+  branch="$(git -C "$here" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+  commit="$(git -C "$here" rev-parse HEAD 2>/dev/null || echo '')"
+  cdate="$(git -C "$here" log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M' 2>/dev/null || echo '')"
+  dirty="$(git -C "$here" status --porcelain --untracked-files=no -- platform shared apps installer 2>/dev/null | wc -l | tr -d ' ')"
+  cat > "$1" <<PHP
+<?php
+// Создано build.sh: какая сборка установлена (шапка backend, php yii version). Не править вручную.
+return [
+    'branch' => '${branch//\'/}',
+    'commit' => '${commit//\'/}',
+    'commit_date' => '${cdate}',
+    'built_at' => '$(date '+%d.%m.%Y %H:%M')',
+    'dirty' => ${dirty:-0},
+];
+PHP
+}
+
 build() { # имя_набора каталог_проекта
   echo "сборка $1 (копирование файлов слоёв; на Windows — несколько минут)…"
   local name="$1" dir="$2" out="$here/dist/$1"
   rm -rf "$out" "$out.zip"
   mkdir -p "$out/app" "$out/tools"
   assemble "$dir" "$out/app"
+  write_build_info "$out/app/common/config/build.php"
   cp -a "$here/$dir/scripts/." "$out/"
   render_installer "$dir" "$out"
   cp -a "$here/installer/project-setup.php" "$out/tools/"
