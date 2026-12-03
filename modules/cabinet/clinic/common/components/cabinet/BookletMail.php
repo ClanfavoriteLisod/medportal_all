@@ -258,7 +258,7 @@ final class BookletMail
         $plain[] = $m['warn'];
 
         $mailer = \common\components\mail\MailAccounts::forEmail();
-        $file = (bool) ($mailer->useFileTransport ?? false);
+        $toFile = (bool) ($mailer->useFileTransport ?? false);
         $mark = count(Yii::getLogger()->messages);
         $prevLang = Yii::$app->language;
         Yii::$app->language = PortalLang::of($lang);
@@ -284,7 +284,7 @@ final class BookletMail
             Yii::$app->language = $prevLang;
         }
 
-        return ['ok' => (bool) $ok, 'error' => $ok ? null : Tr::fmt('Почтовый компонент не принял письмо: {why}', ['why' => $why !== '' ? $why : Tr::src('причину см. в логе приложения (runtime/logs)')]), 'fileTransport' => $file];
+        return ['ok' => (bool) $ok, 'error' => $ok ? null : Tr::fmt('Почтовый компонент не принял письмо: {why}', ['why' => $why !== '' ? $why : Tr::src('причину см. в логе приложения (runtime/logs)')]), 'fileTransport' => $toFile];
     }
 
     /** Отправка из окна буклета: сразу, с записью в историю уведомлений (без пароля). */
