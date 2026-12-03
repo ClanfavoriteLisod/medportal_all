@@ -23,8 +23,8 @@ CMD="${1:-}"; [[ $# -gt 0 ]] && shift
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CFG="$HERE/maintenance.conf"
 [[ -f "$CFG" || ! -f "$HERE/maintenance.conf.example" ]] || { cp "$HERE/maintenance.conf.example" "$CFG"; chmod 600 "$CFG"; echo "создан $CFG (настройки по умолчанию)"; }
-# конфиг читается построчно (KEY=значение, кавычки снимаются), не выполняется как код
-cfg() { [[ -f "$CFG" ]] || return 0; local v; v="$(grep -E "^[[:space:]]*$1=" "$CFG" | tail -1 | sed -E "s/^[[:space:]]*$1=//; s/[[:space:]]+#.*$//; s/^\"(.*)\"$/\1/; s/^'(.*)'$/\1/")"; printf '%s' "$v"; }
+# конфиг читается построчно (KEY=значение, кавычки снимаются; \r от Windows убирается), не выполняется как код
+cfg() { [[ -f "$CFG" ]] || return 0; local v; v="$(tr -d '\r' < "$CFG" | grep -E "^[[:space:]]*$1=" | tail -1 | sed -E "s/^[[:space:]]*$1=//; s/[[:space:]]+#.*$//; s/^\"(.*)\"$/\1/; s/^'(.*)'$/\1/")"; printf '%s' "$v"; }
 NAME="$(cfg NAME)"; ALLOW="$(cfg ALLOW)"; TEXT="$(cfg TEXT)"
 while (( $# )); do
     case "$1" in
