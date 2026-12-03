@@ -56,7 +56,7 @@ $filters = ['' => Yii::t('medadmin', 'Все'), 'work' => Yii::t('medadmin', 'В
                     <td class="text-end text-nowrap">
                         <?php if ($r->storage_key !== null): ?><?= Html::a(Yii::t('medadmin', 'Смотреть'), ['watch', 'id' => $r->id], ['class' => 'btn btn-outline-secondary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?><?php endif; ?>
                         <?php if ($canPublish && VideoActions::canPublish($r, $w, $userId)): ?>
-                            <?= Html::beginForm(['publish', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
+                            <?= Html::beginForm(['publish', 'id' => $r->id], 'post', ['class' => 'd-inline'] + ($r->patient !== null ? \common\components\cabinet\CabinetAuto::formAttrs($this, $r->patient) : [])) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
                         <?php endif; ?>
                     </td>
                 </tr>

@@ -31,6 +31,11 @@ final class DocumentActions
         if ($iuid !== '') {
             self::assertStudy($patient, $iuid); // файлы сразу прикрепляются к этому исследованию
         }
+        $gateNote = '';
+        if (($publish ?? (bool) Yii::$app->settings->get('document.publish_on_upload')) && ($stop = \common\components\cabinet\CabinetAuto::gate($patient)) !== null) {
+            $publish = false; // загрузить можно, показать пациенту — нет, пока сотрудник не ответил про кабинет
+            $gateNote = ' ' . Yii::t('medadmin', 'Пациенту не показано: {reason}', ['reason' => $stop]);
+        }
         $svc = new DocumentService();
         $picked = count($files);
         $ok = 0;
@@ -72,6 +77,7 @@ final class DocumentActions
         }
         if ($ok > 0) {
             $message = ($ok === 1 ? Yii::t('medadmin', 'Документ загружен') : Yii::t('medadmin', 'Загружено документов: {count}', ['count' => $ok])) . ($iuid !== '' ? ' ' . Yii::t('medadmin', 'и прикреплён к исследованию') : '') . self::cloudNote($last) . '.' . ($errors !== [] ? ' ' . Yii::t('medadmin', 'Не загружено: {errors}', ['errors' => implode('; ', $errors)]) : '');
+            $message .= $gateNote;
             if ($last !== null && (bool) $last->published) {
                 $message = \common\components\cabinet\CabinetAuto::append($message, $patient, $userId); // кабинет создаётся сам при публикации
             }
@@ -100,6 +106,10 @@ final class DocumentActions
     /** Показать пациенту; если облачной копии нет (портал был недоступен) — выгрузить и передать заново. */
     public static function publish(PatientDocument $doc): string
     {
+        $patient = Patient::findOne($doc->patient_id);
+        if (!(bool) $doc->published && $patient !== null && ($stop = \common\components\cabinet\CabinetAuto::gate($patient)) !== null) {
+            throw new ActionException($stop, 409);
+        }
         $svc = new DocumentService();
         if ((bool) $doc->published) {
             $err = $svc->cloud()->sync($doc, true);
@@ -115,7 +125,9 @@ final class DocumentActions
             throw new ActionException(Yii::t('medadmin', 'Не удалось выгрузить файл в хранилище{error}. Документ сохранён, повторите позже.', ['error' => $err !== null ? ': ' . $err : '']), 502);
         }
 
-        return \common\components\cabinet\CabinetAuto::append(Yii::t('medadmin', 'Документ опубликован: пациент увидит его после передачи на портал.'), $doc->patient, (int) Yii::$app->user->id);
+        $msg = Yii::t('medadmin', 'Документ опубликован: пациент увидит его после передачи на портал.');
+
+        return $patient !== null ? \common\components\cabinet\CabinetAuto::append($msg, $patient, (int) Yii::$app->user->id) : $msg;
     }
 
     /** Выгрузить копию для пациента заново: если хранилище сменили или объект пропал. Оригинал берётся с сервера клиники. */

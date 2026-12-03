@@ -146,6 +146,9 @@ final class VideoActions
                 default => Yii::t('medadmin', 'Опубликовать можно видео «на проверке» или скрытое.'),
             }, 409);
         }
+        if ($r->patient !== null && ($stop = \common\components\cabinet\CabinetAuto::gate($r->patient)) !== null) {
+            throw new ActionException($stop, 409);
+        }
         $r->updateAttributes(['status' => VideoRecord::PUBLISHED, 'published_by' => $userId, 'published_at' => time(), 'updated_at' => time()]);
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'publish', Tr::fmt('видео опубликовано: {title}', ['title' => $r->title]));
 

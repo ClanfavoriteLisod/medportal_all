@@ -43,6 +43,9 @@ final class StudyDecision
     public static function apply(Patient $patient, array $st, string $decision, int $userId): array
     {
         $iuid = (string) $st['study_iuid'];
+        if ($decision === \common\models\PatientStudyApproval::APPROVED && ($stop = \common\components\cabinet\CabinetAuto::gate($patient)) !== null) {
+            return ['danger', $stop]; // кабинет удалён / пациент против портала, а сотрудник не ответил: ничего не подтверждается и не выгружается
+        }
         $row = \common\models\PatientStudyApproval::findOne(['patient_id' => $patient->id, 'study_iuid' => $iuid]);
         if ($decision === 'pending') {
             $row?->delete();

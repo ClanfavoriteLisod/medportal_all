@@ -203,7 +203,8 @@ final class VideoPipeline
             $posterKey = $base . '.jpg';
             $storage->putFile($posterKey, $poster, ['contentType' => 'image/jpeg']);
         }
-        $publish = self::publishPolicy($r->workplace) === 'self';
+        // «врач публикует сам», но кабинет удалён / пациент против портала — без ответа сотрудника не публикуется: «на проверке»
+        $publish = self::publishPolicy($r->workplace) === 'self' && ($r->patient === null || \common\components\cabinet\CabinetAuto::blockedState($r->patient) === null);
         $now = time();
         $r->updateAttributes([
             'storage_code' => $code, 'storage_key' => $key, 'poster_key' => $posterKey, 'local_path' => null,

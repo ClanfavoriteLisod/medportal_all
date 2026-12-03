@@ -1330,4 +1330,12 @@ return [
     'Пациент отмечен как «против портала», поэтому кабинет сам не создан. Создать кабинет?' => 'The patient is marked as refusing the portal, so no account was created. Create an account?',
     'Кабинет удалён {date} и сам заново не создаётся. Создать кабинет заново?' => 'The account was deleted on {date} and is not recreated automatically. Recreate the account?',
     'Не создавать' => 'Do not create',
+    'Кабинет пациента удалён' => 'Patient account deleted',
+    'Кабинет пациента удалён: публикация не выполнена. Создайте кабинет заново и повторите.' => 'The patient\'s account was deleted: nothing was published. Recreate the account and try again.',
+    'Кабинет удалён {date}. Опубликовать можно, только создав кабинет заново (адреса из МИС, ссылка для входа). Без кабинета ничего не публикуется и не выгружается.' => 'The account was deleted on {date}. Publishing is only possible after recreating the account (addresses from the MIS, sign-in link). Without an account nothing is published or uploaded.',
+    'Пациент отказался от портала{note}. Опубликовать можно, только сняв отметку «против портала»: тогда будет создан кабинет (адреса из МИС, ссылка для входа).' => 'The patient refused the portal{note}. Publishing is only possible after removing the “refuses portal” mark: an account will then be created (addresses from the MIS, sign-in link).',
+    'Пациент против портала: публикация не выполнена. Снимите отметку «против портала» (будет создан кабинет) и повторите.' => 'The patient refuses the portal: nothing was published. Remove the “refuses portal” mark (an account will be created) and try again.',
+    'Пациенту не показано: {reason}' => 'Not shown to the patient: {reason}',
+    'Снять отметку и опубликовать' => 'Remove the mark and publish',
+    'Создать кабинет заново и опубликовать' => 'Recreate the account and publish',
 ];

@@ -85,7 +85,10 @@ class PatientViewHelper
     public function uploadForm(int $patientId, string $iuid, string $defType, string $defDate): string
     {
         $accept = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
-        return Html::beginForm(['document/upload', 'patientId' => $patientId], 'post', ['enctype' => 'multipart/form-data'])
+        $patient = \common\models\Patient::findOne($patientId);
+        $gate = $patient !== null && class_exists(\common\components\cabinet\CabinetAuto::class) ? \common\components\cabinet\CabinetAuto::formAttrs(Yii::$app->view, $patient, true) : [];
+
+        return Html::beginForm(['document/upload', 'patientId' => $patientId], 'post', ['enctype' => 'multipart/form-data'] + $gate)
             . ($iuid !== '' ? Html::hiddenInput('iuid', $iuid) : '')
             . '<div class="mb-2"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Тип')) . '</label>' . Html::dropDownList('doc_type', $defType, PatientDocument::typeLabels(), ['class' => 'form-select form-select-sm']) . '</div>'
             . '<div class="mb-2"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Дата документа')) . '</label>' . Html::input('date', 'doc_date', $defDate, ['class' => 'form-control form-control-sm', 'required' => true]) . '</div>'

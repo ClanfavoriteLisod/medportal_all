@@ -73,7 +73,7 @@ if ($records !== []) {
                                 <?= Html::a(Yii::t('medadmin', 'Смотреть'), ['video/watch', 'id' => $r->id], ['class' => 'btn btn-outline-secondary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?>
                             <?php endif; ?>
                             <?php if ($canPublish && VideoActions::canPublish($r, $w, $userId)): ?>
-                                <?= Html::beginForm(['video/publish', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
+                                <?= Html::beginForm(['video/publish', 'id' => $r->id], 'post', ['class' => 'd-inline'] + \common\components\cabinet\CabinetAuto::formAttrs($this, $patient)) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
                             <?php elseif ($canPublish && $r->status === VideoRecord::PUBLISHED): ?>
                                 <?= Html::beginForm(['video/hide', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Скрыть'), ['class' => 'btn btn-outline-secondary btn-sm', 'data-confirm' => Yii::t('medadmin', 'Скрыть видео «{title}» от пациента?', ['title' => $r->title])]) ?><?= Html::endForm() ?>
                             <?php elseif ($r->status === VideoRecord::REVIEW): ?>

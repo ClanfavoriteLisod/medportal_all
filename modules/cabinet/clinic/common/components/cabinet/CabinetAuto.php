@@ -71,6 +71,78 @@ final class CabinetAuto
         return $out;
     }
 
+    /**
+     * Проверка ПЕРЕД публикацией: у пациента нет кабинета и он удалён сотрудником или пациент против портала — публиковать нельзя,
+     * пока сотрудник не ответит в окне «Кабинет пациента» (параметр запроса `cabinet=create`: создать кабинет заново / снять отметку
+     * и создать). Тогда кабинет создаётся здесь, и публикация идёт дальше. Без ответа — текст причины, ничего не публикуется и не ставится в очередь.
+     *
+     * @return string|null null — можно публиковать; иначе — почему нельзя
+     */
+    public static function gate(Patient $patient): ?string
+    {
+        $state = self::blockedState($patient);
+        if ($state === null) {
+            return null;
+        }
+        $answer = Yii::$app instanceof \yii\web\Application ? Yii::$app->request->getBodyParam('cabinet') : null;
+        if ($answer === 'create' || $answer === true || $answer === '1') {
+            self::create($patient, (int) (Yii::$app->user->id ?? 0));
+
+            return null;
+        }
+
+        return $state === 'refused'
+            ? Yii::t('medadmin', 'Пациент против портала: публикация не выполнена. Снимите отметку «против портала» (будет создан кабинет) и повторите.')
+            : Yii::t('medadmin', 'Кабинет пациента удалён: публикация не выполнена. Создайте кабинет заново и повторите.');
+    }
+
+    /** refused | deleted — кабинета нет и сам он не создаётся (публикация требует ответа сотрудника); null — препятствий нет. */
+    public static function blockedState(Patient $patient): ?string
+    {
+        if ($patient->cabinet !== null || !ModuleRegistry::isEnabled('cabinet') || PortalServer::current() === null) {
+            return null;
+        }
+        $flags = CabinetPatient::findOne($patient->id);
+
+        return $flags?->isRefused() ? 'refused' : ($flags?->wasDeleted() ? 'deleted' : null);
+    }
+
+    /**
+     * Атрибуты формы публикации для окна вопроса (cabinet-gate.js): у пациента, которому публиковать без ответа нельзя.
+     * Скрипт подключается один раз на страницу.
+     *
+     * @return array<string,string>
+     */
+    public static function formAttrs(\yii\web\View $view, Patient $patient, bool $onlyIfChecked = false): array
+    {
+        static $cache = [];
+        $id = (int) $patient->id;
+        if (!array_key_exists($id, $cache)) {
+            $state = self::blockedState($patient);
+            $cache[$id] = null;
+            if ($state !== null) {
+                $f = CabinetPatient::findOne($id);
+                $cache[$id] = $state === 'refused' ? [
+                    'state' => 'refused',
+                    'title' => Yii::t('medadmin', 'Пациент против портала'),
+                    'text' => Yii::t('medadmin', 'Пациент отказался от портала{note}. Опубликовать можно, только сняв отметку «против портала»: тогда будет создан кабинет (адреса из МИС, ссылка для входа).', ['note' => $f?->refused_note ? ' («' . $f->refused_note . '»)' : '']),
+                    'ok' => Yii::t('medadmin', 'Снять отметку и опубликовать'),
+                ] : [
+                    'state' => 'deleted',
+                    'title' => Yii::t('medadmin', 'Кабинет пациента удалён'),
+                    'text' => Yii::t('medadmin', 'Кабинет удалён {date}. Опубликовать можно, только создав кабинет заново (адреса из МИС, ссылка для входа). Без кабинета ничего не публикуется и не выгружается.', ['date' => $f?->deleted_at ? Yii::$app->formatter->asDatetime((int) $f->deleted_at, 'php:d.m.Y H:i') : '—']),
+                    'ok' => Yii::t('medadmin', 'Создать кабинет заново и опубликовать'),
+                ];
+            }
+        }
+        if ($cache[$id] === null) {
+            return [];
+        }
+        \common\components\web\ViewScript::js($view, '@frontend/modules/medadmin/assets/js/cabinet-gate.js', ['cancel' => Yii::t('medadmin', 'Отмена')]);
+
+        return ['data-cabinet-gate' => json_encode($cache[$id] + ['checked' => $onlyIfChecked], JSON_UNESCAPED_UNICODE)];
+    }
+
     /** Добавить текст о кабинете к сообщению сотруднику. */
     public static function append(string $message, Patient $patient, int $userId): string
     {
