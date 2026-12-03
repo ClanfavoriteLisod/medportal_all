@@ -396,4 +396,5 @@ return [
     'Отправлено {date}' => 'Sent {date}',
     'Результат исследования доступен бесплатно по ссылке до {date}. Рекомендуем скачать и сохранить удобным для вас способом.' => 'The study result is available free of charge via the link until {date}. We recommend downloading it and saving it in a way convenient for you.',
     'Результат исследования доступен бесплатно по ссылке. Рекомендуем скачать и сохранить удобным для вас способом.' => 'The study result is available free of charge via the link. We recommend downloading it and saving it in a way convenient for you.',
+    'Ссылка действует до {date}.' => 'The link is valid until {date}.',
 ];
