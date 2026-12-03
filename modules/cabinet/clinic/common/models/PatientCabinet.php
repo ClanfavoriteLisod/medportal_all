@@ -15,7 +15,7 @@ use yii\db\ActiveRecord;
  * @property string|null $phone +380…
  * @property string|null $notify_phone номер для SMS-уведомлений (отдельно от phone — логина кабинета); указывает администратор или сам пациент на портале
  * @property string|null $notify_email основной адрес для писем: первый отмеченный из notify_emails (его видит и меняет пациент на портале)
- * @property string|null $notify_emails JSON: адреса для писем [{email, on, src}] — src: mis (из карточки МИС), manual (внёс сотрудник), portal (указал пациент); письма уходят на все отмеченные
+ * @property string|null $notify_emails JSON: адреса для писем [{email, on, src, from?}] — src: mis (из карточки МИС; from — подразделение/МИС карточки), manual (внёс сотрудник), portal (указал пациент); письма уходят на все отмеченные
  * @property string $status active | blocked (закрыт: войти нельзя, сеансы закрываются)
  * @property int|null $registered_by
  * @property int|null $password_at когда выдан временный пароль
@@ -119,18 +119,18 @@ class PatientCabinet extends ActiveRecord
     /**
      * Адреса для писем по порядку (первый отмеченный — основной). У кабинетов до списка — один адрес из notify_email.
      *
-     * @return list<array{email: string, on: bool, src: string}>
+     * @return list<array{email: string, on: bool, src: string, from: ?string}>
      */
     public function emails(): array
     {
         $list = $this->notify_emails !== null && $this->notify_emails !== '' ? json_decode((string) $this->notify_emails, true) : null;
         if (!is_array($list)) {
-            return (string) $this->notify_email !== '' ? [['email' => (string) $this->notify_email, 'on' => true, 'src' => self::EMAIL_MANUAL]] : [];
+            return (string) $this->notify_email !== '' ? [['email' => (string) $this->notify_email, 'on' => true, 'src' => self::EMAIL_MANUAL, 'from' => null]] : [];
         }
         $out = [];
         foreach ($list as $row) {
             if (is_array($row) && is_string($row['email'] ?? null) && $row['email'] !== '') {
-                $out[] = ['email' => $row['email'], 'on' => !empty($row['on']), 'src' => in_array($row['src'] ?? '', [self::EMAIL_MIS, self::EMAIL_PORTAL], true) ? $row['src'] : self::EMAIL_MANUAL];
+                $out[] = ['email' => $row['email'], 'on' => !empty($row['on']), 'src' => in_array($row['src'] ?? '', [self::EMAIL_MIS, self::EMAIL_PORTAL], true) ? $row['src'] : self::EMAIL_MANUAL, 'from' => isset($row['from']) && is_string($row['from']) && $row['from'] !== '' ? $row['from'] : null];
             }
         }
 
@@ -155,7 +155,7 @@ class PatientCabinet extends ActiveRecord
         foreach ($list as $r) {
             $e = mb_strtolower(trim((string) $r['email']));
             if ($e !== '' && !isset($out[$e])) {
-                $out[$e] = ['email' => $e, 'on' => (bool) $r['on'], 'src' => (string) $r['src']];
+                $out[$e] = ['email' => $e, 'on' => (bool) $r['on'], 'src' => (string) $r['src']] + (isset($r['from']) && (string) $r['from'] !== '' ? ['from' => (string) $r['from']] : []);
             }
         }
         $out = array_values($out);

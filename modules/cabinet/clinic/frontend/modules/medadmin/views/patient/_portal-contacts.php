@@ -24,16 +24,31 @@ use yii\helpers\Url;
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Отдельный номер только для уведомлений; его также может указать сам пациент на портале.') ?></div>
             <label class="form-label"><?= Yii::t('medadmin', 'E-mail для писем') ?></label>
             <?= Html::hiddenInput('emails_form', 1) ?>
-            <?php $srcLabel = [PatientCabinet::EMAIL_MIS => Yii::t('medadmin', 'МИС'), PatientCabinet::EMAIL_PORTAL => Yii::t('medadmin', 'портал')]; ?>
-            <?php foreach ($cab->emails() as $i => $row): ?>
-                <div class="d-flex align-items-center gap-2 mb-1">
-                    <div class="form-check mb-0 flex-grow-1 text-break"><?= Html::checkbox('emails_on[]', $row['on'], ['value' => $row['email'], 'class' => 'form-check-input', 'id' => 'f-em-' . $i]) ?><label class="form-check-label" for="f-em-<?= $i ?>"><?= Html::encode($row['email']) ?></label><?php if (isset($srcLabel[$row['src']])): ?> <span class="badge text-bg-light border"><?= Html::encode($srcLabel[$row['src']]) ?></span><?php endif; ?></div>
-                    <?= Html::submitButton('&times;', ['name' => 'email_remove', 'value' => $row['email'], 'class' => 'btn btn-sm btn-link text-danger p-0 px-1', 'title' => Yii::t('medadmin', 'Убрать адрес'), 'data-confirm' => Yii::t('medadmin', 'Убрать адрес {email}?', ['email' => $row['email']])]) ?>
-                </div>
+            <?php $misFrom = null; ?>
+            <?php if ($cab->emails() !== []): ?>
+            <ul class="list-group mb-2">
+            <?php foreach ($cab->emails() as $i => $row):
+                if ($row['src'] === PatientCabinet::EMAIL_MIS) {
+                    $from = $row['from'] ?? (($misFrom ??= \common\components\cabinet\CabinetActions::misEmailSources($patient))[$row['email']] ?? null);
+                    $badge = $from !== null && $from !== '' ? Yii::t('medadmin', 'МИС: {name}', ['name' => $from]) : Yii::t('medadmin', 'МИС');
+                } else {
+                    $badge = $row['src'] === PatientCabinet::EMAIL_PORTAL ? Yii::t('medadmin', 'указал пациент на портале') : null;
+                } ?>
+                <li class="list-group-item d-flex align-items-center gap-2 py-1 px-2">
+                    <div class="form-check mb-0 flex-grow-1 text-break">
+                        <?= Html::checkbox('emails_on[]', $row['on'], ['value' => $row['email'], 'class' => 'form-check-input', 'id' => 'f-em-' . $i]) ?>
+                        <label class="form-check-label" for="f-em-<?= $i ?>"><?= Html::encode($row['email']) ?></label>
+                        <?php if ($badge !== null): ?><span class="badge rounded-pill text-bg-secondary fw-normal ms-1"><?= Html::encode($badge) ?></span><?php endif; ?>
+                    </div>
+                    <?= Html::submitButton(Yii::t('medadmin', 'Убрать'), ['name' => 'email_remove', 'value' => $row['email'], 'class' => 'btn btn-outline-danger btn-sm py-0', 'title' => Yii::t('medadmin', 'Убрать адрес'), 'data-confirm' => Yii::t('medadmin', 'Убрать адрес {email}?', ['email' => $row['email']])]) ?>
+                </li>
             <?php endforeach; ?>
-            <div class="d-flex gap-2 mb-1 mt-1">
-                <?= Html::textInput('email_add', '', ['class' => 'form-control form-control-sm', 'maxlength' => 1000, 'autocomplete' => 'off', 'placeholder' => Yii::t('medadmin', 'добавить адрес')]) ?>
-                <?= Html::submitButton(Yii::t('medadmin', 'Из МИС'), ['class' => 'btn btn-sm btn-outline-secondary text-nowrap', 'formaction' => Url::to(['cabinet/email-mis', 'id' => $patient->id]), 'title' => Yii::t('medadmin', 'Подтянуть адреса из карточек МИС пациента (новые добавятся отмеченными)')]) ?>
+            </ul>
+            <?php endif; ?>
+            <div class="input-group input-group-sm mb-1">
+                <?= Html::input('email', 'email_add', '', ['class' => 'form-control', 'maxlength' => 1000, 'autocomplete' => 'off', 'multiple' => true, 'placeholder' => Yii::t('medadmin', 'новый адрес, например name@example.com')]) ?>
+                <?= Html::submitButton(Yii::t('medadmin', 'Добавить'), ['class' => 'btn btn-outline-primary', 'name' => 'email_add_btn', 'value' => 1]) ?>
+                <?= Html::submitButton(Yii::t('medadmin', 'Из МИС'), ['class' => 'btn btn-outline-secondary text-nowrap', 'formaction' => Url::to(['cabinet/email-mis', 'id' => $patient->id]), 'formnovalidate' => true, 'title' => Yii::t('medadmin', 'Подтянуть адреса из карточек МИС пациента (новые добавятся отмеченными)')]) ?>
             </div>
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Письма уходят на все отмеченные адреса (не логин). Первый отмеченный пациент видит на портале и может изменить сам — тогда отметка остаётся только у его адреса.') ?></div>
             <div class="form-check"><?= Html::checkbox('sms_enabled', (bool) $patient->sms_enabled, ['class' => 'form-check-input', 'id' => 'f-sms']) ?><label class="form-check-label" for="f-sms"><?= Yii::t('medadmin', 'Отправлять пациенту SMS («исследование готово», «новый документ»)') ?></label></div>

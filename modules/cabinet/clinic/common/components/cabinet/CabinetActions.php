@@ -37,9 +37,10 @@ final class CabinetActions
         // адреса для писем — сразу из карточек МИС (все найденные отмечены); сбой здесь регистрацию не отменяет
         $mailNote = '';
         try {
-            $found = self::misEmails($patient);
+            $sources = self::misEmailSources($patient);
+            $found = array_keys($sources);
             if ($found !== []) {
-                $cabinet->setEmails(array_map(static fn ($e) => ['email' => $e, 'on' => true, 'src' => PatientCabinet::EMAIL_MIS], $found));
+                $cabinet->setEmails(array_map(static fn ($e) => ['email' => $e, 'on' => true, 'src' => PatientCabinet::EMAIL_MIS, 'from' => $sources[$e]], $found));
                 $cabinet->updateAttributes(['notify_emails' => $cabinet->notify_emails, 'notify_email' => $cabinet->notify_email, 'updated_at' => time()]);
                 PatientEvent::cabinet((int) $patient->id, 'email', Tr::fmt('адреса для писем из МИС: {list}', ['list' => implode(', ', $found)]));
                 self::publishPatient($patient);
@@ -210,7 +211,8 @@ final class CabinetActions
             return Yii::t('medadmin', 'Новых адресов в МИС нет: все уже в списке.');
         }
         $before = $cabinet->activeEmails();
-        $cabinet->setEmails(array_merge($cabinet->emails(), array_map(static fn ($e) => ['email' => $e, 'on' => true, 'src' => PatientCabinet::EMAIL_MIS], $new)));
+        $sources = self::misEmailSources($patient);
+        $cabinet->setEmails(array_merge($cabinet->emails(), array_map(static fn ($e) => ['email' => $e, 'on' => true, 'src' => PatientCabinet::EMAIL_MIS, 'from' => $sources[$e] ?? null], $new)));
         self::storeEmails($patient, $cabinet, $before, Tr::fmt('адреса для писем из МИС: {list}', ['list' => implode(', ', $new)]));
 
         return Yii::t('medadmin', 'Из МИС добавлено адресов: {n} ({list}).', ['n' => count($new), 'list' => implode(', ', $new)]);
@@ -219,14 +221,28 @@ final class CabinetActions
     /** @return string[] адреса из поля email всех карточек МИС пациента (разобранные, без повторов) */
     public static function misEmails(Patient $patient): array
     {
+        return array_keys(self::misEmailSources($patient));
+    }
+
+    /**
+     * Адреса из карточек МИС и откуда каждый: название подразделения (МИС) карточки; один адрес в нескольких — через запятую.
+     *
+     * @return array<string,string> адрес => «LISOD», «LISOD, Филиал»
+     */
+    public static function misEmailSources(Patient $patient): array
+    {
         $out = [];
         foreach ($patient->cards as $card) {
+            $name = trim((string) ($card->branch?->name ?? ''));
             foreach (PatientCabinet::parseEmails((string) $card->email) as $e) {
-                $out[$e] = $e;
+                $out[$e] ??= [];
+                if ($name !== '' && !in_array($name, $out[$e], true)) {
+                    $out[$e][] = $name;
+                }
             }
         }
 
-        return array_values($out);
+        return array_map(static fn ($names) => implode(', ', $names), $out);
     }
 
     /**

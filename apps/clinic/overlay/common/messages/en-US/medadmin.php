@@ -1210,8 +1210,6 @@ return [
     'Подтянуть адреса из карточек МИС пациента (новые добавятся отмеченными)' => 'Pull addresses from the patient\'s MIS records (new ones are added selected)',
     'Убрать адрес' => 'Remove address',
     'Убрать адрес {email}?' => 'Remove address {email}?',
-    'добавить адрес' => 'add address',
-    'портал' => 'portal',
     'список [{email, enabled}]' => 'list [{email, enabled}]',
     'адреса для писем: {old} → {new}' => 'notification emails: {old} → {new}',
     'адреса для писем из МИС: {list}' => 'notification emails from the MIS: {list}',
@@ -1340,4 +1338,7 @@ return [
     'Пациент отмечен как «против портала», поэтому кабинет сам не создан. Снять отметку?' => 'The patient is marked as refusing the portal, so no account was created. Remove the mark?',
     'отметка «против портала» снята при публикации пациенту, кабинет создан' => '“refuses portal” mark removed when publishing to the patient; account created',
     'отметка «против портала» снята, кабинет создан' => '“refuses portal” mark removed; account created',
+    'МИС: {name}' => 'MIS: {name}',
+    'новый адрес, например name@example.com' => 'new address, e.g. name@example.com',
+    'указал пациент на портале' => 'set by the patient on the portal',
 ];
