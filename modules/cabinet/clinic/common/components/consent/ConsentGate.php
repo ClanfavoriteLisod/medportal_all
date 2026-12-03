@@ -66,12 +66,12 @@ final class ConsentGate
         return null;
     }
 
-    /** Оформление предупреждения notice(): warning — кабинет удалён, secondary — пациент против портала, info — кабинета ещё нет. */
+    /** Оформление предупреждения notice(): warning — кабинет удалён, danger — пациент против портала, info — кабинета ещё нет. */
     public static function noticeTone(?int $patientId): string
     {
         $f = $patientId !== null ? \common\models\CabinetPatient::findOne($patientId) : null;
 
-        return $f?->isRefused() ? 'secondary' : ($f?->wasDeleted() ? 'warning' : 'info');
+        return $f?->isRefused() ? 'danger' : ($f?->wasDeleted() ? 'warning' : 'info');
     }
 
     /** Событие портала: пациент принял согласия версии $hash. Запоминаем; повторное событие безопасно. */
