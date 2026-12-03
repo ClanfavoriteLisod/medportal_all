@@ -1341,4 +1341,10 @@ return [
     'МИС: {name}' => 'MIS: {name}',
     'новый адрес, например name@example.com' => 'new address, e.g. name@example.com',
     'указал пациент на портале' => 'set by the patient on the portal',
+    'адрес {email} убран в МИС ({from})' => 'address {email} removed in the MIS ({from})',
+    'адрес {email} убран в МИС' => 'address {email} removed in the MIS',
+    'адрес {email} добавлен из МИС ({from})' => 'address {email} added from the MIS ({from})',
+    'адрес {email} добавлен из МИС' => 'address {email} added from the MIS',
+    'адрес {email} добавлен из МИС ({from}), без отметки «отправлять»' => 'address {email} added from the MIS ({from}), not selected for sending',
+    'адрес {email} добавлен из МИС, без отметки «отправлять»' => 'address {email} added from the MIS, not selected for sending',
 ];

@@ -218,6 +218,59 @@ final class CabinetActions
         return Yii::t('medadmin', 'Из МИС добавлено адресов: {n} ({list}).', ['n' => count($new), 'list' => implode(', ', $new)]);
     }
 
+    /**
+     * Адреса из МИС у пациента с кабинетом идут за МИС (вызывается импортом МИС, когда в карточке поменялся email):
+     * адрес, которого в МИС больше нет, убирается (адреса, внесённые вручную или пациентом, не трогаются); новый — добавляется,
+     * отмеченным «отправлять» — только если включено «cabinet.mis_email_auto_on» (по умолчанию нет). Каждое изменение — в журнал пациента.
+     */
+    public static function syncMisEmails(int $patientId): void
+    {
+        $patient = Patient::findOne($patientId);
+        $cabinet = $patient?->cabinet;
+        if ($cabinet === null) {
+            return;
+        }
+        $sources = self::misEmailSources($patient);
+        $on = (bool) Yii::$app->settings->get('cabinet.mis_email_auto_on');
+        $list = [];
+        $events = [];
+        foreach ($cabinet->emails() as $r) {
+            if ($r['src'] === PatientCabinet::EMAIL_MIS && !isset($sources[$r['email']])) {
+                $events[] = (string) $r['from'] !== ''
+                    ? Tr::fmt('адрес {email} убран в МИС ({from})', ['email' => $r['email'], 'from' => $r['from']])
+                    : Tr::fmt('адрес {email} убран в МИС', ['email' => $r['email']]);
+                continue;
+            }
+            if ($r['src'] === PatientCabinet::EMAIL_MIS) {
+                $r['from'] = $sources[$r['email']] !== '' ? $sources[$r['email']] : $r['from'];
+            }
+            $list[] = $r;
+        }
+        $have = array_column($list, 'email');
+        foreach ($sources as $email => $from) {
+            if (!in_array($email, $have, true)) {
+                $list[] = ['email' => $email, 'on' => $on, 'src' => PatientCabinet::EMAIL_MIS, 'from' => $from];
+                $p = ['email' => $email, 'from' => $from];
+                $events[] = $on
+                    ? ($from !== '' ? Tr::fmt('адрес {email} добавлен из МИС ({from})', $p) : Tr::fmt('адрес {email} добавлен из МИС', $p))
+                    : ($from !== '' ? Tr::fmt('адрес {email} добавлен из МИС ({from}), без отметки «отправлять»', $p) : Tr::fmt('адрес {email} добавлен из МИС, без отметки «отправлять»', $p));
+            }
+        }
+        $before = $cabinet->emails();
+        $cabinet->setEmails($list);
+        if ($cabinet->emails() === $before) {
+            return;
+        }
+        $primaryChanged = $cabinet->isAttributeChanged('notify_email', false);
+        $cabinet->updateAttributes(['notify_emails' => $cabinet->notify_emails, 'notify_email' => $cabinet->notify_email, 'updated_at' => time()]);
+        foreach ($events as $text) {
+            PatientEvent::cabinet((int) $patient->id, 'email', $text);
+        }
+        if ($primaryChanged) {
+            self::publishPatient($patient);
+        }
+    }
+
     /** @return string[] адреса из поля email всех карточек МИС пациента (разобранные, без повторов) */
     public static function misEmails(Patient $patient): array
     {

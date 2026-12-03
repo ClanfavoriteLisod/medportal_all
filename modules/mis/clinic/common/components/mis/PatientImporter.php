@@ -140,6 +140,24 @@ final class PatientImporter
         ]);
 
         $this->refreshPerson($patientId, $stats);
+        if ($card === null || (string) ($card['email'] ?? '') !== (string) $r->email) {
+            $this->emailChanged($patientId);
+        }
+    }
+
+    /** Адрес почты в карточке МИС изменился — адреса для писем в кабинете пациента следуют за МИС (модуль «Кабинет пациента»). */
+    private function emailChanged(int $patientId): void
+    {
+        if (!class_exists(\common\components\cabinet\CabinetActions::class) || !\common\modules\ModuleRegistry::isEnabled('cabinet')) {
+            return;
+        }
+        try {
+            $p = \common\models\Patient::findOne($patientId);
+            $merged = $p?->merged_into_id ?? null;
+            \common\components\cabinet\CabinetActions::syncMisEmails($merged ? (int) $merged : $patientId);
+        } catch (\Throwable $e) {
+            \Yii::warning('Адреса из МИС для кабинета пациента ' . $patientId . ': ' . $e->getMessage(), 'mis');
+        }
     }
 
     /**
