@@ -463,7 +463,10 @@ fix_overlay_permissions() { # fix_overlay_permissions СПИСОК_ФАЙЛОВ
     local f d
     while IFS= read -r f; do
         [[ -n "$f" && -e "$DOC_ROOT/$f" ]] || continue
-        chown "root:$WEB_GROUP" "$DOC_ROOT/$f"; [[ -d "$DOC_ROOT/$f" ]] || chmod 640 "$DOC_ROOT/$f"
+        chown "root:$WEB_GROUP" "$DOC_ROOT/$f"
+        if [[ ! -d "$DOC_ROOT/$f" ]]; then
+            case "$f" in *.sh|yii) chmod 750 "$DOC_ROOT/$f" ;; *) chmod 640 "$DOC_ROOT/$f" ;; esac   # скрипты остаются исполняемыми
+        fi
         d="$(dirname "$f")"
         while [[ "$d" != "." && "$d" != "/" ]]; do
             # новые каталоги создал project-setup.php от root (root:root): даём группе веб-сервера вход и чтение
