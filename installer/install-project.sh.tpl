@@ -530,11 +530,14 @@ else
     else
         php "$SCRIPT_DIR/tools/project-setup.php" --mode=live --root="$DOC_ROOT" --app="$APP_DIR" --remove="$SCRIPT_DIR/tools/remove.txt" --project="$PROJECT" --list="$LIST_FILE"
         fix_overlay_permissions "$LIST_FILE"
-        # новые пакеты (aws-sdk-php, symfony/process)
+        # пакеты из composer.json, которых нет в vendor/ (новые зависимости версии: dompdf и т.п.) — докачать
         if (( DO_COMPOSER )); then
-            if [[ ! -d "$DOC_ROOT/vendor/aws/aws-sdk-php" || ! -d "$DOC_ROOT/vendor/symfony/process" ]]; then
-                command -v composer >/dev/null || die "Нет composer: установите его и выполните в $DOC_ROOT: composer update aws/aws-sdk-php symfony/process"
-                (cd "$DOC_ROOT" && COMPOSER_ALLOW_SUPERUSER=1 composer update aws/aws-sdk-php symfony/process --no-interaction)
+            missing="$(php -r '$c = json_decode((string) @file_get_contents($argv[1] . "/composer.json"), true); foreach (array_keys($c["require"] ?? []) as $p) { if (strpos($p, "/") !== false && !is_dir($argv[1] . "/vendor/" . $p)) echo $p, " "; }' "$DOC_ROOT")"
+            if [[ -n "${missing// /}" ]]; then
+                command -v composer >/dev/null || die "Нет composer: установите его и выполните в $DOC_ROOT: composer update $missing"
+                info "докачиваю пакеты composer: $missing"
+                (cd "$DOC_ROOT" && COMPOSER_ALLOW_SUPERUSER=1 php -d error_reporting=8191 "$(command -v composer)" update $missing --with-dependencies --no-interaction $([[ -d "$DOC_ROOT/vendor/yiisoft/yii2-debug" ]] || echo --no-dev)) \
+                    || die "composer update не выполнился. Выполните вручную в $DOC_ROOT: composer update $missing --with-dependencies"
                 chown -R "root:$WEB_GROUP" "$DOC_ROOT/vendor"
             fi
         else info "пакеты composer не проверялись (--no-composer-check)"; fi
