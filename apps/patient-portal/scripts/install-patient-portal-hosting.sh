@@ -277,6 +277,13 @@ write_htaccess() { # write_htaccess КАТАЛОГ
 Options -Indexes
 RewriteEngine on
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+# поисковики и прочие роботы: не индексировать (заголовок и для статики) и не пускать — кроме robots.txt (Disallow: /)
+<IfModule mod_headers.c>
+    Header always set X-Robots-Tag "noindex, nofollow, noarchive, nosnippet, noimageindex"
+</IfModule>
+RewriteCond %{HTTP_USER_AGENT} (bot|crawl|spider|slurp|archiver|scrapy|semrush|ahrefs|mj12|petalsearch|facebookexternalhit|bytespider|yandex|baidu|python-requests|wget) [NC]
+RewriteCond %{REQUEST_URI} !/robots\.txt$
+RewriteRule ^ - [F,L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule . index.php
@@ -306,6 +313,15 @@ Options -Indexes
 DirectoryIndex index.php
 RewriteEngine on
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+# поисковики и прочие роботы: не индексировать (заголовок и для статики) и не пускать — кроме robots.txt (Disallow: /)
+<IfModule mod_headers.c>
+    Header always set X-Robots-Tag "noindex, nofollow, noarchive, nosnippet, noimageindex"
+</IfModule>
+RewriteCond %{HTTP_USER_AGENT} (bot|crawl|spider|slurp|archiver|scrapy|semrush|ahrefs|mj12|petalsearch|facebookexternalhit|bytespider|yandex|baidu|python-requests|wget) [NC]
+RewriteCond %{REQUEST_URI} !/robots\.txt$
+RewriteRule ^ - [F,L]
+# уже переписанное во frontend/web (второй проход .htaccess после [L]) — отдать как есть, иначе статика уйдёт в index.php
+RewriteRule ^frontend/web/ - [L]
 # статика (css, js, assets, favicon …) — из frontend/web
 RewriteCond %{REQUEST_URI} !\.php$ [NC]
 RewriteCond %{DOCUMENT_ROOT}/frontend/web%{REQUEST_URI} -f
