@@ -1325,4 +1325,5 @@ return [
     'причина (необязательно)' => 'reason (optional)',
     'отметка «против портала» снята' => '“refuses portal” mark removed',
     'пациент против портала{note}' => 'patient refuses the portal{note}',
+    'В хранилищах без права записи файлы не тронуты: {n} (так задумано для тестового сервера с ключами только на чтение).' => 'Files left untouched in storages without write access: {n} (intended for a test server with read-only keys).',
 ];

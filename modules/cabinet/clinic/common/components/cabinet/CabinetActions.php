@@ -72,7 +72,8 @@ final class CabinetActions
             throw new CabinetActionException(Yii::t('medadmin', 'Кабинет не удалён: {error} Уже удалённое повторно не понадобится; повторите удаление кабинета.', ['error' => mb_strimwidth($e->getMessage(), 0, 300, '…')]));
         }
 
-        return Yii::t('medadmin', 'Кабинет удалён. Стёрто: архивов исследований {archives}, документов {documents}, файлов от пациента {uploads}. История, записи и выполненные задания оставлены. На портале данные кабинета будут удалены следом.', ['archives' => $r['archives'], 'documents' => $r['documents'], 'uploads' => $r['uploads']]);
+        return Yii::t('medadmin', 'Кабинет удалён. Стёрто: архивов исследований {archives}, документов {documents}, файлов от пациента {uploads}. История, записи и выполненные задания оставлены. На портале данные кабинета будут удалены следом.', ['archives' => $r['archives'], 'documents' => $r['documents'], 'uploads' => $r['uploads']])
+            . ($r['skipped'] > 0 ? ' ' . Yii::t('medadmin', 'В хранилищах без права записи файлы не тронуты: {n} (так задумано для тестового сервера с ключами только на чтение).', ['n' => $r['skipped']]) : '');
     }
 
     /**

@@ -59,7 +59,8 @@ final class CabinetService
     {
         $pid = (int) $patient->id;
         $cabinet = $patient->cabinet ?? throw new \RuntimeException(Yii::t('medadmin', 'Кабинет не зарегистрирован.'));
-        $out = ['archives' => 0, 'documents' => 0, 'uploads' => 0];
+        $out = ['archives' => 0, 'documents' => 0, 'uploads' => 0, 'skipped' => 0];
+        self::$skipped = 0;
 
         // 1. Ничего не должно обрабатываться в этот момент: иначе воркер заново создаст файлы.
         if (PacsDownloadJob::find()->where(['patient_id' => $pid, 'status' => [PacsDownloadJob::RUNNING, PacsDownloadJob::COMPRESSING, PacsDownloadJob::PREPARING]])->exists()
@@ -149,6 +150,7 @@ final class CabinetService
         if (!PortalPublisher::cabinetDeleted($patient)) {
             throw new \RuntimeException(Yii::t('medadmin', 'Портал не настроен: удаление кабинета на портале не поставлено в очередь. Файлы уже стёрты; повторите после настройки портала.'));
         }
+        $out['skipped'] = self::$skipped;
         $cabinet->delete();
         $patient->populateRelation('cabinet', null);
         $patient->consent_hash = null;
@@ -160,9 +162,16 @@ final class CabinetService
     }
 
     /** Удаляет объект в хранилище его профиля. Ошибка прерывает удаление кабинета (тихо игнорировать нельзя: данные пациента остались бы в хранилище). */
+    /** @var int объектов, оставленных в хранилищах без права записи (за последний вызов delete) */
+    private static $skipped = 0;
+
     private static function dropObject(?string $key, ?string $code): void
     {
         if ($key === null || $key === '') {
+            return;
+        }
+        if (!self::canWrite($code)) {
+            self::$skipped++; // ключ только на чтение (тестовый сервер с копией prod) или ключа нет: стереть нельзя и не нужно пытаться
             return;
         }
         try {
@@ -170,6 +179,24 @@ final class CabinetService
         } catch (\Throwable $e) {
             throw new \RuntimeException(Yii::t('medadmin', 'Не удалось удалить объект {key} (хранилище {code}): {error}', ['key' => $key, 'code' => $code ?: Yii::t('medadmin', 'по умолчанию'), 'error' => $e->getMessage()]), 0, $e);
         }
+    }
+
+    /** Можно ли стирать объекты хранилища: основной доступ с правом записи и ключом (локальное хранилище — всегда). */
+    private static function canWrite(?string $code): bool
+    {
+        if ($code === null || $code === '') {
+            return true; // прежнее хранилище из файла настроек
+        }
+        $p = \common\models\StorageProfile::findOne(['code' => $code]);
+        if ($p === null) {
+            return false; // хранилища уже нет — объекты в нём недоступны
+        }
+        if ($p->driver === 'local') {
+            return true;
+        }
+        $a = $p->access;
+
+        return $a !== null && $a->mode === \common\models\StorageAccess::WRITE && (string) $a->access_key !== '';
     }
 
     private static function removeDir(string $dir): void
