@@ -1,36 +1,44 @@
 #!/usr/bin/env bash
 # maintenance.sh — заглушка «Технические работы» для сайта клиники. Отдаёт её сам Apache: не нужны ни база, ни PHP, ни Yii
 # (работает, даже когда база недоступна или обновление сломало код). Включается и выключается только вручную. Запуск от root.
+# Лежит в проекте: /var/www/<имя>/public/scripts/maintenance.sh; настройки — scripts/maintenance.conf рядом
+# (имя проекта, адреса для обхода, текст по умолчанию; создаётся из maintenance.conf.example при первом запуске).
 #
-#   ./maintenance.sh on  --allow 192.168.5.0/24              # включить; с этих адресов сайт работает как обычно (для проверки)
-#   ./maintenance.sh on  --allow "192.168.5.*, 10.1.2.15" --text "До 18:00"
-#   ./maintenance.sh on                                       # включить с прежним списком адресов (и прежним текстом)
-#   ./maintenance.sh off                                      # выключить
-#   ./maintenance.sh status
-#   --name medportal-dev — другой проект на сервере (по умолчанию medportal)
+#   scripts/maintenance.sh on                                  # включить с настройками из maintenance.conf
+#   scripts/maintenance.sh on --allow 10.1.2.0/24 --text "До 18:00"    # на этот раз — с другими адресами/текстом
+#   scripts/maintenance.sh off                                 # выключить
+#   scripts/maintenance.sh status
+#   --name medportal-dev — другой проект на сервере (важнее NAME из конфига)
 #
 # Маски адресов: 192.168.5.0/24, 10.0.0.0/8, 192.168.5.* (= /24), 192.168.* (= /16), один адрес 10.1.2.15; через запятую или пробел.
 #
 # Как устроено (всё — в /var/www/<имя>/maintenance/, вне public/: обновление проекта его не трогает):
 #   www/index.html — страница (текст на украинском, русском и английском; логотип — копия из runtime/branding, если есть);
-#   allow — маски адресов; text — доп. строка; apache.conf — правила (есть только пока заглушка включена).
+#   allow — маски адресов; apache.conf — правила (есть только пока заглушка включена).
 #   В хост Apache проекта один раз добавляется строка «IncludeOptional …/maintenance/apache.conf» (копия хоста — *.bak-maintenance).
 #   Все запросы, кроме адресов из allow, получают 503 + Retry-After (поисковики не запоминают заглушку). Воркеры не останавливаются.
 set -euo pipefail
 
 CMD="${1:-}"; [[ $# -gt 0 ]] && shift
-NAME=medportal ALLOW="" TEXT="" TEXT_SET=0
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CFG="$HERE/maintenance.conf"
+[[ -f "$CFG" || ! -f "$HERE/maintenance.conf.example" ]] || { cp "$HERE/maintenance.conf.example" "$CFG"; chmod 600 "$CFG"; echo "создан $CFG (настройки по умолчанию)"; }
+# конфиг читается построчно (KEY=значение, кавычки снимаются), не выполняется как код
+cfg() { [[ -f "$CFG" ]] || return 0; local v; v="$(grep -E "^[[:space:]]*$1=" "$CFG" | tail -1 | sed -E "s/^[[:space:]]*$1=//; s/[[:space:]]+#.*$//; s/^\"(.*)\"$/\1/; s/^'(.*)'$/\1/")"; printf '%s' "$v"; }
+NAME="$(cfg NAME)"; ALLOW="$(cfg ALLOW)"; TEXT="$(cfg TEXT)"
 while (( $# )); do
     case "$1" in
         --name) NAME="${2:?}"; shift 2 ;;
         --allow) ALLOW="${2:?}"; shift 2 ;;
-        --text) TEXT="${2-}"; TEXT_SET=1; shift 2 ;;
-        -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+        --text) TEXT="${2-}"; shift 2 ;;
+        -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
         *) echo "неизвестный параметр: $1" >&2; exit 2 ;;
     esac
 done
-[[ "$CMD" =~ ^(on|off|status)$ ]] || { sed -n '2,22p' "$0"; exit 2; }
-[[ "$NAME" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "--name: латиница, цифры, . _ -" >&2; exit 2; }
+[[ "$CMD" =~ ^(on|off|status)$ ]] || { sed -n '2,16p' "$0"; exit 2; }
+# проект по умолчанию — тот, где лежит скрипт (/var/www/<имя>/public/scripts)
+[[ -n "$NAME" ]] || NAME="$(basename "$(dirname "$(dirname "$HERE")")")"
+[[ "$NAME" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "имя проекта: латиница, цифры, . _ - (NAME в $CFG или --name)" >&2; exit 2; }
 
 SITE="/var/www/$NAME"; ROOT="$SITE/public"; M="$SITE/maintenance"; CONF="$M/apache.conf"
 [[ -d "$ROOT" ]] || { echo "нет проекта $ROOT (укажите --name)" >&2; exit 1; }
@@ -65,24 +73,20 @@ fi
 
 # ---------------------------------------------------------------- on
 mkdir -p "$M/www"
-# маски: новые из --allow или прежние из файла
-if [[ -n "$ALLOW" ]]; then
-    : > "$M/allow.new"
-    for a in ${ALLOW//,/ }; do
-        a="${a// /}"; [[ -z "$a" ]] && continue
-        if [[ "$a" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.\*$ ]]; then a="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.0/24"
-        elif [[ "$a" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.\*(\.\*)?$ ]]; then a="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.0.0/16"
-        elif [[ "$a" =~ ^([0-9]{1,3})\.\*(\.\*)*$ ]]; then a="${BASH_REMATCH[1]}.0.0.0/8"
-        fi
-        [[ "$a" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/([0-9]|[12][0-9]|3[0-2]))?$ || "$a" =~ ^[0-9A-Fa-f:]+(/[0-9]{1,3})?$ ]] \
-            || { rm -f "$M/allow.new"; echo "неверная маска: $a" >&2; exit 2; }
-        echo "$a" >> "$M/allow.new"
-    done
-    mv "$M/allow.new" "$M/allow"
-fi
-[[ -s "$M/allow" ]] || echo "внимание: адресов для обхода нет — заглушку увидят все (--allow 192.168.5.0/24)" >&2
-(( TEXT_SET )) && printf '%s' "$TEXT" > "$M/text"
-TEXT="$(cat "$M/text" 2>/dev/null || true)"
+# маски (из конфига или --allow) → $M/allow, по одной в строке
+: > "$M/allow.new"
+for a in ${ALLOW//,/ }; do
+    a="${a// /}"; [[ -z "$a" ]] && continue
+    if [[ "$a" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.\*$ ]]; then a="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.0/24"
+    elif [[ "$a" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.\*(\.\*)?$ ]]; then a="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.0.0/16"
+    elif [[ "$a" =~ ^([0-9]{1,3})\.\*(\.\*)*$ ]]; then a="${BASH_REMATCH[1]}.0.0.0/8"
+    fi
+    [[ "$a" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}(/([0-9]|[12][0-9]|3[0-2]))?$ || "$a" =~ ^[0-9A-Fa-f:]+(/[0-9]{1,3})?$ ]] \
+        || { rm -f "$M/allow.new"; echo "неверная маска: $a" >&2; exit 2; }
+    echo "$a" >> "$M/allow.new"
+done
+mv "$M/allow.new" "$M/allow"
+[[ -s "$M/allow" ]] || echo "внимание: адресов для обхода нет — заглушку увидят все (ALLOW в $CFG или --allow)" >&2
 
 # логотип клиники (если загружен в backend) — копия рядом со страницей: Yii и база для показа не нужны
 LOGO=""
@@ -112,7 +116,7 @@ HTML
 
 # правила: всё, кроме адресов из allow и самой страницы, — 503 со страницей
 {
-    echo "# Создано maintenance.sh ($(date '+%d.%m.%Y %H:%M')): заглушка «Технические работы». Выключить: maintenance.sh off --name $NAME"
+    echo "# Создано maintenance.sh ($(date '+%d.%m.%Y %H:%M')): заглушка «Технические работы». Выключить: $HERE/maintenance.sh off"
     echo "Alias /__maintenance/ \"$M/www/\""
     echo "<Directory \"$M/www\">"
     echo "    AllowOverride None"
@@ -162,4 +166,4 @@ if ! reload; then
 fi
 echo "заглушка ВКЛЮЧЕНА: https://<сайт>/ отдаёт «Технические работы» (503)"
 [[ -s "$M/allow" ]] && echo "сайт работает как обычно с адресов: $(tr '\n' ' ' < "$M/allow")"
-echo "выключить: $0 off$( [[ $NAME != medportal ]] && echo " --name $NAME" )"
+echo "выключить: $0 off"
