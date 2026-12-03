@@ -13,7 +13,7 @@
 # Маски адресов: 192.168.5.0/24, 10.0.0.0/8, 192.168.5.* (= /24), 192.168.* (= /16), один адрес 10.1.2.15; через запятую или пробел.
 #
 # Как устроено (всё — в /var/www/<имя>/maintenance/, вне public/: обновление проекта его не трогает):
-#   www/index.html — страница (текст на украинском, русском и английском; логотип — копия из runtime/branding, если есть);
+#   www/index.html — страница (текст на украинском; логотип — копия из runtime/branding, если есть);
 #   allow — маски адресов; apache.conf — правила (есть только пока заглушка включена).
 #   В хост Apache проекта один раз добавляется строка «IncludeOptional …/maintenance/apache.conf» (копия хоста — *.bak-maintenance).
 #   Все запросы, кроме адресов из allow, получают 503 + Retry-After (поисковики не запоминают заглушку). Воркеры не останавливаются.
@@ -104,12 +104,10 @@ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:c
 .box{max-width:560px;margin:24px;padding:36px 40px;background:#fff;border-radius:14px;box-shadow:0 4px 24px rgba(0,0,0,.07);text-align:center}
 img{max-height:72px;max-width:260px;margin-bottom:18px}
 h1{font-size:22px;margin:0 0 10px;color:#11806a}p{margin:6px 0;line-height:1.5;color:#4a5858}
-.l{border-top:1px solid #e3e9e7;margin-top:18px;padding-top:14px}.t{margin-top:16px;font-weight:600;color:#1d2a2a}
+.t{margin-top:16px;font-weight:600;color:#1d2a2a}
 </style></head><body><div class="box">
 $( [[ -n "$LOGO" ]] && echo "<img src=\"/__maintenance/$LOGO\" alt=\"\">" )
 <h1>Технічні роботи</h1><p>Система тимчасово недоступна: ми її оновлюємо. Спробуйте, будь ласка, трохи пізніше.</p>
-<div class="l"><p><b>Технические работы.</b> Система временно недоступна — попробуйте немного позже.</p>
-<p><b>Maintenance.</b> The system is temporarily unavailable — please try again a bit later.</p></div>
 $( [[ -n "$TEXT" ]] && echo "<p class=\"t\">$(esc "$TEXT")</p>" )
 </div></body></html>
 HTML
