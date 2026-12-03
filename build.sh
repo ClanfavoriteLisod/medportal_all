@@ -69,13 +69,14 @@ render_installer() { # каталог_проекта каталог_набора
 
 # Скопировать слой: файлы из git (отслеживаемые и новые, без игнорируемых), с сохранением прав.
 copy_layer() { # каталог_слоя_в_репозитории каталог_назначения
+  # Один tar на слой (а не mkdir+cp на каждый файл): на Windows запуск процесса дорогой, так сборка в разы быстрее.
   local src="$1" dst="$2" f
   [ -d "$here/$src" ] || return 0
+  mkdir -p "$dst"
   while IFS= read -r -d '' f; do
-    [ -e "$here/$src/$f" ] || continue   # удалён в рабочей копии, но ещё не закоммичен
-    mkdir -p "$dst/$(dirname "$f")"
-    cp -a "$here/$src/$f" "$dst/$f"
-  done < <(cd "$here/$src" && git ls-files -z --cached --others --exclude-standard -- .)
+    [ -e "$here/$src/$f" ] && printf '%s\0' "$f"   # удалён в рабочей копии, но ещё не закоммичен — пропускаем
+  done < <(cd "$here/$src" && git ls-files -z --cached --others --exclude-standard -- .) \
+    | tar -C "$here/$src" --null --no-recursion -T - -cf - | tar -C "$dst" -xpf -
 }
 
 # Дерево приложения проекта: platform + shared + apps/<проект>, минус remove.txt.
@@ -127,7 +128,7 @@ PHP
 }
 
 build() { # имя_набора каталог_проекта
-  echo "сборка $1 (копирование файлов слоёв; на Windows — несколько минут)…"
+  echo "сборка $1 …"
   local name="$1" dir="$2" out="$here/dist/$1"
   rm -rf "$out" "$out.zip"
   mkdir -p "$out/app" "$out/tools"
