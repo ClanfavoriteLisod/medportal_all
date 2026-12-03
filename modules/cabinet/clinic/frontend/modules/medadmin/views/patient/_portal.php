@@ -40,7 +40,6 @@ use yii\helpers\Html;
                     <?= Html::submitButton(Yii::t('medadmin', 'Снять отметку «против портала»'), ['class' => 'btn btn-outline-secondary']) ?>
                 <?php else: ?>
                     <?= Html::hiddenInput('refused', 1) ?>
-                    <?= Html::textInput('note', '', ['class' => 'form-control', 'maxlength' => 255, 'placeholder' => Yii::t('medadmin', 'причина (необязательно)'), 'style' => 'max-width:16rem']) ?>
                     <?= Html::submitButton(Yii::t('medadmin', 'Пациент против портала'), ['class' => 'btn btn-outline-danger text-nowrap', 'data-confirm' => Yii::t('medadmin', 'Отметить, что пациент категорически против портала? Кабинет не будет создаваться сам.')]) ?>
                 <?php endif; ?>
                 <?= Html::endForm() ?>

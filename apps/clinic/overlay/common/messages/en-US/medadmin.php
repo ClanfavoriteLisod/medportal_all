@@ -1320,7 +1320,6 @@ return [
     'Создать кабинет' => 'Create account',
     'Создать кабинет заново' => 'Recreate account',
     'Удаление убирает кабинет, архивы, документы и отправки пациента из хранилищ и с портала; PACS и МИС не затрагиваются. Удалённый кабинет сам заново не создаётся.' => 'Deleting removes the account, archives, documents and patient uploads from storage and the portal; PACS and MIS are not affected. A deleted account is not recreated automatically.',
-    'причина (необязательно)' => 'reason (optional)',
     'отметка «против портала» снята' => '“refuses portal” mark removed',
     'пациент против портала{note}' => 'patient refuses the portal{note}',
     'В хранилищах без права записи файлы не тронуты: {n} (так задумано для тестового сервера с ключами только на чтение).' => 'Files left untouched in storages without write access: {n} (intended for a test server with read-only keys).',
