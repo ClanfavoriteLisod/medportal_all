@@ -2,6 +2,7 @@
 // namespace frontend\modules\medadmin\views\patient
 
 use common\components\video\VideoActions;
+use common\components\video\VideoPipeline;
 use common\models\PatientDocument;
 use common\models\VideoRecord;
 use common\models\VideoSource;
@@ -17,6 +18,9 @@ $module = Module::current();
 $w = $module?->workplaceModel();
 $canAdd = Module::can('video/add');
 $canDelete = Module::can('video/delete');
+$canPublish = Module::can('video/publish');
+$canRetry = Module::can('video/retry');
+$userId = (int) Yii::$app->user->id;
 $sources = $canAdd ? VideoSource::forWorkplace($w) : [];
 $fmt = Yii::$app->formatter;
 $docLinks = [];
@@ -52,17 +56,32 @@ if ($records !== []) {
                     <tr id="video-<?= (int) $r->id ?>">
                         <td class="text-nowrap"><?= $r->recorded_at ? $fmt->asDatetime($r->recorded_at, 'php:d.m.Y H:i') : '—' ?></td>
                         <td>
-                            <?= Html::encode($r->title) ?><?= $r->mute ? ' <span class="badge text-bg-light border" title="' . Html::encode(Yii::t('medadmin', 'без звука')) . '">🔇</span>' : '' ?>
+                            <?php if ($r->poster_key !== null): ?><?= Html::a(Html::img(['video/watch', 'id' => $r->id, 'poster' => 1], ['alt' => '', 'loading' => 'lazy', 'class' => 'rounded me-2 float-start', 'style' => 'width:96px;height:54px;object-fit:cover']), ['video/watch', 'id' => $r->id], ['target' => '_blank', 'rel' => 'noopener', 'title' => Yii::t('medadmin', 'Смотреть')]) ?><?php endif; ?>
+                            <?= Html::encode($r->title) ?><?= $r->duration ? ' <span class="small text-muted">' . gmdate($r->duration >= 3600 ? 'G:i:s' : 'i:s', (int) $r->duration) . '</span>' : '' ?><?= $r->mute ? ' <span class="badge text-bg-light border" title="' . Html::encode(Yii::t('medadmin', 'без звука')) . '">🔇</span>' : '' ?>
                             <?php if (!empty($docLinks[$r->id])): ?><div class="small text-muted"><?= Yii::t('medadmin', 'документов: {n}', ['n' => $docLinks[$r->id]]) ?></div><?php endif; ?>
                             <?php if ((string) $r->comment !== ''): ?><div class="small text-muted"><?= Html::encode((string) $r->comment) ?></div><?php endif; ?>
                         </td>
                         <td>
-                            <span class="badge text-bg-<?= $r->statusTone() ?>"><?= Html::encode($r->statusLabel()) ?></span>
+                            <span class="badge text-bg-<?= $r->statusTone() ?>"><?= Html::encode($r->statusLabel()) ?><?= $r->progress !== null && in_array($r->status, VideoRecord::ACTIVE, true) ? ' ' . (int) $r->progress . '%' : '' ?></span>
+                            <?php if (in_array($r->status, VideoRecord::ACTIVE, true) && (string) $r->error !== ''): ?><div class="small text-warning"><?= Yii::t('medadmin', 'повтор: {msg}', ['msg' => Html::encode(\common\components\i18n\Tr::out((string) $r->error))]) ?></div><?php endif; ?>
                             <?php if ($r->status === VideoRecord::FAILED && (string) $r->error !== ''): ?><div class="small text-danger"><?= Html::encode(\common\components\i18n\Tr::out((string) $r->error)) ?></div><?php endif; ?>
                         </td>
                         <td class="small"><?= Html::encode($r->doctor?->getDisplayName() ?? '—') ?></td>
                         <td class="small text-muted text-break"><?= Html::encode(($r->source?->title ?? '—') . ': ' . $r->source_path) ?> · <?= $fmt->asShortSize((int) $r->size, 1) ?></td>
-                        <td class="text-end">
+                        <td class="text-end text-nowrap">
+                            <?php if ($r->storage_key !== null): ?>
+                                <?= Html::a(Yii::t('medadmin', 'Смотреть'), ['video/watch', 'id' => $r->id], ['class' => 'btn btn-outline-secondary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?>
+                            <?php endif; ?>
+                            <?php if ($canPublish && VideoActions::canPublish($r, $w, $userId)): ?>
+                                <?= Html::beginForm(['video/publish', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
+                            <?php elseif ($canPublish && $r->status === VideoRecord::PUBLISHED): ?>
+                                <?= Html::beginForm(['video/hide', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Скрыть'), ['class' => 'btn btn-outline-secondary btn-sm', 'data-confirm' => Yii::t('medadmin', 'Скрыть видео «{title}» от пациента?', ['title' => $r->title])]) ?><?= Html::endForm() ?>
+                            <?php elseif ($r->status === VideoRecord::REVIEW): ?>
+                                <span class="small text-muted"><?= VideoPipeline::publishPolicy($r->workplace) === 'medadmin' ? Yii::t('medadmin', 'публикуют мед.администраторы') : Yii::t('medadmin', 'публикует другой сотрудник') ?></span>
+                            <?php endif; ?>
+                            <?php if ($canRetry && $r->status === VideoRecord::FAILED): ?>
+                                <?= Html::beginForm(['video/retry', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Повторить'), ['class' => 'btn btn-outline-primary btn-sm']) ?><?= Html::endForm() ?>
+                            <?php endif; ?>
                             <?php if ($canDelete): ?>
                                 <?= Html::beginForm(['video/delete', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?>
                                 <?= Html::submitButton(Yii::t('medadmin', 'Удалить'), ['class' => 'btn btn-outline-danger btn-sm', 'data-confirm' => Yii::t('medadmin', 'Удалить видео «{title}»? Исходник в общей папке останется.', ['title' => $r->title])]) ?>
@@ -77,7 +96,6 @@ if ($records !== []) {
     </div></div>
     </div>
 <?php if ($canAdd && $sources !== []):
-    $userId = (int) Yii::$app->user->id;
     $last = (int) VideoRecord::find()->select('source_id')->where(['created_by' => $userId])->andWhere(['source_id' => array_map(static fn ($s) => $s->id, $sources)])->orderBy(['id' => SORT_DESC])->scalar();
     $presets = $w !== null ? array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $w->option('video.title_presets'))))) : [];
     $docs = [];

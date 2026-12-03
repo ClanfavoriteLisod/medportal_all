@@ -10,7 +10,8 @@ use yii\db\ActiveRecord;
 
 /**
  * Запись видео процедуры (spec/MODULES.md, 7.2): файл из общей папки (источник), привязанный к пациенту вручную в окне «Додати відео».
- * Путь: queued → copying → preparing → uploading → review → published | hidden; ошибка — failed; удалена — deleted.
+ * Путь: queued → copying → copied → preparing → prepared → uploading → review | published (→ hidden); ошибка — failed; удалена — deleted.
+ * copied/prepared — шаг сделан, запись ждёт следующего воркера.
  * Копирует, готовит и выгружает воркер (шаг 4); исходник в общей папке не меняется никогда.
  *
  * @property int $id
@@ -38,6 +39,10 @@ use yii\db\ActiveRecord;
  * @property int|null $published_at
  * @property int|null $expires_at
  * @property string|null $error
+ * @property int $attempts попыток текущего шага
+ * @property int|null $retry_after повтор не раньше
+ * @property int|null $progress ход копирования/выгрузки, %
+ * @property int|null $purged_at удалённая запись убрана с сервера и из облака
  * @property int|null $created_by
  * @property int $created_at
  * @property int $updated_at
@@ -54,7 +59,9 @@ class VideoRecord extends ActiveRecord
 {
     public const QUEUED = 'queued';
     public const COPYING = 'copying';
+    public const COPIED = 'copied';
     public const PREPARING = 'preparing';
+    public const PREPARED = 'prepared';
     public const UPLOADING = 'uploading';
     public const REVIEW = 'review';
     public const PUBLISHED = 'published';
@@ -63,7 +70,7 @@ class VideoRecord extends ActiveRecord
     public const DELETED = 'deleted';
 
     /** Ещё в работе у воркеров. */
-    public const ACTIVE = [self::QUEUED, self::COPYING, self::PREPARING, self::UPLOADING];
+    public const ACTIVE = [self::QUEUED, self::COPYING, self::COPIED, self::PREPARING, self::PREPARED, self::UPLOADING];
 
     public static function tableName(): string
     {
@@ -106,7 +113,9 @@ class VideoRecord extends ActiveRecord
         return [
             self::QUEUED => Yii::t('medadmin', 'в очереди'),
             self::COPYING => Yii::t('medadmin', 'копируется'),
+            self::COPIED => Yii::t('medadmin', 'ждёт подготовки'),
             self::PREPARING => Yii::t('medadmin', 'подготовка'),
+            self::PREPARED => Yii::t('medadmin', 'ждёт выгрузки'),
             self::UPLOADING => Yii::t('medadmin', 'выгрузка'),
             self::REVIEW => Yii::t('medadmin', 'на проверке'),
             self::PUBLISHED => Yii::t('medadmin', 'опубликовано'),
@@ -137,6 +146,12 @@ class VideoRecord extends ActiveRecord
     public function documentIds(): array
     {
         return array_map('intval', (new \yii\db\Query())->select('document_id')->from('{{%video_document}}')->where(['video_id' => $this->id])->column(static::getDb()));
+    }
+
+    /** Рабочая папка записи на диске данных клиники: копия исходника, готовый MP4, обложка. */
+    public function workDir(): string
+    {
+        return \common\components\storage\DataRoot::sub('video') . '/' . $this->uid;
     }
 
     /** Не удалённые записи. */

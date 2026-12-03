@@ -14,6 +14,9 @@ use yii\helpers\Html;
 $this->title = Yii::t('medadmin', 'Записи');
 $this->params['breadcrumbs'][] = $this->title;
 $fmt = Yii::$app->formatter;
+$w = \frontend\modules\medadmin\Module::current()?->workplaceModel();
+$canPublish = \frontend\modules\medadmin\Module::can('video/publish');
+$userId = (int) Yii::$app->user->id;
 $filters = ['' => Yii::t('medadmin', 'Все'), 'work' => Yii::t('medadmin', 'В работе'), VideoRecord::REVIEW => Yii::t('medadmin', 'на проверке'), VideoRecord::PUBLISHED => Yii::t('medadmin', 'опубликовано'), VideoRecord::FAILED => Yii::t('medadmin', 'ошибка')];
 ?>
 <div class="medadmin-video-index ma-page">
@@ -38,7 +41,7 @@ $filters = ['' => Yii::t('medadmin', 'Все'), 'work' => Yii::t('medadmin', 'В
         <div class="table-responsive"><table class="table table-sm align-middle">
             <thead><tr>
                 <th><?= Yii::t('medadmin', 'Дата записи') ?></th><th><?= Yii::t('medadmin', 'Пациент') ?></th><th><?= Yii::t('medadmin', 'Название') ?></th>
-                <th><?= Yii::t('medadmin', 'Статус') ?></th><th><?= Yii::t('medadmin', 'Врач') ?></th><?= $own ? '' : '<th>' . Yii::t('medadmin', 'Рабочее место') . '</th>' ?><th><?= Yii::t('medadmin', 'Привязано') ?></th>
+                <th><?= Yii::t('medadmin', 'Статус') ?></th><th><?= Yii::t('medadmin', 'Врач') ?></th><?= $own ? '' : '<th>' . Yii::t('medadmin', 'Рабочее место') . '</th>' ?><th><?= Yii::t('medadmin', 'Привязано') ?></th><th></th>
             </tr></thead>
             <tbody>
             <?php foreach ($provider->getModels() as $r): /** @var VideoRecord $r */ ?>
@@ -46,10 +49,16 @@ $filters = ['' => Yii::t('medadmin', 'Все'), 'work' => Yii::t('medadmin', 'В
                     <td class="text-nowrap"><?= $r->recorded_at ? $fmt->asDatetime($r->recorded_at, 'php:d.m.Y H:i') : '—' ?></td>
                     <td><?= Html::a(Html::encode(VideoActions::patientName($r->patient)), ['patient/view', 'id' => $r->patient_id, '#' => 'videos']) ?></td>
                     <td><?= Html::encode($r->title) ?></td>
-                    <td><span class="badge text-bg-<?= $r->statusTone() ?>"><?= Html::encode($r->statusLabel()) ?></span></td>
+                    <td><span class="badge text-bg-<?= $r->statusTone() ?>"><?= Html::encode($r->statusLabel()) ?><?= $r->progress !== null && in_array($r->status, VideoRecord::ACTIVE, true) ? ' ' . (int) $r->progress . '%' : '' ?></span><?php if ($r->status === VideoRecord::FAILED && (string) $r->error !== ''): ?><div class="small text-danger"><?= Html::encode(\common\components\i18n\Tr::out((string) $r->error)) ?></div><?php endif; ?></td>
                     <td class="small"><?= Html::encode($r->doctor?->getDisplayName() ?? '—') ?></td>
                     <?= $own ? '' : '<td class="small">' . Html::encode($r->workplace?->title ?? Yii::t('medadmin', 'Мед.администраторы')) . '</td>' ?>
                     <td class="small text-nowrap"><?= $fmt->asDatetime($r->created_at, 'php:d.m.Y H:i') ?></td>
+                    <td class="text-end text-nowrap">
+                        <?php if ($r->storage_key !== null): ?><?= Html::a(Yii::t('medadmin', 'Смотреть'), ['watch', 'id' => $r->id], ['class' => 'btn btn-outline-secondary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?><?php endif; ?>
+                        <?php if ($canPublish && VideoActions::canPublish($r, $w, $userId)): ?>
+                            <?= Html::beginForm(['publish', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
+                        <?php endif; ?>
+                    </td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

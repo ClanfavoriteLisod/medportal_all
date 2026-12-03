@@ -131,9 +131,52 @@ class VideoController extends PatientBaseController
 
     public function actionDelete(int $id)
     {
-        $r = VideoRecord::findOne($id) ?? throw new NotFoundHttpException(Yii::t('medadmin', 'Запись не найдена.'));
+        $r = $this->findRecord($id);
+
+        return $this->doAction($r, static fn () => VideoActions::delete($r, (int) Yii::$app->user->id));
+    }
+
+    public function actionPublish(int $id)
+    {
+        $r = $this->findRecord($id);
+
+        return $this->doAction($r, fn () => VideoActions::publish($r, $this->module->workplaceModel(), (int) Yii::$app->user->id));
+    }
+
+    public function actionHide(int $id)
+    {
+        $r = $this->findRecord($id);
+
+        return $this->doAction($r, static fn () => VideoActions::hide($r));
+    }
+
+    public function actionRetry(int $id)
+    {
+        $r = $this->findRecord($id);
+
+        return $this->doAction($r, static fn () => VideoActions::retry($r));
+    }
+
+    /** Посмотреть готовое видео (ссылка из хранилища на 1 час); poster=1 — обложка. */
+    public function actionWatch(int $id, int $poster = 0)
+    {
+        $url = VideoActions::watchUrl($this->findRecord($id), $poster === 1);
+        if ($url === null) {
+            throw new NotFoundHttpException(Yii::t('medadmin', 'Видео ещё не готово.'));
+        }
+
+        return $this->redirect($url);
+    }
+
+    private function findRecord(int $id): VideoRecord
+    {
+        return VideoRecord::findOne($id) ?? throw new NotFoundHttpException(Yii::t('medadmin', 'Запись не найдена.'));
+    }
+
+    private function doAction(VideoRecord $r, callable $fn)
+    {
         try {
-            Yii::$app->session->setFlash('success', VideoActions::delete($r, (int) Yii::$app->user->id));
+            Yii::$app->session->setFlash('success', $fn());
         } catch (ActionException $e) {
             Yii::$app->session->setFlash('danger', $e->getMessage());
         }

@@ -669,6 +669,20 @@ if [[ "$PROJECT" == "clinic" ]]; then
     setup_dicom
 fi
 
+# Видео процедур (модуль video): ffmpeg/ffprobe — подготовка записей для браузера (воркер video-prepare)
+if [[ "$PROJECT" == "clinic" ]]; then
+    step "Видео процедур: ffmpeg"
+    if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
+        ok "ffmpeg найден ($(ffmpeg -version 2>/dev/null | head -1 | cut -c1-60))"
+    elif confirm "ffmpeg не найден (нужен для видео процедур: подготовка записей). Установить сейчас (apt)?" y; then
+        run apt-get update -qq
+        run env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg
+    else
+        info "Позже: apt install ffmpeg. Без него записи видео остаются «ждёт подготовки» с ошибкой «программа ffmpeg не найдена»."
+    fi
+    info "Воркеры видео (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@video-copy ${NAME}-worker@video-prepare ${NAME}-worker@video-upload"
+fi
+
 # ----------------------------------------------------------------------------- проверка
 step "Проверка"
 if (( ! DRY_RUN )); then

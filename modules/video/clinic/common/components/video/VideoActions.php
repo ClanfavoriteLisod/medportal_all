@@ -120,6 +120,84 @@ final class VideoActions
     }
 
     /**
+     * Можно ли текущему сотруднику опубликовать запись (по настройке «Кто публикует» рабочего места, где её привязали):
+     * self — любой с правом video.publish; peer — не тот, кто привязал, и не врач записи; medadmin — только в кабинете мед.администратора.
+     */
+    public static function canPublish(VideoRecord $r, ?Workplace $current, int $userId): bool
+    {
+        if (!in_array($r->status, [VideoRecord::REVIEW, VideoRecord::HIDDEN], true)) {
+            return false;
+        }
+
+        return match (VideoPipeline::publishPolicy($r->workplace)) {
+            'peer' => $userId !== (int) $r->created_by && $userId !== (int) $r->doctor_id,
+            'medadmin' => $current === null,
+            default => true,
+        };
+    }
+
+    /** Опубликовать (пациент увидит видео на портале — передача на портал и уведомление появятся вместе с разделом портала). */
+    public static function publish(VideoRecord $r, ?Workplace $current, int $userId): string
+    {
+        if (!self::canPublish($r, $current, $userId)) {
+            throw new ActionException(match (VideoPipeline::publishPolicy($r->workplace)) {
+                'peer' => Yii::t('medadmin', 'Публикует другой сотрудник рабочего места, не тот, кто привязал видео.'),
+                'medadmin' => Yii::t('medadmin', 'Видео этого рабочего места публикуют мед.администраторы.'),
+                default => Yii::t('medadmin', 'Опубликовать можно видео «на проверке» или скрытое.'),
+            }, 409);
+        }
+        $r->updateAttributes(['status' => VideoRecord::PUBLISHED, 'published_by' => $userId, 'published_at' => time(), 'updated_at' => time()]);
+        PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'publish', Tr::fmt('видео опубликовано: {title}', ['title' => $r->title]));
+
+        return Yii::t('medadmin', 'Видео «{title}» опубликовано.', ['title' => $r->title]);
+    }
+
+    /** Скрыть опубликованное видео от пациента (файл в облаке остаётся). */
+    public static function hide(VideoRecord $r): string
+    {
+        if ($r->status !== VideoRecord::PUBLISHED) {
+            throw new ActionException(Yii::t('medadmin', 'Скрыть можно только опубликованное видео.'), 409);
+        }
+        $r->updateAttributes(['status' => VideoRecord::HIDDEN, 'updated_at' => time()]);
+        PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'hide', Tr::fmt('видео скрыто от пациента: {title}', ['title' => $r->title]));
+
+        return Yii::t('medadmin', 'Видео «{title}» скрыто от пациента.', ['title' => $r->title]);
+    }
+
+    /** Повторить обработку после ошибки: с того шага, на котором остановились (что уже есть на сервере — не повторяется). */
+    public static function retry(VideoRecord $r): string
+    {
+        if ($r->status !== VideoRecord::FAILED) {
+            throw new ActionException(Yii::t('medadmin', 'Повторить можно только запись с ошибкой.'), 409);
+        }
+        $local = (string) $r->local_path;
+        $status = $local !== '' && is_file($local) ? (basename($local) === 'video.mp4' ? VideoRecord::PREPARED : VideoRecord::COPIED) : VideoRecord::QUEUED;
+        $r->updateAttributes(['status' => $status, 'attempts' => 0, 'retry_after' => null, 'error' => null, 'progress' => null, 'updated_at' => time()]);
+        PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'retry', Tr::fmt('видео: обработка повторяется — {title}', ['title' => $r->title]));
+
+        return Yii::t('medadmin', 'Обработка видео «{title}» запущена заново.', ['title' => $r->title]);
+    }
+
+    /** Ссылка посмотреть готовое видео (или обложку) из хранилища — сотруднику, на 1 час. */
+    public static function watchUrl(VideoRecord $r, bool $poster = false): ?string
+    {
+        $key = $poster ? $r->poster_key : $r->storage_key;
+        if ($key === null || $key === '' || $r->status === VideoRecord::DELETED) {
+            return null;
+        }
+
+        return \common\components\storage\StorageRegistry::forCode($r->storage_code)->presignDownload($key, 3600, $poster ? null : self::fileName($r), true);
+    }
+
+    /** Имя файла для скачивания: дата и название. */
+    public static function fileName(VideoRecord $r): string
+    {
+        $t = trim(preg_replace('/[^\p{L}\p{N} ._-]+/u', ' ', $r->title));
+
+        return ($r->recorded_at ? date('Y-m-d', (int) $r->recorded_at) . ' ' : '') . mb_substr($t !== '' ? $t : 'video', 0, 80) . '.mp4';
+    }
+
+    /**
      * Врачи для поля «Врач»: сотрудники с правом video.add (у рабочего места — ещё и с доступом к нему); текущий — всегда.
      *
      * @return array<int,string> id => имя

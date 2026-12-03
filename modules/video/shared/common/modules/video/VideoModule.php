@@ -53,6 +53,10 @@ final class VideoModule extends AppModule
                 'video/preview' => 'video.add',
                 'video/add' => 'video.add',
                 'video/delete' => 'video.delete',
+                'video/publish' => 'video.publish',
+                'video/hide' => 'video.publish',
+                'video/retry' => 'video.add',
+                'video/watch' => 'video.view',
             ],
         ]]);
     }
@@ -92,6 +96,16 @@ final class VideoModule extends AppModule
                 'help' => 'По одному в строке — подсказки в поле «Название» окна «Додати відео».',
             ],
         ]]);
+    }
+
+    public function workers(): array
+    {
+        return self::bySide(['clinic' => ['video-copy', 'video-prepare', 'video-upload']]);
+    }
+
+    public function storageRefs(): array
+    {
+        return [['table' => '{{%video_record}}', 'code' => 'storage_code', 'key' => 'storage_key', 'label' => 'видео']];
     }
 
     public function tables(): array
