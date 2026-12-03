@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
-# Сборка установщиков: ./build.sh
-# Результат: dist/medportal-install.zip (клиника) и dist/patient-portal-install.zip (портал).
+# Сборка установщиков:
+#   ./build.sh                       оба набора: dist/medportal-install.zip (клиника) и dist/patient-portal-install.zip (портал)
+#   ./build.sh clinic                только клиника (или medportal-install)
+#   ./build.sh portal                только портал (или patient-portal-install)
+#   ./build.sh clinic --no-zip       без zip-архива (deploy.sh берёт каталог dist/<набор>, архив ему не нужен)
+# Проверка основы (platform/) запоминается и повторяется, только когда platform/ изменилась; FORCE_CHECKS=1 — проверить заново.
 #
 # Дерево приложения (app/ в наборе) собирается из слоёв репозитория, каждый следующий перекрывает предыдущий по тому же пути:
 #   platform/                основа (бывший Yii2 Core, форк от тега core-fork-base; правится прямо здесь)
-#   shared/overlay/          общее для клиники и портала
+#   shared/overlay/          общее для клиники и портала (то, что ещё не разложено по модулям)
+#   modules/<id>/shared/     модуль: общее клиники и портала; modules/<id>/clinic/ и /portal/ — только этого приложения
 #   apps/<проект>/overlay/   только этот проект
 # затем удаляются пути из apps/<проект>/remove.txt (файлы нижних слоёв, которых у проекта нет).
 # Берутся только файлы, отслеживаемые git (и новые, ещё не закоммиченные) — мусор рабочей копии в набор не попадает.
@@ -15,6 +20,20 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$here/dist"
+
+TARGETS=() ZIP=1
+while (( $# )); do
+  case "$1" in
+    clinic|medportal|medportal-install) TARGETS+=(clinic) ;;
+    portal|patient-portal|patient-portal-install) TARGETS+=(portal) ;;
+    all) TARGETS+=(clinic portal) ;;
+    --no-zip) ZIP=0 ;;
+    -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
+    *) echo "неизвестный параметр: $1 (clinic | portal | all | --no-zip)" >&2; exit 2 ;;
+  esac
+  shift
+done
+(( ${#TARGETS[@]} )) || TARGETS=(clinic portal)
 
 # Проверки перед сборкой: переводы (tools/i18n-check.py) и коды текстов БД (tools/gen-codes.py --check).
 # Ошибка останавливает сборку. Пропустить: SKIP_CHECKS=1 bash build.sh
@@ -50,20 +69,34 @@ render_installer() { # каталог_проекта каталог_набора
 
 # Скопировать слой: файлы из git (отслеживаемые и новые, без игнорируемых), с сохранением прав.
 copy_layer() { # каталог_слоя_в_репозитории каталог_назначения
+  # Один tar на слой (а не mkdir+cp на каждый файл): на Windows запуск процесса дорогой, так сборка в разы быстрее.
   local src="$1" dst="$2" f
   [ -d "$here/$src" ] || return 0
+  mkdir -p "$dst"
   while IFS= read -r -d '' f; do
-    [ -e "$here/$src/$f" ] || continue   # удалён в рабочей копии, но ещё не закоммичен
-    mkdir -p "$dst/$(dirname "$f")"
-    cp -a "$here/$src/$f" "$dst/$f"
-  done < <(cd "$here/$src" && git ls-files -z --cached --others --exclude-standard -- .)
+    [ -e "$here/$src/$f" ] && printf '%s\0' "$f"   # удалён в рабочей копии, но ещё не закоммичен — пропускаем
+  done < <(cd "$here/$src" && git ls-files -z --cached --others --exclude-standard -- .) \
+    | tar -C "$here/$src" --null --no-recursion -T - -cf - | tar -C "$dst" -xpf -
 }
 
 # Дерево приложения проекта: platform + shared + apps/<проект>, минус remove.txt.
+# Сторона приложения в modules/<id>/: клиника — clinic/, портал — portal/ (общее обеих — shared/).
+app_side() { case "$1" in apps/clinic) echo clinic ;; apps/patient-portal) echo portal ;; *) echo "" ;; esac; }
+
 assemble() { # каталог_проекта каталог_назначения
-  local dir="$1" dst="$2" rel
+  local dir="$1" dst="$2" rel side m
   copy_layer platform "$dst"
   [ "$dir" = apps/empty ] || copy_layer shared/overlay "$dst"   # пустое приложение — только основа
+  # модули (spec/MODULES.md, 11.0): modules/<id>/shared — общее клиники и портала, modules/<id>/<сторона> — только этого приложения;
+  # пути внутри — как в дереве приложения (common/…, frontend/…), поэтому классы и namespace не меняются
+  side="$(app_side "$dir")"
+  if [ -n "$side" ] && [ -d "$here/modules" ]; then
+    for m in "$here"/modules/*/; do
+      m="${m%/}"; m="${m#"$here/"}"
+      copy_layer "$m/shared" "$dst"
+      copy_layer "$m/$side" "$dst"
+    done
+  fi
   copy_layer "$dir/overlay" "$dst"
   if [ -f "$here/$dir/remove.txt" ]; then
     while IFS= read -r rel || [ -n "$rel" ]; do
@@ -74,12 +107,33 @@ assemble() { # каталог_проекта каталог_назначения
   fi
 }
 
+# Какая сборка: ветка, коммит, время — в набор (common/config/build.php; в git его нет). Показывается в шапке backend и `php yii version`.
+write_build_info() { # файл
+  local branch commit cdate dirty
+  branch="$(git -C "$here" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+  commit="$(git -C "$here" rev-parse HEAD 2>/dev/null || echo '')"
+  cdate="$(git -C "$here" log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M' 2>/dev/null || echo '')"
+  dirty="$(git -C "$here" status --porcelain --untracked-files=no -- platform shared apps installer 2>/dev/null | wc -l | tr -d ' ')"
+  cat > "$1" <<PHP
+<?php
+// Создано build.sh: какая сборка установлена (шапка backend, php yii version). Не править вручную.
+return [
+    'branch' => '${branch//\'/}',
+    'commit' => '${commit//\'/}',
+    'commit_date' => '${cdate}',
+    'built_at' => '$(date '+%d.%m.%Y %H:%M')',
+    'dirty' => ${dirty:-0},
+];
+PHP
+}
+
 build() { # имя_набора каталог_проекта
-  echo "сборка $1 (копирование файлов слоёв; на Windows — несколько минут)…"
+  echo "сборка $1 …"
   local name="$1" dir="$2" out="$here/dist/$1"
   rm -rf "$out" "$out.zip"
   mkdir -p "$out/app" "$out/tools"
   assemble "$dir" "$out/app"
+  write_build_info "$out/app/common/config/build.php"
   cp -a "$here/$dir/scripts/." "$out/"
   render_installer "$dir" "$out"
   cp -a "$here/installer/project-setup.php" "$out/tools/"
@@ -87,7 +141,9 @@ build() { # имя_набора каталог_проекта
   cp -a "$here/installer/fix-permissions.sh" "$out/"
   cp -a "$here/installer/backup-db.sh" "$out/"
   find "$out" -name '*.sh' -exec chmod +x {} +
-  if command -v zip >/dev/null 2>&1; then
+  if (( ! ZIP )); then
+    echo "собран $here/dist/$name (без zip)"
+  elif command -v zip >/dev/null 2>&1; then
     (cd "$here/dist" && zip -qr -y "$name.zip" "$name")
     echo "собран $here/dist/$name.zip"
   else
@@ -96,7 +152,19 @@ build() { # имя_набора каталог_проекта
 }
 # Основа сама по себе (apps/empty — только platform): классы, на которые ссылается код, есть в platform/;
 # схема настроек собирается без модулей приложения; php -l. Затащили в основу медицинский класс — сборка остановится.
+# Проверка долгая (копия основы + php -l по каждому файлу), поэтому результат запоминается: пока platform/ не менялась
+# (то же дерево в git и те же незакоммиченные правки), повторно не проверяем. Принудительно: FORCE_CHECKS=1 bash build.sh
+platform_key() {
+  { git -C "$here" rev-parse HEAD:platform 2>/dev/null; git -C "$here" status --porcelain -- platform 2>/dev/null
+    git -C "$here" diff -- platform 2>/dev/null; } | { sha1sum 2>/dev/null || shasum; } | cut -c1-40
+}
 check_platform() {
+  local key stamp="$here/dist/.platform-check-ok"
+  key="$(platform_key)"
+  if [ "${FORCE_CHECKS:-0}" != 1 ] && [ -n "$key" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$key" ]; then
+    echo "проверка основы: platform/ не менялась с прошлой проверки — пропущена (FORCE_CHECKS=1 — проверить заново)"
+    return 0
+  fi
   local tmp; tmp="$(mktemp -d)"
   assemble apps/empty "$tmp"
   local ok=1
@@ -109,9 +177,14 @@ check_platform() {
     while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "основа: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp" -name '*.php' -print0)
   fi
   rm -rf "$tmp"
-  [ "$ok" = 1 ] || { echo "сборка остановлена: основа (platform/) не самостоятельна" >&2; exit 1; }
+  [ "$ok" = 1 ] || { rm -f "$stamp"; echo "сборка остановлена: основа (platform/) не самостоятельна" >&2; exit 1; }
+  [ -n "$key" ] && echo "$key" > "$stamp"
 }
 check_platform
 
-build medportal-install apps/clinic
-build patient-portal-install apps/patient-portal
+for t in "${TARGETS[@]}"; do
+  case "$t" in
+    clinic) build medportal-install apps/clinic ;;
+    portal) build patient-portal-install apps/patient-portal ;;
+  esac
+done

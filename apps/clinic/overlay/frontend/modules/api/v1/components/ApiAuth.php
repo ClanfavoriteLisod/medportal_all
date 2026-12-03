@@ -12,7 +12,7 @@ use yii\web\UnauthorizedHttpException;
 /**
  * Проверка доступа к API: токен из заголовка `Authorization: Bearer …` → сотрудник → право accessMedadmin или accessDoctor.
  * Без токена открыты только вход, вход через домен и обновление токена ($public) и предзапрос CORS (OPTIONS). Правила по ролям отдельных
- * действий — в $rules: маршрут `контроллер/действие` (или `контроллер/*`) → права, достаточно любого из них.
+ * действий — право модуля (AppModule::actions(), интерфейс `api`) или $rules: маршрут `контроллер/действие` (или `контроллер/*`) → права, достаточно любого из них.
  */
 class ApiAuth extends ActionFilter
 {
@@ -57,7 +57,9 @@ class ApiAuth extends ActionFilter
         if (!self::canAny(self::API_PERMISSIONS)) {
             throw new ForbiddenHttpException(Yii::t('medadmin', 'Нет доступа к API.'));
         }
-        $need = $this->rules[$route] ?? $this->rules[$action->controller->id . '/*'] ?? (in_array($action->controller->id . '/*', $this->open, true) ? null : $this->default);
+        $modulePermission = \common\modules\ModuleRegistry::actionPermission('api', $route);
+        $need = $this->rules[$route] ?? ($modulePermission !== null ? [$modulePermission] : null) ?? $this->rules[$action->controller->id . '/*']
+            ?? (in_array($action->controller->id . '/*', $this->open, true) ? null : $this->default);
         if ($need !== null && !self::canAny($need)) {
             throw new ForbiddenHttpException(Yii::t('medadmin', 'Недостаточно прав для этого действия.'));
         }

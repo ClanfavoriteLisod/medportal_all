@@ -32,7 +32,7 @@ DICTS = {
     'portal': 'shared/overlay/common/messages',
 }
 CODES = 'shared/overlay/common/messages/codes.php'
-PHP_DIRS = ('platform', 'shared/overlay', 'apps/clinic/overlay', 'apps/patient-portal/overlay')
+PHP_DIRS = ('platform', 'shared/overlay', 'modules', 'apps/clinic/overlay', 'apps/patient-portal/overlay')
 SPA_DIR = 'spa/medadmin-spa/src'
 SKIP_DIRS = {'node_modules', 'vendor', 'site', '.angular', 'dist', 'messages', 'third-party'}
 
@@ -66,6 +66,12 @@ def read_dict(path):
                 dup.append((k, n))
             out[k] = v
     return out, dup
+
+
+def portal_code(p):
+    """Код только портала: apps/patient-portal/overlay или сторона portal модуля (modules/<id>/portal)."""
+    parts = rel(p).split('/')
+    return rel(p).startswith('apps/patient-portal/overlay/') or (len(parts) > 2 and parts[0] == 'modules' and parts[2] == 'portal')
 
 
 def walk(base, exts):
@@ -117,7 +123,7 @@ def main(argv):
             text = open(p, encoding='utf-8').read()
             blob.append(text)
             text = nocomments(text)
-            if base == 'apps/patient-portal/overlay':  # украинский текст в коде портала мимо словаря
+            if portal_code(p):  # украинский текст в коде портала мимо словаря
                 for n, line in enumerate(text.splitlines(), 1):
                     if not re.match(r'\s*(//|#|\*)', line) and uk_lit.search(line):
                         errors.append(f'{rel(p)}:{n}: украинский текст в коде мимо словаря (нужен русский ключ и перевод в portal.php)')

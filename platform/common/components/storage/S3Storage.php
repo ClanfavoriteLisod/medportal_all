@@ -51,10 +51,12 @@ class S3Storage extends Component implements StorageInterface, MultipartStorageI
     public function client(): S3Client
     {
         if ($this->client === null) {
-            $config = ['version' => 'latest', 'region' => $this->region];
-            if ($this->key !== null && $this->key !== '') {
-                $config['credentials'] = ['key' => $this->key, 'secret' => $this->secret];
+            if ($this->key === null || $this->key === '') {
+                // без ключа SDK ищет учётные данные сам (переменные окружения, метаданные облачного сервера) и на обычном сервере
+                // долго ждёт ответа сервиса метаданных — вместо понятной ошибки «Connection timed out … instance profile»
+                throw new StorageException('Нет ключа доступа к бакету «' . $this->bucket . '»: задайте его в backend → Хранилища → хранилище → Доступы.');
             }
+            $config = ['version' => 'latest', 'region' => $this->region, 'credentials' => ['key' => $this->key, 'secret' => $this->secret]];
             if ($this->endpoint) {
                 $config['endpoint'] = $this->endpoint;
                 $config['use_path_style_endpoint'] = (bool) $this->usePathStyle;

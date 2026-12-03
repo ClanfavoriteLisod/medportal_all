@@ -51,27 +51,7 @@ $this->params['breadcrumbs'][] = $this->title;
         </details>
     <?php endif; ?>
 
-    <?= Html::beginForm(['update', 'id' => $model->id], 'post') ?>
-    <div class="card mb-3">
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label class="form-label">Название</label>
-                    <?= Html::textInput('title', $model->title, ['class' => 'form-control', 'required' => true]) ?>
-                </div>
-                <div class="col-md-8">
-                    <label class="form-label">Группы каталога (DN или CN, по одной в строке)</label>
-                    <?= Html::textarea('dns', $model->dnText ?? implode("\n", $model->dns()), ['class' => 'form-control', 'rows' => 3]) ?>
-                    <div class="form-text">Пусто — роль выдаётся вручную. Участники групп каталога получают роль при входе и при импорте. Найти группу — блок ниже.</div>
-                </div>
-                <div class="col-12">
-                    <label class="form-label">Описание</label>
-                    <?= Html::textarea('description', (string) $model->description, ['class' => 'form-control', 'rows' => 2]) ?>
-                </div>
-            </div>
-        </div>
-    </div>
-
+    <?php /* поиск в каталоге — отдельные формы, поэтому снаружи основной формы (вложенная форма закрыла бы основную, и «Сохранить» не работал) */ ?>
     <details class="mb-3"<?= $q !== '' ? ' open' : '' ?>>
         <summary class="text-muted">Найти группу в каталоге и добавить</summary>
         <div class="card card-body mt-2">
@@ -93,6 +73,27 @@ $this->params['breadcrumbs'][] = $this->title;
             <?php endforeach; ?>
         </div>
     </details>
+
+    <?= Html::beginForm(['update', 'id' => $model->id], 'post') ?>
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Название</label>
+                    <?= Html::textInput('title', $model->title, ['class' => 'form-control', 'required' => true]) ?>
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label">Группы каталога (DN или CN, по одной в строке)</label>
+                    <?= Html::textarea('dns', $model->dnText ?? implode("\n", $model->dns()), ['class' => 'form-control', 'rows' => 3]) ?>
+                    <div class="form-text">Пусто — роль выдаётся вручную. Участники групп каталога получают роль при входе и при импорте. Найти группу — блок ниже.</div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Описание</label>
+                    <?= Html::textarea('description', (string) $model->description, ['class' => 'form-control', 'rows' => 2]) ?>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <h2 class="h5">Права</h2>
     <p class="text-muted small">

@@ -260,7 +260,6 @@ return [
     'Распакованный размер архива больше допустимого {size}.' => 'The unpacked size of the archive exceeds the allowed {size}.',
     'Распечатано {date}' => 'Printed {date}',
     'Рассматривает администратор' => 'Under administrator review',
-    'Результат исследования и документы к нему доступны по ссылке в любое время.' => 'The study result and its documents are available at the link at any time.',
     'Результаты ваших исследований и документы доступны на портале в любое время.' => 'Your study results and documents are available on the portal at any time.',
     'Рентген' => 'X-ray',
     'Символическая ссылка в архиве: «{name}».' => 'Symbolic link in the archive: "{name}".',
@@ -299,7 +298,6 @@ return [
     'Ссылка выдана {issued}, ещё не использовалась.' => 'Link issued {issued}, not used yet.',
     'Ссылка выдана {issued}, последний вход по ней — {used}.' => 'Link issued {issued}, last sign-in with it — {used}.',
     'Ссылка действует {days} дн. (но не дольше срока хранения исследования).' => 'The link is valid for {days} days (but not longer than the study storage period).',
-    'Ссылка действует до {date}.' => 'The link is valid until {date}.',
     'Ссылка для входа' => 'Sign-in link',
     'Ссылка для входа ещё не выдавалась.' => 'No sign-in link has been issued yet.',
     'Ссылка не выдана.' => 'No link has been issued.',
@@ -396,4 +394,7 @@ return [
     'среди уже полученных' => 'among those already received',
     '— не знаю —' => '— I do not know —',
     'Отправлено {date}' => 'Sent {date}',
+    'Результат исследования доступен бесплатно по ссылке до {date}. Рекомендуем скачать и сохранить удобным для вас способом.' => 'The study result is available free of charge via the link until {date}. We recommend downloading it and saving it in a way convenient for you.',
+    'Результат исследования доступен бесплатно по ссылке. Рекомендуем скачать и сохранить удобным для вас способом.' => 'The study result is available free of charge via the link. We recommend downloading it and saving it in a way convenient for you.',
+    'Ссылка действует до {date}.' => 'The link is valid until {date}.',
 ];

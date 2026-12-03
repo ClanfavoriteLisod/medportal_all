@@ -48,8 +48,47 @@ abstract class AppModule
         return [];
     }
 
+    /**
+     * Приложение, в котором работает код (параметр `app.side`: например, `clinic` или `portal`); пусто — неизвестно (схема настроек до запуска Yii).
+     * Модуль может быть в нескольких приложениях с разными таблицами, правами и экранами — их выбирает bySide().
+     */
+    public static function side(): string
+    {
+        return class_exists('Yii', false) && \Yii::$app !== null ? (string) (\Yii::$app->params['app.side'] ?? '') : '';
+    }
+
+    /**
+     * Значение по приложению: ['*' => общее, 'clinic' => …, 'portal' => …] → общее + своё; приложение неизвестно — всё вместе.
+     *
+     * @param array<string,array> $map
+     */
+    protected static function bySide(array $map): array
+    {
+        $side = self::side();
+        $out = $map['*'] ?? [];
+        foreach ($map as $s => $list) {
+            if ($s !== '*' && ($side === '' || $s === $side)) {
+                $out = array_merge($out, $list);
+            }
+        }
+
+        return $out;
+    }
+
     /** @return array<string,string> права модуля: `<id>.<действие>` => подпись */
     public function permissions(): array
+    {
+        return [];
+    }
+
+    /**
+     * Какое право нужно действию: [интерфейс => [маршрут => право]]. Интерфейс — набор контроллеров приложения
+     * (например, кабинет `medadmin` или `api`), маршрут — `контроллер/действие` внутри него или `контроллер/*`.
+     * Проверку делает SecuredController интерфейса (ModuleRegistry::actionPermission), кнопки во вьюхах — ModuleRegistry::canRoute.
+     *
+     * @return array<string,array<string,string>>
+     */
+    public function actions(): array
     {
         return [];
     }
@@ -67,13 +106,46 @@ abstract class AppModule
         return is_file($file) ? (array) require $file : [];
     }
 
+    /**
+     * Настройки модуля для одного рабочего места (экземпляра кабинета): ключ => описание в формате settings.php (`type` bool|enum|int|string|text,
+     * `default`, `label`, `options`, `help`). Показываются в карточке рабочего места, только если модуль там используется (у групп места есть право модуля).
+     * Например, у «Видео» — кто публикует и частые названия процедур; у рабочих мест без видео этих полей нет.
+     *
+     * @return array<string,array>
+     */
+    public function workplaceSettings(): array
+    {
+        return [];
+    }
+
+    /**
+     * Блоки экранов модуля: [экран => [ключ => [класс CardBlock, порядок]]]. Экран собирает блоки включённых модулей (ModuleRegistry::blocks).
+     *
+     * @return array<string,array<string,array{0:class-string<CardBlock>,1:int}>>
+     */
+    public function blocks(): array
+    {
+        return [];
+    }
+
+    /**
+     * Разделы меню экранов модуля: [экран => [ключ => [подпись, маршрут внутри интерфейса, порядок]]]. Например, разделы рабочего места:
+     * `'workplace' => ['patients' => ['Пациенты', 'patient/index', 10]]`. Подпись — уже переведённая (метод вызывается при показе).
+     *
+     * @return array<string,array<string,array{0:string,1:string,2:int}>>
+     */
+    public function sections(): array
+    {
+        return [];
+    }
+
     /** @return string[] имена воркеров (console/config/workers.php), которые принадлежат модулю */
     public function workers(): array
     {
         return [];
     }
 
-    /** @return string[] таблицы БД модуля (без префикса tablePrefix) */
+    /** @return string[] таблицы БД модуля в этом приложении (без префикса tablePrefix); у модуля нескольких приложений — через bySide() */
     public function tables(): array
     {
         return [];

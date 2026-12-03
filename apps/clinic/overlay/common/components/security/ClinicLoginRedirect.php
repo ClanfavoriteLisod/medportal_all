@@ -80,7 +80,7 @@ class ClinicLoginRedirect extends Component implements BootstrapInterface
                 if ($uid === null || in_array($route, ['site/logout', 'site/error', 'site/set-language'], true) || $app->authManager->checkAccess($uid, 'manageSystem')) {
                     return;
                 }
-                $to = $app->authManager->checkAccess($uid, 'accessMedadmin') ? $this->target : '/';
+                $to = $app->authManager->checkAccess($uid, 'accessMedadmin') ? $this->target : '/'; // главная сама ведёт в рабочее место
                 $app->response->redirect($app->request->hostInfo . $to);
                 $e->isValid = false;
             });
@@ -99,6 +99,11 @@ class ClinicLoginRedirect extends Component implements BootstrapInterface
             }
             if (Yii::$app->authManager->checkAccess($event->identity->getId(), 'accessMedadmin')) {
                 $user->setReturnUrl([$this->target]);
+            } else {
+                $mount = \common\components\menu\MedadminMenu::currentMount(); // рабочее место сотрудника (по группе AD)
+                if ($mount !== null) {
+                    $user->setReturnUrl(['/' . $mount]);
+                }
             }
         });
     }

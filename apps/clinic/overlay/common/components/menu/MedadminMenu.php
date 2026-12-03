@@ -6,32 +6,79 @@ declare(strict_types=1);
 namespace common\components\menu;
 
 use common\models\PatientUpload;
+use common\modules\ModuleRegistry;
 use Yii;
 
 /**
  * Единый список пунктов бокового меню кабинета мед.администратора: по нему строятся и меню PHP-кабинета (frontend/views/layouts/main.php),
  * и `menu` в GET /auth/me для SPA, поэтому состав и порядок пунктов в обоих кабинетах всегда одинаковы.
- * Пункт виден по праву сотрудника и по настройкам сервера (например, «От пациентов» — только при включённом приёме).
+ * Пункт виден по праву входа в кабинет (accessMedadmin) и праву раздела из модуля (`patient.view`, `pacs.jobs`…), а также по настройкам сервера (например, «От пациентов» — только при включённом приёме).
  */
 final class MedadminMenu
 {
     /**
-     * @return list<array{key:string,label:string,route:string}> пункты, доступные текущему сотруднику, в порядке показа
+     * Пункты меню кабинета или рабочего места: разделы модулей (ModuleRegistry::sections('workplace'));
+     * виден раздел, если есть право входа (accessMedadmin / workplace.<код>) и право действия раздела (`patient/index` → patient.view…).
+     *
+     * @param string|null $workplace код рабочего места; null — модуль текущего запроса, вне кабинета — первое доступное сотруднику
+     * @return list<array{key:string,label:string,route:string}> пункты в порядке показа (route — полный: `<код>/<контроллер>/<действие>`)
      */
-    public static function items(): array
+    public static function items(?string $workplace = null): array
     {
         $user = Yii::$app->user;
-        $all = [
-            ['key' => 'patients', 'label' => Yii::t('medadmin', 'Пациенты'), 'route' => 'medadmin/patient/index', 'can' => 'accessMedadmin', 'on' => true],
-            ['key' => 'pacs', 'label' => Yii::t('medadmin', 'Исследования в PACS'), 'route' => 'medadmin/pacs-study/index', 'can' => 'accessMedadmin', 'on' => true],
-            ['key' => 'downloads', 'label' => Yii::t('medadmin', 'Скачивания'), 'route' => 'medadmin/download/index', 'can' => 'manageSystem', 'on' => true],
-            ['key' => 'uploads', 'label' => Yii::t('medadmin', 'От пациентов'), 'route' => 'medadmin/upload/index', 'can' => 'accessMedadmin', 'on' => PatientUpload::sectionVisible()],
-            ['key' => 'retention', 'label' => Yii::t('medadmin', 'Сроки хранения'), 'route' => 'medadmin/retention/index', 'can' => 'accessMedadmin', 'on' => true],
-        ];
+        $mount = $workplace ?? self::currentMount();
+        if ($mount === null) {
+            return [];
+        }
+        $w = $mount === 'medadmin' ? null : \common\models\Workplace::byCode($mount);
+        if (!$user->can($w !== null ? $w->permission() : 'accessMedadmin')) {
+            return [];
+        }
         $out = [];
-        foreach ($all as $i) {
-            if ($i['on'] && $user->can($i['can'])) {
-                $out[] = ['key' => $i['key'], 'label' => $i['label'], 'route' => $i['route']];
+        foreach (ModuleRegistry::sections('workplace') as $key => $sec) {
+            if ($key === 'uploads' && !PatientUpload::sectionVisible()) {
+                continue;
+            }
+            if (!ModuleRegistry::canRoute('medadmin', $sec['route'])) {
+                continue;
+            }
+            $out[] = ['key' => $key, 'label' => $sec['label'], 'route' => $mount . '/' . $sec['route']];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Куда относится меню: модуль текущего запроса (кабинет или рабочее место), иначе первое доступное — кабинет мед.администратора,
+     * затем рабочие места по названию.
+     */
+    public static function currentMount(): ?string
+    {
+        $m = \frontend\modules\medadmin\Module::current();
+        if ($m !== null) {
+            return $m->workplace ?? 'medadmin';
+        }
+        $all = self::mounts();
+
+        return $all !== [] ? array_key_first($all) : null;
+    }
+
+    /** @return array<string,string> доступные сотруднику кабинеты: код => название (для переключателя и входа) */
+    public static function mounts(): array
+    {
+        $user = Yii::$app->user;
+        if ($user->isGuest) {
+            return [];
+        }
+        $out = [];
+        if ($user->can('accessMedadmin')) {
+            $out['medadmin'] = Yii::t('medadmin', 'Мед.администраторы');
+        }
+        if (ModuleRegistry::isEnabled('workplace')) {
+            foreach (\common\models\Workplace::enabledAll() as $code => $w) {
+                if ($user->can($w->permission())) {
+                    $out[$code] = (string) $w->title;
+                }
             }
         }
 

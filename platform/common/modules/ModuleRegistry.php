@@ -145,6 +145,82 @@ final class ModuleRegistry
         return $id === null || self::isEnabled($id);
     }
 
+    /** @var array<string,array<string,string>>|null [интерфейс => [маршрут => право]] */
+    private static $actions;
+
+    /**
+     * Право, которое нужно маршруту интерфейса (AppModule::actions): сначала `контроллер/действие`, затем `контроллер/*`.
+     * null — маршрут модулями не описан (интерфейс решает сам, обычно общим правом входа).
+     */
+    public static function actionPermission(string $surface, string $route): ?string
+    {
+        if (self::$actions === null) {
+            self::$actions = [];
+            foreach (self::all() as $m) {
+                foreach ($m->actions() as $s => $map) {
+                    self::$actions[$s] = array_merge(self::$actions[$s] ?? [], $map);
+                }
+            }
+        }
+        $map = self::$actions[$surface] ?? [];
+        $route = ltrim($route, '/');
+        $slash = strpos($route, '/');
+
+        return $map[$route] ?? ($slash !== false ? ($map[substr($route, 0, $slash) . '/*'] ?? null) : null);
+    }
+
+    /** Можно ли текущему пользователю действие интерфейса (для кнопок и ссылок): маршрут без права — можно. */
+    public static function canRoute(string $surface, string $route): bool
+    {
+        $p = self::actionPermission($surface, $route);
+
+        return $p === null || \Yii::$app->user->can($p);
+    }
+
+    /**
+     * Блоки экрана от включённых модулей, по порядку (при равном — по порядку модулей).
+     *
+     * @return array<string,CardBlock> ключ => блок
+     */
+    public static function blocks(string $screen): array
+    {
+        $rows = [];
+        $pos = 0;
+        foreach (self::all() as $id => $m) {
+            if (!self::isEnabled($id)) {
+                continue;
+            }
+            foreach ($m->blocks()[$screen] ?? [] as $key => [$class, $order]) {
+                $rows[$key] = [(int) $order, $pos++, $class];
+            }
+        }
+        uasort($rows, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+
+        return array_map(static fn (array $r): CardBlock => new $r[2](), $rows);
+    }
+
+    /**
+     * Разделы меню экрана от включённых модулей, по порядку.
+     *
+     * @return array<string,array{label:string,route:string,module:string}> ключ => раздел
+     */
+    public static function sections(string $screen): array
+    {
+        $rows = [];
+        $pos = 0;
+        foreach (self::all() as $id => $m) {
+            if (!self::isEnabled($id)) {
+                continue;
+            }
+            foreach ($m->sections()[$screen] ?? [] as $key => [$label, $route, $order]) {
+                $rows[$key] = [(int) $order, $pos++, ['label' => (string) $label, 'route' => (string) $route, 'module' => $id]];
+            }
+        }
+        uasort($rows, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+
+        return array_map(static fn (array $r): array => $r[2], $rows);
+    }
+
     /** @return array<string,string> таблица => модуль */
     public static function tableOwners(): array
     {
@@ -154,8 +230,10 @@ final class ModuleRegistry
                 $owners[$t] = $id;
             }
         }
+        // таблицы самого приложения (не модульные): common/config/app-tables.php — [таблица => модуль]
+        $file = dirname(__DIR__) . '/config/app-tables.php';
 
-        return $owners;
+        return is_file($file) ? array_merge($owners, (array) require $file) : $owners;
     }
 
     /** @return string[] включённые модули, которые требуют модуль $id */

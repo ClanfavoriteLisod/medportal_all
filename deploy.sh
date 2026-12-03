@@ -13,7 +13,7 @@
 #   дополнительно переопределяют конфиг: --host H --user U --name N --remote-dir D --ssh-port P
 #
 # Что происходит:
-#   1. ./build.sh собирает dist/medportal-install (дерево app/ из platform + shared + apps/clinic, установщик);
+#   1. ./build.sh <PACKAGE> --no-zip собирает только нужный набор: dist/medportal-install (клиника) или dist/patient-portal-install (портал);
 #   2. набор передаётся на сервер в REMOTE_DIR: rsync передаёт только изменения (без rsync — tar по ssh целиком);
 #   3. на сервере штатный установщик: обновление уже установленного проекта (--skip-core): изменившиеся файлы, миграции,
 #      перезапуск работающих воркеров (кроме --no-worker-restart), reload Apache. С --install — полная первая установка (не скрывая вопросов установщика).
@@ -52,7 +52,7 @@ echo "== окружение: $ENV_  ($SSH_USER@$HOST, проект $NAME, /var/w
 if [[ "$ENV_" == prod && $YES -eq 0 && $DRY -eq 0 ]]; then
     read -r -p "Обновить ОСНОВНУЮ клинику ($NAME)? Введите prod: " a; [[ "$a" == prod ]] || { echo "отменено"; exit 1; }
 fi
-(( BUILD )) && "$here/build.sh"
+(( BUILD )) && "$here/build.sh" "$PACKAGE" --no-zip   # только нужный набор, без zip
 [[ -f "$SRC/$INSTALLER" ]] || { echo "нет $SRC: выполните без --no-build" >&2; exit 1; }
 "${SSH[@]}" true || { echo "нет ssh-доступа к $SSH_USER@$HOST (нужен вход по ключу)" >&2; exit 1; }
 

@@ -40,7 +40,7 @@ final class VideoModule extends AppModule
     public function title(): string;                 // «Видео процедур»
     public function requires(): array;               // ['patient', 'storage', 'document']
     public function permissions(): array;            // ['video.view' => 'Смотреть', 'video.add' => 'Добавлять', 'video.publish' => 'Публиковать', 'video.delete' => 'Удалять', 'video.attach-docs' => 'Прикреплять документы']
-    public function actions(): array;                // действие → право: ['video/add' => 'video.add', 'video/publish' => 'video.publish']
+    public function actions(): array;                // [интерфейс => [действие → право]]: ['medadmin' => ['video/add' => 'video.add'], 'api' => [...]] (сделано 2026-12-03: интерфейсы medadmin и api)
     public function sections(): array;               // разделы-экраны для меню рабочего места: [['id' => 'videos', 'label' => 'Записи', 'route' => 'video/index', 'permission' => 'video.view']]
     public function blocks(): array;                 // блоки карточки пациента, см. 4.2
     public function settings(): array;               // настройки модуля (формат settings-schema.php), см. 2.4
@@ -136,6 +136,7 @@ final class VideoModule extends AppModule
 
 - Адрес экземпляра — его код (`/medadmin/…` сохраняет нынешние адреса, закладки и ссылки в уведомлениях, `notify.medadmin_url`). Коды не должны совпадать с занятыми путями (`api`, `site`, `patientapi` …): backend проверяет.
 - Правила доступа строит общий `SecuredController` из таблиц `actions()` модулей + `workplace.<код>`; в контроллерах `behaviors()` не пишем.
+- Сделано (этап 2, шаг 1): `ModuleRegistry::actionPermission($интерфейс, $маршрут)` и `canRoute()`; кабинет — `accessMedadmin` + право действия (`SecuredController` medadmin), кнопки и вкладки карточки — `frontend\modules\medadmin\Module::can('<контроллер>/<действие>')`; API — право действия вместо `accessMedadmin` (`ApiAuth`). 23 права у модулей patient, study, document, cabinet, upload, retention, pacs, portal, staff; выдача по умолчанию — `ClinicGrants` (миграция `m261203_100001` для существующих ролей, `clinic-rbac/init` — для новых).
 - Доступ к действию = модуль включён + право + свой экземпляр рабочего места + свои данные (область данных, 5.1).
 - Кнопки во вьюхах — `can('video.publish')`; отдельной проверки «модуль включён» не нужно (её делает менеджер прав).
 - API v1 остаётся: те же права на те же действия; `/auth/me` отдаёт `permissions` и `modules` — для будущих интерфейсов.
@@ -146,6 +147,7 @@ final class VideoModule extends AppModule
 - Пример `G_Endoscopy_unit`: `workplace.endoscopy`, `patient.search`, `patient.view`, `study.search`, `study.view`, `video.view|add|publish|attach-docs`, `document.view|upload|attach` → видит шапку, исследования (только просмотр), видео, документы; блоков «Кабинет» и «История» нет. Дали `patient.history` — блок появляется без изменений кода.
 - Различия между экземплярами: мелкие — параметр блока в настройках экземпляра; сильные — подмена одной вьюхи блока (`pathMap` темы); общее всё равно правится в одном месте.
 - Перенос: на этапе 2 разделы нынешней карточки `medadmin` по одному выносятся в блоки и общие контроллеры модулей; кабинет начинает использовать их же (внешне без изменений).
+- Сделано (этап 2, шаг 2, 2026-12-03): `AppModule::blocks()` → `[экран => [ключ => [класс CardBlock, порядок]]]`, `ModuleRegistry::blocks('medadmin.patient')` — блоки включённых модулей по порядку; интерфейс `common\modules\CardBlock` (label, route — право действия, visible, badge, render). Вкладки карточки кабинета: `studies` (study, 10), `docs` (document, 20), `main` (patient, 30), `portal` (cabinet, 40), `downloads` (pacs, 50), `uploads` (upload, 60), `notifications` (notify, 80), `activity` (patient, 90) — классы `frontend\modules\medadmin\blocks\*Block`; данные — `PatientCard` (загрузка по первому обращению: скрытый блок запросов не делает). Выбор блоков экземпляром рабочего места — этап 3.
 
 ## 5. Модуль «Рабочее место» (`workplace`)
 
@@ -163,8 +165,11 @@ Backend → «Рабочие места»: список, «Создать», к�
 | `title_presets` | частые названия процедур |
 
 - **Группы с доступом** — в карточке экземпляра: выбрать группы доступа (роли); им выдаётся право `workplace.<код>`. То же видно и в карточке группы (3.3).
+- Изменено 2026-12-03: `scope`, `publish_policy`, `title_presets` — не поля рабочего места, а **настройки модуля «Видео» для места** (`AppModule::workplaceSettings()`, JSON `workplace.options`): у мест без видео (мед.администраторы, хирургия) их нет; в карточке места блок настроек модуля виден, только если место использует модуль.
+- Сделано (этап 3, шаг 1, 2026-12-03): таблица `workplace` (без `workplace_group` — доступ хранится только правом RBAC у роли), backend «Рабочие места», `WorkplaceRoutes` подключает модуль кабинета под кодом экземпляра (`frontend\modules\medadmin\Module::$workplace`), разделы меню — `AppModule::sections()['workplace']`, вкладки — выбранные ключи блоков.
 - Пользователь обычно в одном рабочем месте (по группе AD); доступ к другому IT может дать лично (3.2). Если рабочих мест у пользователя несколько — переключатель в шапке.
 - Права на действия внутри (видео, документы …) — у групп (3.3), не у экземпляра: экземпляр задаёт, **что показать**, права — **что можно**.
+- Изменено 2026-12-03: `sections` и `blocks` у места **убраны** — настраивалось в двух местах (галочки места и права группы). Теперь у места: код, название, вкл., группы и настройки модулей; разделы меню и вкладки карточки видны **по правам групп** (раздел — право его действия, вкладка — право её `route()`; «Кабинет на портале» — `cabinet.manage`). Сотрудник обычно в одном месте, поэтому выбор «что показать» у места не нужен. В карточке места — список «что будет видно» по правам его групп (только просмотр). Настройки модуля у места — если у групп места есть хоть одно право модуля. Миграция `m261203_200003` удаляет столбцы.
 
 ### 5.2. Экземпляр «Мед.администраторы» (`medadmin`)
 - Нынешний кабинет мед.администратора становится экземпляром: `code = medadmin`, `scope = all`, все разделы и блоки (пациенты, исследования, документы, видео, кабинет на портале, история, «От пациентов», скачивания, сроки хранения, исследования в PACS, уведомления).
@@ -186,6 +191,7 @@ Backend → «Рабочие места»: список, «Создать», к�
 Источники — данные **модуля «Видео»**, а не настройка рабочего места. Ведутся в backend на странице модуля: «Модули → Видео → Источники» (только IT).
 Таблица `video_source`: `title`, `share_path` (`\\server\205\RECORD`), `mount_path` (`/mnt/video/205`, только чтение), `extensions`, `min_age_minutes` (не брать файл, который ещё пишется), `name_patterns` (время записи из имени: `SDI(\d{8})_(\d{6})_…`, `REC-SDI-(\d{14})…`), `enabled`.
 Доступ: `video_source_workplace` (`source_id`, `workplace_id`) — каким рабочим местам источник виден; пусто — всем, где включено видео. Подключение — скрипт `setup-video-share.sh` (CIFS, учётные данные в файле), в backend — «Проверить доступ».
+- Сделано (этап 3, шаг 2, 2026-12-03): модуль `video` (`VideoModule`: права `video.view|add|publish|delete`, настройки для места `video.publish_policy` self/peer/medadmin, `video.scope` own/all, `video.title_presets`), миграция `m261203_300001` (`video_source` + `check_ok/check_message/checked_at`, `video_source_workplace` с внешними ключами), модель `VideoSource` (папка только внутри `/mnt`, `/media`, `/srv`; `recordedAt()` по выражениям; `forWorkplace()`), `VideoShare` (`check()` — папка, подключение из `/proc/self/mountinfo`, тип и `ro`, чтение пользователем веб-сервера, последние записи и «ещё пишется»; `scan()` — до 4 уровней, 20 000 записей, 8 с), backend: блок «Источники» на странице модуля + `VideoSourceController` (create/update/delete/check). Скрипт `setup-video-share.sh` (в наборе клиники): `--share`, `--mount` (по умолчанию `/mnt/video/<путь после сервера>`), `--username`, `--domain`, `--password-env`, `--vers`, `--remove`, `--dry-run`; учётные данные — `/etc/medportal/video-share/<имя>.cred` (600), строка fstab с пометкой `# medportal video-share`: `ro`, 0444/0555, владелец — www-data, `nofail,_netdev`; проверяет чтение и отсутствие записи.
 
 ### 7.2. Запись
 Таблица `video_record`: `patient_id`, `workplace_id`, `source_id`, `source_path` (последний известный путь), `size`, `fingerprint` (размер + хеш первых и последних 4 МБ), `recorded_at`, `title`, `doctor_id`, `comment`, `mute`, `status`, `local_path`, `storage_code`, `storage_key`, `poster_key`, `duration`, `width`, `height`, `published_by`, `published_at`, `expires_at`, `error`.
@@ -202,11 +208,15 @@ Backend → «Рабочие места»: список, «Создать», к�
 - форма: название (с `title_presets`), дата записи, врач, документы, комментарий, «прибрать звук»;
 - предупреждение, если фамилия в пути не совпадает с пациентом (`NameMatch`).
 
+- Сделано (этап 3, шаг 3, 2026-12-03): миграция `m261203_500001` (`video_record` по 7.2 + `uid`, `created_by`, `deleted_at/by`; `video_document`), модель `VideoRecord` (статусы, подписи), `VideoFiles` (`resolve()` — только внутри папки источника и с разрешённым расширением; `fingerprint()`; `nameMatch()` — фамилия в пути против ФИО из карточек МИС, укр./рус. буквы и латиница), `VideoActions` (`add()` — проверки: источник доступен месту, файл есть, не «пишется», название; повтор по отпечатку → вопрос «уже привязан …, привязать ещё раз?»; документы только этого пациента; врач — из сотрудников с `video.add` (и доступом к месту), по умолчанию текущий; `delete()` — статус `deleted`), кабинет: `VideoController` (`index` — раздел «Записи», `browse` — JSON файлов, `preview` — файл с Range, `add`, `delete`), вкладка `VideoBlock` (`videos`, после исследований), окно `video-add.js`. Права: `video/index` → `video.view`, `browse/preview/add` → `video.add`, `delete` → `video.delete`. Источник по умолчанию — последний использованный сотрудником. Запись создаётся «в очереди»: копирование и подготовка — шаг 4.
+
 ### 7.4. Обработка (воркеры)
 1. `video-copy`: сразу копирует файл с общей папки на сервер клиники (дальше папку можно переименовывать); не найден — `failed` «файл не найден по пути …», в интерфейсе «Выбрать заново».
 2. `video-prepare`: `ffprobe`; H.264/AAC MP4 — только `faststart`; иначе `ffmpeg` → H.264 MP4 до 1080p (`-preset veryfast`); `mute` — без звука; кадр-обложка.
 3. `video-upload`: в хранилище (профиль, multipart), папка `videos/`; локальная копия удаляется; → `review` или сразу `published` (`publish_policy = self`).
 4. Публикация → портал (outbox) + уведомление пациенту (SMS/email).
+
+- Сделано (этап 3, шаг 4, 2026-12-03): `VideoPipeline` + воркеры `video-copy`, `video-prepare`, `video-upload` (включаются `systemctl enable --now <проект>-worker@video-…`). Статусы: queued → copying → copied → preparing → prepared → uploading → review | published (→ hidden); failed; deleted. Копия: проверка отпечатка (файл тот же), ход в %. Подготовка: H.264 4:2:0 не выше `video.max_height` — дорожки переносятся в MP4 без перекодирования (из любого контейнера), иначе libx264 (`video.preset`, `video.crf`), звук AAC (или копия, или без звука при `mute`), `+faststart`, без метаданных; обложка 640 px; длительность и размер кадра. Выгрузка: назначение хранилища `video` (миграция `m261203_500002` ставит то же хранилище, что у документов; портал читает его — `follows`), ключи `patient/<ИД>/video/<uid>.mp4|.jpg`, проверка размера, рабочая папка удаляется. Публикация: `publish_policy` места (self — сразу, peer — другой сотрудник места, medadmin — в кабинете мед.администратора; у кабинета мед.администратора — сразу). Сбой сети/хранилища — повтор с паузой (`video.attempts`), ошибка файла/ffmpeg — сразу «ошибка» с причиной; «Повторить» продолжает с шага, на котором остановились; удалённая запись убирается с сервера и из облака воркером выгрузки. Кабинет: «Смотреть» (ссылка из хранилища на 1 ч), обложка, ход в %, «Опубликовать», «Скрыть», «Повторить». Настройки модуля — группа «Видео процедур: подготовка записей»; установщик ставит ffmpeg. Передача на портал и уведомление пациенту — шаг 5.
 
 ### 7.5. Портал
 Раздел «Видео»: плеер в браузере (подписанная ссылка, перемотка), «Скачать», документы под видео. Скрытое или неопубликованное видео пациент не видит; прикреплённые к нему документы **показываются** по своей публикации (в общем списке документов).
@@ -269,12 +279,13 @@ Backend → «Рабочие места»: список, «Создать», к�
 ```
 platform/                 основа — форк Yii2 Core (тег core-fork-base); правится прямо, БЕЗ предметных вещей:
                           пользователи, RBAC, аудит, настройки, реестр модулей, группы доступа, LDAP, почта, воркеры, i18n
-modules/<id>/             (шаг Б) модуль целиком: Module.php, settings.php, common/, clinic/, portal/ — сторона каждого приложения
+modules/<id>/             модуль целиком: shared/ (общее клиники и портала), clinic/, portal/ — сторона приложения;
+                          внутри — пути дерева приложения (common/…, frontend/…), namespace не меняются (этап 2, шаг 3)
 shared/overlay/           пока: общее клиники и портала (по шагу Б расходится по platform/ и modules/)
 apps/clinic/              overlay/ (только клиника), installer.conf, scripts/
 apps/patient-portal/      overlay/, remove.txt (чего у портала нет), installer.conf, scripts/
 installer/                шаблон установщика, project-setup.php (ключи при установке, обновление), fix-permissions.sh
-build.sh                  дерево app/ = platform + shared + apps/<проект> (+ modules по списку приложения — шаг Б)
+build.sh                  дерево app/ = platform + shared/overlay + modules/*/{shared,<сторона>} + apps/<проект>/overlay
 ```
 - **Шаг А (сделан)**: Core в `platform/`, правки бывшего `patch-project.php` — прямо в файлах, сборка из репозитория; поведение не менялось
   (собранные деревья совпали с прежним наложением файл в файл).
@@ -298,6 +309,10 @@ build.sh                  дерево app/ = platform + shared + apps/<прое
 - Повторное использование: новый проект = `platform/` + свои `modules/` + `apps/<новый>/`. Сервер тревог и ZkTime остаются на своём Core.
 
 ### 11.1. Модули (целевое; пока часть кода в `apps/clinic/overlay`)
+
+Модуль в нескольких приложениях: параметр `app.side` приложения (`clinic`, `portal`), `AppModule::bySide(['*' => …, 'clinic' => …, 'portal' => …])` — таблицы, права, действия и блоки своего приложения; таблицы самого приложения — `common/config/app-tables.php`.
+
+Сделано (этап 2, шаг 3, 2026-12-03): код разложен по `modules/<id>/{shared,clinic,portal}` — 14 модулей (patient, study, document, cabinet, upload, pacs, mis, portal, notify, sms, staff, retention, api, live), ~450 файлов: классы модулей, компоненты, модели, миграции, воркеры, контроллеры и вьюхи кабинета/API/backend, документация модуля. В `apps/<проект>/overlay` осталась оболочка: конфигурация, каркас кабинета `medadmin` и API (Module, SecuredController, шапка), воркеры и мониторинг системы, общие документы. Перенос — только пути: собранные деревья совпали файл в файл. Схема ниже — исходный план (по папкам `common/modules/`), фактическая раскладка — `modules/<id>/`.
 ```
 apps/clinic/overlay/
 ├── common/

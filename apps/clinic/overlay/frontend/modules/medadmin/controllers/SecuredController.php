@@ -3,6 +3,7 @@
 namespace frontend\modules\medadmin\controllers;
 
 use frontend\controllers\SecuredController as FrontendSecuredController;
+use common\modules\ModuleRegistry;
 use Yii;
 use yii\filters\AccessControl;
 
@@ -13,25 +14,24 @@ use yii\filters\AccessControl;
  */
 abstract class SecuredController extends FrontendSecuredController
 {
-    /** Правила доступа модуля: поверх Frontend нужны право `accessMedadmin` и вход; изменяющие действия (список в `verbs`) — только POST; `archive-delete` — только с правом `manageSystem`. */
+    /**
+     * Правила доступа модуля: поверх Frontend нужны вход и право `accessMedadmin` (вход в кабинет), а действию — ещё право модуля
+     * из AppModule::actions() (интерфейс `medadmin`, например `study/study-decision` → `study.decide`; права — галочками
+     * в backend → Группы доступа). Действие без права в модулях — по одному `accessMedadmin`. Изменяющие действия (`verbs`) — только POST.
+     */
     public function behaviors()
     {
         $behaviors = parent::behaviors();
-        // Общее правило Frontend пускает по accessFrontend; для модуля его сужаем до accessMedadmin.
+        // Общее правило Frontend пускает по accessFrontend; для модуля его сужаем до accessMedadmin и права действия.
         $behaviors['access'] = [
             'class' => AccessControl::class,
             'rules' => [
                 ['actions' => ['error'], 'allow' => true],
-                // задания скачивания из PACS и их журналы — техническая часть: только администратор системы
-                ['controllers' => ['medadmin/download'], 'allow' => true, 'roles' => ['manageSystem']],
-                ['controllers' => ['medadmin/download'], 'allow' => false],
-                // журнал активности пациентов на портале (все пациенты) — техническая страница: только администратор системы
-                ['controllers' => ['medadmin/patient'], 'actions' => ['activity'], 'allow' => true, 'roles' => ['manageSystem']],
-                ['controllers' => ['medadmin/patient'], 'actions' => ['activity'], 'allow' => false],
-                // удаление архива исследования — только IT; медадминистратор лишь снимает публикацию (решение по исследованию)
-                ['controllers' => ['medadmin/study'], 'actions' => ['archive-delete'], 'allow' => true, 'roles' => ['manageSystem']],
-                ['controllers' => ['medadmin/study'], 'actions' => ['archive-delete'], 'allow' => false],
-                ['allow' => true, 'roles' => ['accessMedadmin']],
+                [
+                    'allow' => true,
+                    'roles' => [$this->module->entryPermission()], // accessMedadmin или workplace.<код>
+                    'matchCallback' => static fn ($rule, $action): bool => ModuleRegistry::canRoute('medadmin', $action->controller->id . '/' . $action->id),
+                ],
             ],
         ];
 
@@ -60,6 +60,9 @@ abstract class SecuredController extends FrontendSecuredController
             'sms-toggle' => ['post'],
             'contacts-save' => ['post'],
             'email-save' => ['post'],
+            'email-mis' => ['post'],
+            'email-set' => ['post'],
+            'cabinet-refuse' => ['post'],
             'notify-phone-save' => ['post'],
             'notify-resend' => ['post'],
             'email-toggle' => ['post'],
@@ -79,6 +82,7 @@ abstract class SecuredController extends FrontendSecuredController
             'done' => ['post'],
             'restore' => ['post'],
             'set-expiry' => ['post'],
+            'add' => ['post'],
         ]);
 
         return $behaviors;

@@ -255,8 +255,9 @@ else
     step "Обновление установленного проекта"
     if (( DRY_RUN )); then info "[dry-run] project-setup (live): изменившиеся файлы app/ → $DIR; composer update (если нужны пакеты)"; else
         phpq "$HERE/tools/project-setup.php" --mode=live --root="$DIR" --app="$HERE/app" --remove="$HERE/tools/remove.txt" --project="$PROJECT" --list="$LIST_FILE" | tail -2
-        if [[ ! -d "$DIR/vendor/aws/aws-sdk-php" || ! -d "$DIR/vendor/symfony/process" ]]; then
-            composer_run update aws/aws-sdk-php symfony/process --working-dir="$DIR" || warn "composer update не выполнился: выполните в $DIR: composer update aws/aws-sdk-php symfony/process"
+        missing="$(phpq -r '$c = json_decode((string) @file_get_contents($argv[1] . "/composer.json"), true); foreach (array_keys($c["require"] ?? []) as $p) { if (strpos($p, "/") !== false && !is_dir($argv[1] . "/vendor/" . $p)) echo $p, " "; }' "$DIR")"   # пакеты composer.json, которых нет в vendor/
+        if [[ -n "${missing// /}" ]]; then
+            composer_run update $missing --with-dependencies $([[ -d "$DIR/vendor/yiisoft/yii2-debug" ]] || echo --no-dev) --working-dir="$DIR" || warn "composer update не выполнился: выполните в $DIR: composer update $missing --with-dependencies"
         fi
         ok "файлы проекта обновлены"
     fi

@@ -56,6 +56,15 @@ return [
         'class' => \console\workers\PortalFetchWorker::class,
         'intervalSetting' => 'queue.poll_interval_sec',
     ],
+    'video-copy' => [
+        'class' => \console\workers\VideoCopyWorker::class,
+    ],
+    'video-prepare' => [
+        'class' => \console\workers\VideoPrepareWorker::class,
+    ],
+    'video-upload' => [
+        'class' => \console\workers\VideoUploadWorker::class,
+    ],
     'staff-notifier' => [
         'class' => \console\workers\StaffNotifierWorker::class,
     ],

@@ -463,7 +463,10 @@ fix_overlay_permissions() { # fix_overlay_permissions СПИСОК_ФАЙЛОВ
     local f d
     while IFS= read -r f; do
         [[ -n "$f" && -e "$DOC_ROOT/$f" ]] || continue
-        chown "root:$WEB_GROUP" "$DOC_ROOT/$f"; [[ -d "$DOC_ROOT/$f" ]] || chmod 640 "$DOC_ROOT/$f"
+        chown "root:$WEB_GROUP" "$DOC_ROOT/$f"
+        if [[ ! -d "$DOC_ROOT/$f" ]]; then
+            case "$f" in *.sh|yii) chmod 750 "$DOC_ROOT/$f" ;; *) chmod 640 "$DOC_ROOT/$f" ;; esac   # скрипты остаются исполняемыми
+        fi
         d="$(dirname "$f")"
         while [[ "$d" != "." && "$d" != "/" ]]; do
             # новые каталоги создал project-setup.php от root (root:root): даём группе веб-сервера вход и чтение
@@ -530,11 +533,14 @@ else
     else
         php "$SCRIPT_DIR/tools/project-setup.php" --mode=live --root="$DOC_ROOT" --app="$APP_DIR" --remove="$SCRIPT_DIR/tools/remove.txt" --project="$PROJECT" --list="$LIST_FILE"
         fix_overlay_permissions "$LIST_FILE"
-        # новые пакеты (aws-sdk-php, symfony/process)
+        # пакеты из composer.json, которых нет в vendor/ (новые зависимости версии: dompdf и т.п.) — докачать
         if (( DO_COMPOSER )); then
-            if [[ ! -d "$DOC_ROOT/vendor/aws/aws-sdk-php" || ! -d "$DOC_ROOT/vendor/symfony/process" ]]; then
-                command -v composer >/dev/null || die "Нет composer: установите его и выполните в $DOC_ROOT: composer update aws/aws-sdk-php symfony/process"
-                (cd "$DOC_ROOT" && COMPOSER_ALLOW_SUPERUSER=1 composer update aws/aws-sdk-php symfony/process --no-interaction)
+            missing="$(php -r '$c = json_decode((string) @file_get_contents($argv[1] . "/composer.json"), true); foreach (array_keys($c["require"] ?? []) as $p) { if (strpos($p, "/") !== false && !is_dir($argv[1] . "/vendor/" . $p)) echo $p, " "; }' "$DOC_ROOT")"
+            if [[ -n "${missing// /}" ]]; then
+                command -v composer >/dev/null || die "Нет composer: установите его и выполните в $DOC_ROOT: composer update $missing"
+                info "докачиваю пакеты composer: $missing"
+                (cd "$DOC_ROOT" && COMPOSER_ALLOW_SUPERUSER=1 php -d error_reporting=8191 "$(command -v composer)" update $missing --with-dependencies --no-interaction $([[ -d "$DOC_ROOT/vendor/yiisoft/yii2-debug" ]] || echo --no-dev)) \
+                    || die "composer update не выполнился. Выполните вручную в $DOC_ROOT: composer update $missing --with-dependencies"
                 chown -R "root:$WEB_GROUP" "$DOC_ROOT/vendor"
             fi
         else info "пакеты composer не проверялись (--no-composer-check)"; fi
@@ -667,6 +673,20 @@ fi
 if [[ "$PROJECT" == "clinic" ]]; then
     step "PACS: 7-Zip и каталог скачивания"
     setup_dicom
+fi
+
+# Видео процедур (модуль video): ffmpeg/ffprobe — подготовка записей для браузера (воркер video-prepare)
+if [[ "$PROJECT" == "clinic" ]]; then
+    step "Видео процедур: ffmpeg"
+    if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
+        ok "ffmpeg найден ($(ffmpeg -version 2>/dev/null | head -1 | cut -c1-60))"
+    elif confirm "ffmpeg не найден (нужен для видео процедур: подготовка записей). Установить сейчас (apt)?" y; then
+        run apt-get update -qq
+        run env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg
+    else
+        info "Позже: apt install ffmpeg. Без него записи видео остаются «ждёт подготовки» с ошибкой «программа ffmpeg не найдена»."
+    fi
+    info "Воркеры видео (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@video-copy ${NAME}-worker@video-prepare ${NAME}-worker@video-upload"
 fi
 
 # ----------------------------------------------------------------------------- проверка
