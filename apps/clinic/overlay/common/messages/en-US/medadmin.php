@@ -1206,7 +1206,6 @@ return [
     'Из МИС добавлено адресов: {n} ({list}).' => 'Addresses added from the MIS: {n} ({list}).',
     'Индивидуальный выключатель; письма отправляются, если включён и общий (Настройки системы → Email), и в кабинете отмечен хотя бы один адрес.' => 'Individual switch; emails are sent if the global switch is on too (System settings → Email) and at least one address is selected in the account.',
     'Новых адресов в МИС нет: все уже в списке.' => 'No new addresses in the MIS: all are already listed.',
-    'Письма уходят на все отмеченные адреса (не логин). Первый отмеченный пациент видит на портале и может изменить сам — тогда отметка остаётся только у его адреса.' => 'Emails go to all selected addresses (not a login). The patient sees the first selected one on the portal and can change it — then only their address stays selected.',
     'Подтянуть адреса из карточек МИС пациента (новые добавятся отмеченными)' => 'Pull addresses from the patient\'s MIS records (new ones are added selected)',
     'Убрать адрес' => 'Remove address',
     'Убрать адрес {email}?' => 'Remove address {email}?',
@@ -1347,4 +1346,8 @@ return [
     'адрес {email} добавлен из МИС' => 'address {email} added from the MIS',
     'адрес {email} добавлен из МИС ({from}), без отметки «отправлять»' => 'address {email} added from the MIS ({from}), not selected for sending',
     'адрес {email} добавлен из МИС, без отметки «отправлять»' => 'address {email} added from the MIS, not selected for sending',
+    'Письма уходят на адреса с «Присылать письма: да» (это не логин). Первый такой адрес пациент видит на портале и может изменить сам — тогда письма будут приходить только на его адрес. Изменения — кнопкой «Сохранить».' => 'Emails go to addresses with “Send emails: yes” (not a login). The patient sees the first such address on the portal and can change it — then emails go only to their address. Save changes with “Save”.',
+    'Присылать письма' => 'Send emails',
+    'Присылать письма на этот адрес' => 'Send emails to this address',
+    'да' => 'yes',
 ];

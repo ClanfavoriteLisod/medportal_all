@@ -26,7 +26,14 @@ use yii\helpers\Url;
             <?= Html::hiddenInput('emails_form', 1) ?>
             <?php $misFrom = null; ?>
             <?php if ($cab->emails() !== []): ?>
-            <ul class="list-group mb-2">
+            <?php \common\components\web\ViewScript::js($this, '@frontend/modules/medadmin/assets/js/email-switch.js', ['yes' => Yii::t('medadmin', 'да'), 'no' => Yii::t('medadmin', 'нет')]); ?>
+            <div class="table-responsive mb-2"><table class="table table-sm align-middle mb-0 border">
+                <thead class="small text-muted"><tr>
+                    <th class="fw-normal"><?= Yii::t('medadmin', 'Адрес') ?></th>
+                    <th class="fw-normal text-center text-nowrap" style="width:1%"><?= Yii::t('medadmin', 'Присылать письма') ?></th>
+                    <th style="width:1%"></th>
+                </tr></thead>
+                <tbody>
             <?php foreach ($cab->emails() as $i => $row):
                 if ($row['src'] === PatientCabinet::EMAIL_MIS) {
                     $from = $row['from'] ?? (($misFrom ??= \common\components\cabinet\CabinetActions::misEmailSources($patient))[$row['email']] ?? null);
@@ -34,23 +41,31 @@ use yii\helpers\Url;
                 } else {
                     $badge = $row['src'] === PatientCabinet::EMAIL_PORTAL ? Yii::t('medadmin', 'указал пациент на портале') : null;
                 } ?>
-                <li class="list-group-item d-flex align-items-center gap-2 py-1 px-2">
-                    <div class="form-check mb-0 flex-grow-1 text-break">
-                        <?= Html::checkbox('emails_on[]', $row['on'], ['value' => $row['email'], 'class' => 'form-check-input', 'id' => 'f-em-' . $i]) ?>
-                        <label class="form-check-label" for="f-em-<?= $i ?>"><?= Html::encode($row['email']) ?></label>
-                        <?php if ($badge !== null): ?><span class="badge rounded-pill text-bg-secondary fw-normal ms-1"><?= Html::encode($badge) ?></span><?php endif; ?>
-                    </div>
-                    <?= Html::submitButton(Yii::t('medadmin', 'Убрать'), ['name' => 'email_remove', 'value' => $row['email'], 'class' => 'btn btn-outline-danger btn-sm py-0', 'title' => Yii::t('medadmin', 'Убрать адрес'), 'data-confirm' => Yii::t('medadmin', 'Убрать адрес {email}?', ['email' => $row['email']])]) ?>
-                </li>
+                <tr class="<?= $row['on'] ? '' : 'text-muted' ?>">
+                    <td class="text-break">
+                        <label for="f-em-<?= $i ?>" class="d-block mb-0"><?= Html::encode($row['email']) ?></label>
+                        <?php if ($badge !== null): ?><span class="badge rounded-pill text-bg-secondary fw-normal"><?= Html::encode($badge) ?></span><?php endif; ?>
+                    </td>
+                    <td class="text-center">
+                        <div class="form-check form-switch d-inline-block mb-0" title="<?= Html::encode(Yii::t('medadmin', 'Присылать письма на этот адрес')) ?>">
+                            <?= Html::checkbox('emails_on[]', $row['on'], ['value' => $row['email'], 'class' => 'form-check-input', 'role' => 'switch', 'id' => 'f-em-' . $i, 'style' => 'transform:scale(1.3)']) ?>
+                        </div>
+                        <div class="small <?= $row['on'] ? 'text-success' : 'text-muted' ?>" data-em-state><?= $row['on'] ? Yii::t('medadmin', 'да') : Yii::t('medadmin', 'нет') ?></div>
+                    </td>
+                    <td class="text-end">
+                        <?= Html::submitButton(Yii::t('medadmin', 'Убрать'), ['name' => 'email_remove', 'value' => $row['email'], 'class' => 'btn btn-outline-danger btn-sm py-0', 'title' => Yii::t('medadmin', 'Убрать адрес'), 'data-confirm' => Yii::t('medadmin', 'Убрать адрес {email}?', ['email' => $row['email']])]) ?>
+                    </td>
+                </tr>
             <?php endforeach; ?>
-            </ul>
+                </tbody>
+            </table></div>
             <?php endif; ?>
             <div class="input-group input-group-sm mb-1">
                 <?= Html::input('email', 'email_add', '', ['class' => 'form-control', 'maxlength' => 1000, 'autocomplete' => 'off', 'multiple' => true, 'placeholder' => Yii::t('medadmin', 'новый адрес, например name@example.com')]) ?>
                 <?= Html::submitButton(Yii::t('medadmin', 'Добавить'), ['class' => 'btn btn-outline-primary', 'name' => 'email_add_btn', 'value' => 1]) ?>
                 <?= Html::submitButton(Yii::t('medadmin', 'Из МИС'), ['class' => 'btn btn-outline-secondary text-nowrap', 'formaction' => Url::to(['cabinet/email-mis', 'id' => $patient->id]), 'formnovalidate' => true, 'title' => Yii::t('medadmin', 'Подтянуть адреса из карточек МИС пациента (новые добавятся отмеченными)')]) ?>
             </div>
-            <div class="form-text mb-2"><?= Yii::t('medadmin', 'Письма уходят на все отмеченные адреса (не логин). Первый отмеченный пациент видит на портале и может изменить сам — тогда отметка остаётся только у его адреса.') ?></div>
+            <div class="form-text mb-2"><?= Yii::t('medadmin', 'Письма уходят на адреса с «Присылать письма: да» (это не логин). Первый такой адрес пациент видит на портале и может изменить сам — тогда письма будут приходить только на его адрес. Изменения — кнопкой «Сохранить».') ?></div>
             <div class="form-check"><?= Html::checkbox('sms_enabled', (bool) $patient->sms_enabled, ['class' => 'form-check-input', 'id' => 'f-sms']) ?><label class="form-check-label" for="f-sms"><?= Yii::t('medadmin', 'Отправлять пациенту SMS («исследование готово», «новый документ»)') ?></label></div>
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Индивидуальный выключатель; SMS отправляются, если включён и общий (Настройки системы → SMS), и указан номер для SMS.') ?></div>
             <div class="form-check"><?= Html::checkbox('email_enabled', (bool) $patient->email_enabled, ['class' => 'form-check-input', 'id' => 'f-em']) ?><label class="form-check-label" for="f-em"><?= Yii::t('medadmin', 'Отправлять пациенту email («исследование готово», «новый документ»)') ?></label></div>
