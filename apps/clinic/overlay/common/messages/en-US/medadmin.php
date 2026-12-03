@@ -336,7 +336,6 @@ return [
     'Кабинет открыт.' => 'The account is open.',
     'Кабинет пациента закрыт: скачать архив и открыть ссылку на исследование сейчас нельзя. Откройте кабинет во вкладке «Кабинет на портале».' => 'The patient\'s cabinet is closed: the archive cannot be downloaded and the study link cannot be opened now. Open the cabinet on the "Cabinet on the portal" tab.',
     'Кабинет пациента не зарегистрирован.' => 'The patient’s account is not registered.',
-    'Кабинет пациента не зарегистрирован: подтверждённые исследования выгружаются, а для каждого создаётся ссылка для пациента (она в блоке исследования). Когда вы зарегистрируете кабинет, исследования появятся в нём.' => 'Patient cabinet not registered: approved studies are uploaded and a link for the patient is created for each (it is in the study block). When you register the cabinet, the studies will appear in it.',
     'Кабинет пациента уже зарегистрирован.' => 'The patient’s account is already registered.',
     'Кабинет удалён. Стёрто: архивов исследований {archives}, документов {documents}, файлов от пациента {uploads}. История, записи и выполненные задания оставлены. На портале данные кабинета будут удалены следом.' => 'The account was deleted. Erased: study archives {archives}, documents {documents}, patient files {uploads}. History, records and completed jobs were kept. The account data on the portal will be deleted next.',
     'Как по умолчанию' => 'Same as default',
@@ -1338,4 +1337,7 @@ return [
     'Пациенту не показано: {reason}' => 'Not shown to the patient: {reason}',
     'Снять отметку и опубликовать' => 'Remove the mark and publish',
     'Создать кабинет заново и опубликовать' => 'Recreate the account and publish',
+    'Пациент отказался от портала: исследования, документы и видео ему не публикуются, кабинет не создаётся. Снять отметку — во вкладке «Кабинет на портале».' => 'The patient refused the portal: studies, documents and videos are not published to them, and no account is created. Remove the mark in the “Portal account” tab.',
+    'Кабинет пациента удалён {date}: пока его не создадут заново, пациенту ничего не публикуется (при публикации будет вопрос).' => 'The patient\'s account was deleted on {date}: until it is recreated, nothing is published to the patient (you will be asked when publishing).',
+    'Кабинета на портале ещё нет: он создастся сам при первой публикации пациенту (подтверждение исследования, документ, видео).' => 'No portal account yet: it will be created automatically on the first publication to the patient (study confirmation, document, video).',
 ];

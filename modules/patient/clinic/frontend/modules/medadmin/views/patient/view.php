@@ -27,7 +27,7 @@ $firstTab = (string) array_key_first($blocks);
 ?>
 <div class="medadmin-patient-view ma-page">
 <?= $this->render('_header', ['branches' => $card->branches(), 'patient' => $patient, 'primaryCard' => $card->primaryCard()]) ?>
-<div id="pv-notice"><?= $this->render('_notice', ['notice' => \common\components\consent\ConsentGate::notice((int) $patient->id)]) ?></div>
+<div id="pv-notice"><?= $this->render('_notice', ['notice' => \common\components\consent\ConsentGate::notice((int) $patient->id), 'tone' => \common\components\consent\ConsentGate::noticeTone((int) $patient->id)]) ?></div>
 
     <?php /* success и warning уже показывает общий макет (сверху страницы); здесь — только danger, которого в макете нет */ ?>
     <?php if (Yii::$app->session->hasFlash('danger')): ?>

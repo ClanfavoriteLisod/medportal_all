@@ -15,7 +15,9 @@ use yii\helpers\Html;
         <div class="card ma-intro mb-3"><div class="card-body">
             <h2 class="h6"><?= Yii::t('medadmin', 'Кабинет на портале') ?></h2>
             <?php $flags = \common\models\CabinetPatient::findOne($patient->id); $canManage = \frontend\modules\medadmin\Module::can('cabinet/cabinet-register'); ?>
+            <?php if (!$flags?->isRefused() && !$flags?->wasDeleted()): ?>
             <p class="mb-2 small text-muted"><?= Yii::t('medadmin', 'Кабинет не зарегистрирован. Он создаётся сам при первой публикации пациенту (исследование, документ, видео) — с адресами для писем из МИС и ссылкой для входа; телефон-логин и пароль выдаёт сотрудник. Ссылки на отдельные исследования (в блоке исследования) работают и без кабинета.') ?></p>
+            <?php endif; ?>
             <?php if ($flags?->isRefused()): ?>
                 <div class="alert alert-danger py-2 small mb-2"><?= Yii::t('medadmin', 'Пациент против портала (отмечено {date}{by}){note}: кабинет сам не создаётся.', [
                     'date' => Yii::$app->formatter->asDatetime((int) $flags->refused_at, 'php:d.m.Y H:i'),
@@ -28,7 +30,7 @@ use yii\helpers\Html;
             <?php if ($canManage): ?>
             <div class="d-flex flex-wrap gap-2 align-items-start">
                 <?= Html::beginForm(['cabinet/cabinet-register', 'id' => $patient->id], 'post') ?>
-                <?= Html::submitButton($flags?->wasDeleted() ? Yii::t('medadmin', 'Создать кабинет заново') : Yii::t('medadmin', 'Создать кабинет'), ['class' => 'btn btn-primary', 'data-confirm' => $flags?->isRefused() ? Yii::t('medadmin', 'Пациент против портала. Всё равно создать кабинет? Отметка «против портала» будет снята.') : null]) ?>
+                <?= Html::submitButton($flags?->wasDeleted() && !$flags->isRefused() ? Yii::t('medadmin', 'Создать кабинет заново') : Yii::t('medadmin', 'Создать кабинет'), ['class' => 'btn btn-primary', 'data-confirm' => $flags?->isRefused() ? Yii::t('medadmin', 'Пациент против портала. Всё равно создать кабинет? Отметка «против портала» будет снята.') : null]) ?>
                 <?= Html::endForm() ?>
                 <?= Html::beginForm(['cabinet/cabinet-refuse', 'id' => $patient->id], 'post', ['class' => 'd-flex gap-2']) ?>
                 <?php if ($flags?->isRefused()): ?>

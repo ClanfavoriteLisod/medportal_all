@@ -53,9 +53,25 @@ final class ConsentGate
             return null;
         }
         if (!PatientCabinet::find()->where(['patient_id' => $patientId])->exists()) {
-            return \Yii::t('medadmin', 'Кабинет пациента не зарегистрирован: подтверждённые исследования выгружаются, а для каждого создаётся ссылка для пациента (она в блоке исследования). Когда вы зарегистрируете кабинет, исследования появятся в нём.');
+            $f = \common\models\CabinetPatient::findOne($patientId);
+            if ($f?->isRefused()) {
+                return \Yii::t('medadmin', 'Пациент отказался от портала: исследования, документы и видео ему не публикуются, кабинет не создаётся. Снять отметку — во вкладке «Кабинет на портале».');
+            }
+            if ($f?->wasDeleted()) {
+                return \Yii::t('medadmin', 'Кабинет пациента удалён {date}: пока его не создадут заново, пациенту ничего не публикуется (при публикации будет вопрос).', ['date' => \Yii::$app->formatter->asDatetime((int) $f->deleted_at, 'php:d.m.Y H:i')]);
+            }
+
+            return \Yii::t('medadmin', 'Кабинета на портале ещё нет: он создастся сам при первой публикации пациенту (подтверждение исследования, документ, видео).');
         }
         return null;
+    }
+
+    /** Оформление предупреждения notice(): warning — кабинет удалён, secondary — пациент против портала, info — кабинета ещё нет. */
+    public static function noticeTone(?int $patientId): string
+    {
+        $f = $patientId !== null ? \common\models\CabinetPatient::findOne($patientId) : null;
+
+        return $f?->isRefused() ? 'secondary' : ($f?->wasDeleted() ? 'warning' : 'info');
     }
 
     /** Событие портала: пациент принял согласия версии $hash. Запоминаем; повторное событие безопасно. */
