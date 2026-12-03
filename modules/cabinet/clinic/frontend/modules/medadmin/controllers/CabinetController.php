@@ -26,7 +26,16 @@ class CabinetController extends PatientBaseController
     {
         $patient = $this->findPatient($id);
 
-        return $this->done($patient, static fn () => CabinetActions::register($patient, (int) Yii::$app->user->id));
+        return $this->done($patient, static fn () => \common\components\cabinet\CabinetAuto::create($patient, (int) Yii::$app->user->id));
+    }
+
+    /** Отметка «пациент категорически против портала»: кабинет сам не создаётся (при публикации сотрудника спрашивают). */
+    public function actionCabinetRefuse(int $id)
+    {
+        $patient = $this->findPatient($id);
+        $req = Yii::$app->request;
+
+        return $this->done($patient, static fn () => \common\components\cabinet\CabinetAuto::setRefused($patient, (bool) $req->post('refused'), (string) $req->post('note'), (int) Yii::$app->user->id));
     }
 
     /** Телефон кабинета (необязателен; пустое значение убирает номер: вход по паролю и SMS станут недоступны, вход по ссылке остаётся). */

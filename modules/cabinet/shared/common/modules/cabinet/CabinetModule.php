@@ -43,6 +43,7 @@ final class CabinetModule extends AppModule
         return self::bySide(['clinic' => [
             'medadmin' => [
                 'cabinet/cabinet-register' => 'cabinet.manage',
+                'cabinet/cabinet-refuse' => 'cabinet.manage',
                 'cabinet/cabinet-save' => 'cabinet.manage',
                 'cabinet/cabinet-status' => 'cabinet.manage',
                 'cabinet/cabinet-delete' => 'cabinet.manage',
@@ -91,7 +92,7 @@ final class CabinetModule extends AppModule
     /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return self::bySide(['*' => ['patient_cabinet'], 'portal' => ['patient_consent', 'patient_login_attempt']]);
+        return self::bySide(['*' => ['patient_cabinet'], 'clinic' => ['cabinet_patient'], 'portal' => ['patient_consent', 'patient_login_attempt']]);
     }
 
     public function portal(): bool

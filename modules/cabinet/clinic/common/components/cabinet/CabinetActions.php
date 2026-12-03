@@ -66,6 +66,7 @@ final class CabinetActions
         self::requirePortal();
         try {
             $r = CabinetService::delete($patient, $userId);
+            CabinetAuto::markDeleted((int) $patient->id, $userId); // заново сам не создаётся — при публикации сотрудника спросят
         } catch (\Throwable $e) {
             Yii::warning('Удаление кабинета ' . $patient->id . ': ' . $e->getMessage(), 'portal');
             throw new CabinetActionException(Yii::t('medadmin', 'Кабинет не удалён: {error} Уже удалённое повторно не понадобится; повторите удаление кабинета.', ['error' => mb_strimwidth($e->getMessage(), 0, 300, '…')]));
@@ -105,6 +106,9 @@ final class CabinetActions
     {
         $cabinet = self::cabinet($patient);
         $status = $status === PatientCabinet::BLOCKED ? PatientCabinet::BLOCKED : PatientCabinet::ACTIVE;
+        if ($status === PatientCabinet::BLOCKED && !(bool) Yii::$app->settings->get('cabinet.allow_block')) {
+            throw new CabinetActionException(Yii::t('medadmin', 'Закрывать кабинет запрещено настройкой модуля «Кабинет пациента».'), 409);
+        }
         $cabinet->updateAttributes(['status' => $status, 'updated_at' => time()]);
         self::publishCabinet($patient, $cabinet);
         PatientEvent::cabinet((int) $patient->id, 'status', $status === PatientCabinet::BLOCKED ? Tr::src('кабинет закрыт') : Tr::src('кабинет открыт'));
@@ -331,7 +335,7 @@ final class CabinetActions
             throw new CabinetActionException(Yii::t('medadmin', 'Не удалось поставить ссылку в очередь на портал: {error}', ['error' => mb_strimwidth($e->getMessage(), 0, 200, '…')]), 502);
         }
         $cabinet->setLinkKey($key); // хранится зашифрованным: ссылка видна администратору всегда
-        $cabinet->updateAttributes(['link_at' => time(), 'link_src' => 'clinic', 'link_by' => $userId, 'link_key_enc' => $cabinet->link_key_enc, 'updated_at' => time()]);
+        $cabinet->updateAttributes(['link_at' => time(), 'link_src' => 'clinic', 'link_by' => $userId > 0 ? $userId : null, 'link_key_enc' => $cabinet->link_key_enc, 'updated_at' => time()]);
         PatientEvent::cabinet((int) $patient->id, 'link_issue', Tr::src('выдана ссылка для входа на портал'));
 
         return Yii::t('medadmin', 'Ссылка для входа создана; она на карточке ниже и будет там, пока её не заменят.');

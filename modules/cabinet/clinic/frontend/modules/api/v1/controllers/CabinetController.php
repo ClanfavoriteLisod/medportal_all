@@ -66,7 +66,7 @@ class CabinetController extends SecuredController
     {
         $patient = $this->findPatient($id);
 
-        return $this->perform($patient, static fn () => CabinetActions::register($patient, (int) Yii::$app->user->id), 201);
+        return $this->perform($patient, static fn () => \common\components\cabinet\CabinetAuto::create($patient, (int) Yii::$app->user->id), 201);
     }
 
     /**

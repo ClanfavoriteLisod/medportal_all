@@ -149,7 +149,7 @@ final class VideoActions
         $r->updateAttributes(['status' => VideoRecord::PUBLISHED, 'published_by' => $userId, 'published_at' => time(), 'updated_at' => time()]);
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'publish', Tr::fmt('видео опубликовано: {title}', ['title' => $r->title]));
 
-        return Yii::t('medadmin', 'Видео «{title}» опубликовано.', ['title' => $r->title]);
+        return \common\components\cabinet\CabinetAuto::append(Yii::t('medadmin', 'Видео «{title}» опубликовано.', ['title' => $r->title]), $r->patient, $userId);
     }
 
     /** Скрыть опубликованное видео от пациента (файл в облаке остаётся). */

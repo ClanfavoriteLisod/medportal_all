@@ -72,6 +72,9 @@ final class DocumentActions
         }
         if ($ok > 0) {
             $message = ($ok === 1 ? Yii::t('medadmin', 'Документ загружен') : Yii::t('medadmin', 'Загружено документов: {count}', ['count' => $ok])) . ($iuid !== '' ? ' ' . Yii::t('medadmin', 'и прикреплён к исследованию') : '') . self::cloudNote($last) . '.' . ($errors !== [] ? ' ' . Yii::t('medadmin', 'Не загружено: {errors}', ['errors' => implode('; ', $errors)]) : '');
+            if ($last !== null && (bool) $last->published) {
+                $message = \common\components\cabinet\CabinetAuto::append($message, $patient, $userId); // кабинет создаётся сам при публикации
+            }
         } else {
             $message = implode('; ', $errors);
         }
@@ -112,7 +115,7 @@ final class DocumentActions
             throw new ActionException(Yii::t('medadmin', 'Не удалось выгрузить файл в хранилище{error}. Документ сохранён, повторите позже.', ['error' => $err !== null ? ': ' . $err : '']), 502);
         }
 
-        return Yii::t('medadmin', 'Документ опубликован: пациент увидит его после передачи на портал.');
+        return \common\components\cabinet\CabinetAuto::append(Yii::t('medadmin', 'Документ опубликован: пациент увидит его после передачи на портал.'), $doc->patient, (int) Yii::$app->user->id);
     }
 
     /** Выгрузить копию для пациента заново: если хранилище сменили или объект пропал. Оригинал берётся с сервера клиники. */
