@@ -115,6 +115,7 @@ final class VideoActions
         }
         $r->updateAttributes(['status' => VideoRecord::DELETED, 'deleted_at' => time(), 'deleted_by' => $userId, 'updated_at' => time()]);
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'delete', Tr::fmt('видео удалено: {title}', ['title' => $r->title]));
+        VideoPortal::sync($r); // у пациента пропадает сразу
 
         return Yii::t('medadmin', 'Видео «{title}» удалено.', ['title' => $r->title]);
     }
@@ -136,7 +137,7 @@ final class VideoActions
         };
     }
 
-    /** Опубликовать (пациент увидит видео на портале — передача на портал и уведомление появятся вместе с разделом портала). */
+    /** Опубликовать: пациент увидит видео на портале (раздел «Відео»); при первой публикации — SMS и письмо. */
     public static function publish(VideoRecord $r, ?Workplace $current, int $userId): string
     {
         if (!self::canPublish($r, $current, $userId)) {
@@ -151,8 +152,10 @@ final class VideoActions
         }
         $r->updateAttributes(['status' => VideoRecord::PUBLISHED, 'published_by' => $userId, 'published_at' => time(), 'updated_at' => time()]);
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'publish', Tr::fmt('видео опубликовано: {title}', ['title' => $r->title]));
+        $msg = \common\components\cabinet\CabinetAuto::append(Yii::t('medadmin', 'Видео «{title}» опубликовано.', ['title' => $r->title]), $r->patient, $userId); // кабинет — до передачи на портал
+        VideoPortal::sync($r);
 
-        return \common\components\cabinet\CabinetAuto::append(Yii::t('medadmin', 'Видео «{title}» опубликовано.', ['title' => $r->title]), $r->patient, $userId);
+        return $msg;
     }
 
     /** Скрыть опубликованное видео от пациента (файл в облаке остаётся). */
@@ -163,6 +166,7 @@ final class VideoActions
         }
         $r->updateAttributes(['status' => VideoRecord::HIDDEN, 'updated_at' => time()]);
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'hide', Tr::fmt('видео скрыто от пациента: {title}', ['title' => $r->title]));
+        VideoPortal::sync($r);
 
         return Yii::t('medadmin', 'Видео «{title}» скрыто от пациента.', ['title' => $r->title]);
     }

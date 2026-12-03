@@ -1371,4 +1371,7 @@ return [
     'письмо' => 'email',
     'письмо + JPG' => 'email + JPG',
     'письмо + PDF' => 'email + PDF',
+    'Скачал видео: {video}' => 'Downloaded video: {video}',
+    'Смотрел видео: {video}' => 'Watched video: {video}',
+    'Исследования, документы и видео' => 'Studies, documents and videos',
 ];

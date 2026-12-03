@@ -15,6 +15,8 @@ final class EventApi
     public const MAX_LIMIT = 200;
     public const TYPE_STUDY_DOWNLOAD = 'study.download';
     public const TYPE_DOCUMENT_OPEN = 'document.open';
+    /** Пациент смотрит или скачивает видео процедуры; uid — uid видео, data.mode: play | download. */
+    public const TYPE_VIDEO_OPEN = 'video.open';
     public const TYPE_STUDY_REBUILD = 'study.rebuild';
     /** Пациент принял оба согласия текущей версии; uid = md5(версия согласий) — 32 hex. Такие события хранятся дольше обычных. */
     public const TYPE_CONSENT = 'consent.accepted';
@@ -50,7 +52,7 @@ final class EventApi
     public const TYPE_SHARE_DOCUMENT = 'share.document';
     public const TYPES = [self::TYPE_STUDY_DOWNLOAD, self::TYPE_DOCUMENT_OPEN, self::TYPE_STUDY_REBUILD, self::TYPE_CONSENT, self::TYPE_ACCESS_LINK, self::TYPE_LOGIN_FAILED, self::TYPE_LOGIN_LOCKED,
         self::TYPE_LOGIN_OK, self::TYPE_LOGOUT, self::TYPE_LOGIN_UNLOCKED, self::TYPE_PASSWORD_CHANGED, self::TYPE_STUDY_PASSWORD, self::TYPE_PAGE_VIEW, self::TYPE_UPLOAD_SENT, self::TYPE_UPLOAD_CANCELLED, self::TYPE_UPLOAD_REMOVED, self::TYPE_NOTIFY_PREFS, self::TYPE_NOTIFY_CONTACTS,
-        self::TYPE_SHARE_CREATED, self::TYPE_SHARE_REVOKED, self::TYPE_SHARE_OPENED, self::TYPE_SHARE_DOWNLOAD, self::TYPE_SHARE_PASSWORD, self::TYPE_SHARE_DOCUMENT];
+        self::TYPE_SHARE_CREATED, self::TYPE_SHARE_REVOKED, self::TYPE_SHARE_OPENED, self::TYPE_SHARE_DOWNLOAD, self::TYPE_SHARE_PASSWORD, self::TYPE_SHARE_DOCUMENT, self::TYPE_VIDEO_OPEN];
     public const KEEP_CONSENT_DAYS = 400;
     /** Сколько суток события хранятся на портале (клиника могла быть недоступна); от них же считается дневной лимит заявок. */
     public const KEEP_DAYS = 14;

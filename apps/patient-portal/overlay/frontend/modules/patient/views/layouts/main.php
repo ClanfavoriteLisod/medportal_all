@@ -17,6 +17,9 @@ $logo = \common\components\portal\Branding::url();
 $phones = array_filter(array_map('trim', explode(',', (string) Yii::$app->settings->get('portal.phones'))));
 $route = (string) (Yii::$app->controller->route ?? '');
 $nav = [[Yii::t('portal', 'Мои исследования'), '/patient/default/index', 'patient/default'], [Yii::t('portal', 'Мои документы'), '/patient/document/index', 'patient/document']];
+if ($patient !== null && (\common\models\Video::hasVisible((int) $patient->id) || str_starts_with($route, 'patient/video'))) { // «Відео» — когда клиника опубликовала хотя бы одно
+    $nav[] = [Yii::t('portal', 'Мои видео'), '/patient/video/index', 'patient/video'];
+}
 if (\frontend\modules\patient\controllers\UploadController::available() || str_starts_with($route, 'patient/upload')) {
     $nav[] = [Yii::t('portal', 'Отправить своё'), '/patient/upload/index', 'patient/upload'];
 }

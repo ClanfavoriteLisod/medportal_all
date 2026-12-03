@@ -100,6 +100,12 @@ final class CommandApplier
                 case PortalCommand::DOCUMENT_DELETE:
                     $this->documentDelete($envelope['payload']);
                     break;
+                case PortalCommand::VIDEO_UPSERT:
+                    $this->video($envelope['payload']);
+                    break;
+                case PortalCommand::VIDEO_DELETE:
+                    \common\models\Video::deleteAll(['video_uid' => (string) $envelope['payload']['video_uid']]); // документы под видео — каскадом; неизвестное видео — не ошибка
+                    break;
                 default:
                     throw new CommandException(422, 'unknown_type');
             }
@@ -333,8 +339,34 @@ final class CommandApplier
         \common\models\PatientUpload::deleteAll(['patient_id' => $patientId]);
         \common\models\StudyShare::deleteAll(['patient_id' => $patientId]);
         \common\models\Document::deleteAll(['patient_id' => $patientId]);
+        \common\models\Video::deleteAll(['patient_id' => $patientId]);
         \common\models\Study::deleteAll(['patient_id' => $patientId]);
         Patient::deleteAll(['id' => $patientId]);
+    }
+
+    /** Видео процедуры: запись целиком и список документов под ним (заменяется присланным). Пациент должен быть передан раньше. */
+    private function video(array $p): void
+    {
+        if (Patient::findOne((int) $p['patient_id']) === null) {
+            throw new CommandException(409, 'unknown_patient', 'Пациент ' . (int) $p['patient_id'] . ' ещё не передан.');
+        }
+        $now = time();
+        $m = \common\models\Video::findOne((string) $p['video_uid']) ?? new \common\models\Video(['video_uid' => (string) $p['video_uid'], 'created_at' => $now]);
+        if (!$m->isNewRecord && (int) $m->patient_id !== (int) $p['patient_id']) {
+            throw new CommandException(409, 'video_owner_mismatch', 'Видео принадлежит другому пациенту.');
+        }
+        $m->setAttributes([
+            'patient_id' => (int) $p['patient_id'], 'title' => (string) $p['title'], 'recorded_at' => $p['recorded_at'] ?? null,
+            'duration' => $p['duration'] ?? null, 'width' => $p['width'] ?? null, 'height' => $p['height'] ?? null, 'size' => (int) $p['size'],
+            'storage_key' => (string) $p['storage_key'], 'poster_key' => $p['poster_key'] ?? null, 'storage_code' => $p['storage'] ?? null,
+            'published' => $p['published'] ? 1 : 0, 'expires_at' => $p['expires_at'] ?? null, 'updated_at' => $now,
+        ], false);
+        $m->save(false);
+        $db = Yii::$app->db;
+        $db->createCommand()->delete('{{%video_document}}', ['video_uid' => $m->video_uid])->execute();
+        foreach (array_unique($p['document_uids']) as $uid) {
+            $db->createCommand()->insert('{{%video_document}}', ['video_uid' => $m->video_uid, 'document_uid' => (string) $uid])->execute();
+        }
     }
 
     private function documentDelete(array $p): void

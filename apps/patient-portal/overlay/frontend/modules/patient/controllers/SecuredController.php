@@ -34,6 +34,7 @@ abstract class SecuredController extends Controller
                     'close-access' => ['post'],
                     'notify' => ['post'],
                     'contacts' => ['post'],
+                    'played' => ['post'],
                 ],
             ],
         ]);

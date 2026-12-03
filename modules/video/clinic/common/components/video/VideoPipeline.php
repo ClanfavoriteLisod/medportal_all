@@ -220,6 +220,7 @@ final class VideoPipeline
         }
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, $publish ? 'publish' : 'ready',
             $publish ? Tr::fmt('видео готово и опубликовано: {title}', ['title' => $r->title]) : Tr::fmt('видео готово, ждёт проверки: {title}', ['title' => $r->title]));
+        VideoPortal::sync($r); // опубликовано — на портал и уведомление пациенту (кабинет создан выше)
     }
 
     /** Удалённая запись: рабочая папка на сервере и объекты в облаке убираются (исходник в общей папке — нет). */

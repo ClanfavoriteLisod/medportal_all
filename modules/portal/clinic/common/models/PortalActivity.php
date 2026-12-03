@@ -23,13 +23,13 @@ class PortalActivity extends ActiveRecord
     public const GROUPS = [
         'logins' => ['login.ok', 'logout'],
         'failures' => ['login.failed', 'login.locked', 'login.unlocked'],
-        'files' => ['study.download', 'study.password', 'study.rebuild', 'document.open', 'upload.sent', 'upload.cancelled', 'upload.removed'],
+        'files' => ['study.download', 'study.password', 'study.rebuild', 'document.open', 'video.open', 'upload.sent', 'upload.cancelled', 'upload.removed'],
         'account' => ['password.changed', 'access.link', 'consent.accepted', 'notify.prefs', 'notify.contacts'],
         'share' => ['share.created', 'share.revoked', 'share.opened', 'share.download', 'share.password', 'share.document'],
         'views' => ['page.view'],
     ];
-    public const GROUP_LABELS = ['logins' => 'Входы и выходы', 'failures' => 'Неудачи и блокировки', 'files' => 'Исследования и документы', 'account' => 'Пароль, ссылки, согласия, уведомления', 'share' => 'Доступ по ссылке (другой врач)', 'views' => 'Просмотр разделов'];
-    private const PAGES = ['studies' => 'Исследования', 'documents' => 'Документы', 'uploads' => 'Отправка файлов', 'settings' => 'Настройки'];
+    public const GROUP_LABELS = ['logins' => 'Входы и выходы', 'failures' => 'Неудачи и блокировки', 'files' => 'Исследования, документы и видео', 'account' => 'Пароль, ссылки, согласия, уведомления', 'share' => 'Доступ по ссылке (другой врач)', 'views' => 'Просмотр разделов'];
+    private const PAGES = ['studies' => 'Исследования', 'documents' => 'Документы', 'videos' => 'Видео', 'uploads' => 'Отправка файлов', 'settings' => 'Настройки'];
 
     /** До какого времени вход пациента заблокирован (по последнему событию блокировки/разблокировки), иначе null. */
     public static function lockedUntil(int $patientId): ?int
@@ -77,7 +77,7 @@ class PortalActivity extends ActiveRecord
     }
 
     /**
-     * Что произошло, словами. $names — подписи: ['study' => [uid => название], 'doc' => [uid => имя файла]].
+     * Что произошло, словами. $names — подписи: ['study' => [uid => название], 'doc' => [uid => имя файла], 'video' => [uid => дата и название]].
      *
      * @param array{study?:array<string,string>,doc?:array<string,string>} $names
      */
@@ -87,6 +87,7 @@ class PortalActivity extends ActiveRecord
         $method = ($i['method'] ?? '') === 'link' ? Yii::t('medadmin', 'по ссылке') : Yii::t('medadmin', 'по паролю');
         $study = (string) ($names['study'][(string) $this->uid] ?? $this->uid);
         $doc = (string) ($names['doc'][(string) $this->uid] ?? $this->uid);
+        $video = (string) ($names['video'][(string) $this->uid] ?? $this->uid);
         $yes = static fn ($v): string => $v ? Yii::t('medadmin', 'включены') : Yii::t('medadmin', 'выключены');
 
         return match ($this->type) {
@@ -117,6 +118,7 @@ class PortalActivity extends ActiveRecord
             'study.password' => Yii::t('medadmin', 'Просмотрел пароль архива: {study}', ['study' => $study]),
             'study.rebuild' => Yii::t('medadmin', 'Попросил подготовить исследование заново: {study}', ['study' => $study]),
             'document.open' => (($i['mode'] ?? '') === 'download' ? Yii::t('medadmin', 'Скачал документ: {doc}', ['doc' => $doc]) : Yii::t('medadmin', 'Открыл документ: {doc}', ['doc' => $doc])),
+            'video.open' => (($i['mode'] ?? '') === 'download' ? Yii::t('medadmin', 'Скачал видео: {video}', ['video' => $video]) : Yii::t('medadmin', 'Смотрел видео: {video}', ['video' => $video])),
             'share.created' => Yii::t('medadmin', 'Пациент создал ссылку для другого врача на исследование: {study}', ['study' => $study]) . (isset($i['days']) ? ' ' . Yii::t('medadmin', '(на {days} дн.)', ['days' => (int) $i['days']]) : ''),
             'share.revoked' => Yii::t('medadmin', 'Пациент отозвал ссылку для другого врача: {study}', ['study' => $study]),
             'share.opened' => Yii::t('medadmin', 'По ссылке пациента открыли исследование: {study}', ['study' => $study]),
@@ -133,7 +135,7 @@ class PortalActivity extends ActiveRecord
     /** Подписи исследований и документов для списка событий (одним запросом на вид). */
     public static function names(array $rows): array
     {
-        $studies = $docs = [];
+        $studies = $docs = $videos = [];
         foreach ($rows as $r) {
             if ($r->uid === null) {
                 continue;
@@ -142,9 +144,11 @@ class PortalActivity extends ActiveRecord
                 $studies[(string) $r->uid] = true;
             } elseif (in_array($r->type, ['document.open', 'share.document'], true)) {
                 $docs[(string) $r->uid] = true;
+            } elseif ($r->type === 'video.open') {
+                $videos[(string) $r->uid] = true;
             }
         }
-        $out = ['study' => [], 'doc' => []];
+        $out = ['study' => [], 'doc' => [], 'video' => []];
         if ($studies !== []) {
             foreach (PatientStudyApproval::find()->where(['study_iuid' => array_keys($studies)])->all() as $a) {
                 $out['study'][(string) $a->study_iuid] = trim(substr((string) $a->study_datetime, 0, 10) . ' ' . (string) $a->modality . ' ' . (string) $a->description);
@@ -153,6 +157,11 @@ class PortalActivity extends ActiveRecord
         if ($docs !== []) {
             foreach (PatientDocument::find()->select(['uid', 'filename'])->where(['uid' => array_keys($docs)])->all() as $d) {
                 $out['doc'][(string) $d->uid] = (string) $d->filename;
+            }
+        }
+        if ($videos !== [] && Yii::$app->db->getTableSchema('{{%video_record}}') !== null) {
+            foreach ((new \yii\db\Query())->select(['uid', 'title', 'recorded_at'])->from('{{%video_record}}')->where(['uid' => array_keys($videos)])->all() as $v) {
+                $out['video'][(string) $v['uid']] = trim(($v['recorded_at'] ? date('Y-m-d', (int) $v['recorded_at']) . ' ' : '') . (string) $v['title']);
             }
         }
 

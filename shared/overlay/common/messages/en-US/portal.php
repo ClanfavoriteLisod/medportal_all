@@ -397,4 +397,12 @@ return [
     'Результат исследования доступен бесплатно по ссылке до {date}. Рекомендуем скачать и сохранить удобным для вас способом.' => 'The study result is available free of charge via the link until {date}. We recommend downloading it and saving it in a way convenient for you.',
     'Результат исследования доступен бесплатно по ссылке. Рекомендуем скачать и сохранить удобным для вас способом.' => 'The study result is available free of charge via the link. We recommend downloading it and saving it in a way convenient for you.',
     'Ссылка действует до {date}.' => 'The link is valid until {date}.',
+    'Видео будет доступно в кабинете до {date}.' => 'The video will be available in your account until {date}.',
+    'Мои видео' => 'My videos',
+    'Пока видео нет. Когда клиника опубликует запись вашей процедуры, она появится здесь.' => 'No videos yet. When the clinic publishes a recording of your procedure, it will appear here.',
+    'Видео временно недоступно. Обратитесь к своему администратору.' => 'The video is temporarily unavailable. Please contact your administrator.',
+    'Документы к видео' => 'Documents for the video',
+    'На портале появилось новое видео процедуры.' => 'A new procedure video is available on the portal.',
+    'Новое видео на портале пациента' => 'New video on the patient portal',
+    "Уважаемый пациент! На портале появилось видео вашей процедуры {date}. Войдите в свой кабинет, чтобы посмотреть или скачать его.\n\n{retention}" => "Dear patient! A video of your procedure {date} is available on the portal. Sign in to your account to watch or download it.\n\n{retention}",
 ];

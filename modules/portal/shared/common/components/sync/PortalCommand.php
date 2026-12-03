@@ -75,6 +75,9 @@ final class PortalCommand
     public const STUDY_UPSERT = 'study.upsert';
     public const DOCUMENT_UPSERT = 'document.upsert';
     public const DOCUMENT_DELETE = 'document.delete';
+    public const VIDEO_UPSERT = 'video.upsert';
+    public const VIDEO_DELETE = 'video.delete';
+    public const VIDEO_MAX_DOCS = 50;
     public const SHARE_REVOKE = 'share.revoke';
     public const SHARE_ISSUE = 'share.issue';
 
@@ -91,7 +94,7 @@ final class PortalCommand
 
     public static function types(): array
     {
-        return [self::PING, self::PATIENT_UPSERT, self::PATIENT_CREDENTIALS, self::CABINET_UPSERT, self::CABINET_DELETE, self::PATIENT_ACCESS_LINK, self::PATIENT_ACCESS_REVOKE, self::PATIENT_UNLOCK, self::SETTINGS_UPSERT, self::STUDY_UPSERT, self::DOCUMENT_UPSERT, self::DOCUMENT_DELETE, self::SHARE_REVOKE, self::SHARE_ISSUE, self::BRANDING_UPSERT, self::BRANDING_DELETE, self::STORAGE_UPSERT, self::STORAGE_DELETE];
+        return [self::PING, self::PATIENT_UPSERT, self::PATIENT_CREDENTIALS, self::CABINET_UPSERT, self::CABINET_DELETE, self::PATIENT_ACCESS_LINK, self::PATIENT_ACCESS_REVOKE, self::PATIENT_UNLOCK, self::SETTINGS_UPSERT, self::STUDY_UPSERT, self::DOCUMENT_UPSERT, self::DOCUMENT_DELETE, self::VIDEO_UPSERT, self::VIDEO_DELETE, self::SHARE_REVOKE, self::SHARE_ISSUE, self::BRANDING_UPSERT, self::BRANDING_DELETE, self::STORAGE_UPSERT, self::STORAGE_DELETE];
     }
 
     public static function studyStatuses(): array
@@ -371,6 +374,45 @@ final class PortalCommand
                     }
                 }
                 break;
+            case self::VIDEO_UPSERT:
+                self::hexUid($p, 'video_uid', $e);
+                self::posInt($p, 'patient_id', $e);
+                self::str($p, 'title', 255, true, $e);
+                foreach (['recorded_at', 'duration', 'width', 'height', 'expires_at'] as $k) {
+                    if (isset($p[$k]) && $p[$k] !== null && (!is_int($p[$k]) || $p[$k] < 0)) {
+                        $e[] = "$k: целое число ≥ 0 или null.";
+                    }
+                }
+                if (!isset($p['size']) || !is_int($p['size']) || $p['size'] < 0) {
+                    $e[] = 'size: целое число байт.';
+                }
+                foreach (['storage_key' => true, 'poster_key' => false] as $k => $req) {
+                    if (!isset($p[$k]) || $p[$k] === null) {
+                        if ($req) {
+                            $e[] = "$k: обязательное поле.";
+                        }
+                    } elseif (!is_string($p[$k]) || preg_match('#^[A-Za-z0-9_\-./]{1,255}$#', $p[$k]) !== 1 || str_contains($p[$k], '..')) {
+                        $e[] = "$k: недопустимый ключ объекта.";
+                    }
+                }
+                if (!isset($p['published']) || !is_bool($p['published'])) {
+                    $e[] = 'published: true или false.';
+                }
+                self::storageCode($p, $e);
+                if (!isset($p['document_uids']) || !is_array($p['document_uids']) || !array_is_list($p['document_uids']) || count($p['document_uids']) > self::VIDEO_MAX_DOCS) {
+                    $e[] = 'document_uids: список (до ' . self::VIDEO_MAX_DOCS . ') UID документов.';
+                } else {
+                    foreach ($p['document_uids'] as $uid) {
+                        if (!is_string($uid) || preg_match('/^[0-9a-f]{32}$/', $uid) !== 1) {
+                            $e[] = 'document_uids: UID документа — 32 символа (hex).';
+                            break;
+                        }
+                    }
+                }
+                break;
+            case self::VIDEO_DELETE:
+                self::hexUid($p, 'video_uid', $e);
+                break;
             case self::DOCUMENT_DELETE:
                 self::docUid($p, $e);
                 break;
@@ -393,6 +435,13 @@ final class PortalCommand
     {
         if (!isset($p['code']) || !is_string($p['code']) || preg_match('/^[a-z0-9][a-z0-9_\-]{1,31}$/', $p['code']) !== 1) {
             $e[] = 'code: код профиля хранилища (латиница, цифры, «-», «_»).';
+        }
+    }
+
+    private static function hexUid(array $p, string $k, array &$e): void
+    {
+        if (!isset($p[$k]) || !is_string($p[$k]) || preg_match('/^[0-9a-f]{32}$/', $p[$k]) !== 1) {
+            $e[] = "$k: 32 символа (hex).";
         }
     }
 

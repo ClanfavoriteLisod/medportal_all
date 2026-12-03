@@ -110,6 +110,12 @@ final class VideoModule extends AppModule
 
     public function tables(): array
     {
-        return self::bySide(['clinic' => ['video_source', 'video_source_workplace', 'video_record', 'video_document']]);
+        return self::bySide(['clinic' => ['video_source', 'video_source_workplace', 'video_record', 'video_document'], 'portal' => ['video_record', 'video_document']]);
+    }
+
+    /** Раздел «Відео» на портале пациента (виден, когда у пациента есть опубликованные видео). */
+    public function portal(): bool
+    {
+        return true;
     }
 }
