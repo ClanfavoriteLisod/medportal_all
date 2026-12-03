@@ -32,6 +32,10 @@ final class CabinetAuto
                 return null;
             }
             $flags = CabinetPatient::findOne($patient->id);
+            if (($flags?->isRefused() || $flags?->wasDeleted()) && Yii::$app instanceof \yii\web\Application && !Yii::$app->request->getIsAjax() && Yii::$app->has('session')) {
+                // в кабинете сотрудника — вопрос над вкладками карточки с кнопкой «Создать кабинет» (API и воркеры — только текст)
+                Yii::$app->session->setFlash('cabinet-ask', ['patient' => (int) $patient->id, 'reason' => $flags->isRefused() ? 'refused' : 'deleted']);
+            }
             if ($flags?->isRefused()) {
                 return Yii::t('medadmin', 'Пациент против портала: кабинет не создан. Если пациент передумал — «Создать кабинет» во вкладке «Кабинет на портале».');
             }

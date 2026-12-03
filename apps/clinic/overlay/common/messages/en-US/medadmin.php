@@ -1326,4 +1326,8 @@ return [
     'отметка «против портала» снята' => '“refuses portal” mark removed',
     'пациент против портала{note}' => 'patient refuses the portal{note}',
     'В хранилищах без права записи файлы не тронуты: {n} (так задумано для тестового сервера с ключами только на чтение).' => 'Files left untouched in storages without write access: {n} (intended for a test server with read-only keys).',
+    'Пациенту опубликовано, а кабинета на портале нет.' => 'Something was published to the patient, but there is no portal account.',
+    'Пациент отмечен как «против портала», поэтому кабинет сам не создан. Создать кабинет?' => 'The patient is marked as refusing the portal, so no account was created. Create an account?',
+    'Кабинет удалён {date} и сам заново не создаётся. Создать кабинет заново?' => 'The account was deleted on {date} and is not recreated automatically. Recreate the account?',
+    'Не создавать' => 'Do not create',
 ];

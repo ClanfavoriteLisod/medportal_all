@@ -34,6 +34,12 @@ $firstTab = (string) array_key_first($blocks);
         <div class="alert alert-danger ma-flash" role="alert"><?= Html::encode(Yii::$app->session->getFlash('danger')) ?></div>
     <?php endif; ?>
 
+    <?php // опубликовано пациенту без кабинета, а сам кабинет не создаётся (удалён сотрудником / пациент против портала) — вопрос (CabinetAuto)
+    $ask = Yii::$app->session->getFlash('cabinet-ask');
+    if (is_array($ask) && (int) ($ask['patient'] ?? 0) === (int) $patient->id && $patient->cabinet === null && is_file(Yii::getAlias('@frontend/modules/medadmin/views/patient/_cabinet-ask.php'))): ?>
+        <?= $this->render('_cabinet-ask', ['patient' => $patient, 'ask' => $ask]) ?>
+    <?php endif; ?>
+
     <div class="card pv-tabsbar"><ul class="nav nav-tabs" id="pv-tabs">
         <?php foreach ($blocks as $key => $block): $badge = $block->badge($card); ?>
             <li class="nav-item"><a class="nav-link<?= $key === $firstTab ? ' active' : '' ?>" href="#pv-<?= Html::encode($key) ?>" data-pv-tab="<?= Html::encode($key) ?>"><?= Html::encode($block->label()) ?><?= $badge !== null ? ' <span class="badge text-bg-' . Html::encode($badge[1]) . '">' . Html::encode($badge[0]) . '</span>' : '' ?></a></li>
