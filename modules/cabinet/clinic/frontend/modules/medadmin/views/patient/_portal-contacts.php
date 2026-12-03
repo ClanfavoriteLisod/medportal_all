@@ -25,7 +25,7 @@ use yii\helpers\Url;
             <label class="form-label"><?= Yii::t('medadmin', 'E-mail для писем') ?></label>
             <?= Html::hiddenInput('emails_form', 1) ?>
             <?php $misFrom = null; ?>
-            <?php \common\components\web\ViewScript::js($this, '@frontend/modules/medadmin/assets/js/email-switch.js', ['yes' => Yii::t('medadmin', 'да'), 'no' => Yii::t('medadmin', 'нет')]); ?>
+            <?php \common\components\web\ViewScript::js($this, '@frontend/modules/medadmin/assets/js/email-switch.js', ['yes' => Yii::t('medadmin', 'да'), 'no' => Yii::t('medadmin', 'нет'), 'url' => Url::to(['cabinet/email-set', 'id' => $patient->id])]); ?>
             <div class="table-responsive mb-2"><table class="table table-sm align-middle mb-0 border">
                 <?php if ($cab->emails() !== []): ?>
                 <thead class="small text-muted"><tr>
@@ -54,7 +54,7 @@ use yii\helpers\Url;
                         <div class="small <?= $row['on'] ? 'text-success' : 'text-muted' ?>" data-em-state><?= $row['on'] ? Yii::t('medadmin', 'да') : Yii::t('medadmin', 'нет') ?></div>
                     </td>
                     <td class="text-end">
-                        <?= Html::submitButton(Yii::t('medadmin', 'Убрать'), ['name' => 'email_remove', 'value' => $row['email'], 'class' => 'btn btn-outline-danger btn-sm py-0', 'title' => Yii::t('medadmin', 'Убрать адрес'), 'data-confirm' => Yii::t('medadmin', 'Убрать адрес {email}?', ['email' => $row['email']])]) ?>
+                        <?= Html::submitButton(Yii::t('medadmin', 'Убрать'), ['name' => 'email_remove', 'value' => $row['email'], 'class' => 'btn btn-outline-danger btn-sm py-0', 'title' => Yii::t('medadmin', 'Убрать адрес'), 'data-em-remove' => Yii::t('medadmin', 'Убрать адрес {email}?', ['email' => $row['email']])]) ?>
                     </td>
                 </tr>
             <?php endforeach; ?>
@@ -67,7 +67,7 @@ use yii\helpers\Url;
                 </div>
                 </td></tr></tfoot>
             </table></div>
-            <div class="form-text mb-2"><?= Yii::t('medadmin', 'Письма уходят на адреса с «Присылать письма: да» (это не логин). Первый такой адрес пациент видит на портале и может изменить сам — тогда письма будут приходить только на его адрес. Изменения — кнопкой «Сохранить».') ?></div>
+            <div class="form-text mb-2"><?= Yii::t('medadmin', 'Письма уходят на адреса с «Присылать письма: да» (это не логин). Первый такой адрес пациент видит на портале и может изменить сам — тогда письма будут приходить только на его адрес. Отметка и «Убрать» сохраняются сразу.') ?></div>
             <div class="form-check"><?= Html::checkbox('sms_enabled', (bool) $patient->sms_enabled, ['class' => 'form-check-input', 'id' => 'f-sms']) ?><label class="form-check-label" for="f-sms"><?= Yii::t('medadmin', 'Отправлять пациенту SMS («исследование готово», «новый документ»)') ?></label></div>
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Индивидуальный выключатель; SMS отправляются, если включён и общий (Настройки системы → SMS), и указан номер для SMS.') ?></div>
             <div class="form-check"><?= Html::checkbox('email_enabled', (bool) $patient->email_enabled, ['class' => 'form-check-input', 'id' => 'f-em']) ?><label class="form-check-label" for="f-em"><?= Yii::t('medadmin', 'Отправлять пациенту email («исследование готово», «новый документ»)') ?></label></div>

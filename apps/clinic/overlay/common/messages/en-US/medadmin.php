@@ -1346,7 +1346,7 @@ return [
     'адрес {email} добавлен из МИС' => 'address {email} added from the MIS',
     'адрес {email} добавлен из МИС ({from}), без отметки «отправлять»' => 'address {email} added from the MIS ({from}), not selected for sending',
     'адрес {email} добавлен из МИС, без отметки «отправлять»' => 'address {email} added from the MIS, not selected for sending',
-    'Письма уходят на адреса с «Присылать письма: да» (это не логин). Первый такой адрес пациент видит на портале и может изменить сам — тогда письма будут приходить только на его адрес. Изменения — кнопкой «Сохранить».' => 'Emails go to addresses with “Send emails: yes” (not a login). The patient sees the first such address on the portal and can change it — then emails go only to their address. Save changes with “Save”.',
+    'Письма уходят на адреса с «Присылать письма: да» (это не логин). Первый такой адрес пациент видит на портале и может изменить сам — тогда письма будут приходить только на его адрес. Отметка и «Убрать» сохраняются сразу.' => 'Emails go to addresses with “Send emails: yes” (not a login). The patient sees the first such address on the portal and can change it — then emails go only to their address. The switch and “Remove” are saved immediately.',
     'Присылать письма' => 'Send emails',
     'Присылать письма на этот адрес' => 'Send emails to this address',
     'да' => 'yes',

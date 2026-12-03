@@ -50,6 +50,7 @@ final class CabinetModule extends AppModule
                 'cabinet/contacts-save' => 'cabinet.manage',
                 'cabinet/email-save' => 'cabinet.manage',
                 'cabinet/email-mis' => 'cabinet.manage',
+                'cabinet/email-set' => 'cabinet.manage',
                 'cabinet/email-toggle' => 'cabinet.manage',
                 'cabinet/notify-phone-save' => 'cabinet.manage',
                 'cabinet/sms-toggle' => 'cabinet.manage',

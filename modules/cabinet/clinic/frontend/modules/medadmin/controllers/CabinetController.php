@@ -117,6 +117,42 @@ class CabinetController extends PatientBaseController
         return $this->done($patient, static fn () => CabinetActions::pullMisEmails($patient));
     }
 
+    /**
+     * Один адрес для писем сразу, без «Сохранить» (переключатель «Присылать письма» и «Убрать» в карточке): POST email, on=0|1 или remove=1.
+     * Ответ JSON {ok, message, primary} (для обычной отправки формы — назад в карточку).
+     */
+    public function actionEmailSet(int $id)
+    {
+        $patient = $this->findPatient($id);
+        $req = Yii::$app->request;
+        $email = mb_strtolower(trim((string) $req->post('email')));
+        try {
+            $on = $patient->cabinet?->activeEmails() ?? [];
+            if ($req->post('remove')) {
+                $msg = CabinetActions::saveEmails($patient, $on, '', $email);
+            } else {
+                $on = array_values(array_diff($on, [$email]));
+                if ($req->post('on')) {
+                    $on[] = $email;
+                }
+                $msg = CabinetActions::saveEmails($patient, $on);
+            }
+            $msg ??= Yii::t('medadmin', 'Изменений нет.');
+        } catch (CabinetActionException $e) {
+            if ($req->isAjax) {
+                return $this->asJson(['ok' => false, 'message' => $e->getMessage()]);
+            }
+
+            return $this->failed($patient, $e);
+        }
+        if ($req->isAjax) {
+            return $this->asJson(['ok' => true, 'message' => $msg, 'primary' => $patient->cabinet?->notify_email]);
+        }
+        Yii::$app->session->setFlash('success', $msg);
+
+        return $this->redirect(['patient/view', 'id' => $patient->id]);
+    }
+
     /** Индивидуальный выключатель email-уведомлений пациенту (как у SMS). */
     public function actionEmailToggle(int $id)
     {
