@@ -24,26 +24,54 @@
     if (msg) { msg.textContent = ''; }
     window.bootstrap.Modal.getOrCreateInstance(box).show();
   });
-  function bindMail(id, toMe) {
+  // «Отправить на почту мне / пациенту»: панель под буклетом — формат (письмо, + PDF, + JPG) и, для пациента, кому (все отмеченные,
+  // один адрес, другой адрес с «сохранить в карточке»). Язык — тот, что выбран на странице буклета.
+  var sendForm = document.getElementById('booklet-send'), sendToMe = false;
+  function setMsg(ok, text) { var m = document.getElementById('booklet-msg'); if (m) { m.className = 'small me-auto ' + (ok ? 'text-success' : 'text-danger'); m.textContent = text || ''; } }
+  function openSend(toMe) {
+    if (!sendForm || !bookletMailUrl) { return; }
+    sendToMe = toMe;
+    document.getElementById('booklet-send-title').textContent = toMe ? mt('Отправить буклет на вашу почту') : mt('Отправить буклет пациенту');
+    document.getElementById('booklet-send-to').classList.toggle('d-none', toMe);
+    document.getElementById('booklet-actions').classList.add('d-none');
+    sendForm.classList.remove('d-none');
+  }
+  function closeSend() {
+    if (!sendForm) { return; }
+    sendForm.classList.add('d-none');
+    document.getElementById('booklet-actions').classList.remove('d-none');
+  }
+  function frameLang() {
+    try {
+      var d = document.getElementById('booklet-frame').contentDocument, sh = d && d.querySelector('.sheet:not([hidden])');
+      return sh ? (sh.getAttribute('data-lang') || '') : '';
+    } catch (err) { return ''; }
+  }
+  ['booklet-mail', 'booklet-mail-me'].forEach(function (id) {
     var btn = document.getElementById(id);
-    if (!btn) { return; }
-    btn.addEventListener('click', function () {
-      var msg = document.getElementById('booklet-msg'), csrf = document.querySelector('meta[name="csrf-token"]'), head = {}, body = new FormData();
-      if (!bookletMailUrl) { return; }
+    if (btn) { btn.addEventListener('click', function () { openSend(id === 'booklet-mail-me'); }); }
+  });
+  if (sendForm) {
+    document.getElementById('booklet-send-cancel').addEventListener('click', closeSend);
+    var sel = sendForm.querySelector('select[name="recipient"]');
+    if (sel) { sel.addEventListener('change', function () { sendForm.querySelector('[data-bk-new]').classList.toggle('d-none', sel.value !== 'new'); }); }
+    sendForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var go = document.getElementById('booklet-send-go'), csrf = document.querySelector('meta[name="csrf-token"]'), head = {}, body = new FormData(sendForm);
       if (csrf) { head['X-CSRF-Token'] = csrf.getAttribute('content'); }
-      if (toMe) { body.append('to', 'me'); }
-      btn.disabled = true;
+      if (sendToMe) { body.set('to', 'me'); body.delete('recipient'); body.delete('email'); body.delete('save'); }
+      var lang = frameLang();
+      if (lang) { body.set('lang', lang); }
+      go.disabled = true;
       fetch(bookletMailUrl, { method: 'POST', credentials: 'same-origin', headers: head, body: body })
         .then(function (r) { return r.json(); })
-        .then(function (d) { msg.className = 'small me-auto ' + (d.ok ? 'text-success' : 'text-danger'); msg.textContent = d.message || ''; })
-        .catch(function () { msg.className = 'small me-auto text-danger'; msg.textContent = mt('Не удалось отправить письмо.'); })
-        .then(function () { btn.disabled = false; });
+        .then(function (d) { setMsg(d.ok, d.message); if (d.ok) { closeSend(); } else { closeSend(); } })
+        .catch(function () { setMsg(false, mt('Не удалось отправить письмо.')); closeSend(); })
+        .then(function () { go.disabled = false; });
     });
   }
-  bindMail('booklet-mail', false);
-  bindMail('booklet-mail-me', true);
   var bookletBox = document.getElementById('booklet-modal');
-  if (bookletBox) { bookletBox.addEventListener('hidden.bs.modal', function () { document.getElementById('booklet-frame').src = 'about:blank'; }); }
+  if (bookletBox) { bookletBox.addEventListener('hidden.bs.modal', function () { document.getElementById('booklet-frame').src = 'about:blank'; closeSend(); }); }
   var key = 'pv-tab-' + cfg.pid, panes = document.querySelectorAll('.pv-pane'), links = document.querySelectorAll('[data-pv-tab]');
   function show(name) {
     var found = false;

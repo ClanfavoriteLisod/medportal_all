@@ -111,7 +111,7 @@ class StudiesController extends SecuredController
         $patient = $this->findPatient($id);
         StudyDecision::find($patient, $uid);
         try {
-            return $this->ok(['message' => \common\components\cabinet\BookletMail::study($patient, $uid, (string) Yii::$app->request->getBodyParam('to') === 'me')]);
+            return $this->ok(['message' => \common\components\cabinet\BookletMail::study($patient, $uid, (string) Yii::$app->request->getBodyParam('to') === 'me', \common\components\cabinet\BookletMail::options(Yii::$app->request))]);
         } catch (ActionException $e) {
             return $this->actionError($e);
         }

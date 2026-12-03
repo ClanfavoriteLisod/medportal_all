@@ -223,7 +223,7 @@ class CabinetController extends PatientBaseController
         $patient = $this->findPatient($id);
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         try {
-            return ['ok' => true, 'message' => \common\components\cabinet\BookletMail::cabinet($patient, (string) Yii::$app->request->getBodyParam('to') === 'me')];
+            return ['ok' => true, 'message' => \common\components\cabinet\BookletMail::cabinet($patient, (string) Yii::$app->request->getBodyParam('to') === 'me', \common\components\cabinet\BookletMail::options(Yii::$app->request))];
         } catch (CabinetActionException $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }

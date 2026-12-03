@@ -96,7 +96,7 @@ class StudyController extends PatientBaseController
         $patient = $this->findPatient($id);
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         try {
-            return ['ok' => true, 'message' => \common\components\cabinet\BookletMail::study($patient, $iuid, (string) Yii::$app->request->getBodyParam('to') === 'me')];
+            return ['ok' => true, 'message' => \common\components\cabinet\BookletMail::study($patient, $iuid, (string) Yii::$app->request->getBodyParam('to') === 'me', \common\components\cabinet\BookletMail::options(Yii::$app->request))];
         } catch (ActionException $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }

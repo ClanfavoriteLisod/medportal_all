@@ -66,6 +66,7 @@ JSON API для SPA-приложений (Angular и подобных). Один
 | `POST /patients/{id}/studies/{uid}/notify` | мед.администратор | повторное уведомление пациенту о готовом исследовании → `{level, message}` |
 | `POST /patients/{id}/studies/{uid}/archive/download-link` | только IT (`manageSystem`) | `{url}` — подписанная ссылка на скачивание архива (действует `storage.url_ttl_hours`) |
 | `GET /patients/{id}/studies/{uid}/booklet?lang=` | мед.администратор | `{html}` — буклет исследования для печати (QR-код и ссылка клиники, контакты, три языка; только подтверждённое исследование с неистёкшим сроком хранения); клиент открывает страницу в новом окне |
+| `POST /patients/{id}/studies/{uid}/booklet-email` | мед.администратор | письмо с буклетом исследования; тело (form или JSON): `format=letter|pdf|jpg` (pdf/jpg — то же письмо с текстом буклета и ссылкой плюс буклет файлом во вложении; нужны dompdf и, для JPG, poppler-utils), `to=me` — на почту сотрудника, иначе пациенту: `recipient=all` (по умолчанию — все отмеченные адреса кабинета) \| `<адрес из списка кабинета>` \| `new` + `email=` (`save=1` — сохранить адрес в кабинете отмеченным), `lang=uk-UA|ru-RU|en-US`; → `{message}` |
 | `POST /patients/{id}/studies/{uid}/archive/reupload` | мед.администратор | выгрузить архив в хранилище заново (нужен локальный файл) |
 | `POST /patients/{id}/studies/{uid}/archive/rebuild` | мед.администратор | создать архив заново из PACS |
 | `DELETE /patients/{id}/studies/{uid}/archive` | только `manageSystem` | удалить архив (как в кабинете: только IT) |
@@ -97,6 +98,7 @@ JSON API для SPA-приложений (Angular и подобных). Один
 
 | `GET /patients/{id}/cabinet` | мед.администратор | кабинет пациента на портале (`null`, если не зарегистрирован) |
 | `GET /patients/{id}/cabinet/booklet` | мед.администратор | `{html}` — буклет с данными для входа (логотип, QR-код и ссылка, логин, временный пароль) сразу на трёх языках (UK, RU, EN: переключатель рядом с кнопкой «Печать»; `lang=uk-UA|ru-RU|en-US` — какой показать первым, по умолчанию язык пациента); готовая страница для печати, не кэшируется; печать пишется в журнал пациента; 409 — нечего печатать (не выдан ни пароль, ни ссылка) |
+| `POST /patients/{id}/cabinet/booklet-email` | мед.администратор | письмо с буклетом входа; параметры — как у `studies/{uid}/booklet-email` |
 | `GET /patients/{id}/cabinet/credentials` | мед.администратор | `{password, password_issued_at, password_changed_at, link_url, link_issued_at}` |
 | `POST /patients/{id}/cabinet` | мед.администратор | зарегистрировать кабинет (201) |
 | `PATCH /patients/{id}/cabinet` | мед.администратор | `{phone?, notify_phone?, notify_emails?: [{email, enabled?}], notify_email?, status?: active\|blocked, sms_enabled?, email_enabled?}` (`notify_emails` — весь список адресов для писем, письма уходят на все отмеченные; `notify_email` — один адрес: становится основным, у остальных снимается отметка): поля проверяются все сразу (ошибка — 422 с `fields`, ничего не меняется), затем применяются по одному |

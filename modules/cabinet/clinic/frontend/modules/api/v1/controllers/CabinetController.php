@@ -56,7 +56,7 @@ class CabinetController extends SecuredController
     {
         $patient = $this->findPatient($id);
         try {
-            return $this->ok(['message' => \common\components\cabinet\BookletMail::cabinet($patient, (string) Yii::$app->request->getBodyParam('to') === 'me')]);
+            return $this->ok(['message' => \common\components\cabinet\BookletMail::cabinet($patient, (string) Yii::$app->request->getBodyParam('to') === 'me', \common\components\cabinet\BookletMail::options(Yii::$app->request))]);
         } catch (ActionException $e) {
             return $this->actionError($e);
         }
