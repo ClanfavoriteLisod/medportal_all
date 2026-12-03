@@ -52,10 +52,16 @@ final class CabinetAuto
     }
 
     /** Создать кабинет (автоматически или кнопкой): отметки «против портала» и «удалён» снимаются. */
-    public static function create(Patient $patient, int $userId, bool $auto = false): string
+    public static function create(Patient $patient, int $userId, bool $auto = false, bool $onPublish = false): string
     {
+        $refused = CabinetPatient::findOne($patient->id)?->isRefused() ?? false;
         $msg = CabinetActions::register($patient, $userId);
         CabinetPatient::deleteAll(['patient_id' => $patient->id]);
+        if ($refused) { // в журнал пациента: отметку сняли (кнопкой или ответом в окне при публикации)
+            \common\models\PatientEvent::cabinet((int) $patient->id, 'refuse_off', $onPublish
+                ? \common\components\i18n\Tr::src('отметка «против портала» снята при публикации пациенту, кабинет создан')
+                : \common\components\i18n\Tr::src('отметка «против портала» снята, кабинет создан'));
+        }
         if (!$auto) {
             return $msg;
         }
@@ -86,7 +92,7 @@ final class CabinetAuto
         }
         $answer = Yii::$app instanceof \yii\web\Application ? Yii::$app->request->getBodyParam('cabinet') : null;
         if ($answer === 'create' || $answer === true || $answer === '1') {
-            self::create($patient, (int) (Yii::$app->user->id ?? 0));
+            self::create($patient, (int) (Yii::$app->user->id ?? 0), false, true);
 
             return null;
         }

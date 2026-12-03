@@ -1315,7 +1315,6 @@ return [
     'Отмечено: пациент против портала — кабинет сам не создаётся.' => 'Marked: the patient refuses the portal — the account is not created automatically.',
     'Пациент против портала' => 'Patient refuses portal',
     'Пациент против портала (отмечено {date}{by}){note}: кабинет сам не создаётся.' => 'The patient refuses the portal (marked {date}{by}){note}: the account is not created automatically.',
-    'Пациент против портала. Всё равно создать кабинет? Отметка «против портала» будет снята.' => 'The patient refuses the portal. Create the account anyway? The “refuses portal” mark will be removed.',
     'Пациент против портала: кабинет не создан. Если пациент передумал — «Создать кабинет» во вкладке «Кабинет на портале».' => 'The patient refuses the portal: no account created. If the patient changed their mind — “Create account” in the “Portal account” tab.',
     'Снять отметку «против портала»' => 'Remove “refuses portal” mark',
     'Создать кабинет' => 'Create account',
@@ -1326,7 +1325,6 @@ return [
     'пациент против портала{note}' => 'patient refuses the portal{note}',
     'В хранилищах без права записи файлы не тронуты: {n} (так задумано для тестового сервера с ключами только на чтение).' => 'Files left untouched in storages without write access: {n} (intended for a test server with read-only keys).',
     'Пациенту опубликовано, а кабинета на портале нет.' => 'Something was published to the patient, but there is no portal account.',
-    'Пациент отмечен как «против портала», поэтому кабинет сам не создан. Создать кабинет?' => 'The patient is marked as refusing the portal, so no account was created. Create an account?',
     'Кабинет удалён {date} и сам заново не создаётся. Создать кабинет заново?' => 'The account was deleted on {date} and is not recreated automatically. Recreate the account?',
     'Не создавать' => 'Do not create',
     'Кабинет пациента удалён' => 'Patient account deleted',
@@ -1340,4 +1338,7 @@ return [
     'Пациент отказался от портала: исследования, документы и видео ему не публикуются, кабинет не создаётся. Снять отметку — во вкладке «Кабинет на портале».' => 'The patient refused the portal: studies, documents and videos are not published to them, and no account is created. Remove the mark in the “Portal account” tab.',
     'Кабинет пациента удалён {date}: пока его не создадут заново, пациенту ничего не публикуется (при публикации будет вопрос).' => 'The patient\'s account was deleted on {date}: until it is recreated, nothing is published to the patient (you will be asked when publishing).',
     'Кабинета на портале ещё нет: он создастся сам при первой публикации пациенту (подтверждение исследования, документ, видео).' => 'No portal account yet: it will be created automatically on the first publication to the patient (study confirmation, document, video).',
+    'Пациент отмечен как «против портала», поэтому кабинет сам не создан. Снять отметку?' => 'The patient is marked as refusing the portal, so no account was created. Remove the mark?',
+    'отметка «против портала» снята при публикации пациенту, кабинет создан' => '“refuses portal” mark removed when publishing to the patient; account created',
+    'отметка «против портала» снята, кабинет создан' => '“refuses portal” mark removed; account created',
 ];

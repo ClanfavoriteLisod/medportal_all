@@ -15,13 +15,19 @@ $refused = $ask['reason'] === 'refused';
     <div class="me-auto">
         <strong><?= Yii::t('medadmin', 'Пациенту опубликовано, а кабинета на портале нет.') ?></strong>
         <?= $refused
-            ? Yii::t('medadmin', 'Пациент отмечен как «против портала», поэтому кабинет сам не создан. Создать кабинет?')
+            ? Yii::t('medadmin', 'Пациент отмечен как «против портала», поэтому кабинет сам не создан. Снять отметку?')
             : Yii::t('medadmin', 'Кабинет удалён {date} и сам заново не создаётся. Создать кабинет заново?', ['date' => $flags?->deleted_at ? Yii::$app->formatter->asDatetime((int) $flags->deleted_at, 'php:d.m.Y H:i') : '—']) ?>
     </div>
     <?php if (\frontend\modules\medadmin\Module::can('cabinet/cabinet-register')): ?>
-        <?= Html::beginForm(['cabinet/cabinet-register', 'id' => $patient->id], 'post') ?>
-        <?= Html::submitButton($refused ? Yii::t('medadmin', 'Создать кабинет') : Yii::t('medadmin', 'Создать кабинет заново'), ['class' => 'btn btn-primary btn-sm', 'data-confirm' => $refused ? Yii::t('medadmin', 'Пациент против портала. Всё равно создать кабинет? Отметка «против портала» будет снята.') : null]) ?>
-        <?= Html::endForm() ?>
+        <?php if ($refused): ?>
+            <?= Html::beginForm(['cabinet/cabinet-refuse', 'id' => $patient->id], 'post') ?><?= Html::hiddenInput('refused', 0) ?>
+            <?= Html::submitButton(Yii::t('medadmin', 'Снять отметку «против портала»'), ['class' => 'btn btn-primary btn-sm']) ?>
+            <?= Html::endForm() ?>
+        <?php else: ?>
+            <?= Html::beginForm(['cabinet/cabinet-register', 'id' => $patient->id], 'post') ?>
+            <?= Html::submitButton(Yii::t('medadmin', 'Создать кабинет заново'), ['class' => 'btn btn-primary btn-sm']) ?>
+            <?= Html::endForm() ?>
+        <?php endif; ?>
     <?php endif; ?>
     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="alert"><?= Yii::t('medadmin', 'Не создавать') ?></button>
 </div>

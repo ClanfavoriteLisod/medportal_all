@@ -29,9 +29,11 @@ use yii\helpers\Html;
             <?php endif; ?>
             <?php if ($canManage): ?>
             <div class="d-flex flex-wrap gap-2 align-items-start">
+                <?php if (!$flags?->isRefused()): // при отказе — только «Снять отметку»: кабинет создастся при следующей публикации ?>
                 <?= Html::beginForm(['cabinet/cabinet-register', 'id' => $patient->id], 'post') ?>
-                <?= Html::submitButton($flags?->wasDeleted() && !$flags->isRefused() ? Yii::t('medadmin', 'Создать кабинет заново') : Yii::t('medadmin', 'Создать кабинет'), ['class' => 'btn btn-primary', 'data-confirm' => $flags?->isRefused() ? Yii::t('medadmin', 'Пациент против портала. Всё равно создать кабинет? Отметка «против портала» будет снята.') : null]) ?>
+                <?= Html::submitButton($flags?->wasDeleted() ? Yii::t('medadmin', 'Создать кабинет заново') : Yii::t('medadmin', 'Создать кабинет'), ['class' => 'btn btn-primary']) ?>
                 <?= Html::endForm() ?>
+                <?php endif; ?>
                 <?= Html::beginForm(['cabinet/cabinet-refuse', 'id' => $patient->id], 'post', ['class' => 'd-flex gap-2']) ?>
                 <?php if ($flags?->isRefused()): ?>
                     <?= Html::hiddenInput('refused', 0) ?>

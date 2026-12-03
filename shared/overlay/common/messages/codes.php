@@ -193,6 +193,8 @@ return [
         'publication_cancelled_storage' => 'публикация отменена (storage.unpublish_days = 0)',
         'publication_restored_archive' => 'публикация восстановлена: срок хранения архива возвращён ({term})',
         'refuses_portal_mark_removed' => 'отметка «против портала» снята',
+        'refuses_portal_mark_removed_account' => 'отметка «против портала» снята, кабинет создан',
+        'refuses_portal_mark_removed_when' => 'отметка «против портала» снята при публикации пациенту, кабинет создан',
         'rejected' => 'Отклонено.',
         'rejected_administrator_contact' => 'Отклонено администратором. Обратитесь к своему администратору.',
         'rejected_medical_administrator' => 'Отклонено мед.администратором.',
