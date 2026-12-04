@@ -44,7 +44,8 @@ final class BackupJob implements JobHandler
         $steps = ['dump', 'config', 'pack', 'verify', 'prune'];
         // проверка восстановлением во временную базу: по расписанию в выбранный день недели (backup.verify_restore_day)
         $day = trim((string) (Yii::$app->settings->get('backup.verify_restore_day') ?? ''));
-        if ($job->paramsArray()['kind'] === 'schedule' && $day !== '' && str_contains($day, date('N', (int) $job->created_at))) {
+        $auto = (bool) (Yii::$app->settings->get('backup.verify_restore_auto') ?? true);
+        if ($auto && $job->paramsArray()['kind'] === 'schedule' && $day !== '' && str_contains($day, date('N', (int) $job->created_at))) {
             $steps[] = 'restore-test';
         }
 

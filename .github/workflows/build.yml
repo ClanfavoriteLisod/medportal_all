@@ -1,0 +1,36 @@
+# Сборка наборов установки (spec/BACKUP-UPDATE.md, 3.1): на push в dev и main и на теги v*.
+#   bash build.sh all (с проверками) → medportal-install.zip, patient-portal-install.zip, *.sha256, build.json
+#   тег v* → релиз; ветка → «скользящий» предрелиз branch-<ветка> (заменяется при каждой сборке).
+# Модуль «Обновление» на сервере берёт версии отсюда (ключ GitHub только на чтение). Тот же файл подойдёт для Gitea Actions.
+name: build
+
+on:
+  push:
+    branches: [dev, main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: none
+      - name: Сборка наборов
+        run: bash build.sh all
+      - name: Релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/ci-release.sh
