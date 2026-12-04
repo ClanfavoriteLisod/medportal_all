@@ -24,10 +24,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          tools: none
+      - name: PHP и zip (на ubuntu-latest PHP уже есть; сторонние действия не нужны)
+        run: php -v | head -1 && (command -v zip || (sudo apt-get update -q && sudo apt-get install -y -q zip))
       - name: Сборка наборов
         run: bash build.sh all
       - name: Релиз
