@@ -157,7 +157,7 @@ class VideoController extends PatientBaseController
         return $this->doAction($r, static fn () => VideoActions::retry($r));
     }
 
-    /** Посмотреть готовое видео (ссылка из хранилища на 1 час); poster=1 — обложка. */
+    /** Посмотреть готовое видео (ссылка из хранилища на 1 час; плеер выключен настройкой video.staff_player — скачать); poster=1 — обложка. */
     public function actionWatch(int $id, int $poster = 0)
     {
         $url = VideoActions::watchUrl($this->findRecord($id), $poster === 1);

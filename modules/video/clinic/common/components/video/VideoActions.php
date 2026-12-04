@@ -192,8 +192,16 @@ final class VideoActions
         if ($key === null || $key === '' || $r->status === VideoRecord::DELETED) {
             return null;
         }
+        // плеер выключен (video.staff_player) — файл отдаётся на скачивание, а не в браузерный плеер
+        $inline = $poster || self::staffPlayer();
 
-        return \common\components\storage\StorageRegistry::forCode($r->storage_code)->presignDownload($key, 3600, $poster ? null : self::fileName($r), true);
+        return \common\components\storage\StorageRegistry::forCode($r->storage_code)->presignDownload($key, 3600, $poster ? null : self::fileName($r), $inline);
+    }
+
+    /** Смотреть видео в браузере в кабинете сотрудников (настройка video.staff_player); выключено — только «Скачать». */
+    public static function staffPlayer(): bool
+    {
+        return (bool) (Yii::$app->settings->get('video.staff_player') ?? true);
     }
 
     /** Имя файла для скачивания: дата и название. */

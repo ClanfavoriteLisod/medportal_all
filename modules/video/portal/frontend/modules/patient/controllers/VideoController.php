@@ -14,7 +14,7 @@ use yii\web\NotFoundHttpException;
 /**
  * Видео процедур пациента (spec/MODULES.md, 7.5): список с плеером, «Скачать», документы под видео. Чужое, скрытое и просроченное видео
  * недоступно — проверка владельца на каждый запрос, ответ всегда 404. Плеер и обложка берут файл прямо из хранилища по подписанной ссылке
- * (перемотка — запросами Range к хранилищу), ссылка создаётся при открытии страницы.
+ * (перемотка — запросами Range к хранилищу; файл не грузится до «Play»). Настройка video.portal_player выключена — плеера нет, только обложка и «Завантажити».
  */
 class VideoController extends SecuredController
 {
@@ -24,12 +24,13 @@ class VideoController extends SecuredController
         PortalEvent::pageView((int) $patient->id, 'videos');
         $videos = Video::visibleFor((int) $patient->id);
         $ttl = max(3600, 3600 * (int) Yii::$app->settings->get('storage.url_ttl_hours'));
+        $player = (bool) (Yii::$app->settings->get('video.portal_player') ?? true); // выключено — только обложка и «Завантажити»
         $urls = $docs = [];
         foreach ($videos as $v) {
             try {
                 $store = StorageRegistry::forCode($v->storage_code);
                 $urls[$v->video_uid] = [
-                    'src' => $store->presignDownload((string) $v->storage_key, $ttl, null, true),
+                    'src' => $player ? $store->presignDownload((string) $v->storage_key, $ttl, null, true) : null,
                     'poster' => $v->poster_key ? $store->presignDownload((string) $v->poster_key, $ttl, null, true) : null,
                 ];
             } catch (\Throwable $e) {
@@ -53,7 +54,7 @@ class VideoController extends SecuredController
             }
         }
 
-        return $this->render('index', ['videos' => $videos, 'urls' => $urls, 'docs' => $docs]);
+        return $this->render('index', ['videos' => $videos, 'urls' => $urls, 'docs' => $docs, 'player' => $player]);
     }
 
     /** Скачать видео: ссылка хранилища с именем файла «дата название.mp4». */

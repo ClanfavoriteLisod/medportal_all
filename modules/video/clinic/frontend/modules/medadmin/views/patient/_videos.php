@@ -70,7 +70,7 @@ if ($records !== []) {
                         <td class="small text-muted text-break"><?= Html::encode(($r->source?->title ?? '—') . ': ' . $r->source_path) ?> · <?= $fmt->asShortSize((int) $r->size, 1) ?></td>
                         <td class="text-end text-nowrap">
                             <?php if ($r->storage_key !== null): ?>
-                                <?= Html::a(Yii::t('medadmin', 'Смотреть'), ['video/watch', 'id' => $r->id], ['class' => 'btn btn-outline-secondary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?>
+                                <?= Html::a(VideoActions::staffPlayer() ? Yii::t('medadmin', 'Смотреть') : Yii::t('medadmin', 'Скачать'), ['video/watch', 'id' => $r->id], ['class' => 'btn btn-outline-secondary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?>
                             <?php endif; ?>
                             <?php if ($canPublish && VideoActions::canPublish($r, $w, $userId)): ?>
                                 <?= Html::beginForm(['video/publish', 'id' => $r->id], 'post', ['class' => 'd-inline'] + \common\components\cabinet\CabinetAuto::formAttrs($this, $patient)) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
