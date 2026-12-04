@@ -41,6 +41,8 @@ abstract class SecuredController extends Controller
                 'actions' => [
                     'logout' => ['post'],
                     'delete' => ['post'],
+                    'selftest' => ['post'],
+                    'cancel' => ['post'],
                 ],
             ],
         ]);

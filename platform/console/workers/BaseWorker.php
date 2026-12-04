@@ -42,6 +42,8 @@ abstract class BaseWorker
     /** @var bool */
     private $stop = false;
 
+    private bool $maintenanceWarned = false;
+
     /** @var string|null сообщение о возобновлении после паузы по причине приложения (WorkerHooks::pauseReason); null — паузы нет */
     private $pausedResume;
 
@@ -97,7 +99,12 @@ abstract class BaseWorker
                     Yii::$app->settings->reload(); // подхватываем правки настроек без перезапуска
                 }
                 \common\modules\ModuleRegistry::refresh(); // включение/выключение модуля — без перезапуска, как настройки
-                if (!\common\modules\ModuleRegistry::workerEnabled((string) $this->name)) {
+                if (\common\components\ops\Maintenance::active()) { // режим обслуживания (резервная копия, восстановление, обновление): проходы пропускаются
+                    if (!$this->maintenanceWarned) {
+                        $this->maintenanceWarned = true;
+                        Yii::info("Воркер «{$this->name}»: режим обслуживания, проходы приостановлены.", 'worker');
+                    }
+                } elseif (!\common\modules\ModuleRegistry::workerEnabled((string) $this->name)) {
                     if (!$this->moduleWarned) {
                         $this->moduleWarned = true;
                         $module = \common\modules\ModuleRegistry::moduleOfWorker((string) $this->name);
@@ -112,6 +119,10 @@ abstract class BaseWorker
                         }
                     }
                 } else {
+                    if ($this->maintenanceWarned) {
+                        $this->maintenanceWarned = false;
+                        Yii::info("Воркер «{$this->name}»: режим обслуживания снят, проходы возобновлены.", 'worker');
+                    }
                     if ($this->moduleWarned) {
                         $this->moduleWarned = false;
                         Yii::info("Воркер «{$this->name}»: модуль снова включён.", 'worker');

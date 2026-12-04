@@ -152,7 +152,7 @@
 - Ручные `backup-db.sh` и `deploy.sh` остаются (на случай, если сломан сам backend).
 
 ## 6. Этапы
-1. `system_job`, исполнитель (служба + cron), режим обслуживания, «Система → Задания».
+1. `system_job`, исполнитель (служба + cron), режим обслуживания, «Система → Задания». — **сделано 2026-12-04**: миграция основы `m261204_300001`, `common/components/ops/` (`JobRunner` — очередь, шаги, блокировка GET_LOCK, действия root `ping|workers-stop|workers-start|apache-reload`; `JobHandler`; `Maintenance` — `@core-runtime/maintenance.json`; `MaintenanceGate` — 503 в backend/frontend; `SelfTestJob`), виды заявок — `common/config/ops-jobs.php`, консоль `ops/run|root-done|status|selftest|maintenance`, `scripts/ops-runner.sh` + `scripts/systemd/PROJECT-ops.service` (ставит и включает установщик), воркеры при режиме обслуживания пропускают проходы, backend «Система → Задания» (список, ход с журналом, «Проверить исполнителя», отмена).
 2. Резервные копии: создание, список, локально, расписание, проверка, скачивание.
 3. Облачные копии с шифрованием; проверка восстановлением.
 4. Восстановление из backend.

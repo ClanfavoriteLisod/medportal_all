@@ -43,4 +43,7 @@ return [
     'ФИО' => 'Full name',
     'Это стартовая страница Frontend — разделы проекта добавляются в меню (frontend/config/app-menu.php).' => 'This is the Frontend start page — project sections are added to the menu (frontend/config/app-menu.php).',
     'Язык интерфейса' => 'Interface language',
+    'Технические работы' => 'Maintenance',
+    'Система временно недоступна: идёт обслуживание. Попробуйте, пожалуйста, через несколько минут.' => 'The system is temporarily unavailable for maintenance. Please try again in a few minutes.',
+    'Задания' => 'Jobs',
 ];

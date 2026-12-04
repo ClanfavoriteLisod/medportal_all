@@ -626,6 +626,30 @@ if [[ "$PROJECT" == "clinic" ]]; then
     as_web "$PHP_BIN" "$YII" module/sync-permissions || warn "права модулей не созданы: выполните позже sudo -u $WEB_USER $PHP_BIN $YII module/sync-permissions"
 fi
 
+step "Исполнитель системных заявок (резервные копии, обновление)"
+OPS_SRC="$DOC_ROOT/scripts/systemd/PROJECT-ops.service"
+OPS_DST="/etc/systemd/system/${NAME}-ops.service"
+if (( ! DO_SERVICE )); then
+    info "пропущено (--no-service)"
+elif (( DRY_RUN )); then
+    info "[dry-run] $OPS_SRC -> $OPS_DST, systemctl enable --now ${NAME}-ops"
+elif [[ -f "$OPS_SRC" && -d /etc/systemd/system ]]; then
+    chmod 750 "$DOC_ROOT/scripts/ops-runner.sh" 2>/dev/null || true
+    sed -e "s#@PROJECT@#$NAME#g" -e "s#@SITE_DIR@#$DOC_ROOT#g" -e "s#@WEB_USER@#$WEB_USER#g" "$OPS_SRC" > "$OPS_DST.new"
+    changed=1; cmp -s "$OPS_DST.new" "$OPS_DST" 2>/dev/null && changed=0
+    mv "$OPS_DST.new" "$OPS_DST"; chmod 644 "$OPS_DST"
+    systemctl daemon-reload || warn "systemctl daemon-reload не выполнился."
+    if ! systemctl is-active --quiet "${NAME}-ops"; then
+        systemctl enable --now "${NAME}-ops" >/dev/null 2>&1 && ok "служба ${NAME}-ops включена (backend → Система → Задания)" || warn "служба не включилась: systemctl enable --now ${NAME}-ops"
+    elif [[ -n "${OPS_RUNNER:-}" ]]; then
+        info "${NAME}-ops не перезапускается: установку запустила она сама (новый код подхватит со следующей заявки)"
+    elif (( changed )); then
+        systemctl restart "${NAME}-ops" && ok "служба ${NAME}-ops перезапущена (новый файл службы)"
+    else
+        ok "служба ${NAME}-ops работает"
+    fi
+fi
+
 step "Воркеры: шаблон службы systemd"
 UNIT_SRC="$DOC_ROOT/scripts/systemd/PROJECT-worker@.service"
 UNIT_DST="/etc/systemd/system/${NAME}-worker@.service"
