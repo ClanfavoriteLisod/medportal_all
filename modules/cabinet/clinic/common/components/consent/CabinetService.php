@@ -174,6 +174,7 @@ final class CabinetService
             self::$skipped++; // ключ только на чтение (тестовый сервер с копией prod) или ключа нет: стереть нельзя и не нужно пытаться
             return;
         }
+        \common\components\storage\StorageCheck::forget($key, $code);
         try {
             StorageRegistry::forCode($code)->delete($key);
         } catch (\Throwable $e) {
