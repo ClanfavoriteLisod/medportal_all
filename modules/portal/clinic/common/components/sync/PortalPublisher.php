@@ -426,7 +426,7 @@ final class PortalPublisher
             'storage_key' => (string) $r->storage_key,
             'poster_key' => $r->poster_key !== null && $r->poster_key !== '' ? (string) $r->poster_key : null,
             'storage' => $r->storage_code !== null && $r->storage_code !== '' ? (string) $r->storage_code : null,
-            'published' => $r->status === \common\models\VideoRecord::PUBLISHED,
+            'published' => $r->status === \common\models\VideoRecord::PUBLISHED && $r->retention_state !== 'hidden', // скрыто по сроку — как «Скрыть»
             'expires_at' => $r->expires_at !== null ? (int) $r->expires_at : null,
             'document_uids' => array_slice(array_values(array_unique(array_map('strval', $docs))), 0, PortalCommand::VIDEO_MAX_DOCS),
         ];

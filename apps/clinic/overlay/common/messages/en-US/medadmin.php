@@ -1374,4 +1374,12 @@ return [
     'Скачал видео: {video}' => 'Downloaded video: {video}',
     'Смотрел видео: {video}' => 'Watched video: {video}',
     'Исследования, документы и видео' => 'Studies, documents and videos',
+    'Видео в облаке нет.' => 'The video is not in the cloud.',
+    'Видео: {date} · {title}' => 'Video: {date} · {title}',
+    'смотрел или скачивал пациент: {n}' => 'watched or downloaded by patient: {n}',
+    'удалено по сроку хранения' => 'deleted after retention period',
+    'видео «{title}» удалено из облака по сроку хранения' => 'video “{title}” deleted from the cloud after retention period',
+    'скрытое видео «{title}» удалено из облака по сроку' => 'hidden video “{title}” deleted from the cloud after the period',
+    'срок хранения видео «{title}» продлён автоматически до {date}' => 'video “{title}” retention auto-extended until {date}',
+    'срок истёк: видео «{title}» скрыто от пациента' => 'period expired: video “{title}” hidden from patient',
 ];

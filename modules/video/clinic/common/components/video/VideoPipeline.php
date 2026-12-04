@@ -212,6 +212,9 @@ final class VideoPipeline
             'published_by' => $publish ? ($r->doctor_id ?? $r->created_by) : null, 'published_at' => $publish ? $now : null,
         ]);
         self::removeDir($r->workDir());
+        if ($publish) {
+            VideoRetention::start($r, $now);
+        }
         if ($publish && $r->patient !== null) {
             $note = \common\components\cabinet\CabinetAuto::onPublish($r->patient, (int) ($r->published_by ?? 0)); // кабинет создаётся сам при публикации
             if ($note !== null) {

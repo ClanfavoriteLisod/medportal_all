@@ -10,9 +10,10 @@ use common\models\PatientDocument;
 use common\models\PatientStudyApproval;
 use common\models\RetentionRequest;
 use common\models\StudyArchive;
+use common\models\VideoRecord;
 
 /**
- * Страница «Сроки хранения» мед.администратора: списки (скоро истекает, истекло, скрыто/удалено по сроку, заявки пациентов), счётчики и
+ * Страница «Сроки хранения» мед.администратора (архивы, документы, видео процедур): списки (скоро истекает, истекло, скрыто/удалено по сроку, заявки пациентов), счётчики и
  * ручное изменение срока. Общий код страницы кабинета (RetentionController) и API (/api/v1). Само изменение срока — RetentionService::setExpiry.
  */
 final class RetentionAdmin
@@ -48,6 +49,12 @@ final class RetentionAdmin
         }
         foreach ($doc->andWhere($cond)->orderBy(['expires_at' => SORT_ASC])->limit(self::LIMIT)->all() as $d) {
             $out[] = ['kind' => 'document', 'item' => $d, 'patient_id' => (int) $d->patient_id, 'title' => Yii::t('medadmin', 'Документ: {type} от {date} · {file}', ['type' => $d->typeLabel, 'date' => $d->doc_date, 'file' => $d->filename]), 'expires' => $d->expires_at];
+        }
+        if (self::videos()) {
+            $vid = VideoRecord::find()->where($filter === 'hidden' ? ['retention_state' => ['hidden', 'deleted']] : ['status' => [VideoRecord::PUBLISHED, VideoRecord::HIDDEN]]);
+            foreach ($vid->andWhere($cond)->orderBy(['expires_at' => SORT_ASC])->limit(self::LIMIT)->all() as $v) {
+                $out[] = ['kind' => 'video', 'item' => $v, 'patient_id' => (int) $v->patient_id, 'title' => Yii::t('medadmin', 'Видео: {date} · {title}', ['date' => $v->recorded_at ? date('d.m.Y', (int) $v->recorded_at) : '—', 'title' => $v->title]), 'expires' => $v->retention_state === 'deleted' ? (int) $v->retention_at : $v->expires_at];
+            }
         }
         usort($out, static fn ($x, $y) => ($x['expires'] ?? PHP_INT_MAX) <=> ($y['expires'] ?? PHP_INT_MAX));
 
@@ -92,18 +99,33 @@ final class RetentionAdmin
         $arc = static fn () => StudyArchive::find()->where(['upload_status' => StudyArchive::UP_DONE])->andWhere(['not', ['storage_key' => null]]);
         $doc = static fn () => PatientDocument::find()->where(['deleted_at' => null]);
 
+        $vid = static fn () => VideoRecord::find()->where(['status' => [VideoRecord::PUBLISHED, VideoRecord::HIDDEN]]);
+        $v = self::videos();
+
         return [
-            'soon' => (int) $arc()->andWhere($soon)->count() + (int) $doc()->andWhere($soon)->count(),
-            'overdue' => (int) $arc()->andWhere($over)->count() + (int) $doc()->andWhere($over)->count(),
-            'hidden' => count(self::removedArchives()) + (int) StudyArchive::find()->where(['retention_state' => 'hidden'])->count() + (int) PatientDocument::find()->where(['deleted_at' => null, 'retention_state' => ['hidden', 'deleted']])->count(),
+            'soon' => (int) $arc()->andWhere($soon)->count() + (int) $doc()->andWhere($soon)->count() + ($v ? (int) $vid()->andWhere($soon)->count() : 0),
+            'overdue' => (int) $arc()->andWhere($over)->count() + (int) $doc()->andWhere($over)->count() + ($v ? (int) $vid()->andWhere($over)->count() : 0),
+            'hidden' => count(self::removedArchives()) + (int) StudyArchive::find()->where(['retention_state' => 'hidden'])->count() + (int) PatientDocument::find()->where(['deleted_at' => null, 'retention_state' => ['hidden', 'deleted']])->count()
+                + ($v ? (int) VideoRecord::find()->where(['retention_state' => ['hidden', 'deleted']])->count() : 0),
             'requests' => (int) RetentionRequest::find()->count(),
         ];
     }
 
-    /** Архив (kind=archive) или документ (kind=document) по ИД. */
-    public static function find(string $kind, int $id): StudyArchive|PatientDocument
+    /** Видео процедур в списках: модуль включён и миграция сроков выполнена. */
+    public static function videos(): bool
     {
-        $item = $kind === 'document' ? PatientDocument::findOne($id) : ($kind === 'archive' ? StudyArchive::findOne($id) : null);
+        if (!\common\modules\ModuleRegistry::isEnabled('video')) {
+            return false;
+        }
+        $t = Yii::$app->db->getTableSchema('{{%video_record}}');
+
+        return $t !== null && isset($t->columns['retention_state']);
+    }
+
+    /** Архив (kind=archive), документ (kind=document) или видео (kind=video) по ИД. */
+    public static function find(string $kind, int $id): StudyArchive|PatientDocument|VideoRecord
+    {
+        $item = match ($kind) { 'document' => PatientDocument::findOne($id), 'archive' => StudyArchive::findOne($id), 'video' => self::videos() ? VideoRecord::findOne($id) : null, default => null };
 
         return $item ?? throw new ActionException(Yii::t('medadmin', 'Объект не найден.'), 404);
     }
@@ -112,7 +134,7 @@ final class RetentionAdmin
      * Продлить (extend, value — дни) / задать дату (date, value — РРРР-ММ-ДД) / бессрочно (unlimited) / вернуть скрытое (restore).
      * Отказ — ActionException: 422 — неверное значение, 409 — сейчас невозможно.
      */
-    public static function setExpiry(StudyArchive|PatientDocument $item, string $mode, ?string $value): string
+    public static function setExpiry(StudyArchive|PatientDocument|VideoRecord $item, string $mode, ?string $value): string
     {
         $msg = (new RetentionService())->setExpiry($item, $mode, $value);
         if (!str_starts_with($msg, Yii::t('medadmin', 'Готово:'))) {

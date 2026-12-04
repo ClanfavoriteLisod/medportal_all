@@ -6,8 +6,8 @@ use common\components\retention\RetentionService;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
-/** @var string $kind archive | document */
-/** @var common\models\StudyArchive|common\models\PatientDocument $item */
+/** @var string $kind archive | document | video */
+/** @var common\models\StudyArchive|common\models\PatientDocument|common\models\VideoRecord $item */
 /** @var string $return куда вернуться после действия: patient:<id> или index:<фильтр> */
 
 $hideDays = (int) Yii::$app->settings->get('storage.hide_days');
@@ -16,7 +16,7 @@ $label = RetentionPolicy::label(RetentionService::item($item), time(), $hideDays
 $hidden = $item->retention_state === RetentionPolicy::STATE_HIDDEN;
 $hid = static fn (string $mode) => Html::hiddenInput('kind', $kind) . Html::hiddenInput('id', $item->id) . Html::hiddenInput('mode', $mode) . Html::hiddenInput('return', $return);
 ?>
-<div class="small <?= $hidden ? 'text-warning' : 'text-muted' ?>"><?= Yii::t('medadmin', 'Срок:') ?> <?= Html::encode($label) ?><?= (int) $item->open_count > 0 ? ' · ' . ($kind === 'archive' ? Yii::t('medadmin', 'скачано пациентом: {n}', ['n' => (int) $item->open_count]) : Yii::t('medadmin', 'открыто пациентом: {n}', ['n' => (int) $item->open_count])) : '' ?></div>
+<div class="small <?= $hidden ? 'text-warning' : 'text-muted' ?>"><?= Yii::t('medadmin', 'Срок:') ?> <?= Html::encode($label) ?><?= (int) $item->open_count > 0 ? ' · ' . match ($kind) { 'archive' => Yii::t('medadmin', 'скачано пациентом: {n}', ['n' => (int) $item->open_count]), 'video' => Yii::t('medadmin', 'смотрел или скачивал пациент: {n}', ['n' => (int) $item->open_count]), default => Yii::t('medadmin', 'открыто пациентом: {n}', ['n' => (int) $item->open_count]) } : '' ?></div>
 <details class="small">
     <summary class="text-muted"><?= Yii::t('medadmin', 'управление сроком') ?></summary>
     <div class="d-flex flex-wrap gap-1 align-items-center mt-1">

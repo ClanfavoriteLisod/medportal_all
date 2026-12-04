@@ -65,6 +65,9 @@ if ($records !== []) {
                             <span class="badge text-bg-<?= $r->statusTone() ?>"><?= Html::encode($r->statusLabel()) ?><?= $r->progress !== null && in_array($r->status, VideoRecord::ACTIVE, true) ? ' ' . (int) $r->progress . '%' : '' ?></span>
                             <?php if (in_array($r->status, VideoRecord::ACTIVE, true) && (string) $r->error !== ''): ?><div class="small text-warning"><?= Yii::t('medadmin', 'повтор: {msg}', ['msg' => Html::encode(\common\components\i18n\Tr::out((string) $r->error))]) ?></div><?php endif; ?>
                             <?php if ($r->status === VideoRecord::FAILED && (string) $r->error !== ''): ?><div class="small text-danger"><?= Html::encode(\common\components\i18n\Tr::out((string) $r->error)) ?></div><?php endif; ?>
+                            <?php if ($r->storage_key !== null && in_array($r->status, [VideoRecord::PUBLISHED, VideoRecord::HIDDEN], true) && \common\components\retention\RetentionAdmin::videos()): // срок хранения — как у документов ?>
+                                <?= $this->render('_retention', ['kind' => 'video', 'item' => $r, 'return' => 'patient:' . $patient->id]) ?>
+                            <?php endif; ?>
                         </td>
                         <td class="small"><?= Html::encode($r->doctor?->getDisplayName() ?? '—') ?></td>
                         <td class="small text-muted text-break"><?= Html::encode(($r->source?->title ?? '—') . ': ' . $r->source_path) ?> · <?= $fmt->asShortSize((int) $r->size, 1) ?></td>

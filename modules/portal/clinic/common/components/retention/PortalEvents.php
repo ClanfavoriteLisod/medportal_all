@@ -104,6 +104,12 @@ class PortalEvents
                     self::countOpen($d, $at);
                 }
                 break;
+            case EventApi::TYPE_VIDEO_OPEN: // смотрел или скачивал видео — для варианта срока «продлить, если не смотрел»
+                $v = \common\models\VideoRecord::findOne(['uid' => $uid, 'patient_id' => $patientId]);
+                if ($v !== null) {
+                    self::countOpen($v, $at);
+                }
+                break;
             case EventApi::TYPE_PASSWORD_CHANGED: // пациент сменил пароль: сохранённый временный пароль стирается, остаётся отметка «пациент сменил»
                 self::passwordChanged($patientId, $at);
                 break;
