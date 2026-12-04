@@ -23,6 +23,7 @@ return [
             'user-access' => ['label' => Yii::t('app', 'Права пользователей'), 'route' => 'user-access/index'],
             'storage' => ['label' => Yii::t('app', 'Хранилища'), 'route' => 'storage/index'],
             'backup' => ['label' => Yii::t('app', 'Резервные копии'), 'route' => 'backup/index'],
+            'update' => ['label' => Yii::t('app', 'Обновление'), 'route' => 'update/index'],
             'ops' => ['label' => Yii::t('app', 'Задания'), 'route' => 'ops/index'],
         ],
     ],

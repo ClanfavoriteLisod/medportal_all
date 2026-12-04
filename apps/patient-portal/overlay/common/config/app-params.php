@@ -6,4 +6,7 @@ declare(strict_types=1);
 return [
     // приложение для модулей (таблицы, права, экраны — AppModule::bySide)
     'app.side' => 'portal',
+    // модуль «Обновление»: релизы GitHub Actions этого репозитория, набор портала
+    'update.repo' => 'ClanfavoriteLisod/medportal_all',
+    'update.set' => 'patient-portal-install',
 ];

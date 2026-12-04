@@ -633,6 +633,7 @@ if (( DRY_RUN )); then
 else
     mkdir -p "$BK_DIR" && chown "root:$WEB_GROUP" "$BK_DIR" && chmod 2770 "$BK_DIR" && ok "$BK_DIR — сюда пишет копии backend → Система → Резервные копии"
     command -v mysqldump >/dev/null || warn "нет mysqldump: копии из backend не создадутся — apt install mariadb-client"
+    command -v unzip >/dev/null || warn "нет unzip: обновление из backend не распакует набор — apt install unzip"
 fi
 
 step "Резервные копии: право на временные базы (проверка и восстановление)"

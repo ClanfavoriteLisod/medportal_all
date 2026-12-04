@@ -16,8 +16,45 @@ main() {
     mkdir -p "$state" && chmod 700 "$state"
     yii() { runuser -u "$web_user" -- "$php" "$site/yii" "$@"; }
 
+    sets_dir="/var/lib/${name}-ops/sets"
+
+    # установить набор: из распакованного каталога, от root, установщиком в режиме обновления (OPS_RUNNER=1 — службу он не перезапускает)
+    install_from() {
+        local dir="$1" inst
+        inst="$(ls "$dir"/install-*.sh 2>/dev/null | grep -v -- '-hosting\.sh$' | head -1)"
+        [[ -n "$inst" ]] || { echo "в наборе $dir нет установщика"; return 1; }
+        chmod +x "$dir"/*.sh
+        echo "установщик: $inst --skip-core --name $name --yes --no-worker-restart"
+        ( cd "$dir" && OPS_RUNNER=1 bash "$inst" --skip-core --name "$name" --yes --no-worker-restart ) 2>&1 | tail -n 120
+        return "${PIPESTATUS[0]}"
+    }
+
     root_action() {
+        local job="$2"
         case "$1" in
+            install-update) # скачать релиз (источник — в коде проекта, sha256) и поставить; из заявки — только тег
+                local tag tok out path rc
+                tag="$(yii ops/param "$job" tag 2>/dev/null)"
+                [[ "$tag" =~ ^[A-Za-z0-9._/-]{1,100}$ && "$tag" != *..* ]] || { echo "неверный тег: $tag"; return 1; }
+                tok="$site/runtime/ops-token"; [[ -f "$tok" ]] || tok="-"
+                mkdir -p "$sets_dir" && chmod 700 "/var/lib/${name}-ops" "$sets_dir"
+                out="$("$php" "$site/scripts/ops-fetch.php" "$site" "$tag" "$tok" "$sets_dir" 2>&1)"; rc=$?
+                [[ "$tok" != "-" ]] && rm -f "$tok"
+                echo "$out"
+                (( rc == 0 )) || return 1
+                path="$(printf '%s\n' "$out" | awk '/^OK /{print $2}' | tail -1)"
+                install_from "$path" || return 1
+                # хранить 3 последних набора (для «Откатить»)
+                ls -1dt "$sets_dir"/*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf
+                ls -1t "$sets_dir"/*.zip 2>/dev/null | tail -n +4 | xargs -r rm -f ;;
+            install-local) # откат: поставить сохранённый набор по коммиту
+                local commit set dir
+                commit="$(yii ops/param "$job" commit 2>/dev/null)"
+                [[ "$commit" =~ ^[0-9a-f]{7,40}$ ]] || { echo "неверный коммит: $commit"; return 1; }
+                set="$("$php" -r 'echo (require $argv[1] . "/common/config/params.php")["update.set"] ?? "";' "$site")"
+                dir="$(ls -1d "$sets_dir/${commit:0:12}"*/"$set" 2>/dev/null | head -1)"
+                [[ -n "$dir" && -d "$dir" ]] || { echo "набора версии $commit на сервере нет (хранятся 3 последних)"; return 1; }
+                install_from "$dir" ;;
             ping)
                 echo "ответ от $(id -un) на $(hostname), $(date '+%H:%M:%S')" ;;
             workers-stop) # запомнить работающие воркеры проекта и остановить их
@@ -64,7 +101,7 @@ main() {
                 echo "ops-runner: непонятный ответ ops/run: $line" >&2; sleep 10; continue
             fi
             tmp="$(mktemp)"
-            root_action "$action" > "$tmp" 2>&1; arc=$?
+            root_action "$action" "$job" > "$tmp" 2>&1; arc=$?
             chmod 644 "$tmp"
             yii ops/root-done "$job" "$action" "$arc" "$tmp" >/dev/null 2>&1 || echo "ops-runner: ops/root-done не выполнился (заявка $job)" >&2
             rm -f "$tmp"

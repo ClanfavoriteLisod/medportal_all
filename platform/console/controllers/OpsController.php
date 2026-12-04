@@ -58,6 +58,24 @@ class OpsController extends Controller
         return ExitCode::OK;
     }
 
+    /** Значение параметра заявки для ops-runner.sh (только tag и commit, проверенные шаблоном). */
+    public function actionParam(int $job, string $name): int
+    {
+        $j = SystemJob::findOne($job);
+        $v = (string) ($j?->paramsArray()[$name] ?? '');
+        $ok = match ($name) {
+            'tag' => preg_match('#^[A-Za-z0-9._/-]{1,100}$#', $v) === 1 && !str_contains($v, '..'),
+            'commit' => preg_match('/^[0-9a-f]{7,40}$/', $v) === 1,
+            default => false,
+        };
+        if ($j === null || $j->status !== SystemJob::RUNNING || !$ok) {
+            return ExitCode::DATAERR;
+        }
+        $this->stdout($v . "\n");
+
+        return ExitCode::OK;
+    }
+
     public function actionStatus(): int
     {
         $s = JobRunner::runnerState();

@@ -15,4 +15,5 @@ return [
     \common\modules\mail\MailModule::class,
     \common\modules\storage\StorageModule::class,
     \common\modules\backup\BackupModule::class,
+    \common\modules\update\UpdateModule::class,
 ];

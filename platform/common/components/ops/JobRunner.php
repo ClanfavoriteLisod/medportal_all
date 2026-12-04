@@ -17,7 +17,7 @@ use Yii;
 final class JobRunner
 {
     /** Действия, которые исполнитель от root умеет делать (ops-runner.sh); всё остальное он не выполнит. */
-    public const ROOT_ACTIONS = ['ping', 'workers-stop', 'workers-start', 'apache-reload', 'config-apply'];
+    public const ROOT_ACTIONS = ['ping', 'workers-stop', 'workers-start', 'apache-reload', 'config-apply', 'install-update', 'install-local'];
     /** Сколько исполнитель может молчать, пока backend не скажет «не отвечает». */
     public const ALIVE = 120;
 
@@ -206,7 +206,8 @@ final class JobRunner
             return; // не то действие или заявка уже закончилась
         }
         if (trim($output) !== '') {
-            self::log($job, 'root ' . $action . ': ' . mb_substr(trim($output), 0, 4000));
+            $out = trim($output);
+            self::log($job, 'root ' . $action . ': ' . (mb_strlen($out) > 8000 ? '…' . mb_substr($out, -8000) : $out));
         }
         if ($rc !== 0) {
             self::fail($job, new JobContext($job, true), new \RuntimeException(Yii::t('app', 'действие root «{action}» завершилось с кодом {rc}', ['action' => $action, 'rc' => $rc])));
