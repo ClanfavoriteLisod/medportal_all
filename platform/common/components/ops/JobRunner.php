@@ -119,6 +119,11 @@ final class JobRunner
         $start = time();
         $job = SystemJob::find()->where(['status' => SystemJob::RUNNING])->orderBy(['id' => SORT_ASC])->one();
         if ($job === null) {
+            try {
+                \common\components\backup\BackupSchedule::tick(); // копия по расписанию — заявкой в общую очередь
+            } catch (\Throwable $e) {
+                Yii::error('Расписание копий: ' . $e->getMessage(), 'ops');
+            }
             $job = SystemJob::find()->where(['status' => SystemJob::QUEUED])->andWhere(['or', ['run_after' => null], ['<=', 'run_after', time()]])->orderBy(['id' => SORT_ASC])->one();
             if ($job === null) {
                 return ['state' => 'idle'];

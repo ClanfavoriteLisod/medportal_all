@@ -22,6 +22,7 @@ return [
             'access-group' => ['label' => Yii::t('app', 'Группы доступа'), 'route' => 'access-group/index'],
             'user-access' => ['label' => Yii::t('app', 'Права пользователей'), 'route' => 'user-access/index'],
             'storage' => ['label' => Yii::t('app', 'Хранилища'), 'route' => 'storage/index'],
+            'backup' => ['label' => Yii::t('app', 'Резервные копии'), 'route' => 'backup/index'],
             'ops' => ['label' => Yii::t('app', 'Задания'), 'route' => 'ops/index'],
         ],
     ],

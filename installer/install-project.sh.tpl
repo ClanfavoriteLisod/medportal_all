@@ -626,6 +626,15 @@ if [[ "$PROJECT" == "clinic" ]]; then
     as_web "$PHP_BIN" "$YII" module/sync-permissions || warn "права модулей не созданы: выполните позже sudo -u $WEB_USER $PHP_BIN $YII module/sync-permissions"
 fi
 
+step "Каталог резервных копий"
+BK_DIR="/var/backups/$NAME"
+if (( DRY_RUN )); then
+    info "[dry-run] mkdir $BK_DIR (root:$WEB_GROUP, 2770)"
+else
+    mkdir -p "$BK_DIR" && chown "root:$WEB_GROUP" "$BK_DIR" && chmod 2770 "$BK_DIR" && ok "$BK_DIR — сюда пишет копии backend → Система → Резервные копии"
+    command -v mysqldump >/dev/null || warn "нет mysqldump: копии из backend не создадутся — apt install mariadb-client"
+fi
+
 step "Исполнитель системных заявок (резервные копии, обновление)"
 OPS_SRC="$DOC_ROOT/scripts/systemd/PROJECT-ops.service"
 OPS_DST="/etc/systemd/system/${NAME}-ops.service"

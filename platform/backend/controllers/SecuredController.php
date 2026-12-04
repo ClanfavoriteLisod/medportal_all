@@ -43,6 +43,10 @@ abstract class SecuredController extends Controller
                     'delete' => ['post'],
                     'selftest' => ['post'],
                     'cancel' => ['post'],
+                    'copy-create' => ['post'],
+                    'copy-verify' => ['post'],
+                    'copy-download' => ['post'],
+                    'copy-delete' => ['post'],
                 ],
             ],
         ]);

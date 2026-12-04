@@ -14,4 +14,5 @@ return [
     \common\modules\ldap\LdapModule::class,
     \common\modules\mail\MailModule::class,
     \common\modules\storage\StorageModule::class,
+    \common\modules\backup\BackupModule::class,
 ];
