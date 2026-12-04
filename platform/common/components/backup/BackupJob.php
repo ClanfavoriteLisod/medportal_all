@@ -41,17 +41,50 @@ final class BackupJob implements JobHandler
 
     public function steps(SystemJob $job): array
     {
-        return ['dump', 'config', 'pack', 'verify', 'prune'];
+        $steps = ['dump', 'config', 'pack', 'verify', 'prune'];
+        // проверка восстановлением во временную базу: по расписанию в выбранный день недели (backup.verify_restore_day)
+        $day = trim((string) (Yii::$app->settings->get('backup.verify_restore_day') ?? ''));
+        if ($job->paramsArray()['kind'] === 'schedule' && $day !== '' && str_contains($day, date('N', (int) $job->created_at))) {
+            $steps[] = 'restore-test';
+        }
+
+        return $steps;
     }
 
     public function stepLabel(string $step): string
     {
-        return ['dump' => 'дамп базы', 'config' => 'архив настроек', 'pack' => 'упаковка', 'verify' => 'проверка копии', 'prune' => 'удаление старых копий'][$step] ?? $step;
+        return ['dump' => 'дамп базы', 'config' => 'архив настроек', 'pack' => 'упаковка', 'verify' => 'проверка копии', 'prune' => 'удаление старых копий', 'restore-test' => 'проверка восстановлением'][$step] ?? $step;
     }
 
     public function run(string $step, SystemJob $job, JobContext $ctx): ?array
     {
-        $p = $job->paramsArray();
+        if ($step === 'restore-test') {
+            $copy = \common\models\BackupCopy::findOne((int) ($job->resultArray()['copy_id'] ?? 0));
+            if ($copy !== null) {
+                $ctx->log('проверка восстановлением: ' . RestoreTest::run($copy, $ctx));
+            }
+
+            return null;
+        }
+        self::step($step, $job, $ctx, $job->paramsArray());
+
+        return null;
+    }
+
+    /**
+     * Сделать копию целиком внутри другой заявки (восстановление, обновление — «копия перед …»). @return int номер копии
+     */
+    public static function make(SystemJob $job, JobContext $ctx, string $kind, string $label = ''): int
+    {
+        foreach (['dump', 'config', 'pack', 'verify', 'prune'] as $st) {
+            self::step($st, $job, $ctx, ['kind' => $kind, 'label' => $label]);
+        }
+
+        return (int) ($job->resultArray()['copy_id'] ?? 0);
+    }
+
+    private static function step(string $step, SystemJob $job, JobContext $ctx, array $p): void
+    {
         $work = BackupStore::dir() . '/.work-' . $job->id;
         if (in_array($step, ['dump', 'config', 'pack'], true) && !is_dir($work)) {
             mkdir($work, 0700, true);
@@ -111,8 +144,6 @@ final class BackupJob implements JobHandler
                 }
                 break;
         }
-
-        return null;
     }
 
     public function onFailure(SystemJob $job, JobContext $ctx, \Throwable $e): void

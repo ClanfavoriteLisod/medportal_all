@@ -35,6 +35,21 @@ main() {
                 fi ;;
             apache-reload)
                 systemctl reload apache2 && echo "apache2 reload" ;;
+            config-apply) # настройки из копии: только эти файлы, из промежуточного каталога, владелец root:<группа веб-сервера>, права 640
+                local stg="$site/runtime/restore-config" f n=0
+                [[ -d "$stg" ]] || { echo "нет $stg"; return 1; }
+                for f in common/config/params-local.php common/config/main-components.php common/config/db.php common/config/storage-local.php; do
+                    if [[ -f "$stg/$f" && ! -L "$stg/$f" ]]; then
+                        install -o root -g "$web_user" -m 640 "$stg/$f" "$site/$f" && n=$((n + 1))
+                    fi
+                done
+                if [[ -d "$stg/runtime/branding" && ! -L "$stg/runtime/branding" ]]; then
+                    mkdir -p "$site/runtime/branding"
+                    find "$stg/runtime/branding" -maxdepth 1 -type f ! -type l -exec install -o "$web_user" -g "$web_user" -m 644 {} "$site/runtime/branding/" \;
+                    n=$((n + 1))
+                fi
+                rm -rf "$stg"
+                echo "настройки разложены: $n" ;;
             *)
                 echo "неизвестное действие: $1"; return 2 ;;
         esac

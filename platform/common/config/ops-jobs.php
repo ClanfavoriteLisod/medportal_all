@@ -7,4 +7,5 @@ return [
     'selftest' => \common\components\ops\SelfTestJob::class,
     'backup' => \common\components\backup\BackupJob::class,
     'verify' => \common\components\backup\VerifyJob::class,
+    'restore' => \common\components\backup\RestoreJob::class,
 ];

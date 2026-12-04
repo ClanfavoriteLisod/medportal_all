@@ -9,7 +9,7 @@ use common\components\ops\JobHandler;
 use common\models\BackupCopy;
 use common\models\SystemJob;
 
-/** Заявка «Проверить копию» (spec/BACKUP-UPDATE.md, 2.3): архив, части, дамп. Проверка восстановлением во временную базу — этап 3. */
+/** Заявка «Проверить копию» (spec/BACKUP-UPDATE.md, 2.3): архив, части, дамп; с restore — ещё заливка во временную базу <база>_verify. */
 final class VerifyJob implements JobHandler
 {
     public function title(): string
@@ -24,17 +24,17 @@ final class VerifyJob implements JobHandler
             throw new \InvalidArgumentException('Копия не найдена.');
         }
 
-        return ['copy' => $id];
+        return ['copy' => $id, 'restore' => !empty($params['restore'])];
     }
 
     public function steps(SystemJob $job): array
     {
-        return ['check'];
+        return !empty($job->paramsArray()['restore']) ? ['check', 'restore-test'] : ['check'];
     }
 
     public function stepLabel(string $step): string
     {
-        return 'проверка копии';
+        return $step === 'restore-test' ? 'проверка восстановлением во временную базу' : 'проверка копии';
     }
 
     public function run(string $step, SystemJob $job, JobContext $ctx): ?array
@@ -42,6 +42,11 @@ final class VerifyJob implements JobHandler
         $c = BackupCopy::findOne((int) $job->paramsArray()['copy']);
         if ($c === null) {
             throw new \RuntimeException('Копия удалена.');
+        }
+        if ($step === 'restore-test') {
+            $ctx->log('восстановление во временную базу: ' . RestoreTest::run($c, $ctx));
+
+            return null;
         }
         $res = BackupVerify::check($c);
         $ctx->log($c->name . ': ' . $res);

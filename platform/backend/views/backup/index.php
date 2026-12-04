@@ -61,6 +61,8 @@ $s = Yii::$app->settings;
                         <?php else: ?><span class="badge text-bg-danger">ошибка</span> <?= Html::encode($c->verify_result) ?><?php endif; ?></td>
                     <td class="text-end text-nowrap">
                         <?= Html::beginForm(['copy-verify', 'id' => $c->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton('Проверить', ['class' => 'btn btn-outline-secondary btn-sm py-0']) ?><?= Html::endForm() ?>
+                        <?= Html::beginForm(['copy-verify', 'id' => $c->id], 'post', ['class' => 'd-inline']) ?><?= Html::hiddenInput('restore', 1) ?><?= Html::submitButton('Проверить восстановлением', ['class' => 'btn btn-outline-secondary btn-sm py-0', 'title' => 'Залить копию во временную базу, сверить таблицы и удалить её. Рабочую базу не трогает.']) ?><?= Html::endForm() ?>
+                        <?php if ($c->localExists()): ?><?= Html::a('Восстановить', ['restore', 'id' => $c->id], ['class' => 'btn btn-outline-warning btn-sm py-0']) ?><?php endif; ?>
                         <?php if ($c->localExists()): ?>
                             <button type="button" class="btn btn-outline-primary btn-sm py-0" data-bs-toggle="collapse" data-bs-target="#dl-<?= (int) $c->id ?>">Скачать</button>
                         <?php endif; ?>

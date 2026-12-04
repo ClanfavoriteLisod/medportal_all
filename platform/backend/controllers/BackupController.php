@@ -50,7 +50,7 @@ class BackupController extends SecuredController
     public function actionCopyVerify(int $id)
     {
         $c = $this->find($id);
-        $j = JobRunner::create('verify', ['copy' => $c->id], (int) Yii::$app->user->id);
+        $j = JobRunner::create('verify', ['copy' => $c->id, 'restore' => (bool) Yii::$app->request->post('restore')], (int) Yii::$app->user->id);
         Yii::$app->session->setFlash('success', 'Заявка #' . $j->id . ' на проверку копии поставлена.');
 
         return $this->redirect(['index']);
@@ -75,6 +75,38 @@ class BackupController extends SecuredController
         AuditLog::log('backup_copy', $c->id, AuditLog::ACTION_RUN, ['download' => [null, $c->name]]);
 
         return Yii::$app->response->sendFile((string) $c->local_path, $c->name, ['mimeType' => 'application/x-tar']);
+    }
+
+    /** Экран восстановления (GET) и запуск (POST: имя проекта + пароль). */
+    public function actionRestore(int $id)
+    {
+        $c = $this->find($id);
+        $req = Yii::$app->request;
+        if ($req->isPost) {
+            if (trim((string) $req->post('project')) !== BackupStore::projectName() || !PasswordConfirm::check(Yii::$app->user->identity, (string) $req->post('password', ''))) {
+                AuditLog::log('backup_copy', $c->id, AuditLog::ACTION_RUN, ['restore' => [null, 'отказ: имя проекта или пароль неверны']]);
+                Yii::$app->session->setFlash('danger', 'Имя проекта или пароль неверны — восстановление не запущено.');
+
+                return $this->redirect(['restore', 'id' => $c->id]);
+            }
+            try {
+                $j = JobRunner::create('restore', ['copy' => $c->id, 'config' => (bool) $req->post('config')], (int) Yii::$app->user->id);
+            } catch (\InvalidArgumentException $e) {
+                Yii::$app->session->setFlash('danger', $e->getMessage());
+
+                return $this->redirect(['index']);
+            }
+            AuditLog::log('backup_copy', $c->id, AuditLog::ACTION_RUN, ['restore' => [null, $c->name . ' (заявка #' . $j->id . ')']]);
+
+            return $this->redirect(['ops/view', 'id' => $j->id]);
+        }
+        try {
+            $manifest = \common\components\backup\DbLoader::manifest($c);
+        } catch (\Throwable $e) {
+            $manifest = ['error' => $e->getMessage()];
+        }
+
+        return $this->render('restore', ['copy' => $c, 'manifest' => $manifest, 'project' => BackupStore::projectName(), 'current' => \common\components\BuildInfo::get(), 'alive' => JobRunner::runnerAlive()]);
     }
 
     public function actionCopyDelete(int $id)

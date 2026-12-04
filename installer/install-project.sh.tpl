@@ -635,6 +635,22 @@ else
     command -v mysqldump >/dev/null || warn "нет mysqldump: копии из backend не создадутся — apt install mariadb-client"
 fi
 
+step "Резервные копии: право на временные базы (проверка и восстановление)"
+if (( DRY_RUN )); then
+    info "[dry-run] GRANT ALL ON <база>_verify, <база>_restore пользователю приложения"
+elif [[ -f "$DOC_ROOT/common/config/db.php" ]] && command -v mysql >/dev/null; then
+    read -r BK_DB BK_USER < <(cd "$DOC_ROOT" && "$PHP_BIN" -r '$c = require "common/config/db.php"; preg_match("/dbname=([^;]+)/", (string) ($c["dsn"] ?? ""), $m); echo ($m[1] ?? ""), " ", ($c["username"] ?? ""), "\n";' 2>/dev/null)
+    if [[ "$BK_DB" =~ ^[A-Za-z0-9_]+$ && "$BK_USER" =~ ^[A-Za-z0-9_.-]+$ ]] && mysql -e 'SELECT 1' >/dev/null 2>&1; then
+        BK_ESC="${BK_DB//_/\\_}"; n=0
+        for h in $(mysql -N -e "SELECT Host FROM mysql.user WHERE User='$BK_USER'"); do
+            mysql -e "GRANT ALL PRIVILEGES ON \`${BK_ESC}\\_verify\`.* TO '$BK_USER'@'$h'; GRANT ALL PRIVILEGES ON \`${BK_ESC}\\_restore\`.* TO '$BK_USER'@'$h';" && n=$((n + 1))
+        done
+        (( n > 0 )) && ok "пользователю $BK_USER: ${BK_DB}_verify, ${BK_DB}_restore" || warn "пользователь $BK_USER не найден в mysql.user — проверка восстановлением будет пропускаться"
+    else
+        info "права на временные базы не выданы (нет доступа root к MySQL без пароля): проверка восстановлением будет пропускаться, восстановление — прямо в рабочую базу"
+    fi
+fi
+
 step "Исполнитель системных заявок (резервные копии, обновление)"
 OPS_SRC="$DOC_ROOT/scripts/systemd/PROJECT-ops.service"
 OPS_DST="/etc/systemd/system/${NAME}-ops.service"

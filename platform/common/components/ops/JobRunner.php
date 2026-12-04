@@ -17,7 +17,7 @@ use Yii;
 final class JobRunner
 {
     /** Действия, которые исполнитель от root умеет делать (ops-runner.sh); всё остальное он не выполнит. */
-    public const ROOT_ACTIONS = ['ping', 'workers-stop', 'workers-start', 'apache-reload'];
+    public const ROOT_ACTIONS = ['ping', 'workers-stop', 'workers-start', 'apache-reload', 'config-apply'];
     /** Сколько исполнитель может молчать, пока backend не скажет «не отвечает». */
     public const ALIVE = 120;
 
@@ -117,6 +117,19 @@ final class JobRunner
     private static function runLocked(bool $root, int $budget): array
     {
         $start = time();
+        // уборка после ошибки, которой нужен root (вернуть воркеры …): сначала она
+        foreach (SystemJob::find()->where(['status' => SystemJob::FAILED])->andWhere(['like', 'result', '"_cleanup"'])->orderBy(['id' => SORT_ASC])->all() as $f) {
+            $left = (array) ($f->resultArray()['_cleanup'] ?? []);
+            if ($left === []) {
+                continue;
+            }
+            if ($root) {
+                return ['state' => 'root', 'job' => (int) $f->id, 'action' => (string) $left[0]];
+            }
+            self::log($f, Yii::t('app', 'пропущено (нужен root, исполнитель без root): {action}', ['action' => implode(', ', $left)]));
+            $f->setResultValue('_cleanup', []);
+            $f->updateAttributes(['result' => $f->result]);
+        }
         $job = SystemJob::find()->where(['status' => SystemJob::RUNNING])->orderBy(['id' => SORT_ASC])->one();
         if ($job === null) {
             try {
@@ -180,6 +193,15 @@ final class JobRunner
     public static function rootDone(SystemJob $job, string $action, int $rc, string $output = ''): void
     {
         $res = $job->resultArray();
+        $cleanup = (array) ($res['_cleanup'] ?? []);
+        if ($job->status === SystemJob::FAILED && ($cleanup[0] ?? null) === $action) { // уборка после ошибки
+            self::log($job, 'уборка, root ' . $action . ': ' . ($rc === 0 ? 'ок' : 'код ' . $rc) . (trim($output) !== '' ? ' — ' . mb_substr(trim($output), 0, 2000) : ''));
+            array_shift($cleanup);
+            $job->setResultValue('_cleanup', $cleanup);
+            $job->updateAttributes(['result' => $job->result]);
+
+            return;
+        }
         if (($res['_root'] ?? null) !== $action || $job->status !== SystemJob::RUNNING) {
             return; // не то действие или заявка уже закончилась
         }
@@ -215,6 +237,7 @@ final class JobRunner
         $r = $job->resultArray();
         unset($r['_root']);
         $r['error'] = $e->getMessage();
+        $r['_cleanup'] = array_values(array_intersect($ctx->rootCleanup, self::ROOT_ACTIONS));
         $job->updateAttributes(['status' => SystemJob::FAILED, 'finished_at' => time(), 'result' => json_encode($r, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
         Yii::error('Заявка #' . $job->id . ' (' . $job->type . '): ' . $e->getMessage(), 'ops');
     }
