@@ -136,6 +136,9 @@ final class UpdateJob implements JobHandler
                 }
                 break;
             case 'install':
+                $job->setResultValue('install_started', true);
+                $job->updateAttributes(['result' => $job->result]);
+
                 return ['root' => $p['mode'] === 'rollback' ? 'install-local' : 'install-update'];
             case 'post':
                 $ctx->log(trim(self::yii('module/sync-permissions')));
@@ -169,8 +172,10 @@ final class UpdateJob implements JobHandler
             $ctx->rootCleanup[] = 'workers-start';
             $ctx->rootCleanup[] = 'apache-reload';
         }
-        if (!empty($r['before_copy']) && !empty($r['workers_stopped'])) {
-            $ctx->log('Если установка дошла до миграций и база изменилась: «Откатить» на прежнюю версию и восстановить копию #' . (int) $r['before_copy'] . ' (сделана перед обновлением).');
+        if (!empty($r['before_copy']) && !empty($r['install_started'])) {
+            $ctx->log('Если установщик успел выполнить миграции и база изменилась: «Откатить» на прежнюю версию и восстановить копию #' . (int) $r['before_copy'] . ' (сделана перед обновлением).');
+        } elseif (!empty($r['workers_stopped'])) {
+            $ctx->log('Установка не начиналась: код и база не тронуты, воркеры запускаются обратно.');
         }
         Maintenance::off();
     }

@@ -664,13 +664,19 @@ elif [[ -f "$OPS_SRC" && -d /etc/systemd/system ]]; then
     sed -e "s#@PROJECT@#$NAME#g" -e "s#@SITE_DIR@#$DOC_ROOT#g" -e "s#@WEB_USER@#$WEB_USER#g" "$OPS_SRC" > "$OPS_DST.new"
     changed=1; cmp -s "$OPS_DST.new" "$OPS_DST" 2>/dev/null && changed=0
     mv "$OPS_DST.new" "$OPS_DST"; chmod 644 "$OPS_DST"
+    # служба держит свой скрипт в памяти: новый ops-runner.sh (новые действия) — только после перезапуска
+    OPS_SUM_FILE="/var/lib/${NAME}-ops/runner.sha256"; mkdir -p "/var/lib/${NAME}-ops" && chmod 700 "/var/lib/${NAME}-ops"
+    OPS_SUM="$(sha256sum "$DOC_ROOT/scripts/ops-runner.sh" | cut -d' ' -f1)"
+    [[ "$(cat "$OPS_SUM_FILE" 2>/dev/null)" == "$OPS_SUM" ]] || changed=1
+    echo "$OPS_SUM" > "$OPS_SUM_FILE"
     systemctl daemon-reload || warn "systemctl daemon-reload не выполнился."
     if ! systemctl is-active --quiet "${NAME}-ops"; then
         systemctl enable --now "${NAME}-ops" >/dev/null 2>&1 && ok "служба ${NAME}-ops включена (backend → Система → Задания)" || warn "служба не включилась: systemctl enable --now ${NAME}-ops"
     elif [[ -n "${OPS_RUNNER:-}" ]]; then
-        info "${NAME}-ops не перезапускается: установку запустила она сама (новый код подхватит со следующей заявки)"
+        info "${NAME}-ops не перезапускается: установку запустила она сама"
+        (( changed )) && { systemd-run --on-active=90 --unit "${NAME}-ops-restart-$$" systemctl restart "${NAME}-ops" >/dev/null 2>&1 && info "новый ops-runner.sh: служба перезапустится сама через 90 с (после окончания заявки)" || warn "перезапустите службу после заявки: systemctl restart ${NAME}-ops"; }
     elif (( changed )); then
-        systemctl restart "${NAME}-ops" && ok "служба ${NAME}-ops перезапущена (новый файл службы)"
+        systemctl restart "${NAME}-ops" && ok "служба ${NAME}-ops перезапущена (новый скрипт или файл службы)"
     else
         ok "служба ${NAME}-ops работает"
     fi
