@@ -38,6 +38,10 @@ final class MisDocService
         }
         $layout = $src->layout((int) $doc['version_id'])->apply(MisdocTemplate::findOne(['branch_id' => (int) $branch->id, 'template_id' => (int) $doc['template_id']]));
         $warnings = [];
+        [$doc['html'], $pname] = self::presentation((string) $doc['html'], $layout->presentation);
+        if ($layout->presentation !== null && $pname !== $layout->presentation) {
+            $warnings[] = 'представления для отправки «' . $layout->presentation . '» в документе нет — взято «' . $pname . '»';
+        }
         $parts = [];
         foreach (['header', 'footer'] as $k) {
             $parts[$k] = null;
@@ -54,6 +58,38 @@ final class MisDocService
         $hash = hash('sha256', $doc['html'] . "\0" . serialize($layout) . "\0" . $parts['header'] . "\0" . $parts['footer']);
 
         return ['pdf' => MisDocPdf::render($doc['html'], $layout, $parts['header'], $parts['footer']), 'meta' => $doc, 'layout' => $layout, 'hash' => $hash, 'warnings' => $warnings];
+    }
+
+    /**
+     * Документ с несколькими представлениями МИС хранит так: `<presentations><presentation name="Основне представлення" is-technical="0">HTML (экранирован)</presentation>…</presentations>`.
+     * Берётся представление для отправки (по имени), иначе основное (первое не техническое).
+     *
+     * @return array{0: string, 1: string} HTML и имя взятого представления ('' — представлений нет)
+     */
+    public static function presentation(string $html, ?string $want): array
+    {
+        if (!preg_match('#^\s*<presentations\b#i', $html)
+            || !preg_match_all('#<presentation\b([^>]*)>(.*?)</presentation>#is', $html, $m, PREG_SET_ORDER)) {
+            return [$html, ''];
+        }
+        $list = [];
+        foreach ($m as $p) {
+            $name = preg_match('/\bname\s*=\s*"([^"]*)"/i', $p[1], $nm) ? html_entity_decode($nm[1], ENT_QUOTES | ENT_XML1, 'UTF-8') : '';
+            $tech = preg_match('/\bis-technical\s*=\s*"1"/i', $p[1]) === 1;
+            $list[] = [$name, $tech, html_entity_decode($p[2], ENT_QUOTES | ENT_XML1 | ENT_HTML5, 'UTF-8')];
+        }
+        foreach ($list as [$name, , $body]) {
+            if ($want !== null && mb_strtolower(trim($name)) === mb_strtolower(trim($want))) {
+                return [$body, $name];
+            }
+        }
+        foreach ($list as [$name, $tech, $body]) {
+            if (!$tech) {
+                return [$body, $name];
+            }
+        }
+
+        return [$list[0][2], $list[0][0]];
     }
 
     /** Наш пациент по ключу пациента МИС подразделения. */
