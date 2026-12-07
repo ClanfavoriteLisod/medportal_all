@@ -49,6 +49,12 @@ final class StaffModule extends AppModule
         return ['staff-notifier'];
     }
 
+    /** Личные мед.администраторы и помощники — списки модуля «Списки». */
+    public function requires(): array
+    {
+        return ['lists'];
+    }
+
     /** Списки модуля «Списки»: кто личный мед.администратор и кто помощник (раньше — отметки на странице «Личные мед.администраторы»). */
     public function lists(): array
     {

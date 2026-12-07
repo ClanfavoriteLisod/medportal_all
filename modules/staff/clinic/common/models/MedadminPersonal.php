@@ -2,27 +2,20 @@
 
 namespace common\models;
 
-use Yii;
-use yii\db\ActiveRecord;
+use common\components\lists\Lists;
 
 /**
- * Пометка «личная учётка» у мед.администратора (группа с правом accessMedadmin). Группа каталога может включать и общие учётки
- * («Амбулаторна хіміотерапія»): в списки «Администратор» (фильтр пациентов) попадают только помеченные.
- *
- * @property int $user_id
- * @property int $created_at
+ * Личные мед.администраторы: список «Личные мед.администраторы» (модуль «Списки», слот staff.personal_admins) среди мед.администраторов.
+ * В группе каталога бывают и общие учётки («Амбулаторна хіміотерапія»): в списки «Администратор» (фильтр пациентов) попадают только личные.
+ * Раньше — таблица medadmin_personal (перенесена в список миграцией m261207_300003, удалена m261207_300007).
  */
-class MedadminPersonal extends ActiveRecord
+final class MedadminPersonal
 {
-    public static function tableName()
-    {
-        return '{{%medadmin_personal}}';
-    }
 
-    /** @return int[] id личных мед.администраторов: список `staff.personal_admins` (модуль «Списки»), не выбран — прежние отметки (таблица) */
+    /** @return int[] id из списка личных мед.администраторов (не выбран — никого) */
     public static function userIds(): array
     {
-        return \common\components\lists\Lists::ids('staff.personal_admins') ?? array_map('intval', static::find()->select('user_id')->column());
+        return Lists::ids('staff.personal_admins') ?? [];
     }
 
     /**
@@ -49,20 +42,5 @@ class MedadminPersonal extends ActiveRecord
         }
 
         return $users;
-    }
-
-    /** Заменяет набор помеченных (среди переданных кандидатов; остальные записи не трогает). @param int[] $candidates @param int[] $personal */
-    public static function replace(array $candidates, array $personal): void
-    {
-        $personal = array_values(array_intersect($personal, $candidates));
-        static::deleteAll(['user_id' => $candidates]);
-        foreach ($personal as $id) {
-            (new static(['user_id' => $id, 'created_at' => time()]))->save(false);
-        }
-    }
-
-    public function rules()
-    {
-        return [[['user_id'], 'required']];
     }
 }

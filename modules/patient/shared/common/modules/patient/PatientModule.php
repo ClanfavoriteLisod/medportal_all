@@ -76,6 +76,6 @@ final class PatientModule extends AppModule
     /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return self::bySide(['*' => ['patient'], 'clinic' => ['patient_event', 'patient_recent', 'medadmin_personal', 'medadmin_assistant', 'medadmin_helper']]);
+        return self::bySide(['*' => ['patient'], 'clinic' => ['patient_event', 'patient_recent', 'medadmin_assistant']]);
     }
 }
