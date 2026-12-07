@@ -16,6 +16,7 @@ use yii\console\ExitCode;
  *   php yii misdoc/templates 1                  # шаблоны МИС: что МИС ставит в письмо (колонтитулы, номера, представление)
  *   php yii misdoc/sync [1]                     # один проход автозабора (без настройки misdoc.auto)
  *   php yii misdoc/fonts 1 741069               # каких шрифтов документа нет среди шрифтов модуля
+ *   php yii misdoc/html 1 741069 [каталог]      # HTML документа из МИС как есть + его колонтитулы и настройки шаблона — для разбора вёрстки
  */
 class MisdocController extends Controller
 {
@@ -60,6 +61,28 @@ class MisdocController extends Controller
         $d = MisDocSources::for($this->branch($branchId))->document($docId);
         $missing = $d === null ? [] : MisDocPdf::missingFonts($d['html']);
         $this->stdout($missing === [] ? "все шрифты есть\n" : 'нет: ' . implode(', ', $missing) . "\n");
+
+        return ExitCode::OK;
+    }
+
+    public function actionHtml(int $branchId, int $docId, string $dir = '.'): int
+    {
+        $src = MisDocSources::for($this->branch($branchId));
+        $d = $src->document($docId) ?? throw new \yii\console\Exception('Документа нет в МИС.');
+        $base = rtrim($dir, '/') . '/misdoc-' . $docId;
+        file_put_contents($base . '.html', $d['html']);
+        $l = $src->layout((int) $d['version_id']);
+        $out = [$base . '.html'];
+        foreach (['header', 'footer'] as $k) {
+            if ($l->{$k} !== null) {
+                file_put_contents($base . '-' . $k . '.html', (string) $src->part($k, (int) $l->{$k}));
+                $out[] = $base . '-' . $k . '.html';
+            }
+        }
+        file_put_contents($base . '-layout.txt', print_r($l, true) . "\n" . $l->summary($src->parts()) . "\n");
+        $out[] = $base . '-layout.txt';
+        preg_match_all('/<img\b[^>]*\bsrc\s*=\s*["\']?([^"\'\s>]{0,120})/i', $d['html'], $m);
+        $this->stdout(implode("\n", $out) . "\nкартинки в документе: " . ($m[1] === [] ? 'нет' : implode(' | ', array_unique($m[1]))) . "\n");
 
         return ExitCode::OK;
     }
