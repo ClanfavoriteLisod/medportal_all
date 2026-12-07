@@ -743,6 +743,7 @@ if [[ "$PROJECT" == "clinic" ]]; then
         info "Позже: apt install ffmpeg. Без него записи видео остаются «ждёт подготовки» с ошибкой «программа ffmpeg не найдена»."
     fi
     info "Воркеры видео (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@video-copy ${NAME}-worker@video-prepare ${NAME}-worker@video-upload"
+    info "Воркер «Документы из МИС» (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@misdoc-sync"
 fi
 
 # ----------------------------------------------------------------------------- проверка

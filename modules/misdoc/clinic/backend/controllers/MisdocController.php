@@ -1,0 +1,223 @@
+<?php
+
+namespace backend\controllers;
+
+use common\components\misdoc\MisDocCache;
+use common\components\misdoc\MisDocPdf;
+use common\components\misdoc\MisDocService;
+use common\components\misdoc\MisDocSources;
+use common\components\misdoc\MisDocSync;
+use common\models\Branch;
+use common\models\MisdocItem;
+use common\models\MisdocLog;
+use common\models\MisdocRule;
+use common\models\MisdocState;
+use common\models\MisdocTemplate;
+use Yii;
+use yii\data\ActiveDataProvider;
+use yii\web\MethodNotAllowedHttpException;
+use yii\web\NotFoundHttpException;
+
+/**
+ * Документы из МИС (spec/MIS-DOCS.md): шаблоны МИС (что МИС ставит в письмо и наши переопределения, просмотр), правила автозабора и публикации,
+ * журнал. Данные МИС — живые (кеш misdoc.cache_minutes). Доступ — общие правила SecuredController.
+ */
+class MisdocController extends SecuredController
+{
+    public function actionIndex(?int $branch = null, string $tab = 'templates', string $q = '', string $kind = '', string $event = '')
+    {
+        $branches = MisDocSources::branches();
+        $current = null;
+        foreach ($branches as $b) {
+            if ($branch === null || (int) $b->id === $branch) {
+                $current = $b;
+                break;
+            }
+        }
+        $data = ['branches' => $branches, 'current' => $current, 'tab' => $tab, 'q' => $q, 'kind' => $kind, 'event' => $event, 'error' => null];
+        if ($current !== null) {
+            $data['state'] = MisdocState::findOne((int) $current->id);
+            $data['counts'] = MisdocItem::find()->select(['COUNT(*)', 'state'])->where(['branch_id' => (int) $current->id])->groupBy('state')->indexBy('state')->column();
+        }
+        if ($tab === 'templates' && $current !== null) {
+            try {
+                $src = MisDocSources::for($current);
+                $data['templates'] = $src->templates();
+                $data['kinds'] = $src->kinds();
+                $data['folders'] = $src->folders();
+                $data['parts'] = $src->parts();
+                $data['overrides'] = MisdocTemplate::forBranch((int) $current->id);
+                $data['source'] = $src;
+            } catch (\Throwable $e) {
+                $data['error'] = $e->getMessage();
+            }
+        } elseif ($tab === 'rules') {
+            $data['rules'] = MisdocRule::find()->orderBy(['purpose' => SORT_DESC, 'sort' => SORT_ASC, 'id' => SORT_ASC])->all();
+        } elseif ($tab === 'journal') {
+            $query = MisdocLog::find()->orderBy(['id' => SORT_DESC]);
+            if ($current !== null) {
+                $query->andWhere(['branch_id' => (int) $current->id]);
+            }
+            if ($event !== '') {
+                $query->andWhere(['event' => $event]);
+            }
+            if ($q !== '') {
+                $query->andWhere(['or', ['like', 'message', $q], ['mis_doc_id' => ctype_digit($q) ? (int) $q : -1]]);
+            }
+            $data['provider'] = new ActiveDataProvider(['query' => $query, 'pagination' => ['pageSize' => 50]]);
+        }
+
+        return $this->render('index', $data);
+    }
+
+    /** Переопределения шаблона (по умолчанию — как в МИС). */
+    public function actionTemplate(int $branch, int $id)
+    {
+        $b = $this->findBranch($branch);
+        $src = MisDocSources::for($b);
+        $tpl = $src->templates()[$id] ?? throw new NotFoundHttpException('Шаблона нет в МИС.');
+        $model = MisdocTemplate::findOne(['branch_id' => (int) $b->id, 'template_id' => $id])
+            ?? new MisdocTemplate(['branch_id' => (int) $b->id, 'template_id' => $id, 'header_mode' => 'mis', 'footer_mode' => 'mis', 'page_numbers' => 'mis', 'first_page' => 'mis']);
+        if (Yii::$app->request->isPost && $model->load(Yii::$app->request->post()) && $model->validate()) {
+            if ($model->isDefault()) {
+                if (!$model->isNewRecord) {
+                    $model->delete();
+                }
+            } else {
+                $model->save(false);
+            }
+            Yii::$app->session->setFlash('success', 'Настройки шаблона «' . $tpl['name'] . '» сохранены.');
+
+            return $this->redirect(['index', 'branch' => $b->id, 'tab' => 'templates', '#' => 'tpl-' . $id]);
+        }
+
+        return $this->render('template', [
+            'branch' => $b, 'id' => $id, 'tpl' => $tpl, 'model' => $model, 'parts' => $src->parts(), 'kinds' => $src->kinds(),
+            'layout' => $tpl['version_id'] ? $src->layout($tpl['version_id']) : null,
+        ]);
+    }
+
+    /** Просмотр: последний документ по шаблону, собранный нашими правилами (PDF). */
+    public function actionPreview(int $branch, int $id)
+    {
+        $b = $this->findBranch($branch);
+        $last = MisDocSources::for($b)->lastOfTemplate($id) ?? throw new NotFoundHttpException('По этому шаблону в МИС нет документов.');
+        try {
+            $r = MisDocService::render($b, $last['doc_id']);
+        } catch (\Throwable $e) {
+            throw new NotFoundHttpException($e->getMessage());
+        }
+
+        return Yii::$app->response->sendContentAsFile($r['pdf'], MisDocPdf::fileName('', (string) $r['meta']['title'], $last['doc_id']), ['mimeType' => 'application/pdf', 'inline' => true]);
+    }
+
+    public function actionRule(?int $id = null, string $purpose = MisdocRule::TAKE)
+    {
+        $model = $id !== null ? (MisdocRule::findOne($id) ?? throw new NotFoundHttpException('Правило не найдено.'))
+            : new MisdocRule(['purpose' => in_array($purpose, [MisdocRule::TAKE, MisdocRule::PUBLISH], true) ? $purpose : MisdocRule::TAKE, 'enabled' => 1, 'sort' => 100,
+                'action' => $purpose === MisdocRule::PUBLISH ? 'mis' : 'yes']);
+        if (Yii::$app->request->isPost) {
+            $model->load(Yii::$app->request->post());
+            foreach (['templateList', 'kindList', 'folderList', 'statusList'] as $f) {
+                $model->{$f} = array_values(array_filter((array) (Yii::$app->request->post('MisdocRule')[$f] ?? []), static fn ($v) => $v !== '__none'));
+            }
+            if ($model->save()) {
+                MisdocRule::reset();
+                Yii::$app->session->setFlash('success', 'Правило сохранено.');
+
+                return $this->redirect(['index', 'tab' => 'rules']);
+            }
+        }
+        $dicts = ['templates' => [], 'kinds' => [], 'folders' => [], 'statuses' => []];
+        $branches = MisDocSources::branches();
+        foreach ($branches as $b) {
+            if ($model->branch_id !== null && (int) $model->branch_id !== (int) $b->id) {
+                continue;
+            }
+            try {
+                $src = MisDocSources::for($b);
+                foreach ($src->templates() as $tid => $t) {
+                    if ($t['can_create'] || in_array((string) $tid, $model->templateList, true)) {
+                        $dicts['templates'][(string) $tid] = $t['name'] . ' [' . $tid . ']';
+                    }
+                }
+                $dicts['kinds'] += $src->kinds();
+                $dicts['folders'] += $src->folders();
+                $dicts['statuses'] += $src->statuses();
+            } catch (\Throwable $e) {
+                Yii::$app->session->setFlash('danger', $b->name . ': МИС недоступна — ' . $e->getMessage());
+            }
+        }
+        asort($dicts['templates']);
+        $dicts['statuses'] = ['' => 'без статуса утверждения'] + $dicts['statuses'];
+
+        return $this->render('rule', ['model' => $model, 'dicts' => $dicts, 'branches' => $branches]);
+    }
+
+    public function actionRuleDelete(int $id)
+    {
+        $this->post();
+        MisdocRule::findOne($id)?->delete();
+        Yii::$app->session->setFlash('success', 'Правило удалено.');
+
+        return $this->redirect(['index', 'tab' => 'rules']);
+    }
+
+    /** Сбросить кеш данных МИС подразделения (колонтитулы, шаблоны, справочники). */
+    public function actionRefresh(int $branch)
+    {
+        $this->post();
+        MisDocCache::flush($this->findBranch($branch)->id);
+        Yii::$app->session->setFlash('success', 'Данные МИС будут прочитаны заново.');
+
+        return $this->redirect(['index', 'branch' => $branch]);
+    }
+
+    /** Один проход автозабора сейчас (без ожидания воркера). */
+    public function actionSync(int $branch)
+    {
+        $this->post();
+        $b = $this->findBranch($branch);
+        try {
+            $n = MisDocSync::run($b);
+            Yii::$app->session->setFlash('success', "«{$b->name}»: обработано документов: {$n}.");
+        } catch (\Throwable $e) {
+            Yii::$app->session->setFlash('danger', "«{$b->name}»: " . $e->getMessage());
+        }
+
+        return $this->redirect(['index', 'branch' => $branch, 'tab' => 'journal']);
+    }
+
+    /** «Повторить» из журнала. */
+    public function actionRetry(int $id)
+    {
+        $this->post();
+        $item = MisdocItem::findOne($id) ?? throw new NotFoundHttpException('Документ не найден.');
+        try {
+            MisDocSync::retry($item);
+            $item->refresh();
+            Yii::$app->session->setFlash('success', '№ ' . $item->mis_doc_id . ': ' . (MisdocItem::stateLabels()[$item->state] ?? $item->state) . '.');
+        } catch (\Throwable $e) {
+            Yii::$app->session->setFlash('danger', $e->getMessage());
+        }
+
+        return $this->redirect(['index', 'branch' => $item->branch_id, 'tab' => 'journal']);
+    }
+
+    private function findBranch(int $id): Branch
+    {
+        $b = Branch::findOne($id);
+        if ($b === null || !MisDocSources::supports($b)) {
+            throw new NotFoundHttpException('Подразделение не найдено или его МИС не поддерживается.');
+        }
+
+        return $b;
+    }
+
+    private function post(): void
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new MethodNotAllowedHttpException('Только POST.');
+        }
+    }
+}

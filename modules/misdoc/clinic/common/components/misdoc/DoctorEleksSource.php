@@ -1,0 +1,344 @@
+<?php
+
+declare(strict_types=1);
+
+namespace common\components\misdoc;
+
+use common\components\mis\MisDocProbe;
+use common\components\mis\MisImportService;
+use common\models\Branch;
+use Yii;
+
+/**
+ * Документы МИС Doctor Eleks (spec/MIS-DOCS.md, «Карта связей Doctor Eleks»), только чтение.
+ *
+ * dbo.Document — документ (DocumentHTML обычно NULL; DocumentHtmlArchived — 4 байта длины (big-endian) + «GZip» в UTF-16LE + raw deflate, внутри HTML в UTF-16LE);
+ * dbo.DocumentHistory — привязка к пациенту (PatientRef) и журнал изменений (Created, Edited, Approved, Rejected, WasSentByMail, Deleted…);
+ * dbo.Communication — отправки пациенту; dbo.DocumentTemplate / DocumentTemplateVersion — шаблон, его вид (DocumentKind), папка, настройки печати и почты;
+ * dbo.DocumentHeader / DocumentFooter — колонтитулы (XML: HTML в base64 + картинки).
+ */
+final class DoctorEleksSource implements MisDocSource
+{
+    /** @var callable(string, array): array */
+    private $q;
+
+    public function __construct(private Branch $branch)
+    {
+        $this->q = (new MisImportService())->queryFor($branch);
+        try {
+            ($this->q)('SET TEXTSIZE 2147483647', []); // FreeTDS по умолчанию обрезает большие поля (64 КБ)
+        } catch (\Throwable $e) {
+            // не у всех драйверов SET без результата проходит через fetchAll — не страшно
+        }
+    }
+
+    public function branch(): Branch
+    {
+        return $this->branch;
+    }
+
+    private function rows(string $sql, array $params = []): array
+    {
+        return array_map(static fn ($r) => array_change_key_case((array) $r, CASE_LOWER), ($this->q)($sql, $params));
+    }
+
+    private function key(string $k): string
+    {
+        return $this->branch->id . ':' . MisDocCache::gen((int) $this->branch->id) . ':' . $k;
+    }
+
+    private const META = 'd.DocumentID AS doc_id, d.DocumentTemplateRef AS template_id, d.DocumentTemplateVersionRef AS version_id,
+    d.AndrHiddenDocumentTemplateName AS tpl_name, d.DocumentApproveStatusRef AS status, d.DocumentIsForbidden AS forbidden,
+    d.DocumentDate AS doc_date, d.DocumentCreationDate AS created, d.DocumentDLC AS changed, d.DocumentUserRef AS author, d.DocumentSentByMailDate AS sent_at,
+    (SELECT TOP 1 h.PatientRef FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID AND h.PatientRef IS NOT NULL ORDER BY h.DocumentHistoryID DESC) AS patient';
+
+    public function documents(string $misPatient, int $limit): array
+    {
+        $rows = $this->rows('SELECT TOP ' . max(1, min(1000, $limit)) . ' ' . self::META . '
+FROM dbo.Document AS d WITH (NOLOCK)
+WHERE d.DocumentID IN (SELECT h.DocumentRef FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.PatientRef = ?)
+ORDER BY d.DocumentID DESC', [(int) $misPatient]);
+        $sent = [];
+        foreach ($this->rows('SELECT c.DocumentRef AS doc_id, c.CommunicationEmail AS email FROM dbo.Communication AS c WITH (NOLOCK)
+WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL', [(int) $misPatient]) as $r) {
+            $email = trim((string) ($r['email'] ?? ''));
+            $sent[(int) $r['doc_id']] ??= [];
+            if ($email !== '' && !in_array($email, $sent[(int) $r['doc_id']], true)) {
+                $sent[(int) $r['doc_id']][] = $email;
+            }
+        }
+        $out = [];
+        foreach ($rows as $r) {
+            $m = $this->metaRow($r);
+            $m['emails'] = $sent[$m['doc_id']] ?? [];
+            $m['sent'] = isset($sent[$m['doc_id']]) || $m['sent_at'] !== null;
+            $out[] = $m;
+        }
+
+        return $out;
+    }
+
+    public function document(int $docId, ?string $misPatient = null): ?array
+    {
+        $sql = 'SELECT TOP 1 ' . self::META . ', d.DocumentHTML AS html, d.DocumentHtmlArchived AS archived FROM dbo.Document AS d WITH (NOLOCK) WHERE d.DocumentID = ?';
+        $params = [$docId];
+        if ($misPatient !== null) {
+            $sql .= ' AND EXISTS (SELECT 1 FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID AND h.PatientRef = ?)';
+            $params[] = (int) $misPatient;
+        }
+        $r = $this->rows($sql, $params)[0] ?? null;
+        if ($r === null) {
+            return null;
+        }
+        $m = $this->metaRow($r);
+        $html = $r['html'] ?? null;
+        if (is_string($html) && trim($html) !== '') {
+            $m['html'] = MisDocProbe::toUtf8($html);
+        } else {
+            $bin = $r['archived'] ?? null;
+            if (is_resource($bin)) {
+                $bin = stream_get_contents($bin);
+            }
+            if (!is_string($bin) || $bin === '') {
+                throw new \RuntimeException(Yii::t('medadmin', 'В МИС у документа нет текста.'));
+            }
+            $m['html'] = self::unpack($bin);
+        }
+
+        return $m;
+    }
+
+    public function meta(array $docIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $docIds))));
+        $out = [];
+        foreach (array_chunk($ids, 300) as $chunk) {
+            foreach ($this->rows('SELECT ' . self::META . ' FROM dbo.Document AS d WITH (NOLOCK) WHERE d.DocumentID IN (' . implode(',', $chunk) . ')') as $r) {
+                $m = $this->metaRow($r);
+                $out[$m['doc_id']] = $m;
+            }
+        }
+
+        return $out;
+    }
+
+    public function changes(int $afterId, int $limit): array
+    {
+        return array_map(static fn ($r) => [
+            'id' => (int) $r['id'], 'doc_id' => (int) $r['doc_id'], 'action' => trim((string) $r['action']),
+            'patient' => isset($r['patient']) && $r['patient'] !== null && $r['patient'] !== '' ? (string) (int) $r['patient'] : null,
+        ], $this->rows('SELECT TOP ' . max(1, min(5000, $limit)) . ' h.DocumentHistoryID AS id, h.DocumentRef AS doc_id, h.DocumentHistoryAction AS action, h.PatientRef AS patient
+FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentHistoryID > ? AND h.DocumentRef IS NOT NULL ORDER BY h.DocumentHistoryID', [$afterId]));
+    }
+
+    public function lastChangeId(): int
+    {
+        return (int) (array_values($this->rows('SELECT MAX(DocumentHistoryID) AS id FROM dbo.DocumentHistory WITH (NOLOCK)')[0] ?? [0])[0] ?? 0);
+    }
+
+    public function isDeleteAction(string $action): bool
+    {
+        return in_array(mb_strtolower(trim($action)), ['deleted', 'delete document'], true);
+    }
+
+    public function templates(): array
+    {
+        return MisDocCache::get($this->key('templates'), function (): array {
+            $col = $this->tplColumn();
+            $out = [];
+            foreach ($this->rows('SELECT t.DocumentTemplateID AS id, ' . ($col !== null ? '[' . $col . ']' : "''") . ' AS name, t.DocumentKindRef AS kind,
+    t.DocumentTemplateFolderRef AS folder, t.DocumentTemplateCurrentVersionRef AS ver, t.DocumentTemplateCanCreateDocument AS can
+FROM dbo.DocumentTemplate AS t WITH (NOLOCK)') as $r) {
+                $out[(int) $r['id']] = [
+                    'name' => trim(MisDocProbe::toUtf8((string) ($r['name'] ?? ''))), 'kind' => trim((string) ($r['kind'] ?? '')),
+                    'folder' => trim(MisDocProbe::toUtf8((string) ($r['folder'] ?? ''))), 'version_id' => (int) ($r['ver'] ?? 0), 'can_create' => !empty($r['can']),
+                ];
+            }
+
+            return $out;
+        });
+    }
+
+    public function kinds(): array
+    {
+        return MisDocCache::get($this->key('kinds'), fn (): array => $this->dict('SELECT DocumentKindCode AS code, DocumentKindName AS name FROM dbo.DocumentKind WITH (NOLOCK)'));
+    }
+
+    public function folders(): array
+    {
+        return MisDocCache::get($this->key('folders'), fn (): array => $this->dict('SELECT DocumentTemplateFolderCode AS code, DocumentTemplateFolderName AS name FROM dbo.DocumentTemplateFolder WITH (NOLOCK)'));
+    }
+
+    public function statuses(): array
+    {
+        return MisDocCache::get($this->key('statuses'), fn (): array => $this->dict('SELECT DocumentApproveStatusCode AS code, DocumentApproveStatusName AS name FROM dbo.DocumentApproveStatus WITH (NOLOCK)'));
+    }
+
+    public function layout(int $versionId): DocLayout
+    {
+        $x = MisDocCache::get($this->key('layout:' . $versionId), function () use ($versionId): array {
+            $r = $this->rows('SELECT CAST(v.DocumentTemplateVersionSettingXML AS nvarchar(max)) AS ver, CAST(t.DocumentTemplateSettingXML AS nvarchar(max)) AS tpl
+FROM dbo.DocumentTemplateVersion AS v WITH (NOLOCK) JOIN dbo.DocumentTemplate AS t WITH (NOLOCK) ON t.DocumentTemplateID = v.DocumentTemplateRef
+WHERE v.DocumentTemplateVersionID = ?', [$versionId])[0] ?? [];
+
+            return [MisDocProbe::toUtf8((string) ($r['ver'] ?? '')), MisDocProbe::toUtf8((string) ($r['tpl'] ?? ''))];
+        });
+
+        return DocLayout::fromXml($x[0], $x[1]);
+    }
+
+    public function parts(): array
+    {
+        $list = $this->partList();
+
+        return ['header' => array_map(static fn ($p) => $p['name'], $list['header']), 'footer' => array_map(static fn ($p) => $p['name'], $list['footer'])];
+    }
+
+    /** @return array{header: array<int,array{name:string,dlc:string}>, footer: array<int,array{name:string,dlc:string}>} */
+    private function partList(): array
+    {
+        return MisDocCache::get($this->key('parts'), function (): array {
+            $out = ['header' => [], 'footer' => []];
+            foreach (['header' => 'Header', 'footer' => 'Footer'] as $k => $t) {
+                foreach ($this->rows('SELECT Document' . $t . 'ID AS id, Document' . $t . 'Name AS name, Document' . $t . 'DLC AS dlc FROM dbo.Document' . $t . ' WITH (NOLOCK)') as $r) {
+                    $out[$k][(int) $r['id']] = ['name' => trim(MisDocProbe::toUtf8((string) ($r['name'] ?? ''))) ?: '№ ' . (int) $r['id'], 'dlc' => (string) ($r['dlc'] ?? '')];
+                }
+            }
+
+            return $out;
+        });
+    }
+
+    public function part(string $kind, int $id): ?string
+    {
+        $t = ['header' => 'Header', 'footer' => 'Footer'][$kind] ?? null;
+        $p = $this->partList()[$kind][$id] ?? null;
+        if ($t === null || $p === null) {
+            return null;
+        }
+        // содержимое — по ИД и дате изменения в МИС: изменили колонтитул — новый ключ
+        return MisDocCache::get($this->key('part:' . $kind . ':' . $id . ':' . $p['dlc']), function () use ($t, $id): ?string {
+            $bin = $this->rows('SELECT TOP 1 Document' . $t . 'HTMLArchived AS bin FROM dbo.Document' . $t . ' WITH (NOLOCK) WHERE Document' . $t . 'ID = ?', [$id])[0]['bin'] ?? null;
+            if (is_resource($bin)) {
+                $bin = stream_get_contents($bin);
+            }
+
+            return is_string($bin) && $bin !== '' ? self::unpackPart($bin) : null;
+        });
+    }
+
+    public function lastOfTemplate(int $templateId): ?array
+    {
+        $r = $this->rows('SELECT TOP 1 d.DocumentID AS doc_id, (SELECT TOP 1 h.PatientRef FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID AND h.PatientRef IS NOT NULL) AS patient
+FROM dbo.Document AS d WITH (NOLOCK) WHERE d.DocumentTemplateRef = ? ORDER BY d.DocumentID DESC', [$templateId])[0] ?? null;
+
+        return $r === null ? null : ['doc_id' => (int) $r['doc_id'], 'patient' => $r['patient'] !== null ? (string) (int) $r['patient'] : null];
+    }
+
+    /** @return array<string,string> */
+    private function dict(string $sql): array
+    {
+        $out = [];
+        foreach ($this->rows($sql) as $r) {
+            $out[trim((string) $r['code'])] = trim(MisDocProbe::toUtf8((string) ($r['name'] ?? ''))) ?: trim((string) $r['code']);
+        }
+
+        return $out;
+    }
+
+    private function metaRow(array $r): array
+    {
+        $tpl = $this->templates()[(int) ($r['template_id'] ?? 0)] ?? null;
+        $title = $tpl['name'] ?? '';
+        if ($title === '') {
+            $title = trim(MisDocProbe::toUtf8((string) ($r['tpl_name'] ?? '')));
+        }
+
+        return [
+            'doc_id' => (int) $r['doc_id'], 'title' => $title !== '' ? $title : Yii::t('medadmin', 'Документ № {id}', ['id' => (int) $r['doc_id']]),
+            'template_id' => (int) ($r['template_id'] ?? 0), 'version_id' => (int) ($r['version_id'] ?? 0), 'kind' => (string) ($tpl['kind'] ?? ''),
+            'folder' => (string) ($tpl['folder'] ?? ''), 'status' => trim((string) ($r['status'] ?? '')), 'forbidden' => !empty($r['forbidden']),
+            'date' => self::dt($r['doc_date'] ?? null) ?? self::dt($r['created'] ?? null), 'created' => self::dt($r['created'] ?? null),
+            'changed' => self::dt($r['changed'] ?? null, 19), 'author' => trim((string) ($r['author'] ?? '')), 'sent_at' => self::dt($r['sent_at'] ?? null),
+            'patient' => isset($r['patient']) && $r['patient'] !== null && $r['patient'] !== '' ? (string) (int) $r['patient'] : null,
+        ];
+    }
+
+    /** Поле названия в dbo.DocumentTemplate: DocumentTemplateName, иначе первое текстовое поле с «Name»; нет — null. */
+    private function tplColumn(): ?string
+    {
+        $col = null;
+        foreach ($this->rows("SELECT COLUMN_NAME AS col FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'DocumentTemplate'
+  AND DATA_TYPE IN ('varchar', 'nvarchar', 'char', 'nchar') AND COLUMN_NAME LIKE '%Name%' ORDER BY ORDINAL_POSITION") as $r) {
+            $c = (string) ($r['col'] ?? '');
+            if (strcasecmp($c, 'DocumentTemplateName') === 0) {
+                return $c;
+            }
+            $col ??= $c !== '' && preg_match('/^[A-Za-z0-9_]+$/', $c) ? $c : null;
+        }
+
+        return $col;
+    }
+
+    private static function dt($v, int $len = 16): ?string
+    {
+        $v = trim((string) $v);
+
+        return $v === '' ? null : substr($v, 0, $len);
+    }
+
+    /**
+     * DocumentHtmlArchived → HTML (UTF-8): 4 байта длины распакованного (big-endian) + «GZip» UTF-16LE + raw deflate; иначе — общие попытки разведки.
+     */
+    public static function unpack(string $bin): string
+    {
+        if (strlen($bin) > 12 && substr($bin, 4, 8) === "G\0Z\0i\0p\0") {
+            $len = unpack('N', substr($bin, 0, 4))[1];
+            $raw = @gzinflate(substr($bin, 12));
+            if (!is_string($raw)) {
+                throw new \RuntimeException(Yii::t('medadmin', 'Документ МИС не распаковался (данные обрезаны или повреждены).'));
+            }
+            if (strlen($raw) !== $len) {
+                throw new \RuntimeException(Yii::t('medadmin', 'Документ МИС распакован не полностью ({got} из {len} байт) — данные из МИС обрезаны.', ['got' => strlen($raw), 'len' => $len]));
+            }
+
+            return MisDocProbe::toUtf8($raw);
+        }
+        $d = MisDocProbe::decode($bin);
+        if ($d === null) {
+            throw new \RuntimeException(Yii::t('medadmin', 'Документ МИС в незнакомом формате.'));
+        }
+
+        return $d['data'];
+    }
+
+    /**
+     * Колонтитул МИС: `<document><html name="up_6.html">BASE64(HTML)</html><files><file name="logo.png">BASE64</file>…</files></document>`;
+     * картинки в HTML — локальные пути МИС (`C:\…\img\logo.png`) → data: из files; скрытые запасные варианты (display: none) убираются.
+     */
+    public static function unpackPart(string $bin): string
+    {
+        $xml = MisDocProbe::toUtf8($bin);
+        if (!preg_match('#<html\b[^>]*>([^<]*)</html>#s', $xml, $m)) {
+            return $xml; // уже HTML
+        }
+        $html = MisDocProbe::toUtf8((string) base64_decode(trim($m[1])));
+        $files = [];
+        if (preg_match_all('#<file\s+name="([^"]+)"\s*>([^<]*)</file>#s', $xml, $fm, PREG_SET_ORDER)) {
+            foreach ($fm as $f) {
+                $ext = strtolower(pathinfo($f[1], PATHINFO_EXTENSION));
+                $mime = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'bmp' => 'image/bmp'][$ext] ?? null;
+                if ($mime !== null) {
+                    $files[strtolower($f[1])] = 'data:' . $mime . ';base64,' . preg_replace('/\s+/', '', $f[2]);
+                }
+            }
+        }
+        $html = (string) preg_replace('#<div\s+style="display:\s*none"\s*>.*?</div>#is', '', $html);
+
+        return (string) preg_replace_callback('#\bsrc="([^"]+)"#i', static function ($m) use ($files) {
+            $name = strtolower(basename(str_replace('\\', '/', $m[1])));
+
+            return isset($files[$name]) ? 'src="' . $files[$name] . '"' : 'src="#"';
+        }, $html);
+    }
+}

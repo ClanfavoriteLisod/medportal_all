@@ -1,0 +1,205 @@
+<?php
+
+declare(strict_types=1);
+
+namespace common\components\misdoc;
+
+use common\models\Branch;
+use common\models\MisdocItem;
+use common\models\MisdocLog;
+use common\models\MisdocRule;
+use common\models\MisdocState;
+use Yii;
+
+/**
+ * Автозабор документов МИС (воркер misdoc-sync, spec/MIS-DOCS.md, раздел 5): журнал изменений МИС после водяного знака →
+ * удалённые и «закрытые» — убрать у нас; взятые и изменённые — собрать заново (тихо); новые — по правилам автозабора (нет нашего
+ * пациента — «нет пациента», перепроверяется каждым проходом). Первый запуск — только водяной знак: берётся лишь новое.
+ */
+final class MisDocSync
+{
+    /** @return int сколько документов обработано */
+    public static function run(Branch $branch, int $batch = 500): int
+    {
+        MisdocRule::reset();
+        $state = MisdocState::findOne((int) $branch->id) ?? new MisdocState(['branch_id' => (int) $branch->id, 'last_change_id' => 0, 'last_count' => 0]);
+        $state->last_run_at = time();
+        $src = MisDocSources::for($branch);
+        try {
+            if ($state->started_at === null) {
+                $state->last_change_id = $src->lastChangeId();
+                $state->started_at = time();
+                $state->last_ok_at = time();
+                $state->last_error = null;
+                $state->save(false);
+                MisdocLog::add((int) $branch->id, 'start', 'первый запуск: берутся документы, созданные и изменённые после ' . date('d.m.Y H:i') . ' (журнал МИС с № ' . $state->last_change_id . ')');
+
+                return 0;
+            }
+            $changes = $src->changes((int) $state->last_change_id, $batch);
+            $docs = [];
+            foreach ($changes as $c) {
+                $d = &$docs[$c['doc_id']];
+                $d ??= ['deleted' => false, 'patient' => null];
+                $d['deleted'] = $d['deleted'] || $src->isDeleteAction($c['action']);
+                $d['patient'] = $c['patient'] ?? $d['patient'];
+                unset($d);
+            }
+            $metas = $src->meta(array_keys($docs));
+            $n = 0;
+            foreach ($docs as $docId => $info) {
+                try {
+                    if (!isset($metas[$docId])) {
+                        // в МИС документа нет: удалён (или удалён сразу после создания)
+                        $item = MisdocItem::findOne(['branch_id' => (int) $branch->id, 'mis_doc_id' => $docId]);
+                        if ($item !== null) {
+                            MisDocService::removeFromMis($item, 'deleted');
+                        }
+                    } else {
+                        $m = $metas[$docId];
+                        $m['patient'] ??= $info['patient'];
+                        self::process($branch, $m);
+                    }
+                    $n++;
+                } catch (\Throwable $e) {
+                    self::fail($branch, (int) $docId, $metas[$docId] ?? null, $e);
+                }
+            }
+            if ($changes !== []) {
+                $state->last_change_id = max(array_column($changes, 'id'));
+            }
+            $n += self::recheckNoPatient($branch);
+            $state->last_count = $n;
+            $state->last_ok_at = time();
+            $state->last_error = null;
+            $state->save(false);
+
+            return $n;
+        } catch (\Throwable $e) {
+            $state->last_error = mb_substr($e->getMessage(), 0, 2000);
+            $state->save(false);
+            throw $e;
+        }
+    }
+
+    /** Один документ МИС по правилам. */
+    public static function process(Branch $branch, array $m): void
+    {
+        $item = MisDocService::item((int) $branch->id, (int) $m['doc_id']);
+        $was = $item->state;
+        if (!empty($m['forbidden'])) {
+            if ($was === MisdocItem::TAKEN) {
+                MisDocService::fill($item, $m);
+                MisDocService::removeFromMis($item, 'forbidden');
+            } elseif ($item->id !== null) {
+                MisDocService::fill($item, $m);
+                $item->state = MisdocItem::SKIPPED;
+                $item->save(false);
+            }
+
+            return;
+        }
+        if ($was === MisdocItem::TAKEN) {
+            if (MisDocService::activeDoc($item) !== null) {
+                MisDocService::refresh($branch, $item, $m);
+            } else {
+                // наш документ удалил сотрудник — заново не берётся
+                MisDocService::fill($item, $m);
+                $item->state = MisdocItem::SKIPPED;
+                $item->save(false);
+                MisdocLog::add((int) $branch->id, 'skip', $item->title . ' — изменён в МИС, но в карточке его удалили: заново не берётся', $item);
+            }
+
+            return;
+        }
+        $rule = MisdocRule::first(MisdocRule::TAKE, (int) $branch->id, $m);
+        if ($rule === null || $rule->action !== 'yes') {
+            if ($item->id !== null && $was !== MisdocItem::SKIPPED) {
+                MisDocService::fill($item, $m);
+                $item->state = MisdocItem::SKIPPED;
+                $item->save(false);
+            }
+
+            return; // не подходящие под правила документы не учитываются (журнал не засоряется)
+        }
+        $patient = MisDocService::patientFor((int) $branch->id, $m['patient'] ?? null);
+        if ($patient === null) {
+            MisDocService::fill($item, $m);
+            $item->state = MisdocItem::NO_PATIENT;
+            $item->save(false);
+            if ($was !== MisdocItem::NO_PATIENT) {
+                MisdocLog::add((int) $branch->id, 'no_patient', $item->title . ' — пациента МИС ' . ($m['patient'] ?? '?') . ' у нас нет: возьмётся, когда импорт МИС его добавит', $item);
+            }
+
+            return;
+        }
+        MisDocService::take($branch, $patient, (int) $m['doc_id'], null, null, null, null);
+    }
+
+    /** «Нет пациента» не старше misdoc.wait_patient_days: появился пациент — взять. */
+    private static function recheckNoPatient(Branch $branch): int
+    {
+        $days = max(1, (int) (Yii::$app->settings->get('misdoc.wait_patient_days') ?? 30));
+        $n = 0;
+        $items = MisdocItem::find()->where(['branch_id' => (int) $branch->id, 'state' => MisdocItem::NO_PATIENT])
+            ->andWhere(['>=', 'created_at', time() - $days * 86400])->limit(500)->all();
+        $ready = array_filter($items, static fn (MisdocItem $i) => MisDocService::patientFor((int) $branch->id, $i->mis_patient) !== null);
+        if ($ready === []) {
+            return 0;
+        }
+        $metas = MisDocSources::for($branch)->meta(array_map(static fn ($i) => (int) $i->mis_doc_id, $ready));
+        foreach ($ready as $i) {
+            try {
+                if (!isset($metas[(int) $i->mis_doc_id])) {
+                    MisDocService::removeFromMis($i, 'deleted');
+                } else {
+                    $m = $metas[(int) $i->mis_doc_id];
+                    $m['patient'] ??= $i->mis_patient;
+                    self::process($branch, $m);
+                }
+                $n++;
+            } catch (\Throwable $e) {
+                self::fail($branch, (int) $i->mis_doc_id, $metas[(int) $i->mis_doc_id] ?? null, $e);
+            }
+        }
+
+        return $n;
+    }
+
+    private static function fail(Branch $branch, int $docId, ?array $m, \Throwable $e): void
+    {
+        $item = MisDocService::item((int) $branch->id, $docId);
+        if ($m !== null) {
+            MisDocService::fill($item, $m);
+        }
+        if ($item->state !== MisdocItem::TAKEN) {
+            $item->state = MisdocItem::ERROR;
+        }
+        $item->error = mb_substr($e->getMessage(), 0, 2000);
+        $item->save(false);
+        MisdocLog::add((int) $branch->id, 'error', ($item->title ?: '№ ' . $docId) . ': ' . $e->getMessage(), $item);
+        Yii::warning('misdoc ' . $branch->id . ':' . $docId . ': ' . $e->getMessage(), 'misdoc');
+    }
+
+    /** «Повторить» из журнала: документ заново по правилам (взятый — собрать заново). */
+    public static function retry(MisdocItem $item): void
+    {
+        $branch = Branch::findOne((int) $item->branch_id) ?? throw new \RuntimeException('Подразделение не найдено.');
+        MisdocRule::reset();
+        $m = MisDocSources::for($branch)->meta([(int) $item->mis_doc_id])[(int) $item->mis_doc_id] ?? null;
+        if ($m === null) {
+            MisDocService::removeFromMis($item, 'deleted');
+
+            return;
+        }
+        $m['patient'] ??= $item->mis_patient;
+        if ($item->state === MisdocItem::TAKEN) {
+            $item->src_hash = null; // собрать заново даже без изменений
+            $item->save(false);
+        } elseif ($item->state === MisdocItem::ERROR) {
+            $item->state = MisdocItem::NEW;
+            $item->save(false);
+        }
+        self::process($branch, $m);
+    }
+}

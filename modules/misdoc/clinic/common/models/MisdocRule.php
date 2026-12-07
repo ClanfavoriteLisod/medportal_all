@@ -1,0 +1,121 @@
+<?php
+
+namespace common\models;
+
+use yii\db\ActiveRecord;
+
+/**
+ * Правило модуля «Документы из МИС»: автозабор (purpose = take: action yes|no) или публикация пациенту (publish: show|hide|mis).
+ * Правила проверяются по порядку (sort), первое подходящее решает. Условия — списки (JSON); пустой список — любое значение.
+ *
+ * @property int $id
+ * @property string $purpose take | publish
+ * @property string $title
+ * @property int|null $branch_id null — все подразделения
+ * @property int $sort
+ * @property int $enabled
+ * @property string|null $templates
+ * @property string|null $kinds
+ * @property string|null $folders
+ * @property string|null $statuses
+ * @property string $action
+ * @property int $updated_at
+ */
+class MisdocRule extends ActiveRecord
+{
+    public const TAKE = 'take';
+    public const PUBLISH = 'publish';
+
+    /** Поля формы (списки). */
+    public $templateList = [];
+    public $kindList = [];
+    public $folderList = [];
+    public $statusList = [];
+
+    public static function tableName(): string
+    {
+        return '{{%misdoc_rule}}';
+    }
+
+    public static function actions(string $purpose): array
+    {
+        return $purpose === self::TAKE
+            ? ['yes' => 'брать в карточку', 'no' => 'не брать']
+            : ['show' => 'публиковать пациенту', 'hide' => 'скрыть от пациента', 'mis' => 'как в МИС («Відправляти при затвердженні» и статус «затверджений»)'];
+    }
+
+    public function rules(): array
+    {
+        return [
+            [['purpose', 'action'], 'required'],
+            ['purpose', 'in', 'range' => [self::TAKE, self::PUBLISH]],
+            ['action', 'in', 'range' => fn () => array_keys(self::actions((string) $this->purpose))],
+            ['title', 'string', 'max' => 255],
+            ['sort', 'integer', 'min' => 0, 'max' => 100000],
+            ['enabled', 'boolean'],
+            ['branch_id', 'integer'],
+            [['templateList', 'kindList', 'folderList', 'statusList'], 'each', 'rule' => ['string', 'max' => 64]],
+        ];
+    }
+
+    public function attributeLabels(): array
+    {
+        return ['title' => 'Название', 'branch_id' => 'Подразделение', 'sort' => 'Порядок', 'enabled' => 'Включено', 'action' => 'Действие',
+            'templateList' => 'Шаблоны', 'kindList' => 'Виды (группы) МИС', 'folderList' => 'Папки', 'statusList' => 'Статусы утверждения'];
+    }
+
+    public function afterFind()
+    {
+        parent::afterFind();
+        foreach (['templates' => 'templateList', 'kinds' => 'kindList', 'folders' => 'folderList', 'statuses' => 'statusList'] as $col => $prop) {
+            $v = json_decode((string) $this->{$col}, true);
+            $this->{$prop} = is_array($v) ? array_map('strval', $v) : [];
+        }
+    }
+
+    public function beforeSave($insert)
+    {
+        foreach (['templates' => 'templateList', 'kinds' => 'kindList', 'folders' => 'folderList', 'statuses' => 'statusList'] as $col => $prop) {
+            $list = array_values(array_unique(array_map('strval', (array) $this->{$prop})));
+            $this->{$col} = $list === [] ? null : json_encode($list, JSON_UNESCAPED_UNICODE);
+        }
+        $this->branch_id = $this->branch_id ? (int) $this->branch_id : null;
+        $this->updated_at = time();
+
+        return parent::beforeSave($insert);
+    }
+
+    /** @var array<string, self[]> */
+    private static array $cache = [];
+
+    /** Правила перечитать (воркер — каждый проход; после правки). */
+    public static function reset(): void
+    {
+        self::$cache = [];
+    }
+
+    /** Подходит ли документ (meta источника, подразделение). */
+    public function matches(int $branchId, array $meta): bool
+    {
+        if (!$this->enabled || ($this->branch_id !== null && (int) $this->branch_id !== $branchId)) {
+            return false;
+        }
+        $in = static fn (array $list, string $v) => $list === [] || in_array($v, $list, true);
+
+        return $in($this->templateList, (string) ($meta['template_id'] ?? '')) && $in($this->kindList, (string) ($meta['kind'] ?? ''))
+            && $in($this->folderList, (string) ($meta['folder'] ?? '')) && $in($this->statusList, (string) ($meta['status'] ?? ''));
+    }
+
+    /** Первое подходящее правило (включённые, по порядку). */
+    public static function first(string $purpose, int $branchId, array $meta): ?self
+    {
+        self::$cache[$purpose] ??= self::find()->where(['purpose' => $purpose, 'enabled' => 1])->orderBy(['sort' => SORT_ASC, 'id' => SORT_ASC])->all();
+        foreach (self::$cache[$purpose] as $r) {
+            if ($r->matches($branchId, $meta)) {
+                return $r;
+            }
+        }
+
+        return null;
+    }
+}

@@ -16,7 +16,7 @@ use yii\helpers\Html;
                     
                     <div class="card ma-row" id="doc-<?= (int) $d->id ?>" data-pv-block="doc-<?= (int) $d->id ?>"><div class="card-body"><div class="row g-3">
                         <div class="col-xl-4 col-md-6"><div class="pv-sub"><div class="pv-cap"><?= Yii::t('medadmin', 'Документ') ?> · <?= Html::encode(date('d.m.Y', (int) strtotime((string) $d->doc_date))) ?></div>
-                            <div class="pv-study-title"><?= Html::encode($d->typeLabel) ?><?= $d->source === 'patient' ? ' <span class="badge text-bg-info" title="' . Yii::t('medadmin', 'Документ прислал сам пациент, мед.администратор принял') . '">' . Yii::t('medadmin', 'от пациента') . '</span>' : '' ?></div>
+                            <div class="pv-study-title"><?= Html::encode($d->typeLabel) ?><?= $d->source === 'patient' ? ' <span class="badge text-bg-info" title="' . Yii::t('medadmin', 'Документ прислал сам пациент, мед.администратор принял') . '">' . Yii::t('medadmin', 'от пациента') . '</span>' : '' ?><?= $d->source === 'mis' ? ' <span class="badge text-bg-light border" title="' . Html::encode($d->mis_ref) . '">' . ((int) $d->created_by > 0 ? Yii::t('medadmin', 'из МИС (сотрудником)') : Yii::t('medadmin', 'из МИС (автоматически)')) . '</span>' : '' ?></div>
                             <div>
                             <?= Html::a(Html::encode($d->filename), ['document/file', 'id' => $d->id], ['target' => '_blank', 'rel' => 'noopener']) ?>
                             <div class="text-muted small"><?= Html::encode(\common\components\pacs\StudyPipeline::bytes((int) $d->size)) ?> · <?= Yii::t('medadmin', 'версия {n}', ['n' => (int) $d->version]) ?></div>

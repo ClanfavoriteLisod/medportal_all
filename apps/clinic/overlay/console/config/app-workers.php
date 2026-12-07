@@ -65,6 +65,10 @@ return [
     'video-upload' => [
         'class' => \console\workers\VideoUploadWorker::class,
     ],
+    'misdoc-sync' => [
+        'class' => \console\workers\MisdocSyncWorker::class,
+        'intervalSetting' => 'misdoc.interval',
+    ],
     'staff-notifier' => [
         'class' => \console\workers\StaffNotifierWorker::class,
     ],

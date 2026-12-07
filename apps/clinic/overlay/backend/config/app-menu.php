@@ -19,7 +19,6 @@ return [
             'branch' => ['label' => Yii::t('app', 'Подразделения'), 'route' => 'branch/index'],
             'mis-user' => ['label' => Yii::t('app', 'Пользователи МИС'), 'route' => 'mis-user/index'],
             'staff-identifier' => ['label' => Yii::t('app', 'Идентификаторы в МИС'), 'route' => 'staff-identifier/index'],
-            'mis-doc-part' => ['label' => Yii::t('app', 'Шапки документов МИС'), 'route' => 'mis-doc-part/index', 'module' => 'mis'],
             'medadmin-personal' => ['label' => Yii::t('app', 'Личные мед.администраторы'), 'route' => 'medadmin-personal/index'],
         ],
     ],
@@ -29,6 +28,7 @@ return [
         'items' => [
             'pacs' => ['label' => Yii::t('app', 'PACS'), 'route' => 'pacs/index'],
             'portal' => ['label' => Yii::t('app', 'Портал пациента'), 'route' => 'portal/index'],
+            'misdoc' => ['label' => Yii::t('app', 'Документы из МИС'), 'route' => 'misdoc/index', 'module' => 'misdoc'],
         ],
     ],
     'monitoring' => [

@@ -1,0 +1,140 @@
+<?php
+// namespace backend\views\misdoc
+
+use common\models\MisdocItem;
+use common\models\MisdocLog;
+use common\models\MisdocRule;
+use yii\bootstrap5\LinkPager;
+use yii\helpers\Html;
+
+/** @var yii\web\View $this */
+/** @var common\models\Branch[] $branches */
+/** @var common\models\Branch|null $current */
+/** @var string $tab */
+/** @var string $q */
+/** @var string $kind */
+/** @var string $event */
+/** @var string|null $error */
+
+$this->title = 'Документы из МИС';
+$this->params['breadcrumbs'][] = $this->title;
+$state = $current !== null ? ($state ?? null) : null;
+$counts = $counts ?? [];
+$tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' => $t];
+?>
+<div class="misdoc-index">
+    <h1><?= Html::encode($this->title) ?></h1>
+    <p class="text-muted">
+        Документы пациентов из МИС: просмотр и PDF такие же, как МИС отправляет на почту (колонтитулы, номера страниц, поля и шрифты — из настроек шаблона в МИС,
+        у нас не хранятся), «Взять» в карточке пациента, автозабор и публикация по правилам. Взятые документы обновляются при изменении в МИС и удаляются при
+        удалении или закрытии в МИС. Настройки модуля (автозабор, кеш, кнопка «Взять») — <?= Html::a('Модули → Документы из МИС', ['/module/view', 'id' => 'misdoc']) ?>.
+    </p>
+
+    <?php foreach (['success', 'danger'] as $type): ?>
+        <?php if (Yii::$app->session->hasFlash($type)): ?>
+            <div class="alert alert-<?= $type ?>"><?= Html::encode(Yii::$app->session->getFlash($type)) ?></div>
+        <?php endif; ?>
+    <?php endforeach; ?>
+
+    <?php if ($branches === []): ?>
+        <div class="alert alert-info">Нет подразделений с поддерживаемой МИС (Doctor Eleks) и настроенным подключением — <?= Html::a('Подразделения', ['/branch/index']) ?>.</div>
+    <?php else: ?>
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+            <?php if (count($branches) > 1): ?>
+                <?php foreach ($branches as $b): ?>
+                    <?= Html::a(Html::encode($b->name), ['index', 'branch' => $b->id, 'tab' => $tab], ['class' => 'btn btn-sm ' . ((int) $b->id === (int) $current->id ? 'btn-secondary' : 'btn-outline-secondary')]) ?>
+                <?php endforeach; ?>
+            <?php endif; ?>
+            <span class="small text-muted">
+                Автозабор: <?= Yii::$app->settings->get('misdoc.auto') ? '<span class="text-success">включён</span>' : 'выключен' ?>
+                <?php if ($state !== null): ?>
+                    · с <?= date('d.m.Y H:i', (int) $state->started_at) ?> · последний проход <?= $state->last_run_at ? date('d.m.Y H:i', (int) $state->last_run_at) : '—' ?>
+                    <?= $state->last_error ? '<span class="text-danger"> · ошибка: ' . Html::encode(mb_strimwidth($state->last_error, 0, 200, '…')) . '</span>' : '' ?>
+                <?php endif; ?>
+                <?php foreach ($counts as $st => $n): ?> · <?= Html::encode(MisdocItem::stateLabels()[$st] ?? $st) ?>: <?= (int) $n ?><?php endforeach; ?>
+            </span>
+            <span class="ms-auto d-flex gap-2">
+                <?= Html::beginForm(['sync', 'branch' => $current->id], 'post') ?><?= Html::submitButton('Проход автозабора сейчас', ['class' => 'btn btn-sm btn-outline-primary', 'title' => 'Проверить изменения в МИС, не дожидаясь воркера (первый раз — только запоминает место в журнале МИС)']) ?><?= Html::endForm() ?>
+                <?= Html::beginForm(['refresh', 'branch' => $current->id], 'post') ?><?= Html::submitButton('Обновить из МИС', ['class' => 'btn btn-sm btn-outline-secondary', 'title' => 'Сбросить кеш: шаблоны, колонтитулы, справочники МИС прочитать заново']) ?><?= Html::endForm() ?>
+            </span>
+        </div>
+
+        <ul class="nav nav-tabs mb-3">
+            <?php foreach (['templates' => 'Шаблоны', 'rules' => 'Правила', 'journal' => 'Журнал'] as $t => $label): ?>
+                <li class="nav-item"><?= Html::a($label, $tabUrl($t), ['class' => 'nav-link' . ($tab === $t ? ' active' : '')]) ?></li>
+            <?php endforeach; ?>
+        </ul>
+
+        <?php if ($error !== null): ?>
+            <div class="alert alert-danger">МИС недоступна: <?= Html::encode($error) ?></div>
+        <?php endif; ?>
+
+        <?php if ($tab === 'templates' && isset($templates)): ?>
+            <?= $this->render('_templates', ['current' => $current, 'templates' => $templates, 'kinds' => $kinds, 'folders' => $folders, 'parts' => $parts, 'overrides' => $overrides, 'source' => $source, 'q' => $q, 'kind' => $kind]) ?>
+        <?php elseif ($tab === 'rules'): ?>
+            <p class="text-muted small">
+                Правила проверяются по порядку, решает первое подходящее; условие с пустым списком — «любое». <b>Автозабор</b> — какие документы брать в карточку
+                (закрытые в МИС не берутся никогда); не подошло ни одно правило — не брать. <b>Публикация</b> — для взятых автоматически: показать пациенту, скрыть
+                или «как в МИС»; не подошло ни одно — скрыт. Взятые сотрудником публикует сотрудник.
+            </p>
+            <div class="mb-2 d-flex gap-2">
+                <?= Html::a('Добавить правило автозабора', ['rule', 'purpose' => MisdocRule::TAKE], ['class' => 'btn btn-sm btn-primary']) ?>
+                <?= Html::a('Добавить правило публикации', ['rule', 'purpose' => MisdocRule::PUBLISH], ['class' => 'btn btn-sm btn-outline-primary']) ?>
+            </div>
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Вид</th><th>Порядок</th><th>Название</th><th>Подразделение</th><th>Условия</th><th>Действие</th><th></th></tr></thead>
+                <tbody>
+                <?php foreach ($rules as $r): ?>
+                    <tr class="<?= $r->enabled ? '' : 'text-muted' ?>">
+                        <td><?= $r->purpose === MisdocRule::TAKE ? 'автозабор' : 'публикация' ?></td>
+                        <td><?= (int) $r->sort ?></td>
+                        <td><?= Html::encode($r->title ?: '№ ' . $r->id) ?><?= $r->enabled ? '' : ' <span class="badge text-bg-secondary">выкл.</span>' ?></td>
+                        <td><?= $r->branch_id ? Html::encode(\common\models\Branch::findOne((int) $r->branch_id)?->name ?? ('#' . $r->branch_id)) : 'все' ?></td>
+                        <td class="small">
+                            <?= $r->templateList ? 'шаблоны: ' . Html::encode(implode(', ', $r->templateList)) . '<br>' : '' ?>
+                            <?= $r->kindList ? 'виды: ' . Html::encode(implode(', ', $r->kindList)) . '<br>' : '' ?>
+                            <?= $r->folderList ? 'папки: ' . Html::encode(implode(', ', $r->folderList)) . '<br>' : '' ?>
+                            <?= $r->statusList ? 'статусы: ' . Html::encode(implode(', ', array_map(static fn ($s) => $s === '' ? 'без статуса' : $s, $r->statusList))) : '' ?>
+                            <?= !$r->templateList && !$r->kindList && !$r->folderList && !$r->statusList ? 'любые документы' : '' ?>
+                        </td>
+                        <td><?= Html::encode(MisdocRule::actions($r->purpose)[$r->action] ?? $r->action) ?></td>
+                        <td class="text-end text-nowrap">
+                            <?= Html::a('Изменить', ['rule', 'id' => $r->id], ['class' => 'btn btn-sm btn-outline-secondary']) ?>
+                            <?= Html::beginForm(['rule-delete', 'id' => $r->id], 'post', ['class' => 'd-inline', 'onsubmit' => "return confirm('Удалить правило?')"]) ?><?= Html::submitButton('Удалить', ['class' => 'btn btn-sm btn-outline-danger']) ?><?= Html::endForm() ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                <?php if ($rules === []): ?><tr><td colspan="7" class="text-muted">Правил нет — автоматически ничего не берётся.</td></tr><?php endif; ?>
+                </tbody>
+            </table>
+        <?php elseif ($tab === 'journal'): ?>
+            <?= Html::beginForm(['index'], 'get', ['class' => 'row g-2 mb-2']) ?>
+                <?= Html::hiddenInput('branch', $current->id) ?><?= Html::hiddenInput('tab', 'journal') ?>
+                <div class="col-auto"><?= Html::dropDownList('event', $event, ['' => 'все события'] + MisdocLog::eventLabels(), ['class' => 'form-select form-select-sm']) ?></div>
+                <div class="col-auto"><?= Html::textInput('q', $q, ['class' => 'form-control form-control-sm', 'placeholder' => 'текст или № документа МИС']) ?></div>
+                <div class="col-auto"><?= Html::submitButton('Показать', ['class' => 'btn btn-sm btn-outline-secondary']) ?></div>
+            <?= Html::endForm() ?>
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Когда</th><th>Событие</th><th>№ МИС</th><th>Пациент</th><th>Что</th><th></th></tr></thead>
+                <tbody>
+                <?php foreach ($provider->getModels() as $l): /** @var MisdocLog $l */ $item = $l->item_id ? MisdocItem::findOne((int) $l->item_id) : null; ?>
+                    <tr>
+                        <td class="small text-nowrap"><?= date('d.m.Y H:i:s', (int) $l->created_at) ?></td>
+                        <td class="small"><?= Html::encode(MisdocLog::eventLabels()[$l->event] ?? $l->event) ?><?= $l->user_id ? '<div class="text-muted">сотрудник #' . (int) $l->user_id . '</div>' : '' ?></td>
+                        <td class="small"><?= $l->mis_doc_id ? (int) $l->mis_doc_id : '' ?></td>
+                        <td class="small"><?= $l->patient_id ? 'ИД ' . (int) $l->patient_id : '' ?></td>
+                        <td class="small"><?= Html::encode((string) $l->message) ?></td>
+                        <td class="text-end">
+                            <?php if ($item !== null && in_array($item->state, [MisdocItem::ERROR, MisdocItem::NO_PATIENT, MisdocItem::TAKEN], true)): ?>
+                                <?= Html::beginForm(['retry', 'id' => $item->id], 'post') ?><?= Html::submitButton('Повторить', ['class' => 'btn btn-sm btn-outline-secondary', 'title' => $item->state === MisdocItem::TAKEN ? 'Собрать заново и заменить файл' : 'Заново по правилам']) ?><?= Html::endForm() ?>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                <?php if ($provider->getCount() === 0): ?><tr><td colspan="6" class="text-muted">Записей нет.</td></tr><?php endif; ?>
+                </tbody>
+            </table>
+            <?= LinkPager::widget(['pagination' => $provider->pagination]) ?>
+        <?php endif; ?>
+    <?php endif; ?>
+</div>

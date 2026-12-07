@@ -27,7 +27,7 @@ use yii\helpers\Html;
             </div>
         <?= Html::endForm() ?>
         <?php endif; ?>
-        <?php if (\common\modules\ModuleRegistry::isEnabled('mis') && \frontend\modules\medadmin\Module::can('mis-doc/list') && class_exists(\common\components\mis\MisDocuments::class)): ?>
+        <?php if (\common\modules\ModuleRegistry::isEnabled('misdoc') && \frontend\modules\medadmin\Module::can('mis-doc/list')): ?>
             <div class="mt-2">
                 <button type="button" class="btn btn-outline-primary btn-sm" data-mis-docs="<?= Html::encode(\yii\helpers\Url::to(['mis-doc/list', 'patientId' => $patient->id])) ?>"><?= Yii::t('medadmin', 'Документы из МИС') ?></button>
                 <dialog class="pv-dialog" id="mis-docs-dialog"><div class="pv-dialog-head"><h3 class="h6 mb-0"><?= Yii::t('medadmin', 'Документы из МИС') ?></h3>

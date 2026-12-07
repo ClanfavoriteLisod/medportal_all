@@ -22,6 +22,7 @@ return [
     \common\modules\api\ApiModule::class,
     \common\modules\pacs\PacsModule::class,
     \common\modules\mis\MisModule::class,
+    \common\modules\misdoc\MisdocModule::class,
     \common\modules\sms\SmsModule::class,
     \common\modules\portal\PortalModule::class,
     \common\modules\workplace\WorkplaceModule::class,
