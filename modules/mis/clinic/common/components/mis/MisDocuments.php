@@ -161,16 +161,22 @@ WHERE d.DocumentID = ? AND EXISTS (SELECT 1 FROM dbo.Communication AS c WITH (NO
         $tmp = tempnam(sys_get_temp_dir(), 'misdoc');
         file_put_contents($tmp, $pdf);
         try {
-            $name = trim((string) preg_replace('/[^\p{L}\p{N} ._-]+/u', ' ', $comment !== '' ? $comment : 'mis-' . $docId));
+            // имя файла — как у МИС при отправке: «Сумарно_741069_04.12.2026.pdf»
+            $name = trim((string) preg_replace('/[^\p{L}\p{N}._-]+/u', '_', $comment), '_');
+            $file = mb_substr($name !== '' ? $name : 'mis', 0, 80) . '_' . $docId . (preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? '_' . date('d.m.Y', strtotime($date)) : '') . '.pdf';
 
             return (new DocumentService())->create($patient, ['doc_type' => $type, 'doc_date' => $date, 'comment' => $comment], $tmp,
-                mb_substr($name !== '' ? $name : 'mis-' . $docId, 0, 80) . '.pdf', $userId, false, ['source' => 'mis', 'mis_ref' => $ref]);
+                $file, $userId, false, ['source' => 'mis', 'mis_ref' => $ref]);
         } finally {
             @unlink($tmp);
         }
     }
 
-    /** HTML → PDF (dompdf, A4; внешние ресурсы не загружаются). */
+    /**
+     * HTML → PDF (dompdf, A4; внешние ресурсы не загружаются), близко к тому, что МИС отправляет пациенту (EVO HTML to PDF):
+     * страница ~800 px уменьшается целиком до ширины A4 (размеры шрифтов в pt переводятся в px, чтобы уменьшались вместе со вёрсткой),
+     * поля 8 мм, внизу справа «Сторінка N з M».
+     */
     public static function pdf(string $html): string
     {
         if (!class_exists(\Dompdf\Dompdf::class)) {
@@ -181,22 +187,48 @@ WHERE d.DocumentID = ? AND EXISTS (SELECT 1 FROM dbo.Communication AS c WITH (NO
         $opts->set('isRemoteEnabled', false);
         $opts->set('isHtml5ParserEnabled', true);
         $opts->set('chroot', [sys_get_temp_dir()]);
-        // документы МИС свёрстаны под экран ~800 px: при 120 dpi это ~17 см — помещается на A4 с полями 12 мм
-        $opts->set('dpi', 120);
+        $opts->set('dpi', self::DPI);
         $tmp = sys_get_temp_dir() . '/dompdf-' . getmypid();
         @mkdir($tmp, 0700, true);
         $opts->set('tempDir', $tmp);
         $opts->set('fontCache', $tmp);
         $d = new \Dompdf\Dompdf($opts);
         $d->setPaper('A4', 'portrait');
-        // шрифт с кириллицей для всего документа (Arial/Times из МИС у dompdf нет); white-space: nowrap из стилей МИС режет длинные строки на странице
-        $fix = '<style>* { font-family: "DejaVu Sans", sans-serif !important; } td, div, span { white-space: normal !important; word-wrap: break-word; overflow-wrap: anywhere; } @page { margin: 12mm; }</style>';
-        $html = self::clean($html);
+        // шрифт с кириллицей (Microsoft Sans Serif/Arial из МИС у dompdf нет); переносы вместо nowrap — длинные строки не вылезают за таблицу
+        $fix = '<style>@page { margin: 8mm 8mm 12mm 8mm; } * { font-family: "DejaVu Sans", sans-serif !important; }'
+            . ' td, div, span { white-space: normal !important; overflow-wrap: anywhere; }'
+            . ' table { table-layout: auto !important; } table.table-with-border > tbody > tr > td, table.table-with-border > tr > td { border: 1px solid rgb(105, 105, 105); }</style>';
+        $html = self::widthsToCss(self::ptToPx(self::clean($html)));
         $html = stripos($html, '</head>') !== false ? str_ireplace('</head>', $fix . '</head>', $html) : $fix . $html;
         $d->loadHtml($html, 'UTF-8');
         $d->render();
+        $c = $d->getCanvas();
+        $font = $d->getFontMetrics()->getFont('DejaVu Sans');
+        $c->page_text($c->get_width() - 100, $c->get_height() - 22, 'Сторінка {PAGE_NUM} з {PAGE_COUNT}', $font, 7, [0, 0, 0]);
 
         return (string) $d->output();
+    }
+
+    /** 800 px вёрстки МИС на ширину A4 за вычетом полей 8 мм (~195 мм ≈ 7,7 дюйма): 800 / 7,7 ≈ 104 dpi. */
+    private const DPI = 104;
+
+    /** width="199" у ячеек → style width: 199px (dompdf при table-layout: fixed берёт ширину из стиля, атрибут без единиц игнорирует). */
+    public static function widthsToCss(string $html): string
+    {
+        return (string) preg_replace_callback('/<td\b([^>]*?)\swidth="(\d+)(?:px)?"([^>]*)>/i', static function ($m) {
+            $attrs = $m[1] . $m[3];
+            if (preg_match('/\sstyle="([^"]*)"/i', $attrs, $st)) {
+                return '<td' . str_replace($st[0], ' style="width:' . $m[2] . 'px;' . $st[1] . '"', $attrs) . '>';
+            }
+
+            return '<td' . $attrs . ' style="width:' . $m[2] . 'px">';
+        }, $html);
+    }
+
+    /** Размеры шрифтов и отступов в pt → px (1pt = 4/3 px; берём 1,25 — DejaVu шире шрифтов МИС): тогда они уменьшаются вместе с вёрсткой. */
+    public static function ptToPx(string $html): string
+    {
+        return (string) preg_replace_callback('/(\d+(?:\.\d+)?)pt\b/i', static fn ($m) => rtrim(rtrim(number_format((float) $m[1] * 1.25, 2, '.', ''), '0'), '.') . 'px', $html);
     }
 
     /** «Документ: Сумарно, Користувач: Гребенюк Євгеній …» → «Сумарно». */
