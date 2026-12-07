@@ -244,19 +244,20 @@ WHERE v.DocumentTemplateVersionID = ?', [$versionId])[0] ?? [];
         return is_string($x) ? $x : null;
     }
 
-    /** Картинка узла как data: (PNG на белом фоне; JPEG — как есть); null — нет. */
+    /**
+     * Картинка узла как data:. Всегда перекодируется через GD: JPEG из МИС (большие, 300 dpi, с EXIF) dompdf встраивал
+     * битыми (серый прямоугольник), у PNG/GIF/BMP прозрачность — на белый фон. Больше 2000 px по стороне — уменьшается.
+     */
     public static function pictureFromXml(string $xml): ?string
     {
         $bin = self::pictureBytes($xml);
         if ($bin === null) {
             return null;
         }
-        if (str_starts_with($bin, "\xFF\xD8\xFF")) {
-            return 'data:image/jpeg;base64,' . base64_encode($bin);
-        }
-        $png = self::flatten($bin);
+        $jpeg = str_starts_with($bin, "\xFF\xD8\xFF");
+        $out = self::flatten($bin, $jpeg);
 
-        return $png !== null ? 'data:image/png;base64,' . base64_encode($png) : null;
+        return $out !== null ? 'data:image/' . ($jpeg ? 'jpeg' : 'png') . ';base64,' . base64_encode($out) : null;
     }
 
     /**
@@ -284,10 +285,10 @@ WHERE v.DocumentTemplateVersionID = ?', [$versionId])[0] ?? [];
     }
 
     /**
-     * PNG/GIF/BMP → PNG без прозрачности на белом фоне (как в МИС). dompdf рисует прозрачные места рисунков с палитрой
+     * Картинка → PNG (или JPEG) без прозрачности на белом фоне (как в МИС). dompdf рисует прозрачные места рисунков с палитрой
      * и 32-битные BMP (GD теряет у них альфу) серым/чёрным.
      */
-    public static function flatten(string $bin): ?string
+    public static function flatten(string $bin, bool $asJpeg = false): ?string
     {
         $im = str_starts_with($bin, 'BM') ? self::bmp32($bin) : null;
         $im ??= @imagecreatefromstring($bin);
@@ -296,12 +297,15 @@ WHERE v.DocumentTemplateVersionID = ?', [$versionId])[0] ?? [];
         }
         $w = imagesx($im);
         $h = imagesy($im);
-        $out = imagecreatetruecolor($w, $h);
+        $k = min(1.0, 2000 / max($w, $h));
+        $nw = max(1, (int) round($w * $k));
+        $nh = max(1, (int) round($h * $k));
+        $out = imagecreatetruecolor($nw, $nh);
         imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
         imagealphablending($out, true);
-        imagecopy($out, $im, 0, 0, 0, 0, $w, $h);
+        imagecopyresampled($out, $im, 0, 0, 0, 0, $nw, $nh, $w, $h);
         ob_start();
-        imagepng($out);
+        $asJpeg ? imagejpeg($out, null, 90) : imagepng($out);
 
         return (string) ob_get_clean();
     }

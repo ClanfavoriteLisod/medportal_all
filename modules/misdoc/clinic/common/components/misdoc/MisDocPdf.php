@@ -86,8 +86,9 @@ final class MisDocPdf
         $mt = max(0.0, $mt - 3.3 * 72 / 25.4);
         $mb = max(0.0, $mb - 3.3 * 72 / 25.4);
         $contentPt = $pw - $ml - $mr;
-        // ширина вёрстки + отступы body (8 px с каждой стороны) — во всю ширину страницы между полями, как «Розтягнути до розмірів сторінки»
-        $dpi = (int) round(($l->width + 17) * 72 / $contentPt);
+        // ширина вёрстки + отступы body (8 px с каждой стороны) — во всю ширину страницы между полями, как «Розтягнути до розмірів сторінки».
+        // МИС растягивает по ширине самого документа (шаблон 720 px — так же во всю ширину), ширина из настроек — если в документе её нет
+        $dpi = (int) round(((self::contentWidth($html) ?? $l->width) + 17) * 72 / $contentPt);
         $header = $header !== null && trim(strip_tags($header, '<img>')) !== '' ? self::inner(self::prepare($header)) : null;
         $footer = $footer !== null && trim(strip_tags($footer, '<img>')) !== '' ? self::inner(self::prepare($footer)) : null;
         $hh = $header !== null && $l->headerEvery ? self::measure($header, $contentPt, $dpi) : 0.0;
@@ -167,10 +168,26 @@ final class MisDocPdf
         return self::widthsToCss(self::ptToPx(self::quoteFonts(self::clean($html))));
     }
 
+    /** Ширина вёрстки документа, px: самая широкая таблица (атрибут width или style width); null — не задана. */
+    public static function contentWidth(string $html): ?int
+    {
+        $max = 0;
+        if (preg_match_all('#<table\b[^>]*>#i', $html, $m)) {
+            foreach ($m[0] as $tag) {
+                if (preg_match('/\swidth\s*=\s*["\']?(\d+(?:\.\d+)?)(px)?["\'\s>]/i', $tag, $w) || preg_match('/[;"\'\s]width\s*:\s*(\d+(?:\.\d+)?)px/i', $tag, $w)) {
+                    $max = max($max, (int) round((float) $w[1]));
+                }
+            }
+        }
+
+        return $max >= 300 && $max <= 3000 ? $max : null;
+    }
+
     /**
-     * МИС раскладывает документ таблицами в одну колонку (строка = раздел). dompdf не делит строку таблицы между страницами:
-     * большой раздел целиком уезжает на следующую страницу и залезает на подвал. Такие таблицы (без рамок, в каждой строке одна ячейка;
-     * пустые строки-разметка колонок пропускаются; не внутри другой таблицы) превращаются в блоки: высота ячейки → min-height, выравнивание — text-align.
+     * МИС раскладывает документ таблицами (строка = раздел). dompdf не делит строку таблицы между страницами:
+     * большой раздел целиком уезжает на следующую страницу и залезает на подвал. В таблицах без рамок, без rowspan, без page-break-inside:avoid
+     * и не внутри другой таблицы строки в одну ячейку становятся блоками (высота → min-height, выравнивание — text-align),
+     * строки в несколько колонок — маленькими таблицами со строкой-разметкой колонок.
      */
     public static function linearize(string $html): string
     {
@@ -202,7 +219,7 @@ final class MisDocPdf
                 }
             }
             $style = $t->getAttribute('style');
-            if ((int) $t->getAttribute('border') > 0 || preg_match('/\bborder(-style)?\s*:\s*[^;]*solid/i', $style) || str_contains(' ' . $t->getAttribute('class') . ' ', ' table-with-border ')) {
+            if (preg_match('/page-break-inside\s*:\s*avoid/i', $style) || (int) $t->getAttribute('border') > 0 || preg_match('/\bborder(-style)?\s*:\s*[^;]*solid/i', $style) || str_contains(' ' . $t->getAttribute('class') . ' ', ' table-with-border ')) {
                 continue;
             }
             $rows = [];
@@ -217,7 +234,11 @@ final class MisDocPdf
                     $rows[] = $c;
                 }
             }
-            $cells = [];
+            // строки: одна ячейка → блок; строки в несколько колонок (подписи, дата и «М.П.») — подряд идущие в маленькую таблицу
+            // с той же строкой-разметкой колонок. rowspan — таблица остаётся целиком.
+            $items = [];
+            $colRow = null;
+            $single = 0;
             foreach ($rows as $r) {
                 $tds = [];
                 foreach ($r->childNodes as $c) {
@@ -225,16 +246,24 @@ final class MisDocPdf
                         $tds[] = $c;
                     }
                 }
+                foreach ($tds as $td) {
+                    if ((int) $td->getAttribute('rowspan') > 1) {
+                        continue 3;
+                    }
+                }
                 $filled = array_values(array_filter($tds, static fn ($td) => trim($td->textContent, " \t\n\r\0\x0B\u{A0}") !== '' || $td->getElementsByTagName('*')->length > 0));
                 if (count($tds) > 1 && $filled === []) {
-                    continue; // строка-разметка колонок
+                    $colRow ??= $r; // строка-разметка колонок
+                    continue;
                 }
-                if (count($tds) !== 1) {
-                    continue 2; // таблица в несколько колонок — остаётся таблицей
+                if (count($tds) === 1) {
+                    $items[] = [$r, $tds[0]];
+                    $single++;
+                } elseif ($tds !== []) {
+                    $items[] = [$r, null];
                 }
-                $cells[] = [$r, $tds[0]];
             }
-            if (count($cells) < 2) {
+            if ($single < 2) {
                 continue;
             }
             $div = $dom->createElement('div');
@@ -247,7 +276,20 @@ final class MisDocPdf
             if ($t->getAttribute('class') !== '') {
                 $div->setAttribute('class', $t->getAttribute('class'));
             }
-            foreach ($cells as [$r, $td]) {
+            $mini = null;
+            foreach ($items as [$r, $td]) {
+                if ($td === null) {
+                    if ($mini === null) {
+                        $mini = $t->cloneNode(false);
+                        if ($colRow !== null) {
+                            $mini->appendChild($colRow->cloneNode(true));
+                        }
+                        $div->appendChild($mini);
+                    }
+                    $mini->appendChild($r);
+                    continue;
+                }
+                $mini = null;
                 $d = $dom->createElement('div');
                 $cs = $td->getAttribute('style');
                 $h = $td->getAttribute('height') ?: $r->getAttribute('height');
