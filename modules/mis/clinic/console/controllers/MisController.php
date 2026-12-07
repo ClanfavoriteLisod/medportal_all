@@ -26,6 +26,13 @@ use yii\console\ExitCode;
  *   php yii mis/state                    # состояние по подразделениям
  *   php yii mis/repair-text --dry        # показать записи, где текст испорчен кодировкой («Òåðíîïiëüñüêà»), и во что они превратятся
  *   php yii mis/repair-text              # исправить их в базе (карточки в МИС и персоны); МИС при этом не читается
+ *
+ * Разведка документов (Doctor Eleks, только чтение — ничего не пишет):
+ *   php yii mis/doc-probe 1                                   # таблицы с похожими именами (коммуникации, документы…) и все большие поля базы
+ *   php yii mis/doc-probe 1 --patient=12345                   # + последние строки таблиц «коммуникаций» этого пациента (ключ МИС, см. mis/probe)
+ *   php yii mis/doc-probe 1 --card=67295                      # то же по нашему ИД пациента (ключ МИС — из его карточки этого подразделения)
+ *   php yii mis/doc-probe 1 --table=dbo.Communication --patient=12345 --limit=10    # поля таблицы и строки; двоичное — попытка распаковать deflate
+ *   php yii mis/doc-probe 1 --table=dbo.Document --where="DocumentID = 777"          # своё условие (без «;»)
  */
 class MisController extends Controller
 {
@@ -39,9 +46,21 @@ class MisController extends Controller
     public $batch;
     /** @var bool только прочитать, не писать */
     public $dry = false;
+    /** @var string|null doc-probe: таблица схема.имя */
+    public $table;
+    /** @var string|null doc-probe: ключ пациента в МИС */
+    public $patient;
+    /** @var int|null doc-probe: наш ИД пациента (ключ МИС — из карточки подразделения) */
+    public $card;
+    /** @var string|null doc-probe: своё условие WHERE */
+    public $where;
 
     public function options($actionID)
     {
+        if ($actionID === 'doc-probe') {
+            return array_merge(parent::options($actionID), ['table', 'patient', 'card', 'where', 'limit']);
+        }
+
         return array_merge(parent::options($actionID), $actionID === 'import' ? ['full', 'limit', 'budget', 'batch'] : (in_array($actionID, ['users', 'repair-text'], true) ? ['dry'] : []));
     }
 
@@ -89,6 +108,77 @@ class MisController extends Controller
         $this->stdout("Если ФИО выглядят неправильно — поправьте «Кодировку источника» подразделения (backend → Система → Подразделения).\n");
 
         return $this->done(ExitCode::OK);
+    }
+
+    /** Разведка документов в МИС (только чтение): см. описание класса. */
+    public function actionDocProbe(int $branchId): int
+    {
+        $branch = Branch::findOne($branchId);
+        if ($branch === null) {
+            $this->stderr("Нет подразделения $branchId.\n");
+
+            return ExitCode::DATAERR;
+        }
+        $patient = $this->patient !== null ? (string) $this->patient : null;
+        if ($this->card !== null) {
+            $c = \common\models\PatientMisCard::find()->where(['patient_id' => (int) $this->card, 'branch_id' => $branchId])->one();
+            if ($c === null) {
+                $this->stderr("У пациента #{$this->card} нет карточки МИС подразделения $branchId.\n");
+
+                return ExitCode::DATAERR;
+            }
+            $patient = (string) $c->mis_pt_id;
+            $this->stdout("Пациент #{$this->card}: ключ МИС $patient ({$c->fullname})\n");
+        }
+        $limit = $this->limit !== null ? (int) $this->limit : 5;
+        try {
+            $probe = new \common\components\mis\MisDocProbe((new MisImportService())->queryFor($branch));
+            if ($this->table !== null) {
+                $this->probeTable($probe, (string) $this->table, $limit, $patient);
+
+                return $this->done(ExitCode::OK);
+            }
+            $this->stdout("== Таблицы с похожими именами (" . implode(', ', \common\components\mis\MisDocProbe::NAME_WORDS) . ")\n");
+            $tables = $probe->tables();
+            foreach ($tables as $t) {
+                $this->stdout(sprintf("  %-50s %10d строк\n", $t['table'], $t['rows']));
+            }
+            $this->stdout("\n== Большие поля во всей базе (binary/image/text/max/xml) — где могут лежать документы\n");
+            foreach ($probe->bigColumns() as $c) {
+                $this->stdout(sprintf("  %-50s %-30s %s\n", $c['table'], $c['column'], $c['type']));
+            }
+            if ($patient !== null) {
+                foreach ($tables as $t) {
+                    if (stripos($t['table'], 'commun') !== false && $t['rows'] > 0) {
+                        $this->stdout("\n");
+                        $this->probeTable($probe, $t['table'], $limit, $patient);
+                    }
+                }
+            }
+            $this->stdout("\nДальше: --table=<схема.таблица> [--patient=…] [--limit=…] [--where=\"…\"] — поля и строки таблицы.\n");
+        } catch (\Throwable $e) {
+            $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
+
+            return $this->done(ExitCode::UNSPECIFIED_ERROR);
+        }
+
+        return $this->done(ExitCode::OK);
+    }
+
+    private function probeTable(\common\components\mis\MisDocProbe $probe, string $table, int $limit, ?string $patient): void
+    {
+        $this->stdout("== $table — поля\n");
+        foreach ($probe->columns($table) as $c) {
+            $this->stdout(sprintf("  %-40s %s%s%s\n", $c['column'], $c['type'], $c['len'] ? '(' . ($c['len'] < 0 ? 'max' : $c['len']) . ')' : '', $c['nullable'] ? '' : ' NOT NULL'));
+        }
+        $s = $probe->sample($table, $limit, $patient, $this->where !== null ? (string) $this->where : null);
+        $this->stdout("== $table — последние строки (по {$s['order']}" . ($s['filter'] !== null ? ", {$s['filter']} = $patient" : ($patient !== null ? ', поля с пациентом нет — без отбора' : '')) . '): ' . count($s['rows']) . "\n");
+        foreach ($s['rows'] as $i => $row) {
+            $this->stdout('  --- ' . ($i + 1) . "\n");
+            foreach ($row as $k => $v) {
+                $this->stdout(sprintf("    %-36s %s\n", $k, \common\components\mis\MisDocProbe::describe($v)));
+            }
+        }
     }
 
     public function actionBranches(): int
