@@ -1,6 +1,7 @@
 <?php
 // namespace backend\views\update
 
+use common\components\security\PasswordConfirm;
 use common\components\update\UpdateSource;
 use common\models\SystemJob;
 use yii\helpers\Html;
@@ -27,7 +28,7 @@ foreach ($history as $h) {
         $rollback[$r['from']['commit']] = ($r['from']['branch'] ?? '') . ' · ' . substr((string) $r['from']['commit'], 0, 8) . ' (до установки #' . $h->id . ')';
     }
 }
-$pw = static fn () => Html::passwordInput('password', '', ['class' => 'form-control form-control-sm', 'placeholder' => 'ваш пароль', 'required' => true, 'autocomplete' => 'current-password', 'style' => 'max-width:12rem']);
+$pw = static fn () => !PasswordConfirm::required() ? '' : Html::passwordInput('password', '', ['class' => 'form-control form-control-sm', 'placeholder' => 'ваш пароль', 'required' => true, 'autocomplete' => 'current-password', 'style' => 'max-width:12rem']);
 ?>
 <div class="update-index">
     <h1><?= Html::encode($this->title) ?></h1>

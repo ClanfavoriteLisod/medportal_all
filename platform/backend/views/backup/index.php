@@ -1,6 +1,7 @@
 <?php
 // namespace backend\views\backup
 
+use common\components\security\PasswordConfirm;
 use common\models\BackupCopy;
 use common\models\SystemJob;
 use yii\helpers\Html;
@@ -69,7 +70,7 @@ $s = Yii::$app->settings;
                         <?= Html::beginForm(['copy-delete', 'id' => $c->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton('Удалить', ['class' => 'btn btn-outline-danger btn-sm py-0', 'data-confirm' => 'Удалить копию ' . $c->name . '? Файл будет удалён с сервера.']) ?><?= Html::endForm() ?>
                         <div class="collapse mt-1" id="dl-<?= (int) $c->id ?>">
                             <?= Html::beginForm(['copy-download', 'id' => $c->id], 'post', ['class' => 'd-flex gap-1 justify-content-end']) ?>
-                                <?= Html::passwordInput('password', '', ['class' => 'form-control form-control-sm', 'style' => 'max-width:14rem', 'placeholder' => 'ваш пароль', 'autocomplete' => 'current-password', 'required' => true]) ?>
+                                <?= PasswordConfirm::required() ? Html::passwordInput('password', '', ['class' => 'form-control form-control-sm', 'style' => 'max-width:14rem', 'placeholder' => 'ваш пароль', 'autocomplete' => 'current-password', 'required' => true]) : '' ?>
                                 <?= Html::submitButton('Скачать', ['class' => 'btn btn-primary btn-sm', 'title' => 'В копии — вся база и ключ шифрования секретов. Храните файл как пароль.']) ?>
                             <?= Html::endForm() ?>
                         </div>

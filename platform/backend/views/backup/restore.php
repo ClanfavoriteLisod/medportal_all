@@ -1,6 +1,7 @@
 <?php
 // namespace backend\views\backup
 
+use common\components\security\PasswordConfirm;
 use common\models\BackupCopy;
 use yii\helpers\Html;
 
@@ -45,7 +46,9 @@ $sameCode = $v === null || $current === null || ($v['commit'] ?? '') === ($curre
         <label class="form-check mb-2"><?= Html::checkbox('config', true, ['class' => 'form-check-input']) ?> Восстановить и настройки из копии (params-local с ключом шифрования, main-components, db, storage-local, логотип)</label>
         <div class="row g-2 align-items-end">
             <div class="col-sm-5"><label class="form-label small mb-0">Введите имя проекта: <code><?= Html::encode($project) ?></code></label><?= Html::textInput('project', '', ['class' => 'form-control form-control-sm', 'required' => true, 'autocomplete' => 'off']) ?></div>
-            <div class="col-sm-4"><label class="form-label small mb-0">Ваш пароль</label><?= Html::passwordInput('password', '', ['class' => 'form-control form-control-sm', 'required' => true, 'autocomplete' => 'current-password']) ?></div>
+            <?php if (PasswordConfirm::required()): ?>
+                <div class="col-sm-4"><label class="form-label small mb-0">Ваш пароль</label><?= Html::passwordInput('password', '', ['class' => 'form-control form-control-sm', 'required' => true, 'autocomplete' => 'current-password']) ?></div>
+            <?php endif; ?>
             <div class="col-sm-3"><?= Html::submitButton('Восстановить', ['class' => 'btn btn-danger btn-sm w-100']) ?></div>
         </div>
     <?= Html::endForm() ?>
