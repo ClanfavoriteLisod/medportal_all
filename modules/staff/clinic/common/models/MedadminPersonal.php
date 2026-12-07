@@ -19,10 +19,10 @@ class MedadminPersonal extends ActiveRecord
         return '{{%medadmin_personal}}';
     }
 
-    /** @return int[] id помеченных пользователей */
+    /** @return int[] id личных мед.администраторов: список `staff.personal_admins` (модуль «Списки»), не выбран — прежние отметки (таблица) */
     public static function userIds(): array
     {
-        return array_map('intval', static::find()->select('user_id')->column());
+        return \common\components\lists\Lists::ids('staff.personal_admins') ?? array_map('intval', static::find()->select('user_id')->column());
     }
 
     /**

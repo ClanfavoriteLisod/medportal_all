@@ -80,9 +80,13 @@ class MedadminAssistant extends ActiveRecord
         return $out;
     }
 
-    /** id учёток, отмеченных помощниками. @return int[] */
+    /** id учёток, отмеченных помощниками: список `staff.helpers` (модуль «Списки»; без личных администраторов), не выбран — прежние отметки. @return int[] */
     public static function markedIds(): array
     {
+        $list = \common\components\lists\Lists::ids('staff.helpers');
+        if ($list !== null) {
+            return array_values(array_diff($list, MedadminPersonal::userIds()));
+        }
         try {
             return array_map('intval', (new \yii\db\Query())->select('user_id')->from('{{%medadmin_helper}}')->column());
         } catch (\Throwable) {

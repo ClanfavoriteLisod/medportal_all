@@ -19,46 +19,59 @@ $this->params['breadcrumbs'][] = $this->title;
 
     <h1><?= Html::encode($this->title) ?></h1>
     <p class="text-muted">
-        В группе каталога бывают и общие учётки (отделение, кабинет). Отметьте личные — только они попадают в список «Администратор»
-        фильтра пациентов (портал и СПА). Вновь созданные учётки (в том числе импортом из LDAP) приходят непомеченными.
+        В группе каталога бывают и общие учётки (отделение, кабинет). Личные (список ниже) попадают в список «Администратор»
+        фильтра пациентов. Новые учётки (в том числе импортом из LDAP) в список не попадают сами.
     </p>
 
     <?php if (Yii::$app->session->hasFlash('success')): ?>
         <div class="alert alert-success"><?= Html::encode(Yii::$app->session->getFlash('success')) ?></div>
     <?php endif; ?>
 
+    <?php $listSlots = \common\components\lists\Lists::enabled() ? \common\components\lists\Lists::slots('staff') : []; ?>
+    <?php if ($listSlots !== []): ?>
+        <div class="card mb-3"><div class="card-body">
+            <p class="small text-muted mb-2">Кто личный администратор и кто помощник — списки модуля «Списки» (выберите или создайте; правка — «изменить»).
+                Не выбран — действуют прежние отметки.</p>
+            <?= $this->render('@backend/views/lists/_slots', ['slots' => $listSlots, 'scope' => '', 'form' => true]) ?>
+            <div class="row g-3 mt-1 small">
+                <div class="col-md-6"><b>Личные сейчас:</b> <?= $personalNames !== [] ? Html::encode(implode(', ', $personalNames)) : '<span class="text-muted">нет</span>' ?></div>
+                <div class="col-md-6"><b>Помощники сейчас:</b> <?= $helperNames !== [] ? Html::encode(implode(', ', $helperNames)) : '<span class="text-muted">нет</span>' ?></div>
+            </div>
+        </div></div>
+    <?php else: ?>
     <?= Html::beginForm(['index'], 'post') ?>
-    <div class="card mb-3">
-        <div class="card-body">
-            <div class="row g-1">
-                <?php foreach ($admins as $id => $label): ?>
-                    <div class="col-md-4"><label class="form-check"><?= Html::checkbox('personal[]', in_array($id, $personal, true), ['value' => $id, 'class' => 'form-check-input']) ?> <?= Html::encode($label) ?></label></div>
-                <?php endforeach; ?>
-                <?php if ($admins === []): ?><div class="col text-muted">Нет мед.администраторов (группы с правом accessMedadmin).</div><?php endif; ?>
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-1">
+                    <?php foreach ($admins as $id => $label): ?>
+                        <div class="col-md-4"><label class="form-check"><?= Html::checkbox('personal[]', in_array($id, $personal, true), ['value' => $id, 'class' => 'form-check-input']) ?> <?= Html::encode($label) ?></label></div>
+                    <?php endforeach; ?>
+                    <?php if ($admins === []): ?><div class="col text-muted">Нет мед.администраторов (группы с правом accessMedadmin).</div><?php endif; ?>
+                </div>
             </div>
         </div>
-    </div>
-    <?= Html::submitButton('Сохранить', ['class' => 'btn btn-primary']) ?>
-    <?= Html::endForm() ?>
+        <?= Html::submitButton('Сохранить', ['class' => 'btn btn-primary']) ?>
+        <?= Html::endForm() ?>
 
-    <h2 class="h4 mt-4">Помощники администраторов</h2>
-    <p class="text-muted">
-        Отдельной группы для помощников в каталоге нет: помощник — обычная учётка группы medadmin, которую вы отмечаете здесь вручную. В списке — все учётки группы
-        medadmin, кроме помеченных личными. Без отметки учётка работает как обычный мед.администратор.
-    </p>
-    <?= Html::beginForm(['helpers'], 'post') ?>
-    <div class="card mb-3">
-        <div class="card-body">
-            <div class="row g-1">
-                <?php foreach ($candidates as $id => $label): ?>
-                    <div class="col-md-4"><label class="form-check"><?= Html::checkbox('helpers[]', in_array($id, $helpers, true), ['value' => $id, 'class' => 'form-check-input']) ?> <?= Html::encode($label) ?></label></div>
-                <?php endforeach; ?>
-                <?php if ($candidates === []): ?><div class="col text-muted">Нет учёток группы medadmin, не помеченных личными.</div><?php endif; ?>
+        <h2 class="h4 mt-4">Помощники администраторов</h2>
+        <p class="text-muted">
+            Отдельной группы для помощников в каталоге нет: помощник — обычная учётка группы medadmin, которую вы отмечаете здесь вручную. В списке — все учётки группы
+            medadmin, кроме помеченных личными. Без отметки учётка работает как обычный мед.администратор.
+        </p>
+        <?= Html::beginForm(['helpers'], 'post') ?>
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="row g-1">
+                    <?php foreach ($candidates as $id => $label): ?>
+                        <div class="col-md-4"><label class="form-check"><?= Html::checkbox('helpers[]', in_array($id, $helpers, true), ['value' => $id, 'class' => 'form-check-input']) ?> <?= Html::encode($label) ?></label></div>
+                    <?php endforeach; ?>
+                    <?php if ($candidates === []): ?><div class="col text-muted">Нет учёток группы medadmin, не помеченных личными.</div><?php endif; ?>
+                </div>
             </div>
         </div>
-    </div>
-    <?= Html::submitButton('Сохранить помощников', ['class' => 'btn btn-primary']) ?>
-    <?= Html::endForm() ?>
+        <?= Html::submitButton('Сохранить помощников', ['class' => 'btn btn-primary']) ?>
+        <?= Html::endForm() ?>
+    <?php endif; ?>
 
     <h2 class="h4 mt-4">Закрепление помощников за администраторами</h2>
     <p class="text-muted">
