@@ -75,7 +75,8 @@ while IFS=$'\t' read -r code mode vers s64 u64 d64 p64 _rest; do
     cred="$credir/$code.cred"
 
     if [[ "$mode" == "ro" ]]; then perm="file_mode=0440,dir_mode=0550"; else perm="file_mode=0660,dir_mode=0770"; fi
-    opts="$mode,uid=$uid,gid=$gid,$perm,iocharset=utf8,_netdev,nofail"
+    # actimeo=30: свойства файлов кэшируются 30 с (по умолчанию 1 с) — список записей открывается быстрее; «ещё пишется» считается по 15+ мин
+    opts="$mode,uid=$uid,gid=$gid,$perm,iocharset=utf8,actimeo=30,_netdev,nofail"
     [[ "$vers" != "-" ]] && opts="$opts,vers=$vers"
     changed=0
     if [[ -n "$user" ]]; then

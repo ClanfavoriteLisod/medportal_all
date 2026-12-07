@@ -50,9 +50,9 @@ class VideoController extends PatientBaseController
         if (!is_dir($s->path())) {
             return ['ok' => false, 'error' => Yii::t('medadmin', 'Папка источника недоступна на сервере: сообщите IT.')];
         }
-        $scan = VideoShare::scan($s, PHP_INT_MAX);
         $fromTs = $from !== '' ? strtotime($from . ' 00:00:00') : false;
         $toTs = $to !== '' ? strtotime($to . ' 23:59:59') : false;
+        $scan = VideoShare::scan($s, PHP_INT_MAX, $fromTs === false ? null : $fromTs, $toTs === false ? null : $toTs, (bool) Yii::$app->request->get('fresh'));
         $needle = mb_strtolower(trim($q));
         $files = array_values(array_filter($scan['files'], static function ($f) use ($fromTs, $toTs, $needle) {
             $t = $f['recorded_at'] ?? $f['mtime'];
