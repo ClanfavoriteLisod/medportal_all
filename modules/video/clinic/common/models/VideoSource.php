@@ -66,14 +66,15 @@ class VideoSource extends ActiveRecord
             ['location', 'default', 'value' => fn () => $this->locationNow()],
             ['location', 'in', 'range' => [self::LOCATION_DISK, self::LOCATION_FOLDER]],
             // сетевой диск + подпапка
-            ['netshare_id', 'required', 'when' => fn () => $this->location === self::LOCATION_DISK, 'message' => 'Выберите сетевой диск.'],
+            ['netshare_id', 'required', 'when' => fn () => $this->location === self::LOCATION_DISK, 'whenClient' => self::whenClient(self::LOCATION_DISK), 'message' => 'Выберите сетевой диск.'],
             ['netshare_id', 'exist', 'targetClass' => NetShare::class, 'targetAttribute' => 'id', 'when' => fn () => $this->location === self::LOCATION_DISK],
             ['subdir', 'filter', 'filter' => static fn ($v) => trim(str_replace('\\', '/', (string) $v), '/')],
             ['subdir', 'string', 'max' => 255],
             ['subdir', 'match', 'enableClientValidation' => false, 'pattern' => '#^([^/\0]+(/[^/\0]+)*)?$#u', 'message' => 'Подпапка: путь внутри диска, например RECORD или 2026/RECORD.'],
             ['subdir', 'validateSubdir'],
             // папка на сервере
-            ['mount_path', 'required', 'when' => fn () => $this->location === self::LOCATION_FOLDER],
+            // в браузере — только для выбранного варианта: поле другого варианта скрыто и пустое (иначе форма не отправляется)
+            ['mount_path', 'required', 'when' => fn () => $this->location === self::LOCATION_FOLDER, 'whenClient' => self::whenClient(self::LOCATION_FOLDER)],
             ['share_path', 'string', 'max' => 255],
             ['mount_path', 'string', 'max' => 255],
             ['mount_path', 'filter', 'filter' => static fn ($v) => rtrim((string) $v, '/')],
@@ -113,6 +114,12 @@ class VideoSource extends ActiveRecord
         } elseif (!array_filter(self::MOUNT_ROOTS, static fn ($root) => str_starts_with($p . '/', $root) && strlen($p) > strlen($root))) {
             $this->addError($attribute, 'Папка должна быть внутри ' . implode(', ', self::MOUNT_ROOTS) . ' (например, /mnt/video/205).');
         }
+    }
+
+    /** Условие для проверки в браузере: выбран вариант «Где файлы» (форма video-source/form). */
+    private static function whenClient(string $location): string
+    {
+        return "function () { var c = document.querySelector('#vs-location input:checked'); return !!c && c.value === '" . $location . "'; }";
     }
 
     public function validateSubdir(string $attribute): void
