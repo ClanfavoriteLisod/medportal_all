@@ -31,12 +31,12 @@ $selected = array_map('intval', (array) $model->workplaceIdsInput);
     <div class="card mb-3"><div class="card-body">
         <h2 class="h6">Где файлы</h2>
         <?= $form->field($model, 'location')->radioList([
-            VideoSource::LOCATION_DISK => 'Сетевой диск' . ($disks === [] ? ' (дисков нет — добавьте в «Модули → Сетевые диски»)' : ''),
+            VideoSource::LOCATION_DISK => 'Сетевой диск' . ($disks === [] ? ' (дисков нет — добавьте в «Система → Сетевые диски»)' : ''),
             VideoSource::LOCATION_FOLDER => 'Папка на сервере клиники',
         ], ['id' => 'vs-location'])->label(false) ?>
         <div class="row g-3" data-vs-location="<?= VideoSource::LOCATION_DISK ?>">
             <div class="col-md-6"><?= $form->field($model, 'netshare_id')->dropDownList($disks, ['prompt' => '— выберите диск —'])
-                ->hint(Html::a('Сетевые диски', ['/module/view', 'id' => 'netshare']) . ': общую папку подключает служба (лучше только чтение).') ?></div>
+                ->hint(Html::a('Сетевые диски', ['/netshare/index']) . ': общую папку подключает служба (лучше только чтение).') ?></div>
             <div class="col-md-6"><?= $form->field($model, 'subdir')->textInput(['maxlength' => true, 'placeholder' => 'RECORD'])->hint('Папка внутри диска; пусто — весь диск.') ?></div>
         </div>
         <div class="row g-3" data-vs-location="<?= VideoSource::LOCATION_FOLDER ?>">

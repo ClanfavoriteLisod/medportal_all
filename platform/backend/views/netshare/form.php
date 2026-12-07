@@ -10,8 +10,7 @@ use yii\helpers\Html;
 /** @var NetShare $model */
 
 $this->title = $model->isNewRecord ? 'Новый сетевой диск' : 'Сетевой диск: ' . $model->title;
-$this->params['breadcrumbs'][] = ['label' => 'Модули', 'url' => ['/module/index']];
-$this->params['breadcrumbs'][] = ['label' => 'Сетевые диски', 'url' => ['/module/view', 'id' => 'netshare']];
+$this->params['breadcrumbs'][] = ['label' => 'Сетевые диски', 'url' => ['/netshare/index']];
 $this->params['breadcrumbs'][] = $this->title;
 ?>
 <div class="netshare-form">
@@ -43,6 +42,6 @@ $this->params['breadcrumbs'][] = $this->title;
     </div></div>
 
     <?= Html::submitButton('Сохранить и подключить', ['class' => 'btn btn-primary']) ?>
-    <?= Html::a('Отмена', ['/module/view', 'id' => 'netshare'], ['class' => 'btn btn-link']) ?>
+    <?= Html::a('Отмена', ['/netshare/index'], ['class' => 'btn btn-link']) ?>
     <?php ActiveForm::end(); ?>
 </div>

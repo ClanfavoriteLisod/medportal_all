@@ -33,7 +33,7 @@ class VideoSourceController extends SecuredController
         $s = $this->find($id);
         $s->delete();
         AuditLog::log('video_source', (string) $s->id, AuditLog::ACTION_DELETE, ['title' => $s->title, 'path' => $s->path()]);
-        Yii::$app->session->setFlash('success', 'Источник удалён: ' . $s->title . '. Сетевой диск остаётся подключённым (Модули → Сетевые диски).');
+        Yii::$app->session->setFlash('success', 'Источник удалён: ' . $s->title . '. Сетевой диск остаётся подключённым (Система → Сетевые диски).');
 
         return $this->back();
     }

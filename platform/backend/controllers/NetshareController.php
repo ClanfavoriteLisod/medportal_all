@@ -13,12 +13,17 @@ use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
 
 /**
- * Сетевые диски (список — на странице модуля, блок _netshare): добавить, изменить, удалить, проверить, подключить заново.
+ * Сетевые диски (пункт меню «Система → Сетевые диски»; тот же список — на странице модуля, блок _netshare): добавить, изменить, удалить, проверить, подключить заново.
  * Каждое изменение ставит заявку `netshare` — служба <проект>-ops (root) подключает или отключает диски сама.
  * Доступ — manageSystem (SecuredController).
  */
 class NetshareController extends SecuredController
 {
+    public function actionIndex()
+    {
+        return $this->render('index', ['enabled' => \common\modules\ModuleRegistry::isEnabled('netshare')]);
+    }
+
     public function actionCreate()
     {
         return $this->form(new NetShare(['enabled' => true, 'mode' => NetShare::MODE_RO, 'smb_version' => '']));
@@ -93,7 +98,7 @@ class NetshareController extends SecuredController
 
     private function back(?int $id = null)
     {
-        return $this->redirect(['/module/view', 'id' => 'netshare', '#' => $id !== null ? 'netshare-' . $id : 'netshares']);
+        return $this->redirect(['/netshare/index', '#' => $id !== null ? 'netshare-' . $id : 'netshares']);
     }
 
     /** Действия меняют данные — только POST; общий VerbFilter в SecuredController знает лишь 'delete'. */

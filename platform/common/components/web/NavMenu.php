@@ -16,7 +16,8 @@ use Yii;
  *   ]],
  * Приложение под тем же ключом дополняет или меняет раздел и пункт (новые пункты — в конец раздела, `'before' => '<ключ пункта>'` —
  * перед указанным), новым ключом — добавляет раздел. Разделы идут по `order` (по умолчанию 50), при равном — в порядке файлов.
- * У пункта: `label` — строка или функция (подпись со счётчиком), `route` — маршрут без «/», `visible` — false скрывает пункт.
+ * У пункта: `label` — строка или функция (подпись со счётчиком), `route` — маршрут без «/», `visible` — false скрывает пункт,
+ * `module` — id модуля: пункт виден, только пока модуль включён (backend → Модули).
  * Раздел без видимых пунктов не выводится.
  */
 final class NavMenu
@@ -38,7 +39,8 @@ final class NavMenu
         foreach ($menu as $section) {
             $items = [];
             foreach (self::ordered((array) ($section['items'] ?? [])) as $item) {
-                if (($item['visible'] ?? true) === false || !isset($item['route'])) {
+                if (($item['visible'] ?? true) === false || !isset($item['route'])
+                    || (isset($item['module']) && !\common\modules\ModuleRegistry::isEnabled((string) $item['module']))) {
                     continue;
                 }
                 $label = $item['label'] ?? '';

@@ -35,12 +35,12 @@ final class VideoShare
             return self::result(false, 'Сетевой диск источника удалён — выберите другой.', [['fail', 'Нет сетевого диска #' . $s->netshare_id]]);
         }
         if ($disk !== null && !$disk->enabled) {
-            return self::result(false, 'Сетевой диск «' . $disk->title . '» выключен (Модули → Сетевые диски).', [['fail', 'Диск выключен']]);
+            return self::result(false, 'Сетевой диск «' . $disk->title . '» выключен (Система → Сетевые диски).', [['fail', 'Диск выключен']]);
         }
         @scandir($path); // обращение подключает сетевой диск (automount)
         if (!is_dir($path)) {
             $why = $disk !== null
-                ? ($s->subdir !== '' && is_dir($disk->mountPoint()) ? 'на диске «' . $disk->title . '» нет подпапки ' . $s->subdir : 'сетевой диск «' . $disk->title . '» не подключён — Модули → Сетевые диски, «Проверить»')
+                ? ($s->subdir !== '' && is_dir($disk->mountPoint()) ? 'на диске «' . $disk->title . '» нет подпапки ' . $s->subdir : 'сетевой диск «' . $disk->title . '» не подключён — Система → Сетевые диски, «Проверить»')
                 : 'папка ' . $path . ' не найдена на сервере';
 
             return self::result(false, 'Нет доступа: ' . $why . '.', [['fail', 'Нет папки ' . $path]]);
@@ -51,7 +51,7 @@ final class VideoShare
         } elseif ($disk !== null && $mount['point'] !== $disk->mountPoint()) {
             $lines[] = ['fail', 'Сетевой диск «' . $disk->title . '» не подключён (на месте — ' . $mount['point'] . ', ' . $mount['type'] . ').'];
 
-            return self::result(false, 'Нет доступа: сетевой диск «' . $disk->title . '» не подключён — Модули → Сетевые диски, «Проверить».', $lines);
+            return self::result(false, 'Нет доступа: сетевой диск «' . $disk->title . '» не подключён — Система → Сетевые диски, «Проверить».', $lines);
         } elseif ($disk === null && $mount['point'] !== (realpath($path) ?: $path)) {
             $lines[] = ['ok', 'Папка на сервере (раздел ' . $mount['point'] . ', ' . $mount['type'] . ')'];
         } else {
