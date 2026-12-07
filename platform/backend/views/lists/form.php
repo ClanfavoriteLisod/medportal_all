@@ -40,9 +40,9 @@ $slots = Lists::slots();
             </div>
             <div class="col-md-4">
                 <?= Html::activeLabel($model, 'code', ['class' => 'form-label']) ?>
-                <?= Html::activeTextInput($model, 'code', ['class' => 'form-control' . ($model->hasErrors('code') ? ' is-invalid' : ''), 'maxlength' => 64, 'placeholder' => 'doctors-endo']) ?>
+                <?= Html::activeTextInput($model, 'code', ['class' => 'form-control' . ($model->hasErrors('code') ? ' is-invalid' : ''), 'maxlength' => 64, 'placeholder' => 'из названия']) ?>
                 <?= Html::error($model, 'code', ['class' => 'invalid-feedback']) ?>
-                <div class="form-text">Латиницей, для журнала и поиска; можно менять.</div>
+                <div class="form-text">Латиницей; пусто — составится из названия. Для журнала и поиска, можно менять.</div>
             </div>
             <div class="col-md-3">
                 <label class="form-label">Что в списке</label>
