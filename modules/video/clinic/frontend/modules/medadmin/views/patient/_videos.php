@@ -145,7 +145,7 @@ if ($records !== []) {
                             <datalist id="va-presets"><?php foreach ($presets as $p): ?><option value="<?= Html::encode($p) ?>"></option><?php endforeach; ?></datalist></div>
                         <div class="row g-2 mb-2">
                             <div class="col-6"><label class="form-label small mb-0"><?= Yii::t('medadmin', 'Дата и время записи') ?></label><input type="datetime-local" class="form-control form-control-sm" name="recorded_at" id="va-at"></div>
-                            <div class="col-6"><label class="form-label small mb-0"><?= Yii::t('medadmin', 'Врач') ?></label><?= Html::dropDownList('doctor', $userId, $doctors, ['class' => 'form-select form-select-sm']) ?></div>
+                            <div class="col-6"><label class="form-label small mb-0"><?= Yii::t('medadmin', 'Врач') ?></label><?= Html::dropDownList('doctor', isset($doctors[$userId]) ? $userId : null, $doctors, ['class' => 'form-select form-select-sm', 'required' => true, 'prompt' => isset($doctors[$userId]) ? null : Yii::t('medadmin', '— выберите врача —')]) ?></div>
                         </div>
                         <?php if ($docs !== []): ?>
                             <div class="mb-2"><label class="form-label small mb-0"><?= Yii::t('medadmin', 'Документы к видео (протокол, заключение) — необязательно') ?></label>

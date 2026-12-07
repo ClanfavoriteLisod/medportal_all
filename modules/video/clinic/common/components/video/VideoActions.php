@@ -52,6 +52,10 @@ final class VideoActions
         if ($title === '' || mb_strlen($title) > 255) {
             throw new ActionException(Yii::t('medadmin', 'Укажите название (до 255 знаков).'), 422);
         }
+        $doctor = (int) ($in['doctor_id'] ?? 0);
+        if (!isset(self::doctors($workplace, $userId)[$doctor])) {
+            throw new ActionException(Yii::t('medadmin', 'Выберите врача из списка.'), 422);
+        }
         $fp = VideoFiles::fingerprint($full);
         if ($fp === null) {
             throw new ActionException(Yii::t('medadmin', 'Файл не читается: проверьте доступ к источнику.'), 409);
@@ -69,11 +73,6 @@ final class VideoActions
         $docs = array_values(array_unique(array_map('intval', (array) $in['documents'])));
         if ($docs !== []) {
             $docs = array_map('intval', PatientDocument::find()->select('id')->where(['id' => $docs, 'patient_id' => $patient->id, 'deleted_at' => null])->column());
-        }
-        $doctor = (int) ($in['doctor_id'] ?? 0);
-        $doctors = self::doctors($workplace, $userId);
-        if (!isset($doctors[$doctor])) {
-            $doctor = $userId;
         }
         $r = new VideoRecord([
             'uid' => bin2hex(random_bytes(16)),
@@ -214,19 +213,32 @@ final class VideoActions
     }
 
     /**
-     * Врачи для поля «Врач»: сотрудники с правом video.add (у рабочего места — ещё и с доступом к нему); текущий — всегда.
+     * Врачи для поля «Врач»: у рабочего места с настройкой `video.doctor_groups` — участники этих групп доступа;
+     * иначе — сотрудники с правом video.add (у рабочего места — ещё и с доступом к нему). Текущий — только если сам в списке.
      *
      * @return array<int,string> id => имя
      */
     public static function doctors(?Workplace $workplace, int $userId): array
     {
-        $ids = \common\components\rbac\AccessGroups::roleUserIds('video.add');
-        if ($workplace !== null) {
-            $ids = array_intersect($ids, \common\components\rbac\AccessGroups::roleUserIds($workplace->permission()));
+        $groups = $workplace !== null ? array_filter((array) $workplace->option('video.doctor_groups'), 'strlen') : [];
+        if ($groups !== []) {
+            $ids = [];
+            foreach ($groups as $role) {
+                foreach (Yii::$app->authManager->getUserIdsByRole((string) $role) as $id) {
+                    $ids[] = (int) $id;
+                }
+            }
+        } else {
+            $ids = \common\components\rbac\AccessGroups::roleUserIds('video.add');
+            if ($workplace !== null) {
+                $ids = array_intersect($ids, \common\components\rbac\AccessGroups::roleUserIds($workplace->permission()));
+            }
         }
-        $ids[] = $userId;
+        if ($ids === []) {
+            return [];
+        }
         $out = [];
-        foreach (\common\models\User::find()->where(['id' => array_values(array_unique($ids))])->all() as $u) {
+        foreach (\common\models\User::find()->where(['id' => array_values(array_unique($ids)), 'status' => \common\models\User::STATUS_ACTIVE])->all() as $u) {
             $out[(int) $u->id] = $u->getDisplayName();
         }
         asort($out, SORT_NATURAL | SORT_FLAG_CASE);

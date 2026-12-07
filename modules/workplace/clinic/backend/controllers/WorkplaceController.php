@@ -88,6 +88,7 @@ class WorkplaceController extends SecuredController
                     'bool' => (bool) $value,
                     'int' => (int) $value,
                     'enum' => array_key_exists((string) $value, (array) ($def['options'] ?? [])) ? (string) $value : ($def['default'] ?? null),
+                    'groups' => array_values(array_intersect((array) $value, array_map(static fn ($g) => $g->name, $groups))),
                     default => trim((string) $value),
                 };
             }

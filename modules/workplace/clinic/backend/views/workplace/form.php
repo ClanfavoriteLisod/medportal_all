@@ -85,12 +85,19 @@ $this->params['breadcrumbs'][] = $this->title;
             <h2 class="h6">Настройки модуля «<?= Html::encode(\common\modules\ModuleRegistry::get($moduleId)?->title() ?? $moduleId) ?>» для этого места</h2>
             <div class="row g-3">
             <?php foreach ($defs as $key => $def): $val = $w->option($key); $name = 'options[' . $key . ']'; ?>
-                <div class="<?= ($def['type'] ?? '') === 'text' ? 'col-12' : 'col-md-6' ?>">
+                <div class="<?= in_array($def['type'] ?? '', ['text', 'groups'], true) ? 'col-12' : 'col-md-6' ?>">
                     <label class="form-label"><?= Html::encode($def['label'] ?? $key) ?></label>
                     <?php if (($def['type'] ?? '') === 'bool'): ?>
                         <?= Html::dropDownList($name, $val ? '1' : '0', ['1' => 'да', '0' => 'нет'], ['class' => 'form-select']) ?>
                     <?php elseif (($def['type'] ?? '') === 'enum'): ?>
                         <?= Html::dropDownList($name, (string) $val, (array) $def['options'], ['class' => 'form-select']) ?>
+                    <?php elseif (($def['type'] ?? '') === 'groups'): ?>
+                        <?= Html::hiddenInput($name . '[]', '') /* ничего не отмечено — пустой список, а не «не прислано» */ ?>
+                        <div class="border rounded p-2" style="max-height:12rem;overflow:auto">
+                            <?php foreach ($groups as $g): ?>
+                                <label class="form-check"><?= Html::checkbox($name . '[]', in_array($g->name, (array) $val, true), ['value' => $g->name, 'class' => 'form-check-input']) ?> <?= Html::encode($g->title) ?> <code class="small"><?= Html::encode($g->name) ?></code></label>
+                            <?php endforeach; ?>
+                        </div>
                     <?php elseif (($def['type'] ?? '') === 'text'): ?>
                         <?= Html::textarea($name, (string) $val, ['class' => 'form-control', 'rows' => 3]) ?>
                     <?php else: ?>

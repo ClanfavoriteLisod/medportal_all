@@ -1382,4 +1382,6 @@ return [
     'скрытое видео «{title}» удалено из облака по сроку' => 'hidden video “{title}” deleted from the cloud after the period',
     'срок хранения видео «{title}» продлён автоматически до {date}' => 'video “{title}” retention auto-extended until {date}',
     'срок истёк: видео «{title}» скрыто от пациента' => 'period expired: video “{title}” hidden from patient',
+    'Выберите врача из списка.' => 'Choose a doctor from the list.',
+    '— выберите врача —' => '— choose a doctor —',
 ];
