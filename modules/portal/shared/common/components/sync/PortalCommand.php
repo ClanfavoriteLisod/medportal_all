@@ -56,6 +56,7 @@ final class PortalCommand
     /**
      * Настройки, которые клиника задаёт и передаёт порталу: ключ => описание из settings-schema.php (у которых в projects есть «portal»).
      * Единственный источник — схема, поэтому новая настройка портала автоматически попадает в передачу.
+     * `'local' => true` — настройка есть и в клинике, и на портале, но у каждого своя (каталог копий, обновление, пароль перед действиями…): не передаётся.
      *
      * @return array<string,array>
      */
@@ -64,7 +65,7 @@ final class PortalCommand
         if (self::$synced === null) {
             self::$synced = [];
             foreach ((array) require dirname(__DIR__, 2) . '/config/settings-schema.php' as $name => $def) {
-                if (in_array('portal', $def['projects'] ?? [], true)) {
+                if (in_array('portal', $def['projects'] ?? [], true) && empty($def['local'])) {
                     self::$synced[$name] = $def;
                 }
             }
@@ -172,7 +173,7 @@ final class PortalCommand
                 foreach ($p['values'] as $k => $v) {
                     $def = self::syncedSettings()[$k] ?? null;
                     if ($def === null) {
-                        $e[] = "values.$k: эту настройку клиника не передаёт.";
+                        // настройка новее портала (клиника обновлена раньше) или своя у портала: пропускается при применении, остальные применяются
                         continue;
                     }
                     switch ($def['type']) {
