@@ -150,6 +150,22 @@ class VideoController extends PatientBaseController
         return $this->doAction($r, static fn () => VideoActions::hide($r));
     }
 
+    /** Прикрепить документы пациента к видео (POST docs[]). */
+    public function actionDocAttach(int $id)
+    {
+        $r = $this->findRecord($id);
+
+        return $this->doAction($r, static fn () => VideoActions::attachDocuments($r, (array) Yii::$app->request->post('docs', []), (int) Yii::$app->user->id));
+    }
+
+    /** Открепить документ от видео (POST doc). */
+    public function actionDocDetach(int $id)
+    {
+        $r = $this->findRecord($id);
+
+        return $this->doAction($r, static fn () => VideoActions::detachDocument($r, (int) Yii::$app->request->post('doc')));
+    }
+
     public function actionRetry(int $id)
     {
         $r = $this->findRecord($id);

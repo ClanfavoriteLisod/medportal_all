@@ -56,6 +56,8 @@ final class VideoModule extends AppModule
                 'video/publish' => 'video.publish',
                 'video/hide' => 'video.publish',
                 'video/retry' => 'video.add',
+                'video/doc-attach' => 'video.add',
+                'video/doc-detach' => 'video.add',
                 'video/watch' => 'video.view',
             ],
         ]]);
