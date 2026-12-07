@@ -43,7 +43,11 @@ document.addEventListener('click', function (e) {
     if (dlg.showModal) { dlg.showModal(); } else { dlg.setAttribute('open', ''); }
     fetch(b.getAttribute('data-mis-docs'), {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
         .then(function (r) { return r.text().then(function (t) { return {ok: r.ok, t: t}; }); })
-        .then(function (x) { body.innerHTML = x.ok ? x.t : '<div class="alert alert-danger small">' + x.t.replace(/<[^>]+>/g, ' ').slice(0, 300) + '</div>'; })
+        .then(function (x) {
+            body.innerHTML = x.ok ? x.t : '<div class="alert alert-danger small">' + x.t.replace(/<[^>]+>/g, ' ').slice(0, 300) + '</div>';
+            // innerHTML скрипты не запускает — фильтр списка подключаем заново
+            body.querySelectorAll('script').forEach(function (old) { var n = document.createElement('script'); n.text = old.text; old.replaceWith(n); });
+        })
         .catch(function (err) { body.textContent = String(err); });
 });
 JS); ?>

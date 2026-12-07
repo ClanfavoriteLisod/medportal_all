@@ -14,20 +14,21 @@ use Yii;
 /**
  * Документы пациента из МИС Doctor Eleks (spec/MIS-DOCS.md), только чтение МИС.
  *
- * Откуда: dbo.Communication — отправка документа пациенту (PatientRef, DocumentRef, CommunicationEmail, CommunicationDesc «Документ: <название>, Користувач: …»),
- * dbo.Document — сам документ: DocumentHTML (обычно NULL) или DocumentHtmlArchived — 4 байта длины (big-endian) + «GZip» в UTF-16LE + raw deflate,
+ * Откуда: dbo.DocumentHistory — привязка документа к пациенту (PatientRef, DocumentRef, история правок); dbo.Communication — отправки пациенту
+ * (DocumentRef, CommunicationEmail); dbo.Document — сам документ (AndrHiddenDocumentTemplateName — название, DocumentDate): DocumentHTML (обычно NULL) или DocumentHtmlArchived — 4 байта длины (big-endian) + «GZip» в UTF-16LE + raw deflate,
  * внутри HTML в UTF-16LE.
  * «Взять в карточку»: HTML → PDF (dompdf) → документ пациента (source = mis, mis_ref = «<подразделение>:<DocumentID>»), не опубликован.
  */
 final class MisDocuments
 {
-    /** Сколько последних отправок показывать на пациента и подразделение. */
-    public const LIMIT = 100;
+    /** Сколько последних документов показывать на пациента и подразделение. */
+    public const LIMIT = 300;
 
     /**
-     * Документы, отправленные пациенту из МИС (по всем его карточкам Doctor Eleks), новые сверху; повторные отправки одного документа — одной строкой.
+     * Все документы пациента в МИС (по всем его карточкам Doctor Eleks), новые сверху: привязка к пациенту — dbo.DocumentHistory.PatientRef,
+     * сам документ — dbo.Document; «отправлен пациенту» и адреса — dbo.Communication.
      *
-     * @return array{items: list<array{branch_id:int,branch:string,doc_id:string,name:string,date:?string,sent_at:?string,emails:string[],status:string,author:string,template:string,taken:?int}>, errors: string[]}
+     * @return array{items: list<array{branch_id:int,branch:string,doc_id:string,name:string,date:?string,sent_at:?string,emails:string[],sent:bool,forbidden:bool,status:string,author:string,template:string,taken:?int}>, errors: string[]}
      */
     public static function listFor(Patient $patient): array
     {
@@ -38,49 +39,61 @@ final class MisDocuments
             $taken[(string) $d['mis_ref']] = (int) $d['id'];
         }
         foreach (self::cards($patient) as [$card, $branch]) {
+            $q = (new MisImportService())->queryFor($branch);
             try {
-                $rows = (new MisImportService())->queryFor($branch)(self::listSql(), [(int) $card->mis_pt_id]);
+                $rows = $q(self::listSql(), [(int) $card->mis_pt_id]);
+                $sent = [];
+                foreach ($q(self::sentSql(), [(int) $card->mis_pt_id]) as $r) {
+                    $r = array_change_key_case($r, CASE_LOWER);
+                    $email = trim((string) ($r['email'] ?? ''));
+                    $sent[(string) $r['doc_id']] ??= [];
+                    if ($email !== '' && !in_array($email, $sent[(string) $r['doc_id']], true)) {
+                        $sent[(string) $r['doc_id']][] = $email;
+                    }
+                }
             } catch (\Throwable $e) {
                 $errors[] = $branch->name . ': ' . mb_strimwidth($e->getMessage(), 0, 300, '…');
                 continue;
             }
-            $byDoc = [];
             foreach ($rows as $r) {
                 $r = array_change_key_case($r, CASE_LOWER);
                 $doc = (string) $r['doc_id'];
-                if (!isset($byDoc[$doc])) {
-                    $ref = $branch->id . ':' . $doc;
-                    $byDoc[$doc] = [
-                        'branch_id' => (int) $branch->id, 'branch' => (string) $branch->name, 'doc_id' => $doc,
-                        'name' => self::docName((string) ($r['descr'] ?? '')), 'date' => self::dt($r['doc_date'] ?? null), 'sent_at' => self::dt($r['sent_at'] ?? null),
-                        'emails' => [], 'status' => (string) ($r['status'] ?? ''), 'author' => trim((string) ($r['author'] ?? '')),
-                        'template' => (string) ($r['template_id'] ?? ''), 'taken' => $taken[$ref] ?? null,
-                    ];
-                }
-                $email = trim((string) ($r['email'] ?? ''));
-                if ($email !== '' && !in_array($email, $byDoc[$doc]['emails'], true)) {
-                    $byDoc[$doc]['emails'][] = $email;
-                }
+                $items[] = [
+                    'branch_id' => (int) $branch->id, 'branch' => (string) $branch->name, 'doc_id' => $doc,
+                    'name' => trim((string) ($r['tpl_name'] ?? '')) !== '' ? trim((string) $r['tpl_name']) : self::docName((string) ($r['descr'] ?? '')),
+                    'date' => self::dt($r['doc_date'] ?? null) ?? self::dt($r['created'] ?? null), 'sent_at' => self::dt($r['sent_at'] ?? null),
+                    'emails' => $sent[$doc] ?? [], 'sent' => isset($sent[$doc]) || self::dt($r['sent_at'] ?? null) !== null,
+                    'forbidden' => !empty($r['forbidden']), 'status' => (string) ($r['status'] ?? ''), 'author' => trim((string) ($r['author'] ?? '')),
+                    'template' => (string) ($r['template_id'] ?? ''), 'taken' => $taken[$branch->id . ':' . $doc] ?? null,
+                ];
             }
-            array_push($items, ...array_values($byDoc));
         }
-        usort($items, static fn ($a, $b) => strcmp((string) ($b['sent_at'] ?? $b['date']), (string) ($a['sent_at'] ?? $a['date'])));
+        usort($items, static fn ($a, $b) => strcmp((string) $b['date'], (string) $a['date']) ?: ((int) $b['doc_id'] <=> (int) $a['doc_id']));
 
         return ['items' => $items, 'errors' => $errors];
     }
 
+    /** Документы пациента: id из истории документов (PatientRef), данные — текущие из dbo.Document (последняя версия). */
     public static function listSql(): string
     {
-        return 'SELECT TOP ' . self::LIMIT . ' c.CommunicationID AS comm_id, c.DocumentRef AS doc_id, c.CommunicationEmail AS email, c.CommunicationDesc AS descr,
-    c.NotificationStatusRef AS status, d.DocumentCreationDate AS doc_date, COALESCE(d.DocumentSentByMailDate, d.DocumentCreationDate) AS sent_at,
-    d.DocumentUserRef AS author, d.DocumentTemplateRef AS template_id
-FROM dbo.Communication AS c WITH (NOLOCK)
-JOIN dbo.Document AS d WITH (NOLOCK) ON d.DocumentID = c.DocumentRef
-WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL
-ORDER BY c.CommunicationID DESC';
+        return 'SELECT TOP ' . self::LIMIT . ' d.DocumentID AS doc_id, d.DocumentDate AS doc_date, d.DocumentCreationDate AS created,
+    d.AndrHiddenDocumentTemplateName AS tpl_name, d.DocumentTemplateRef AS template_id, d.DocumentUserRef AS author,
+    d.DocumentSentByMailDate AS sent_at, d.DocumentStatusRef AS status, d.DocumentIsForbidden AS forbidden,
+    (SELECT TOP 1 h.DocumentHistoryDesc FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID ORDER BY h.DocumentHistoryID DESC) AS descr
+FROM dbo.Document AS d WITH (NOLOCK)
+WHERE d.DocumentID IN (SELECT h.DocumentRef FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.PatientRef = ?)
+ORDER BY d.DocumentID DESC';
     }
 
-    /** HTML документа МИС (UTF-8). Документ должен принадлежать пациенту (есть отправка с его PatientRef). */
+    /** Отправки документов пациенту (почта): документ → адреса. */
+    public static function sentSql(): string
+    {
+        return 'SELECT c.DocumentRef AS doc_id, c.CommunicationEmail AS email
+FROM dbo.Communication AS c WITH (NOLOCK)
+WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL';
+    }
+
+    /** HTML документа МИС (UTF-8). Документ должен принадлежать пациенту (есть запись истории документа с его PatientRef). */
     public static function html(Patient $patient, int $branchId, int $docId): string
     {
         [$card, $branch] = self::cardFor($patient, $branchId);
@@ -92,7 +105,7 @@ ORDER BY c.CommunicationID DESC';
         }
         $rows = $q('SELECT TOP 1 d.DocumentHTML AS html, d.DocumentHtmlArchived AS archived
 FROM dbo.Document AS d WITH (NOLOCK)
-WHERE d.DocumentID = ? AND EXISTS (SELECT 1 FROM dbo.Communication AS c WITH (NOLOCK) WHERE c.DocumentRef = d.DocumentID AND c.PatientRef = ?)', [$docId, (int) $card->mis_pt_id]);
+WHERE d.DocumentID = ? AND EXISTS (SELECT 1 FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID AND h.PatientRef = ?)', [$docId, (int) $card->mis_pt_id]);
         $r = array_change_key_case((array) ($rows[0] ?? []), CASE_LOWER);
         if ($r === []) {
             throw new \RuntimeException(Yii::t('medadmin', 'Документ МИС не найден у этого пациента.'));

@@ -1404,7 +1404,6 @@ return [
     'Опубликовано' => 'Published',
     'к видео «{title}» прикреплено документов: {n}' => '{n} document(s) attached to video “{title}”',
     'от видео «{title}» откреплён документ' => 'a document detached from video “{title}”',
-    'В МИС нет документов, отправленных этому пациенту.' => 'No documents were sent to this patient from the MIS.',
     'В МИС у документа нет текста.' => 'The MIS document has no text.',
     'Взять' => 'Take',
     'Документ МИС в незнакомом формате.' => 'The MIS document has an unknown format.',
@@ -1421,4 +1420,9 @@ return [
     'У пациента нет карточки Doctor Eleks в этом подразделении.' => 'The patient has no Doctor Eleks record in this branch.',
     'Этот документ МИС уже в карточке: {file}.' => 'This MIS document is already in the record: {file}.',
     'в карточке' => 'in the record',
+    'Документы пациента в МИС. «Взять» — PDF в карточку пациента (не публикуется сам).' => 'Patient documents in the MIS. “Take” adds a PDF to the patient record (not published automatically).',
+    'закрыт в МИС' => 'restricted in MIS',
+    'поиск по названию' => 'search by name',
+    'только отправленные пациенту' => 'only sent to the patient',
+    'В МИС нет документов этого пациента.' => 'The MIS has no documents for this patient.',
 ];
