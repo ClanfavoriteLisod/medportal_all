@@ -96,7 +96,7 @@ final class MisDocPdf
 
         $css = '@page { margin: ' . self::n($mt + $hh) . 'pt ' . self::n($mr) . 'pt ' . self::n($mb + $fh) . 'pt ' . self::n($ml) . 'pt; }'
             . ' td, div, span { white-space: normal !important; overflow-wrap: anywhere; }'
-            . ' table { table-layout: auto !important; } table.misdoc-fixed { table-layout: fixed !important; } table.table-with-border > tbody > tr > td, table.table-with-border > tr > td { border: 1px solid rgb(105, 105, 105); }'
+            . ' table { table-layout: auto !important; } td.de { width: auto !important; } table.table-with-border > tbody > tr > td, table.table-with-border > tr > td { border: 1px solid rgb(105, 105, 105); }'
             . ' .misdoc-h { position: fixed; left: 0; right: 0; top: -' . self::n($hh) . 'pt; height: ' . self::n($hh) . 'pt; overflow: hidden; }'
             . ' .misdoc-f { position: fixed; left: 0; right: 0; bottom: -' . self::n($fh) . 'pt; height: ' . self::n($fh) . 'pt; overflow: hidden; }';
         $body = self::prepare(self::linearize($html));
@@ -165,7 +165,34 @@ final class MisDocPdf
 
     private static function prepare(string $html): string
     {
-        return self::widthsToCss(self::ptToPx(self::quoteFonts(self::clean($html))));
+        // data: (картинки) на время правок прячутся: замены pt→px и др. портили base64 («…12pt…» внутри картинки) — картинка битая
+        $data = [];
+        $html = (string) preg_replace_callback('#data:[a-z]+/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+#i', static function ($m) use (&$data) {
+            $data[] = $m[0];
+
+            return 'misdoc-data-' . (count($data) - 1) . '-x';
+        }, $html);
+        $html = self::widthsToCss(self::ptToPx(self::quoteFonts(self::clean($html))));
+
+        return (string) preg_replace_callback('#misdoc-data-(\d+)-x#', static fn ($m) => $data[(int) $m[1]] ?? $m[0], $html);
+    }
+
+    /** Ширины ячеек своих строк таблицы (не вложенных) × $k: сумма ширин колонок не должна быть больше таблицы. */
+    private static function scaleCells(\DOMElement $t, float $k): void
+    {
+        foreach ($t->childNodes as $c) {
+            $rows = $c instanceof \DOMElement && in_array(strtolower($c->tagName), ['tbody', 'thead', 'tfoot'], true) ? iterator_to_array($c->childNodes) : [$c];
+            foreach ($rows as $r) {
+                if (!$r instanceof \DOMElement || strtolower($r->tagName) !== 'tr') {
+                    continue;
+                }
+                foreach ($r->childNodes as $td) {
+                    if ($td instanceof \DOMElement && ctype_digit(rtrim($td->getAttribute('width'), 'px'))) {
+                        $td->setAttribute('width', (string) max(1, (int) floor((int) rtrim($td->getAttribute('width'), 'px') * $k)));
+                    }
+                }
+            }
+        }
     }
 
     /** Ширина вёрстки документа, px: самая широкая таблица (атрибут width или style width); null — не задана. */
@@ -203,6 +230,30 @@ final class MisDocPdf
             return $html;
         }
         $changed = false;
+        // пустая ячейка (только &nbsp;) — без строки текста: иначе полоса-разделитель высотой 2 px становится высотой в строку
+        foreach (['td', 'th'] as $tag) {
+            foreach (iterator_to_array($dom->getElementsByTagName($tag)) as $td) {
+                if (trim($td->textContent, " \t\n\r\0\x0B\u{A0}") !== '') {
+                    continue;
+                }
+                $inner = $td->getElementsByTagName('*');
+                $only = true;
+                foreach ($inner as $e) {
+                    if (!in_array(strtolower($e->tagName), ['div', 'span', 'br', 'p'], true)) {
+                        $only = false;
+                        break;
+                    }
+                }
+                if (!$only) {
+                    continue;
+                }
+                while ($td->firstChild !== null) {
+                    $td->removeChild($td->firstChild);
+                }
+                $td->setAttribute('style', rtrim($td->getAttribute('style'), '; ') . ';font-size:0;line-height:0;');
+                $changed = true;
+            }
+        }
         $tables = iterator_to_array($dom->getElementsByTagName('table'));
         foreach ($tables as $t) {
             // у dompdf рамки border="1" действуют на все вложенные ячейки (селектор потомков), в браузере — только на свои
@@ -212,20 +263,6 @@ final class MisDocPdf
             }
             // таблица шире своей ячейки (у МИС бывает: 700 px в ячейке 500 px) — в МИС обрезается, у dompdf раздвигает колонку
             // и уводит соседнюю (подпись) за край страницы: ширина ограничивается ячейкой
-            // table-layout:fixed и первая строка — пустая разметка колонок с шириной у каждой ячейки — колонки как в МИС (иначе широкое содержимое
-            // одной колонки раздвигает её и уводит соседнюю — подпись — за край страницы)
-            if (preg_match('/table-layout\s*:\s*fixed/i', $t->getAttribute('style'))) {
-                $first = null;
-                foreach ($t->getElementsByTagName('tr') as $tr) {
-                    $first = $tr;
-                    break;
-                }
-                $tdsW = $first !== null ? array_filter(iterator_to_array($first->childNodes), static fn ($c) => $c instanceof \DOMElement && in_array(strtolower($c->tagName), ['td', 'th'], true)) : [];
-                if (count($tdsW) > 1 && array_filter($tdsW, static fn ($c) => !ctype_digit(rtrim($c->getAttribute('width'), 'px')) || trim($c->textContent, " \t\n\r\u{A0}") !== '' || $c->childNodes->length > 0 && $c->getElementsByTagName('*')->length > 0) === []) {
-                    $t->setAttribute('class', trim($t->getAttribute('class') . ' misdoc-fixed'));
-                    $changed = true;
-                }
-            }
             $cw = 0; // ширина ближайшего предка с заданной шириной (ячейка — атрибут, таблица — атрибут или style)
             for ($a = $t->parentNode; $a instanceof \DOMElement && $cw === 0; $a = $a->parentNode) {
                 if (in_array(strtolower($a->tagName), ['td', 'th', 'table'], true)) {
@@ -235,12 +272,26 @@ final class MisDocPdf
                     } elseif (strtolower($a->tagName) === 'table' && preg_match('/(?:^|;)\s*width\s*:\s*(\d+)px/i', $a->getAttribute('style'), $am)) {
                         $cw = (int) $am[1];
                     }
+                    if ($cw > 0 && strtolower($a->tagName) === 'table') {
+                        // внешняя таблица-рамка документа (718 px) — содержимое шире неё (801 px) в МИС выходит за неё, не ужимается
+                        $top = true;
+                        for ($u = $a->parentNode; $u instanceof \DOMElement; $u = $u->parentNode) {
+                            if (strtolower($u->tagName) === 'table') {
+                                $top = false;
+                                break;
+                            }
+                        }
+                        if ($top) {
+                            $cw = -1;
+                        }
+                    }
                 }
             }
             if ($cw > 0) {
                 $st = $t->getAttribute('style');
                 if (preg_match('/(^|;)\s*width\s*:\s*(\d+)px/i', $st, $wm) && (int) $wm[2] > $cw) {
                     $t->setAttribute('style', (string) preg_replace('/((?:^|;)\s*width\s*:\s*)\d+px/i', '${1}' . $cw . 'px', $st, 1));
+                    self::scaleCells($t, $cw / (int) $wm[2]);
                     $changed = true;
                 }
                 if (ctype_digit(rtrim($t->getAttribute('width'), 'px')) && (int) $t->getAttribute('width') > $cw) {
@@ -386,7 +437,7 @@ final class MisDocPdf
     {
         $d = self::dompdf($dpi);
         $d->setPaper([0, 0, $widthPt, 3000]);
-        $d->loadHtml('<html><head><style>@page { margin: 0; } body { margin: 0; } td, div, span { white-space: normal !important; } table { table-layout: auto !important; } table.misdoc-fixed { table-layout: fixed !important; }</style></head><body>' . $html . '</body></html>', 'UTF-8');
+        $d->loadHtml('<html><head><style>@page { margin: 0; } body { margin: 0; } td, div, span { white-space: normal !important; } table { table-layout: auto !important; } td.de { width: auto !important; }</style></head><body>' . $html . '</body></html>', 'UTF-8');
         $max = 0.0;
         // после render() дерево кадров уже освобождено — нижняя граница собирается по ходу отрисовки
         $d->setCallbacks(['misdoc-measure' => ['event' => 'end_frame', 'f' => static function ($frame) use (&$max) {
