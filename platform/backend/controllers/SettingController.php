@@ -88,6 +88,11 @@ class SettingController extends SecuredController
 
             return $this->back();
         }
+        if (($def['options_from'] ?? null) === 'netshare' && (string) $value !== '' && !array_key_exists((int) $value, \common\models\NetShare::options())) {
+            Yii::$app->session->setFlash('danger', "{$name}: нет такого сетевого диска (или он выключен).");
+
+            return $this->back();
+        }
         try {
             $settings->set($name, $value);
             Yii::$app->session->setFlash('success', "Сохранено: {$name}");

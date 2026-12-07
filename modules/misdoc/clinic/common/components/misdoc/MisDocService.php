@@ -43,6 +43,7 @@ final class MisDocService
             $warnings[] = 'представления для отправки «' . $layout->presentation . '» в документе нет — взято «' . $pname . '»';
         }
         $doc['html'] = self::nodeImages((string) $doc['html'], $src, $warnings);
+        $doc['html'] = MisDocMedia::images($doc['html'], $warnings);
         $parts = [];
         foreach (['header', 'footer'] as $k) {
             $parts[$k] = null;

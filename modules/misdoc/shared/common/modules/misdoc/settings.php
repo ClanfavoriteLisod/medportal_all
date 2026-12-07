@@ -18,5 +18,9 @@ return [
         'group' => 'misdoc', 'type' => 'enum', 'default' => 'any', 'label' => 'Кнопка «Взять» в карточке пациента', 'projects' => ['clinic'],
         'options' => ['any' => 'для любого документа (кроме закрытых в МИС)', 'rules' => 'только для документов, подходящих под правила автозабора'],
     ],
+    'misdoc.media_share' => [
+        'group' => 'misdoc', 'type' => 'string', 'default' => '', 'options_from' => 'netshare', 'label' => 'Сетевой диск с файлами МИС (MediaCache)', 'projects' => ['clinic'],
+        'help' => 'Вложения документов (сканы, PDF) МИС хранит не в базе, а в папке сервера МИС: \\\\de\\MediaCache\\<ГГГГММ>\\<ГГГГММДД>\\Attachments. Подключите её в «Сетевых дисках» (только чтение) и выберите здесь — тогда страницы вложений попадут в PDF. Не выбран — на их месте будет пусто (в просмотре — предупреждение).',
+    ],
     'misdoc.wait_patient_days' => ['group' => 'misdoc', 'type' => 'int', 'default' => 30, 'min' => 1, 'max' => 365, 'label' => 'Сколько дней ждать, пока пациент появится у нас (импорт МИС)', 'projects' => ['clinic'], 'advanced' => true],
 ];
