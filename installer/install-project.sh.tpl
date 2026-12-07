@@ -746,6 +746,19 @@ if [[ "$PROJECT" == "clinic" ]]; then
     info "Воркер «Документы из МИС» (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@misdoc-sync"
 fi
 
+# Документы из МИС: PDF через Chromium (настройка модуля «Чем создавать PDF» = Chromium); без него — dompdf
+if [[ "$PROJECT" == "clinic" ]]; then
+    step "Документы из МИС: Chromium"
+    if command -v google-chrome >/dev/null || command -v google-chrome-stable >/dev/null || command -v chromium >/dev/null || command -v chromium-browser >/dev/null; then
+        ok "Chromium найден"
+    elif confirm "Chromium не найден (нужен, если PDF документов МИС создавать браузером — настройка модуля «Чем создавать PDF»). Установить сейчас (apt install chromium)?" n; then
+        run apt-get update -qq
+        run env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq chromium
+    else
+        info "Позже: apt install chromium. Без него PDF документов МИС создаёт dompdf."
+    fi
+fi
+
 # ----------------------------------------------------------------------------- проверка
 step "Проверка"
 if (( ! DRY_RUN )); then

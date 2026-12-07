@@ -458,7 +458,7 @@ final class MisDocPdf
         }, $html);
     }
 
-    private static function inner(string $h): string
+    public static function inner(string $h): string
     {
         // стили из <head> колонтитула сохраняются, тело — без <html>/<body>
         $styles = preg_match('#<head\b.*?</head>#is', $h, $hm) && preg_match_all('#<style\b[^>]*>.*?</style>#is', $hm[0], $sm) ? implode('', $sm[0]) : '';
@@ -536,7 +536,7 @@ final class MisDocPdf
     }
 
     /** @return array{0: float, 1: float} размер страницы в pt */
-    private static function paperPt(DocLayout $l): array
+    public static function paperPt(DocLayout $l): array
     {
         $mm = ['A4' => [210, 297], 'A5' => [148, 210], 'A3' => [297, 420], 'LETTER' => [215.9, 279.4]][$l->paper] ?? [210, 297];
         $w = $mm[0] * 72 / 25.4;
@@ -545,7 +545,7 @@ final class MisDocPdf
         return $l->orientation === 'landscape' ? [$h, $w] : [$w, $h];
     }
 
-    private static function n(float $v): string
+    public static function n(float $v): string
     {
         return rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.') ?: '0';
     }

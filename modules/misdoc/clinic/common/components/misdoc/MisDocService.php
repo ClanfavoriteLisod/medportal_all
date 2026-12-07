@@ -59,7 +59,23 @@ final class MisDocService
         }
         $hash = hash('sha256', $doc['html'] . "\0" . serialize($layout) . "\0" . $parts['header'] . "\0" . $parts['footer']);
 
-        return ['pdf' => MisDocPdf::render($doc['html'], $layout, $parts['header'], $parts['footer']), 'meta' => $doc, 'layout' => $layout, 'hash' => $hash, 'warnings' => $warnings];
+        $pdf = null;
+        if ((string) Yii::$app->settings->get('misdoc.pdf_engine') === 'chrome') {
+            $bin = MisDocChrome::binary();
+            if ($bin === null) {
+                $warnings[] = 'Chromium не найден — PDF создан dompdf (настройка «Чем создавать PDF»)';
+            } else {
+                try {
+                    $pdf = MisDocChrome::render($doc['html'], $layout, $parts['header'], $parts['footer'], $bin);
+                } catch (\Throwable $e) {
+                    Yii::warning('misdoc chrome: ' . $e->getMessage(), 'misdoc');
+                    $warnings[] = 'Chromium: ' . $e->getMessage() . ' — PDF создан dompdf';
+                }
+            }
+        }
+        $hash = $pdf !== null ? hash('sha256', $hash . ':chrome') : $hash; // другой движок — другой PDF (src_hash — 64 знака)
+
+        return ['pdf' => $pdf ?? MisDocPdf::render($doc['html'], $layout, $parts['header'], $parts['footer']), 'meta' => $doc, 'layout' => $layout, 'hash' => $hash, 'warnings' => $warnings];
     }
 
     /** Картинки узлов шаблона (`src="DefaultImages\\Template472\\DefaultDTNodeImage318532.jpg"`) — из МИС, data:. */

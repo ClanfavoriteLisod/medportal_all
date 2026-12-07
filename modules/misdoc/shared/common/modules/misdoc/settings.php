@@ -22,5 +22,14 @@ return [
         'group' => 'misdoc', 'type' => 'string', 'default' => '', 'options_from' => 'netshare', 'label' => 'Сетевой диск с файлами МИС (MediaCache)', 'projects' => ['clinic'],
         'help' => 'Вложения документов (сканы, PDF) МИС хранит не в базе, а в папке сервера МИС: \\\\de\\MediaCache\\<ГГГГММ>\\<ГГГГММДД>\\Attachments. Подключите её в «Сетевых дисках» (только чтение) и выберите здесь — тогда страницы вложений попадут в PDF. Не выбран — на их месте будет пусто (в просмотре — предупреждение).',
     ],
+    'misdoc.pdf_engine' => [
+        'group' => 'misdoc', 'type' => 'enum', 'default' => 'dompdf', 'label' => 'Чем создавать PDF', 'projects' => ['clinic'],
+        'options' => ['dompdf' => 'dompdf (встроен, быстрее; вёрстка МИС подгоняется)', 'chrome' => 'Chromium (браузер: вёрстка как в МИС; нужен установленный Chromium)'],
+        'help' => 'МИС создаёт PDF браузерным движком. Chromium разбирает вёрстку МИС так же, dompdf — упрощённо (возможны отличия высоты строк, ширины колонок). Chromium: apt install chromium (или google-chrome); не найден — PDF создаётся dompdf, в просмотре — предупреждение.',
+    ],
+    'misdoc.chrome_path' => [
+        'group' => 'misdoc', 'type' => 'string', 'default' => '', 'label' => 'Путь к Chromium', 'projects' => ['clinic'], 'advanced' => true,
+        'help' => 'Пусто — ищется сам: google-chrome, google-chrome-stable, chromium, chromium-browser.',
+    ],
     'misdoc.wait_patient_days' => ['group' => 'misdoc', 'type' => 'int', 'default' => 30, 'min' => 1, 'max' => 365, 'label' => 'Сколько дней ждать, пока пациент появится у нас (импорт МИС)', 'projects' => ['clinic'], 'advanced' => true],
 ];
