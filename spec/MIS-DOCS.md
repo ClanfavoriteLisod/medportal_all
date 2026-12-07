@@ -8,7 +8,17 @@
 ## Этап 0 — разведка (сделано)
 `php yii mis/doc-probe <подразделение>` — только чтение (`MisDocProbe`): таблицы с похожими именами (commun, mail, doc, report, templ, html…) и число строк, все большие поля базы (binary/image/text/max/xml); `--patient=<ключ МИС>` или `--card=<наш ИД>` — последние строки таблиц «коммуникаций» пациента; `--table=схема.таблица [--limit] [--where]` — поля и строки таблицы; двоичные значения — длина, первые байты и попытка распаковать (deflate/zlib/gzip, со сдвигом 2/4/8 байт, UTF-16LE/cp1251 → UTF-8) с началом текста.
 
-## Дальше (после разведки)
+## Найдено (2026-12-07, Максим, SSMS)
+- `dbo.Communication`: CommunicationID, PatientRef (= PatientID карточки, у нас `patient_mis_card.mis_pt_id`), DocumentRef, CommunicationEmail, CommunicationDesc («Документ: <название>, Користувач: …»), NotificationStatusRef (EMD — письмо с документом); `dbo.CommunicationHistory` — история (CommunicationRef, тип EML/PHN/CHT, даты).
+- `dbo.Document`: DocumentID, CourseRef, DocumentCreationDate, DocumentUserRef, DocumentTemplateRef, DocumentTemplateVersionRef, DocumentHTML (обычно NULL), **DocumentHtmlArchived** = 4 байта длины (big-endian) + «GZip» в UTF-16LE + raw deflate → HTML в UTF-16LE (вёрстка ~800 px, таблицы), DocumentSettingXML (WasSentByMail), DocumentSentByMailDate.
+
+## Этап 1 — ручной режим (сделано)
+- Вкладка «Документы» → «Документы из МИС» (окно, грузится по кнопке): отправки пациенту из всех его карточек Doctor Eleks (одна строка на документ, адреса отправки), «в карточке» — если уже взят.
+- Открыть — HTML документа (без скриптов и внешних ресурсов, CSP sandbox), в журнал аудита.
+- «Взять» (тип из списка «Типы документов», дата документа) → PDF (dompdf, 120 dpi, A4, поля 12 мм, DejaVu Sans) → документ пациента `source = mis`, `mis_ref = <подразделение>:<DocumentID>` (миграция `m261207_400001`), не опубликован. Повторно тот же документ не берётся.
+- Права: список/открыть — document.view, взять — document.upload. `MisDocuments` (чтение, распаковка, PDF), `MisDocController`.
+
+## Дальше
 1. Чтение: коммуникация → документ (таблица/поля связи, тип документа в МИС, дата, автор) → HTML (распаковка).
 2. Ручной режим: во вкладке «Документы» блок «Документы в МИС» (отправленные пациенту): «Взять в карточку» — HTML → PDF (dompdf, как буклет) → PatientDocument (тип из списка «Типы документов», соответствие видам МИС — список/настройка), публиковать или нет; повторно один и тот же документ не берётся (ключ документа МИС в документе).
 3. Автоматически: воркер по новым коммуникациям нужных видов; публикация — по настройке.

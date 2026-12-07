@@ -132,7 +132,7 @@ ORDER BY TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME", []);
      */
     public static function decode(string $bin): ?array
     {
-        foreach ([0, 2, 4, 8] as $skip) {
+        foreach ([0, 2, 4, 8, 12] as $skip) {
             $b = substr($bin, $skip);
             foreach (['deflate' => 'gzinflate', 'zlib' => 'gzuncompress', 'gzip' => 'gzdecode'] as $label => $fn) {
                 $out = @$fn($b);

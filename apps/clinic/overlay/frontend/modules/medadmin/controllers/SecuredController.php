@@ -85,6 +85,7 @@ abstract class SecuredController extends FrontendSecuredController
             'add' => ['post'],
             'doc-attach' => ['post'],
             'doc-detach' => ['post'],
+            'take' => ['post'],
         ]);
 
         return $behaviors;
