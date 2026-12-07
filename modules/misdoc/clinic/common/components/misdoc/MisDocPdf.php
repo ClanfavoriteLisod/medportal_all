@@ -14,6 +14,8 @@ use Yii;
 final class MisDocPdf
 {
     /** Семейство (как в HTML/стилях МИС, в нижнем регистре) => [обычный, жирный, курсив, жирный курсив] (файлы в common/fonts). */
+    public const FONT_HEIGHT_RATIO = 0.94;
+
     public const FONTS = [
         'times new roman' => ['times', 'timesbd', 'timesi', 'timesbi'],
         'tahoma' => ['tahoma', 'tahomabd', 'tahoma', 'tahomabd'],
@@ -97,6 +99,7 @@ final class MisDocPdf
         $css = '@page { margin: ' . self::n($mt + $hh) . 'pt ' . self::n($mr) . 'pt ' . self::n($mb + $fh) . 'pt ' . self::n($ml) . 'pt; }'
             . ' td, div, span { white-space: normal !important; overflow-wrap: anywhere; }'
             . ' table { table-layout: auto !important; } td.de { width: auto !important; } table.table-with-border > tbody > tr > td, table.table-with-border > tr > td { border: 1px solid rgb(105, 105, 105); }'
+            . ' .misdoc-h p, .misdoc-f p, .misdoc-top p, .misdoc-end p { margin-top: 0; margin-bottom: 0; }'
             . ' .misdoc-h { position: fixed; left: 0; right: 0; top: -' . self::n($hh) . 'pt; height: ' . self::n($hh) . 'pt; overflow: hidden; }'
             . ' .misdoc-f { position: fixed; left: 0; right: 0; bottom: -' . self::n($fh) . 'pt; height: ' . self::n($fh) . 'pt; overflow: hidden; }';
         $body = self::prepare(self::linearize($html));
@@ -230,6 +233,38 @@ final class MisDocPdf
             return $html;
         }
         $changed = false;
+        // МИС пишет строкам `height:17px;line-height:1px`: у него высота строки — ровно height, текст её не раздвигает.
+        // У dompdf 1px не действует (а span с «font: …» сбрасывает line-height на normal): line-height = height — у строки и её span
+        foreach (iterator_to_array($dom->getElementsByTagName('*')) as $el) {
+            $st = $el->getAttribute('style');
+            if ($st === '' || !preg_match('/(?:^|;)\s*line-height\s*:\s*1px/i', $st) || !preg_match('/(?:^|;)\s*height\s*:\s*(\d+)px/i', $st, $hm)) {
+                continue;
+            }
+            $lh = 'line-height:' . $hm[1] . 'px';
+            $el->setAttribute('style', (string) preg_replace('/(?<=^|;)(\s*)line-height\s*:\s*1px/i', '$1' . $lh, $st));
+            foreach (iterator_to_array($el->getElementsByTagName('span')) as $sp) {
+                $sp->setAttribute('style', rtrim($sp->getAttribute('style'), '; ') . ($sp->getAttribute('style') !== '' ? ';' : '') . $lh . ';');
+            }
+            $changed = true;
+        }
+        // ячейка на несколько строк (rowspan, напр. подпись): dompdf раздувает её первую строку на всю высоту ячейки.
+        // Содержимое — в блок нулевой высоты: строки сохраняют свою высоту, картинка рисуется поверх следующих строк, как в МИС
+        foreach (['td', 'th'] as $tag) {
+            foreach (iterator_to_array($dom->getElementsByTagName($tag)) as $td) {
+                if ((int) $td->getAttribute('rowspan') < 2 || !$td->hasChildNodes()) {
+                    continue;
+                }
+                $wrap = $dom->createElement('div');
+                $wrap->setAttribute('style', 'height:0;overflow:visible;');
+                while ($td->firstChild !== null) {
+                    $wrap->appendChild($td->firstChild);
+                }
+                $td->appendChild($wrap);
+                $td->removeAttribute('height');
+                $td->setAttribute('style', (string) preg_replace('/(?:^|;)\s*height\s*:[^;]*/i', '', $td->getAttribute('style')));
+                $changed = true;
+            }
+        }
         // пустая ячейка (только &nbsp;) — без строки текста: иначе полоса-разделитель высотой 2 px становится высотой в строку
         foreach (['td', 'th'] as $tag) {
             foreach (iterator_to_array($dom->getElementsByTagName($tag)) as $td) {
@@ -437,11 +472,14 @@ final class MisDocPdf
     {
         $d = self::dompdf($dpi);
         $d->setPaper([0, 0, $widthPt, 3000]);
-        $d->loadHtml('<html><head><style>@page { margin: 0; } body { margin: 0; } td, div, span { white-space: normal !important; } table { table-layout: auto !important; } td.de { width: auto !important; }</style></head><body>' . $html . '</body></html>', 'UTF-8');
+        $d->loadHtml('<html><head><style>@page { margin: 0; } body { margin: 0; } td, div, span { white-space: normal !important; } table { table-layout: auto !important; } td.de { width: auto !important; } p { margin-top: 0; margin-bottom: 0; }</style></head><body>' . $html . '</body></html>', 'UTF-8');
         $max = 0.0;
         // после render() дерево кадров уже освобождено — нижняя граница собирается по ходу отрисовки
         $d->setCallbacks(['misdoc-measure' => ['event' => 'end_frame', 'f' => static function ($frame) use (&$max) {
-            if (in_array($frame->get_node()->nodeName, ['html', 'body', '#document'], true)) {
+            // только верхние блоки колонтитула (дети body): у вложенных строк и картинок низ бывает ниже своего блока
+            $node = $frame->get_node();
+            // пробелы между тегами (#text) — в МИС схлопываются, у dompdf дают лишнюю строку
+            if (in_array($node->nodeName, ['html', 'body', '#document'], true) || ($node->nodeName === '#text' && trim((string) $node->nodeValue) === '') || $node->parentNode === null || $node->parentNode->nodeName !== 'body') {
                 return;
             }
             $p = $frame->get_position();
@@ -467,6 +505,8 @@ final class MisDocPdf
         $opts->set('isFontSubsettingEnabled', true);
         $opts->set('defaultFont', 'times new roman');
         $opts->set('dpi', $dpi);
+        // высота строки текста: dompdf берёт рамку шрифта (у Times New Roman ~1,5 кегля), браузер МИС — ~1,15 (сверено с письмом 24216)
+        $opts->set('fontHeightRatio', self::FONT_HEIGHT_RATIO);
         $opts->set('chroot', [self::fontsDir(), $dir, sys_get_temp_dir()]);
         $opts->set('fontDir', $dir);
         $opts->set('fontCache', $dir);
