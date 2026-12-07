@@ -52,6 +52,9 @@ interface MisDocSource
     /** HTML колонтитула (картинки внутри, data:); null — нет в МИС. $kind — header|footer. */
     public function part(string $kind, int $id): ?string;
 
+    /** Картинка узла шаблона (в HTML документа — `DefaultImages\\Template<N>\\DefaultDTNodeImage<ИД узла>.jpg`) как data:; null — нет. */
+    public function nodeImage(int $nodeId): ?string;
+
     /** Последний документ по шаблону (для просмотра в настройках шаблона); null — нет. @return array{doc_id:int,patient:?string}|null */
     public function lastOfTemplate(int $templateId): ?array;
 }

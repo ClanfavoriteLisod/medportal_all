@@ -42,6 +42,7 @@ final class MisDocService
         if ($layout->presentation !== null && $pname !== $layout->presentation) {
             $warnings[] = 'представления для отправки «' . $layout->presentation . '» в документе нет — взято «' . $pname . '»';
         }
+        $doc['html'] = self::nodeImages((string) $doc['html'], $src, $warnings);
         $parts = [];
         foreach (['header', 'footer'] as $k) {
             $parts[$k] = null;
@@ -58,6 +59,21 @@ final class MisDocService
         $hash = hash('sha256', $doc['html'] . "\0" . serialize($layout) . "\0" . $parts['header'] . "\0" . $parts['footer']);
 
         return ['pdf' => MisDocPdf::render($doc['html'], $layout, $parts['header'], $parts['footer']), 'meta' => $doc, 'layout' => $layout, 'hash' => $hash, 'warnings' => $warnings];
+    }
+
+    /** Картинки узлов шаблона (`src="DefaultImages\\Template472\\DefaultDTNodeImage318532.jpg"`) — из МИС, data:. */
+    public static function nodeImages(string $html, MisDocSource $src, array &$warnings): string
+    {
+        return (string) preg_replace_callback('#(\bsrc\s*=\s*")([^"]*DefaultDTNodeImage(\d+)\.\w+)"#i', static function ($m) use ($src, &$warnings) {
+            $uri = $src->nodeImage((int) $m[3]);
+            if ($uri === null) {
+                $warnings[] = 'картинки узла шаблона № ' . $m[3] . ' в МИС нет';
+
+                return $m[0];
+            }
+
+            return $m[1] . $uri . '"';
+        }, $html);
     }
 
     /**

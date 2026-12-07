@@ -227,6 +227,58 @@ WHERE v.DocumentTemplateVersionID = ?', [$versionId])[0] ?? [];
         });
     }
 
+    public function nodeImage(int $nodeId): ?string
+    {
+        return MisDocCache::get($this->key('img:' . $nodeId), function () use ($nodeId): ?string {
+            $x = $this->rows('SELECT TOP 1 CAST(DocumentTemplateNodeSettingXML AS nvarchar(max)) AS x FROM dbo.DocumentTemplateNode WITH (NOLOCK) WHERE DocumentTemplateNodeID = ?', [$nodeId])[0]['x'] ?? null;
+
+            return is_string($x) ? self::pictureFromXml($x) : null;
+        });
+    }
+
+    /**
+     * Картинка из `<PictureXML>` настроек узла: там сериализованный .NET (SOAP) рисунок, байты файла — base64 в одном из текстовых узлов.
+     * Берётся самый большой узел, который раскодируется в PNG/JPEG/GIF/BMP (BMP переводится в PNG).
+     */
+    public static function pictureFromXml(string $xml): ?string
+    {
+        if (preg_match('#<PictureXML>(.*)</PictureXML>#is', $xml, $m)) {
+            $xml = $m[1];
+        }
+        if (str_contains($xml, '&lt;')) { // PictureXML мог быть экранирован
+            $xml = html_entity_decode($xml, ENT_QUOTES | ENT_XML1, 'UTF-8');
+        }
+        preg_match_all('#>([A-Za-z0-9+/=\s]{64,})<#', $xml, $mm);
+        usort($mm[1], static fn ($a, $b) => strlen($b) <=> strlen($a));
+        foreach ($mm[1] as $b64) {
+            $bin = base64_decode((string) preg_replace('/\s+/', '', $b64), true);
+            if ($bin === false || $bin === '') {
+                continue;
+            }
+            $mime = match (true) {
+                str_starts_with($bin, "\x89PNG") => 'image/png',
+                str_starts_with($bin, "\xFF\xD8\xFF") => 'image/jpeg',
+                str_starts_with($bin, 'GIF8') => 'image/gif',
+                str_starts_with($bin, 'BM') => 'image/bmp',
+                default => null,
+            };
+            if ($mime === 'image/bmp' && function_exists('imagecreatefrombmp')) {
+                $im = @imagecreatefromstring($bin);
+                if ($im !== false) {
+                    ob_start();
+                    imagepng($im);
+                    $bin = (string) ob_get_clean();
+                    $mime = 'image/png';
+                }
+            }
+            if ($mime !== null) {
+                return 'data:' . $mime . ';base64,' . base64_encode($bin);
+            }
+        }
+
+        return null;
+    }
+
     public function lastOfTemplate(int $templateId): ?array
     {
         $r = $this->rows('SELECT TOP 1 d.DocumentID AS doc_id, (SELECT TOP 1 h.PatientRef FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID AND h.PatientRef IS NOT NULL) AS patient
