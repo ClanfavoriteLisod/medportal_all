@@ -22,11 +22,52 @@
 
 ## Шапка и подвал (2026-12-07)
 - `dbo.DocumentHeader` / `dbo.DocumentFooter` (ID, Name, `…HTMLArchived`, CompanyRef): `<document><html name="up_6.html">BASE64(HTML)</html><files><file name="logo.png">BASE64</file>…</files></document>`; картинки в HTML — локальные пути МИС (`C:\…\img\logo.png`) → подставляются data: из files; скрытые запасные варианты (`<div style="display: none">`) убираются.
-- МИС не хранит, какие шапка/подвал у документа (нет ссылок ни в `Document`, ни в `DocumentSettingXML`, ни в шаблоне и его версии, ни в других таблицах). Поэтому все шапки и подвалы загружаются к нам и выбираются у нас:
-  - `mis_doc_part` (подразделение, header|footer, ИД в МИС, название, HTML с картинками data:) — кнопка «Загрузить из МИС» в backend → Клиника → «Шапки документов МИС» или `php yii mis/doc-parts <подразделение>` (отдельный процесс); убранные в МИС удаляются; заодно загружается список шаблонов `dbo.DocumentTemplate`;
-  - `mis_doc_layout` (подразделение, шаблон; 0 — по умолчанию): ИД шапки/подвала, 0 — без, null у шаблона — как по умолчанию;
-  - в документ подставляется выбор для его шаблона (`Document.DocumentTemplateRef`), иначе по умолчанию; при «Взять» во вкладке «Документы» шапку и подвал можно сменить для одного документа (выбор попадает и в ссылку просмотра).
-- Сборка: шапка — вверху первой страницы, подвал — внизу каждой (position: fixed).
+- Сейчас (временно, до модуля): все шапки/подвалы загружаются к нам (`mis_doc_part`, backend → Клиника → «Шапки документов МИС», `php yii mis/doc-parts <id>`), выбор — `mis_doc_layout` (по умолчанию / по шаблону) и при «Взять». **Это меняется**: выбор есть в самой МИС — см. «Как МИС собирает документ для почты».
+
+## Карта связей Doctor Eleks (разведка 2026-12-07, SSMS)
+- Пациент документа: `DocumentHistory.PatientRef` (или `Document.CourseRef → Course.PatientRef`). Готовый список — представление `vwDocumentList` (шаблон, вид, папка, PatientRef, отделение, автор).
+- Шаблон: `Document.DocumentTemplateRef → DocumentTemplate` (504; название, `DocumentKindRef → DocumentKind` — 28 видов, `DocumentTemplateFolderRef` — 13 папок, `DocumentTemplateSettingXML` — общие настройки); **версия**: `Document.DocumentTemplateVersionRef → DocumentTemplateVersion.DocumentTemplateVersionSettingXML` — настройки печати и почты (у каждой версии свои; документ печатается по своей версии).
+- Состояние: `DocumentApproveStatusRef` (APR — затверждён) + `DocumentApproveDate`, `DocumentIsForbidden`, `DocumentPrintDate`, `DocumentSentByMailDate`; `Document.DocumentSettingXML` — Approved, WasSentByMail, SentByMailDLC, ApprovedByUser.
+- Версии документа: `DocumentHistory` (действия Created / Edited / Approved / WasSentByMail, HTML версии).
+- Отправка: `Communication` (тип EML, DocumentRef, CommunicationEmail, CommunicationDesc «Документ: …, Користувач: …, Дата створення: …»); **само письмо и PDF в базе не хранятся** (Request/Response/Transport пустые, DocumentHistoryRef пустой). PDF собирает клиент МИС на компьютере сотрудника.
+- Связи с визитами: `Document.ScheduleRef`, `BookingDocument`, `AssignmentDocument`, `ServiceRec`, `PaymentDocument`. Поля документа: `DocumentNode` + `DocumentTemplateNode` (структурные значения), `vwDocumentLastDiagnosis`.
+- Умолчания компании: `Company.CompanyXMLArchived` (обычный XML) `<PrintSettings><DefaultHeader/><DefaultFooter/><DefaultHeaderForEmail/><DefaultFooterForEmail/>` и `Storage` `CompanyStorage_//CompanySettings/PrintSettings/…` — у LISOD **пустые**. `SendMailByDatabase`, `DefaultCompanyMailFolder = \\DE\mail`.
+
+## Как МИС собирает документ для почты (проверено письмами 741069, 742769, 742827, 742829, 742830)
+Настройки шаблона: Властивості шаблону → «Друк», «Представлення», «Інше»; в XML версии (`ver`) или шаблона (`tpl`):
+
+| Настройка МИС | Тег | Где |
+|---|---|---|
+| Колонтитули для надсилання поштою — верхній / нижній | `RepeatableMailHeaderPath` / `RepeatableMailFooterPath` (`up_6.html`, `none`) | ver |
+| то же — на кожній сторінці | `AddMailHeaderOnEveryPage` / `AddMailFooterOnEveryPage` | ver |
+| Колонтитули для друку — верхній / нижній | `RepeatableHeaderPath` / `RepeatableFooterPath` | ver |
+| Выбор в окне «Друк документів» | `PrintedHeader` / `PrintedFooter` | ver |
+| Колонтитули на кожній сторінці (HTML), висота | `AddHeaderOnEveryPage` / `AddFooterOnEveryPage`, `HeaderSizeHTML` / `FooterSizeHTML` | ver |
+| Шапка в начало HTML / подвал в конец | `PrintHeaderOnTopHTML` / `PrintFooterOnBottomHTML` | tpl/ver |
+| Додавати колонтитули на першу / інші сторінки | `AddHeaderOnFirstPage` / `AddHeaderOnRestPages` | tpl |
+| Нумерувати сторінки | `PageNumbers` (нет тега = нумеровать, `false` = нет) | ver |
+| Лівий верхній / нижній колонтитул (текст) | `LeftHeader` / `LeftFooter` | ver |
+| Змінити поля | `OverridePageMargins` + `LeftMargin`/`TopMargin`/`RightMargin`/`BottomMargin` (иначе 10) | ver |
+| Розмір сторінки, орієнтація | `PaperFormat`, `PageOrientation`, `CustomPageWidth` (800) | ver |
+| Представлення для відправки | `MailPresentation` (название представления) | ver |
+| Відправляти при затвердженні | `SendAfterApproved` (нет тега — включено?) | tpl/ver |
+
+Имя колонтитула в теге — `<имя>_<ИД>.html`: ИД = число после последнего `_` (`up_6` → 6, `LISOD down__23` → 23, `footer_lab_9_11` → 11); `none` / `empty` / нет тега — без колонтитула. Ссылки на удалённые части (`footer_lab_8`, `up_wide_9`, `empty_10_5`, `Header_6.htm`…) — ~120 версий: колонтитула нет.
+
+Правила (по письмам):
+1. **Нет `MailPresentation`** (почти все шаблоны): тело = HTML документа; шапка = `RepeatableMailHeaderPath`, подвал = `RepeatableMailFooterPath`. Если заданы — **шапка вверху каждой страницы, подвал прижат к низу каждой страницы** (742830). `none`/нет — без них (741069, 742769, 742829). Печатные колонтитулы на почту не влияют.
+2. **Есть `MailPresentation`** (7 шаблонов: «для пацієнта» — 6): документ как для печати — `PrintedHeader` в начале (вверху 1-й страницы), `PrintedFooter` сразу после текста (742827). Представление «для пацієнта» ≠ основное — его HTML в базе не найден; такие шаблоны — отдельно (уточнить).
+3. Общее: «Сторінка N з M» справа внизу, если `PageNumbers` не `false`; `LeftHeader` — слева вверху, `LeftFooter` — слева внизу (под подвалом); на 1-й странице колонтитулы/номер — только если `AddHeaderOnFirstPage` ≠ false; поля — `*Margin` при `OverridePageMargins`; страница ~800 px уменьшается до ширины A4.
+4. Имя файла: `<ФИО пациента> - <название>_<DocumentID>_<дд.мм.гггг>_<чч.мм.сс>.pdf` (время — момента формирования).
+
+Статистика 463 рабочих шаблонов: почтовая шапка `up_6` — 77, `none` — 290, нет тега — 95; почтовый подвал `footer_lab_22` — 144, `LISOD down` — 75, `none` — 149; `PageNumbers=false` — 334.
+
+## Модуль «Документы из МИС» (план, не реализовано)
+- Отдельный модуль (`misdoc`), требует `mis`; таблицы `misdoc_*`. Общая часть не зависит от МИС: вкладка в карточке, «Взять», PDF, страница колонтитулов, правила автозабора, журнал.
+- **Реализация под каждую МИС** — интерфейс источника (выбирается по `branch.mis_type`): список документов пациента, HTML документа, шаблоны (вид, папка), колонтитулы, «настройки почты» документа (что выше), признак «отправлен пациенту». Первая — Doctor Eleks (нынешние `MisDocuments`/`MisDocParts` переезжают туда).
+- Сборка PDF — «как на почту» по правилам выше: колонтитулы — загруженные из МИС (кеш), выбор — из настроек версии шаблона (кеш по ИД версии); ручная замена — только как исключение (наш `mis_doc_layout` → «переопределение»).
+- Автозабор: по видам/шаблонам (`DocumentKind`, шаблон, «Відправляти при затвердженні»), только затверждённые (`APR`), не `DocumentIsForbidden`; при повторном затверждении/правке — новая версия нашего документа.
+- Открыто: `SendAfterApproved` (нет тега = вкл?); представления «для пацієнта»; `AddMail*OnEveryPage=false` (только 1-я/последняя?); высота колонтитулов `HeaderSizeHTML`.
 
 ## Дальше
 1. Чтение: коммуникация → документ (таблица/поля связи, тип документа в МИС, дата, автор) → HTML (распаковка).
