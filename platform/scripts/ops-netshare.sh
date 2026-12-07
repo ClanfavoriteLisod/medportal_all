@@ -40,6 +40,18 @@ put() {
 b64() { [[ "$1" == "-" || -z "$1" ]] || printf '%s' "$1" | base64 -d 2>/dev/null; }
 bad_chars() { [[ "$1" == *$'\n'* || "$1" == *$'\r'* || "$1" == *$'\t'* ]]; }
 
+# понятная причина по выводу mount.cifs
+hint() {
+    case "$1" in
+        *"could not resolve address"*) echo "Имя сервера не находится в DNS сервера клиники (Windows находит его по NetBIOS) — укажите IP (\\\\192.168.x.x\\папка) или полное имя (сервер.домен.local)." ;;
+        *"error(13)"*) echo "Сервер отказал во входе: неверный логин, пароль или домен. Для локальной учётки файлового сервера поле «Домен» оставьте пустым (или имя самого сервера)." ;;
+        *"error(2)"*) echo "Нет такой общей папки или пути на сервере — проверьте имя папки (как в \\\\сервер\\папка)." ;;
+        *"error(112)"*|*"error(95)"*|*"error(22)"*) echo "Сервер не принял версию протокола — выберите «Версия SMB» вручную (3.0, 2.1 или 1.0 для старых устройств)." ;;
+        *"error(115)"*|*"error(113)"*|*"error(111)"*|*"timed out"*) echo "Сервер недоступен по сети (порт 445) — проверьте адрес и брандмауэр." ;;
+        *) echo "Журнал:" ;;
+    esac
+}
+
 declare -A want=() redo=()
 codes=()
 errors=0
@@ -142,6 +154,7 @@ for entry in "${codes[@]}"; do
             umount -l "$where" 2>/dev/null && echo "$code: старое подключение было занято — отключено отложенно (umount -l)"
         fi
     fi
+    since="$(date '+%Y-%m-%d %H:%M:%S')"
     systemctl enable "$auto" >/dev/null 2>&1
     systemctl start "$auto" 2>&1 | tail -3
     # первое обращение подключает диск; от пользователя веб-сервера — как будет работать приложение
@@ -149,8 +162,9 @@ for entry in "${codes[@]}"; do
     if systemctl is-active --quiet "$unit"; then
         echo "ok $code: $(findmnt -n -o SOURCE,OPTIONS --target "$where" 2>/dev/null | cut -c1-160)"
     else
-        echo "ОШИБКА $code: не подключился. Журнал:"
-        journalctl -u "$unit" -n 8 --no-pager -o cat 2>/dev/null | grep -v '^$' | sed 's/^/    /'
+        log="$(journalctl -u "$unit" --since "$since" --no-pager -o cat 2>/dev/null | grep -v '^$' | tail -n 8)"
+        echo "ОШИБКА $code: не подключился. $(hint "$log")"
+        [[ -n "$log" ]] && printf '%s\n' "$log" | sed 's/^/    /'
         errors=$((errors + 1))
     fi
 done
