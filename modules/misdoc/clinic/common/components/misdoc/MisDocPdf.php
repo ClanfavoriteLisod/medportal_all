@@ -9,7 +9,7 @@ use Yii;
 /**
  * HTML документа МИС → PDF «как на почту» (spec/MIS-DOCS.md): dompdf, страница и поля из настроек шаблона (DocLayout), вёрстка МИС (обычно 800 px)
  * уменьшается целиком до ширины страницы, колонтитулы МИС (шапка вверху каждой/первой страницы, подвал внизу каждой страницы или после текста),
- * «Сторінка N з M», левые тексты колонтитулов. Шрифты — те же, что в МИС (common/fonts: Times New Roman, Tahoma, Arial, Calibri, Microsoft Sans Serif, Helios).
+ * «Сторінка N з M», левые тексты колонтитулов. Шрифты — те же, что в МИС (common/fonts: Times New Roman, Tahoma, Arial, Calibri, Verdana, Microsoft Sans Serif, Helios).
  */
 final class MisDocPdf
 {
@@ -24,6 +24,7 @@ final class MisDocPdf
         'calibri' => ['calibri', 'calibrib', 'calibrii', 'calibriz'],
         'calibri light' => ['calibril', 'calibrib', 'calibrili', 'calibriz'],
         'microsoft sans serif' => ['micross', 'arialbd', 'ariali', 'arialbi'],
+        'verdana' => ['verdana', 'verdanab', 'verdanai', 'verdanaz'],
         'heliosc' => ['heliosc', 'heliosc_bold', 'heliosc', 'heliosc_bolditalic'],
         'helios' => ['heliosc', 'heliosc_bold', 'heliosc', 'heliosc_bolditalic'],
         'helioscondc' => ['helioscondc', 'helioscondc', 'helioscondc', 'helioscondc'],
@@ -93,6 +94,7 @@ final class MisDocPdf
         $dpi = (int) round(((self::contentWidth($html) ?? $l->width) + 17) * 72 / $contentPt);
         $header = $header !== null && trim(strip_tags($header, '<img>')) !== '' ? self::inner(self::prepare($header)) : null;
         $footer = $footer !== null && trim(strip_tags($footer, '<img>')) !== '' ? self::inner(self::prepare($footer)) : null;
+        // колонтитул в МИС — отдельный документ со своими отступами body (8 px слева и справа; сверено с письмом 24216)
         $hh = $header !== null && $l->headerEvery ? self::measure($header, $contentPt, $dpi) : 0.0;
         $fh = $footer !== null && $l->footerEvery ? self::measure($footer, $contentPt, $dpi) : 0.0;
 
@@ -100,6 +102,7 @@ final class MisDocPdf
             . ' td, div, span { white-space: normal !important; overflow-wrap: anywhere; }'
             . ' table { table-layout: auto !important; } td.de { width: auto !important; } table.table-with-border > tbody > tr > td, table.table-with-border > tr > td { border: 1px solid rgb(105, 105, 105); }'
             . ' .misdoc-h p, .misdoc-f p, .misdoc-top p, .misdoc-end p { margin-top: 0; margin-bottom: 0; }'
+            . ' .misdoc-h, .misdoc-f, .misdoc-top, .misdoc-end { padding: 0 8px; }'
             . ' .misdoc-h { position: fixed; left: 0; right: 0; top: -' . self::n($hh) . 'pt; height: ' . self::n($hh) . 'pt; overflow: hidden; }'
             . ' .misdoc-f { position: fixed; left: 0; right: 0; bottom: -' . self::n($fh) . 'pt; height: ' . self::n($fh) . 'pt; overflow: hidden; }';
         $body = self::prepare(self::linearize($html));
@@ -247,11 +250,13 @@ final class MisDocPdf
             }
             $changed = true;
         }
-        // ячейка на несколько строк (rowspan, напр. подпись): dompdf раздувает её первую строку на всю высоту ячейки.
-        // Содержимое — в блок нулевой высоты: строки сохраняют свою высоту, картинка рисуется поверх следующих строк, как в МИС
+        // ячейка на несколько строк только с картинкой (подпись, печать): dompdf отдаёт её высоту первой строке (браузер — делит между
+        // строками). Картинка — в блок нулевой высоты: строки сохраняют свою высоту, картинка рисуется поверх следующих, как в МИС.
+        // Ячейки с текстом не трогаются (их высота нужна строкам)
         foreach (['td', 'th'] as $tag) {
             foreach (iterator_to_array($dom->getElementsByTagName($tag)) as $td) {
-                if ((int) $td->getAttribute('rowspan') < 2 || !$td->hasChildNodes()) {
+                if ((int) $td->getAttribute('rowspan') < 2 || $td->getElementsByTagName('img')->length === 0
+                    || trim($td->textContent, " \t\n\r\0\x0B\u{A0}") !== '') {
                     continue;
                 }
                 $wrap = $dom->createElement('div');
@@ -472,7 +477,7 @@ final class MisDocPdf
     {
         $d = self::dompdf($dpi);
         $d->setPaper([0, 0, $widthPt, 3000]);
-        $d->loadHtml('<html><head><style>@page { margin: 0; } body { margin: 0; } td, div, span { white-space: normal !important; } table { table-layout: auto !important; } td.de { width: auto !important; } p { margin-top: 0; margin-bottom: 0; }</style></head><body>' . $html . '</body></html>', 'UTF-8');
+        $d->loadHtml('<html><head><style>@page { margin: 0; } body { margin: 0; padding: 0 8px; } td, div, span { white-space: normal !important; } table { table-layout: auto !important; } td.de { width: auto !important; } p { margin-top: 0; margin-bottom: 0; }</style></head><body>' . $html . '</body></html>', 'UTF-8');
         $max = 0.0;
         // после render() дерево кадров уже освобождено — нижняя граница собирается по ходу отрисовки
         $d->setCallbacks(['misdoc-measure' => ['event' => 'end_frame', 'f' => static function ($frame) use (&$max) {
