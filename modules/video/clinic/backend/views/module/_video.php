@@ -22,9 +22,9 @@ $icon = ['ok' => '<span class="text-success">✓</span>', 'warn' => '<span class
     </div>
     <div class="card-body">
         <p class="small text-muted mb-2">
-            Общие папки кабинетов, куда плата захвата пишет записи (<code>\\server\205\RECORD</code>). Папку подключает к серверу клиники только на чтение
-            скрипт из набора установки: <code>sudo ./setup-video-share.sh --share //server/205/RECORD --mount /mnt/video/205 --username &lt;учётка&gt;</code>
-            (учётные данные — в файле на сервере, не в базе). Затем — источник здесь и «Проверить доступ».
+            Общие папки кабинетов, куда плата захвата пишет записи (<code>\\server\205\RECORD</code>). Общую папку добавьте в
+            <?= Html::a('Модули → Сетевые диски', ['/module/view', 'id' => 'netshare']) ?> (только чтение) — служба подключит её сама; затем источник здесь:
+            диск и подпапка (или любая папка на сервере) и «Проверить доступ».
         </p>
         <?php if ($sources === []): ?>
             <p class="text-muted mb-0">Источников пока нет.</p>
@@ -35,7 +35,7 @@ $icon = ['ok' => '<span class="text-success">✓</span>', 'warn' => '<span class
                 <?php foreach ($sources as $s): $ids = $s->workplaceIds(); ?>
                     <tr id="video-source-<?= $s->id ?>" class="<?= $s->enabled ? '' : 'text-muted' ?>">
                         <td><?= Html::encode($s->title) ?><?= $s->enabled ? '' : ' <span class="badge text-bg-secondary">выкл.</span>' ?></td>
-                        <td class="small"><code><?= Html::encode($s->mount_path) ?></code><?= $s->share_path !== '' ? '<br><span class="text-muted">' . Html::encode($s->share_path) . '</span>' : '' ?></td>
+                        <td class="small"><code><?= Html::encode($s->path() ?: '—') ?></code><?= $s->sourceLabel() !== '' ? '<br><span class="text-muted">' . Html::encode(($s->netshare_id !== null ? 'диск «' . ($s->netshare->title ?? '?') . '»: ' : '') . $s->sourceLabel()) . '</span>' : '' ?></td>
                         <td class="small"><?= $ids === [] ? 'все' : Html::encode(implode(', ', array_map(static fn ($id) => $places[$id] ?? ('#' . $id), $ids))) ?></td>
                         <td class="small">
                             <?php if ($s->checked_at === null): ?>

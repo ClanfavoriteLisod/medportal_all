@@ -17,7 +17,7 @@ use Yii;
 final class JobRunner
 {
     /** Действия, которые исполнитель от root умеет делать (ops-runner.sh); всё остальное он не выполнит. */
-    public const ROOT_ACTIONS = ['ping', 'workers-stop', 'workers-start', 'apache-reload', 'config-apply', 'install-update', 'install-local'];
+    public const ROOT_ACTIONS = ['ping', 'workers-stop', 'workers-start', 'apache-reload', 'config-apply', 'install-update', 'install-local', 'netshare-apply'];
     /** Сколько исполнитель может молчать, пока backend не скажет «не отвечает». */
     public const ALIVE = 120;
 

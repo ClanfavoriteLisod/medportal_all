@@ -47,7 +47,7 @@ class VideoController extends PatientBaseController
         Yii::$app->response->format = Response::FORMAT_JSON;
         $patient = $this->findPatient($patientId);
         $s = $this->findSource($source);
-        if (!is_dir($s->mount_path)) {
+        if (!is_dir($s->path())) {
             return ['ok' => false, 'error' => Yii::t('medadmin', 'Папка источника недоступна на сервере: сообщите IT.')];
         }
         $scan = VideoShare::scan($s, PHP_INT_MAX);

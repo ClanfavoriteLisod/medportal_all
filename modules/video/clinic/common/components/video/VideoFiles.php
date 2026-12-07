@@ -27,8 +27,12 @@ final class VideoFiles
         if (!in_array(strtolower(pathinfo($rel, PATHINFO_EXTENSION)), $s->extensionList(), true)) {
             return null;
         }
-        $root = realpath($s->mount_path);
-        $full = realpath($s->mount_path . '/' . $rel);
+        $base = $s->path();
+        if ($base === '') {
+            return null;
+        }
+        $root = realpath($base);
+        $full = realpath($base . '/' . $rel);
         if ($root === false || $full === false || !str_starts_with($full, rtrim($root, '/') . '/') || !is_file($full)) {
             return null;
         }

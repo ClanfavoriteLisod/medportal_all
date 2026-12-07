@@ -9,4 +9,5 @@ return [
     'verify' => \common\components\backup\VerifyJob::class,
     'restore' => \common\components\backup\RestoreJob::class,
     'update' => \common\components\update\UpdateJob::class,
+    'netshare' => \common\components\netshare\NetShareJob::class,
 ];

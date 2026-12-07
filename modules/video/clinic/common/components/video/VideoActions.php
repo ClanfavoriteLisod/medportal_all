@@ -43,7 +43,7 @@ final class VideoActions
         if ($full === null) {
             throw new ActionException(Yii::t('medadmin', 'Файл не найден в источнике: выберите заново.'), 404);
         }
-        $rel = substr($full, strlen(rtrim((string) realpath($source->mount_path), '/')) + 1);
+        $rel = substr($full, strlen(rtrim((string) realpath($source->path()), '/')) + 1);
         $mtime = (int) @filemtime($full);
         if (time() - $mtime < (int) $source->min_age_minutes * 60) {
             throw new ActionException(Yii::t('medadmin', 'Файл ещё пишется (изменён {min} мин. назад): выберите его позже.', ['min' => max(0, intdiv(time() - $mtime, 60))]), 409);

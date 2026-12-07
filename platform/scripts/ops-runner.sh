@@ -55,6 +55,15 @@ main() {
                 dir="$(ls -1d "$sets_dir/${commit:0:12}"*/"$set" 2>/dev/null | head -1)"
                 [[ -n "$dir" && -d "$dir" ]] || { echo "набора версии $commit на сервере нет (хранятся 3 последних)"; return 1; }
                 install_from "$dir" ;;
+            netshare-apply) # сетевые диски: список от приложения (поля проверяет ops-netshare.sh), из заявки — только код диска для переподключения
+                local spec rm_code rc
+                rm_code="$(yii ops/param "$job" remount 2>/dev/null)"
+                [[ "$rm_code" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || rm_code=""
+                spec="$(mktemp)"; chmod 600 "$spec"
+                yii netshare/spec > "$spec" 2>/dev/null || { rm -f "$spec"; echo "php yii netshare/spec не выполнился"; return 1; }
+                bash "$site/scripts/ops-netshare.sh" "$name" "$web_user" "$spec" "$rm_code"; rc=$?
+                rm -f "$spec"
+                return "$rc" ;;
             ping)
                 echo "ответ от $(id -un) на $(hostname), $(date '+%H:%M:%S')" ;;
             workers-stop) # запомнить работающие воркеры проекта и остановить их
