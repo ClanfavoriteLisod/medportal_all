@@ -20,6 +20,11 @@
 - «Взять» (тип из списка «Типы документов», дата документа) → PDF (dompdf) близко к тому, что МИС отправляет пациенту (EVO HTML to PDF): страница ~800 px целиком на ширину A4 (104 dpi, размеры в pt → px), поля 8 мм, рамки ячеек, ширины ячеек из атрибутов → CSS, table-layout auto, DejaVu Sans, «Сторінка N з M»; имя файла «<название>_<DocumentID>_<дата>.pdf» → документ пациента `source = mis`, `mis_ref = <подразделение>:<DocumentID>` (миграция `m261207_400001`), не опубликован. Повторно тот же документ не берётся.
 - Права: список/открыть — document.view, взять — document.upload. `MisDocuments` (чтение, распаковка, PDF), `MisDocController`.
 
+## Шапка и подвал (2026-12-07)
+- `dbo.DocumentHeader` / `dbo.DocumentFooter` (ID, Name, `…HTMLArchived`, CompanyRef): `<document><html name="up_6.html">BASE64(HTML)</html><files><file name="logo.png">BASE64</file>…</files></document>`; картинки в HTML — локальные пути МИС (`C:\…\img\logo.png`) → подставляются data: из files; скрытые запасные варианты (`<div style="display: none">`) убираются.
+- Какая шапка/подвал у документа: ищется в `Document.DocumentSettingXML` (тег с Header/Footer и числом), иначе настройки модуля «МИС» `mis.doc_header_id`, `mis.doc_footer_id` (0 — без). В шаблоне (`DocumentTemplate.SettingXML`) и версии шаблона (`DocumentTemplateVersionSettingXML`: A4, CustomPageWidth 800, Left/RightIndent 10, стили) ссылок нет. Где МИС хранит выбор — уточнить (DocumentSettingXML документа?).
+- Сборка: шапка — вверху первой страницы, подвал — внизу каждой (position: fixed).
+
 ## Дальше
 1. Чтение: коммуникация → документ (таблица/поля связи, тип документа в МИС, дата, автор) → HTML (распаковка).
 2. Ручной режим: во вкладке «Документы» блок «Документы в МИС» (отправленные пациенту): «Взять в карточку» — HTML → PDF (dompdf, как буклет) → PatientDocument (тип из списка «Типы документов», соответствие видам МИС — список/настройка), публиковать или нет; повторно один и тот же документ не берётся (ключ документа МИС в документе).

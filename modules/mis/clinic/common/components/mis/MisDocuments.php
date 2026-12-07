@@ -153,8 +153,8 @@ WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL';
         }
     }
 
-    /** HTML документа МИС (UTF-8). Документ должен принадлежать пациенту (есть запись истории документа с его PatientRef). */
-    public static function html(Patient $patient, int $branchId, int $docId): string
+    /** HTML документа МИС (UTF-8) с шапкой и подвалом. Документ должен принадлежать пациенту (есть запись истории документа с его PatientRef). */
+    public static function html(Patient $patient, int $branchId, int $docId, bool $withParts = true): string
     {
         [$card, $branch] = self::cardFor($patient, $branchId);
         $q = (new MisImportService())->queryFor($branch);
@@ -163,7 +163,7 @@ WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL';
         } catch (\Throwable $e) {
             // не у всех драйверов SET без результата проходит через fetchAll — не страшно для маленьких документов
         }
-        $rows = $q('SELECT TOP 1 d.DocumentHTML AS html, d.DocumentHtmlArchived AS archived
+        $rows = $q('SELECT TOP 1 d.DocumentHTML AS html, d.DocumentHtmlArchived AS archived, d.DocumentSettingXML AS setting
 FROM dbo.Document AS d WITH (NOLOCK)
 WHERE d.DocumentID = ? AND EXISTS (SELECT 1 FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID AND h.PatientRef = ?)', [$docId, (int) $card->mis_pt_id]);
         $r = array_change_key_case((array) ($rows[0] ?? []), CASE_LOWER);
@@ -172,17 +172,110 @@ WHERE d.DocumentID = ? AND EXISTS (SELECT 1 FROM dbo.DocumentHistory AS h WITH (
         }
         $html = $r['html'] ?? null;
         if (is_string($html) && trim($html) !== '') {
-            return MisDocProbe::toUtf8($html);
+            $body = MisDocProbe::toUtf8($html);
+        } else {
+            $bin = $r['archived'] ?? null;
+            if (is_resource($bin)) {
+                $bin = stream_get_contents($bin);
+            }
+            if (!is_string($bin) || $bin === '') {
+                throw new \RuntimeException(Yii::t('medadmin', 'В МИС у документа нет текста.'));
+            }
+            $body = self::unpack($bin);
         }
-        $bin = $r['archived'] ?? null;
-        if (is_resource($bin)) {
-            $bin = stream_get_contents($bin);
+        if (!$withParts) {
+            return $body;
         }
-        if (!is_string($bin) || $bin === '') {
-            throw new \RuntimeException(Yii::t('medadmin', 'В МИС у документа нет текста.'));
+        [$headerId, $footerId] = self::partIds((string) ($r['setting'] ?? ''));
+
+        return self::assemble($body, self::part($q, 'Header', $headerId), self::part($q, 'Footer', $footerId));
+    }
+
+    /**
+     * Шапка и подвал документа: из DocumentSettingXML (теги с Header/Footer и числом), иначе настройки модуля mis.doc_header_id / mis.doc_footer_id.
+     *
+     * @return array{0:int,1:int}
+     */
+    public static function partIds(string $settingXml): array
+    {
+        $find = static function (string $what) use ($settingXml): ?int {
+            return preg_match('#<(\w*' . $what . '\w*)>\s*(\d+)\s*</\1>#i', $settingXml, $m) ? (int) $m[2] : null;
+        };
+        $s = Yii::$app->settings;
+
+        return [$find('Header') ?? (int) ($s->get('mis.doc_header_id') ?? 0), $find('Footer') ?? (int) ($s->get('mis.doc_footer_id') ?? 0)];
+    }
+
+    /** Шапка или подвал из dbo.DocumentHeader / dbo.DocumentFooter → HTML с картинками внутри (data:); нет — ''. */
+    private static function part(callable $q, string $kind, int $id): string
+    {
+        if ($id <= 0) {
+            return '';
+        }
+        try {
+            $rows = $q('SELECT TOP 1 Document' . $kind . 'HTMLArchived AS bin FROM dbo.Document' . $kind . ' WITH (NOLOCK) WHERE Document' . $kind . 'ID = ?', [$id]);
+            $bin = array_change_key_case((array) ($rows[0] ?? []), CASE_LOWER)['bin'] ?? null;
+            if (is_resource($bin)) {
+                $bin = stream_get_contents($bin);
+            }
+
+            return is_string($bin) && $bin !== '' ? self::unpackPart($bin) : '';
+        } catch (\Throwable $e) {
+            Yii::warning('МИС: ' . $kind . ' ' . $id . ': ' . $e->getMessage(), 'mis');
+
+            return '';
+        }
+    }
+
+    /**
+     * Шапка/подвал МИС: `<document><html name="up_6.html">BASE64(HTML)</html><files><file name="logo.png">BASE64</file>…</files></document>`;
+     * картинки в HTML указаны локальными путями МИС (`C:\…\img\logo.png`) — подставляются data: из files.
+     */
+    public static function unpackPart(string $bin): string
+    {
+        $xml = MisDocProbe::toUtf8($bin);
+        if (!preg_match('#<html\b[^>]*>([^<]*)</html>#s', $xml, $m)) {
+            return $xml; // уже HTML
+        }
+        $html = MisDocProbe::toUtf8((string) base64_decode(trim($m[1])));
+        $files = [];
+        if (preg_match_all('#<file\s+name="([^"]+)"\s*>([^<]*)</file>#s', $xml, $fm, PREG_SET_ORDER)) {
+            foreach ($fm as $f) {
+                $ext = strtolower(pathinfo($f[1], PATHINFO_EXTENSION));
+                $mime = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'bmp' => 'image/bmp'][$ext] ?? null;
+                if ($mime !== null) {
+                    $files[strtolower($f[1])] = 'data:' . $mime . ';base64,' . preg_replace('/\s+/', '', $f[2]);
+                }
+            }
+        }
+        // скрытые запасные варианты МИС (display: none) убираются; src по имени файла → data:
+        $html = (string) preg_replace('#<div\s+style="display:\s*none"\s*>.*?</div>#is', '', $html);
+
+        return (string) preg_replace_callback('#\bsrc="([^"]+)"#i', static function ($m) use ($files) {
+            $name = strtolower(basename(str_replace('\\', '/', $m[1])));
+
+            return isset($files[$name]) ? 'src="' . $files[$name] . '"' : 'src="#"';
+        }, $html);
+    }
+
+    /** Тело + шапка (вверху первой страницы) + подвал (внизу каждой страницы, как при печати МИС). */
+    public static function assemble(string $body, string $header, string $footer): string
+    {
+        $inner = static fn (string $h): string => preg_match('#<body[^>]*>(.*)</body>#is', $h, $m) ? $m[1] : $h;
+        $head = $header !== '' ? '<div class="mis-header">' . $inner($header) . '</div>' : '';
+        $foot = $footer !== '' ? '<div class="mis-footer">' . $inner($footer) . '</div>' : '';
+        if ($head === '' && $foot === '') {
+            return $body;
+        }
+        $css = '<style>.mis-footer { position: fixed; left: 0; right: 0; bottom: -4mm; } .mis-header { margin-bottom: 4px; }</style>';
+        $body = stripos($body, '</head>') !== false ? str_ireplace('</head>', $css . '</head>', $body) : $css . $body;
+        if (preg_match('#<body[^>]*>#i', $body, $bm, PREG_OFFSET_CAPTURE)) {
+            $at = $bm[0][1] + strlen($bm[0][0]);
+
+            return substr($body, 0, $at) . $foot . $head . substr($body, $at); // fixed-подвал — первым, чтобы dompdf повторял его на каждой странице
         }
 
-        return self::unpack($bin);
+        return $foot . $head . $body;
     }
 
     /**
