@@ -70,7 +70,7 @@ class VideoSource extends ActiveRecord
             ['netshare_id', 'exist', 'targetClass' => NetShare::class, 'targetAttribute' => 'id', 'when' => fn () => $this->location === self::LOCATION_DISK],
             ['subdir', 'filter', 'filter' => static fn ($v) => trim(str_replace('\\', '/', (string) $v), '/')],
             ['subdir', 'string', 'max' => 255],
-            ['subdir', 'match', 'pattern' => '#^([^/\0]+(/[^/\0]+)*)?$#u', 'message' => 'Подпапка: путь внутри диска, например RECORD или 2026/RECORD.'],
+            ['subdir', 'match', 'enableClientValidation' => false, 'pattern' => '#^([^/\0]+(/[^/\0]+)*)?$#u', 'message' => 'Подпапка: путь внутри диска, например RECORD или 2026/RECORD.'],
             ['subdir', 'validateSubdir'],
             // папка на сервере
             ['mount_path', 'required', 'when' => fn () => $this->location === self::LOCATION_FOLDER],

@@ -73,9 +73,10 @@ class NetShare extends ActiveRecord
             ['code', 'validateCodeFixed'],
             ['title', 'string', 'max' => 128],
             ['share', 'string', 'max' => 255],
-            ['share', 'match', 'pattern' => self::SHARE_PATTERN, 'message' => 'Путь вида \\\\сервер\\папка или //сервер/папка; без пробелов, «%» и «,» (папку с пробелом — подключите уровнем выше и укажите подпапку там, где диск используется).'],
-            ['domain', 'match', 'pattern' => '/^[\p{L}\p{N}._-]*$/u', 'message' => 'Домен: буквы, цифры, «.», «_», «-».'],
-            ['username', 'match', 'pattern' => '/^[\p{L}\p{N}._@$-]*$/u', 'message' => 'Логин: буквы, цифры, «.», «_», «-», «@», «$».'],
+            // проверки ниже — только на сервере: путь и логин сначала приводятся фильтрами (\\сервер → //сервер, ДОМЕН\логин), в браузере этого нет
+            ['share', 'match', 'enableClientValidation' => false, 'pattern' => self::SHARE_PATTERN, 'message' => 'Путь вида \\\\сервер\\папка или //сервер/папка; без пробелов, «%» и «,» (папку с пробелом — подключите уровнем выше и укажите подпапку там, где диск используется).'],
+            ['domain', 'match', 'enableClientValidation' => false, 'pattern' => '/^[\p{L}\p{N}._-]*$/u', 'message' => 'Домен: буквы, цифры, «.», «_», «-».'],
+            ['username', 'match', 'enableClientValidation' => false, 'pattern' => '/^[\p{L}\p{N}._@$-]*$/u', 'message' => 'Логин: буквы, цифры, «.», «_», «-», «@», «$».'],
             [['domain', 'username'], 'string', 'max' => 128],
             [['domain', 'username'], 'default', 'value' => ''],
             ['newPassword', 'string', 'max' => 255],
