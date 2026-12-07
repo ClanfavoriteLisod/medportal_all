@@ -350,6 +350,8 @@ final class PortalPublisher
             'document_uid' => (string) $d['uid'],
             'patient_id' => (int) $d['patient_id'],
             'doc_type' => (string) $d['doc_type'],
+            // подпись типа из списка «Типы документов» на всех языках (встроенные типы портал переводит сам)
+            'doc_type_labels' => PatientDocument::typeTexts((string) $d['doc_type']),
             'doc_date' => substr((string) $d['doc_date'], 0, 10),
             'comment' => isset($d['comment']) && trim((string) $d['comment']) !== '' ? mb_substr((string) $d['comment'], 0, 500) : null,
             'filename' => (string) $d['filename'],

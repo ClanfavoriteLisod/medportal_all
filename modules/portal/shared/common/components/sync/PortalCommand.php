@@ -339,8 +339,21 @@ final class PortalCommand
             case self::DOCUMENT_UPSERT:
                 self::docUid($p, $e);
                 self::posInt($p, 'patient_id', $e);
-                if (!isset($p['doc_type']) || !in_array($p['doc_type'], self::DOC_TYPES, true)) {
-                    $e[] = 'doc_type: одно из ' . implode(', ', self::DOC_TYPES) . '.';
+                // код типа: встроенные (DOC_TYPES) или из списка «Типы документов» клиники — тогда с подписями doc_type_labels
+                if (!isset($p['doc_type']) || !is_string($p['doc_type']) || preg_match('/^[a-z][a-z0-9_-]{0,31}$/', $p['doc_type']) !== 1) {
+                    $e[] = 'doc_type: код типа (латиница, цифры, «_», «-»).';
+                }
+                if (isset($p['doc_type_labels'])) {
+                    if (!is_array($p['doc_type_labels']) || count($p['doc_type_labels']) > 10) {
+                        $e[] = 'doc_type_labels: объект язык => подпись.';
+                    } else {
+                        foreach ($p['doc_type_labels'] as $lang => $label) {
+                            if (!is_string($lang) || preg_match('/^[a-z]{2}(-[A-Z]{2})?$/', $lang) !== 1 || !is_string($label) || mb_strlen($label) > 255) {
+                                $e[] = 'doc_type_labels: язык (uk-UA) => подпись до 255 знаков.';
+                                break;
+                            }
+                        }
+                    }
                 }
                 self::date($p, 'doc_date', true, $e);
                 self::str($p, 'comment', 500, false, $e);

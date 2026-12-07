@@ -24,6 +24,8 @@ final class Lists
 {
     public const KIND_USERS = 'users';
     public const KIND_STRINGS = 'strings';
+    /** Значения: код (хранится в данных) + подпись с переводами — типы документов и т. п. */
+    public const KIND_VALUES = 'values';
 
     /** @var array<string, ?int> */
     private static array $bindCache = [];
@@ -38,6 +40,7 @@ final class Lists
         $kinds = [
             self::KIND_USERS => ['label' => 'Сотрудники', 'options' => [self::class, 'userOptions']],
             self::KIND_STRINGS => ['label' => 'Строки (с переводами)'],
+            self::KIND_VALUES => ['label' => 'Значения (код + подпись с переводами)'],
         ];
         foreach (ModuleRegistry::all() as $id => $m) {
             if (ModuleRegistry::isEnabled($id)) {
@@ -120,7 +123,7 @@ final class Lists
     public static function ids(string $slot, string $scope = ''): ?array
     {
         $l = self::resolve($slot, $scope);
-        if ($l === null || $l->isStrings()) {
+        if ($l === null || $l->isStrings() || $l->kind === self::KIND_VALUES) {
             return null;
         }
 
@@ -164,6 +167,38 @@ final class Lists
         }
 
         return '';
+    }
+
+    /** @return array<string,string>|null код => подпись на языке пользователя, по порядку; null — список не выбран */
+    public static function values(string $slot, string $scope = '', ?string $lang = null): ?array
+    {
+        $texts = self::valueTexts($slot, $scope);
+        if ($texts === null) {
+            return null;
+        }
+        $out = [];
+        foreach ($texts as $code => $t) {
+            $out[$code] = self::translate($t, $lang) ?: $code;
+        }
+
+        return $out;
+    }
+
+    /** @return array<string,array<string,string>>|null код => [язык => подпись]; null — список не выбран */
+    public static function valueTexts(string $slot, string $scope = ''): ?array
+    {
+        $l = self::resolve($slot, $scope);
+        if ($l === null || $l->kind !== self::KIND_VALUES) {
+            return null;
+        }
+        $out = [];
+        foreach ($l->items as $it) {
+            if ((string) $it->code !== '') {
+                $out[(string) $it->code] = $it->texts();
+            }
+        }
+
+        return $out;
     }
 
     /** Выбрать список в слоте (null — снять). Вид списка должен совпадать с видом слота. */

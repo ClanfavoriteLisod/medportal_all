@@ -84,6 +84,17 @@ class ListDef extends ActiveRecord
         return $this->kind === Lists::KIND_STRINGS;
     }
 
+    /** Элементы — тексты с переводами (строки или значения с кодом), а не объекты. */
+    public function isTexts(): bool
+    {
+        return in_array($this->kind, [Lists::KIND_STRINGS, Lists::KIND_VALUES], true);
+    }
+
+    public function hasCodes(): bool
+    {
+        return $this->kind === Lists::KIND_VALUES;
+    }
+
     /** @return array<int, string> id => «Название (код)» списков вида $kind — для выбора в слоте */
     public static function options(string $kind): array
     {

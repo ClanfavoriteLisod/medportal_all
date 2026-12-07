@@ -54,16 +54,26 @@ $slots = Lists::slots();
         <?php endif; ?>
     </div></div>
 
-    <?php if ($model->isStrings()): ?>
+    <?php if ($model->hasErrors('kind')): ?>
+        <div class="alert alert-danger"><?= implode('<br>', array_map([Html::class, 'encode'], $model->getErrors('kind'))) ?></div>
+    <?php endif; ?>
+    <?php if ($model->isTexts()): ?>
         <div class="card mb-3"><div class="card-body">
-            <h2 class="h6">Строки</h2>
-            <p class="small text-muted">Пользователь видит строку на своём языке; нет перевода — на русском, затем любой заполненный.</p>
+            <h2 class="h6"><?= $model->hasCodes() ? 'Значения' : 'Строки' ?></h2>
+            <p class="small text-muted">
+                <?php if ($model->hasCodes()): ?>
+                    <b>Код</b> хранится в данных (например, тип у документа) — у существующих значений его не меняйте: записи с прежним кодом останутся с ним.
+                    Убранное значение больше нельзя выбрать, у старых записей показывается прежняя подпись или код.
+                <?php endif; ?>
+                Пользователь видит подпись на своём языке; нет перевода — на русском, затем любой заполненный.
+            </p>
             <table class="table table-sm align-middle mb-2" id="list-texts">
-                <thead><tr><th style="width:4.5rem"></th><?php foreach ($languages as $code => $label): ?><th><?= Html::encode($label) ?></th><?php endforeach; ?><th></th></tr></thead>
+                <thead><tr><th style="width:4.5rem"></th><?php if ($model->hasCodes()): ?><th style="width:11rem">Код</th><?php endif; ?><?php foreach ($languages as $code => $label): ?><th><?= Html::encode($label) ?></th><?php endforeach; ?><th></th></tr></thead>
                 <tbody>
                 <?php foreach (array_merge($items, [null]) as $n => $it): $t = $it?->texts() ?? []; ?>
                     <tr<?= $it === null ? ' data-template hidden' : '' ?>>
                         <td class="text-nowrap"><button type="button" class="btn btn-link btn-sm p-0" data-act="up" title="Выше">↑</button> <button type="button" class="btn btn-link btn-sm p-0" data-act="down" title="Ниже">↓</button></td>
+                        <?php if ($model->hasCodes()): ?><td><input type="text" class="form-control form-control-sm font-monospace" data-code value="<?= Html::encode((string) ($it?->code ?? '')) ?>" maxlength="32" placeholder="code"></td><?php endif; ?>
                         <?php foreach ($languages as $code => $label): ?>
                             <td><input type="text" class="form-control form-control-sm" data-lang="<?= Html::encode($code) ?>" value="<?= Html::encode($t[$code] ?? '') ?>" maxlength="255"></td>
                         <?php endforeach; ?>
@@ -124,6 +134,8 @@ $this->registerJs(<<<'JS'
             var n = 0;
             body.querySelectorAll('tr:not([data-template])').forEach(function (row) {
                 row.querySelectorAll('input[data-lang]').forEach(function (i) { i.name = 'texts[' + n + '][' + i.getAttribute('data-lang') + ']'; });
+                var c = row.querySelector('input[data-code]');
+                if (c) { c.name = 'codes[' + n + ']'; }
                 n++;
             });
         });

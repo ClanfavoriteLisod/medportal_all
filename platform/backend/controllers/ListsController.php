@@ -101,7 +101,7 @@ class ListsController extends SecuredController
             throw new BadRequestHttpException('Нет такого вида списка.');
         }
         $languages = User::availableLanguages();
-        $options = $l->isStrings() ? [] : Lists::options($l->kind);
+        $options = $l->isTexts() ? [] : Lists::options($l->kind);
         $items = $isNew ? [] : $l->items;
         if ($req->isPost) {
             $kind = $l->kind; // вид выбран ссылкой «Новый список: …» и не меняется
@@ -109,12 +109,25 @@ class ListsController extends SecuredController
             $l->kind = $kind;
             // элементы: объекты — отмеченные галочками (порядок — как в списке выбора), строки — строки таблицы по порядку
             $rows = [];
-            if ($l->isStrings()) {
-                foreach ((array) $req->post('texts', []) as $t) {
+            $codeErrors = [];
+            if ($l->isTexts()) {
+                $codes = (array) $req->post('codes', []);
+                $seen = [];
+                foreach ((array) $req->post('texts', []) as $n => $t) {
                     $t = array_intersect_key(array_map(static fn ($v) => mb_substr(trim((string) $v), 0, 255), (array) $t), $languages);
-                    if (array_filter($t, 'strlen') !== []) {
-                        $rows[] = ['ref_id' => null, 'text' => json_encode(array_filter($t, 'strlen'), JSON_UNESCAPED_UNICODE)];
+                    $code = $l->hasCodes() ? strtolower(trim((string) ($codes[$n] ?? ''))) : null;
+                    if (array_filter($t, 'strlen') === [] && (string) $code === '') {
+                        continue;
                     }
+                    if ($l->hasCodes()) {
+                        if (!preg_match('/^[a-z][a-z0-9_-]{0,31}$/', $code)) {
+                            $codeErrors[] = 'Код «' . $code . '»: латиница в нижнем регистре, цифры, «_», «-»; первой — буква.';
+                        } elseif (isset($seen[$code])) {
+                            $codeErrors[] = 'Код «' . $code . '» повторяется.';
+                        }
+                        $seen[$code] = true;
+                    }
+                    $rows[] = ['ref_id' => null, 'code' => $code, 'text' => json_encode(array_filter($t, 'strlen'), JSON_UNESCAPED_UNICODE)];
                 }
             } else {
                 $want = array_flip(array_map('intval', (array) $req->post('refs', [])));
@@ -124,7 +137,10 @@ class ListsController extends SecuredController
                     }
                 }
             }
-            if ($l->validate()) {
+            foreach (array_unique($codeErrors) as $err) {
+                $l->addError('kind', $err);
+            }
+            if ($codeErrors === [] && $l->validate()) {
                 $tx = Yii::$app->db->beginTransaction();
                 try {
                     $l->save(false);

@@ -82,6 +82,16 @@ final class DocumentModule extends AppModule
     }
 
     /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
+    public function lists(): array
+    {
+        return self::bySide(['clinic' => [
+            'document.types' => [
+                'kind' => 'values', 'scope' => 'global', 'label' => 'Типы документов',
+                'help' => 'Что можно выбрать в поле «Тип» при загрузке документа; подпись уходит на портал вместе с документом. Код у существующего типа не меняйте.',
+            ],
+        ]]);
+    }
+
     public function tables(): array
     {
         return self::bySide(['clinic' => ['patient_document', 'patient_document_study', 'patient_document_version'], 'portal' => ['document', 'document_study']]);

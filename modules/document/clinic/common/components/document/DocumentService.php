@@ -105,7 +105,7 @@ class DocumentService
     private function createStored(Patient $patient, array $meta, string $tmpPath, string $originalName, int $userId, ?bool $publish = null, array $extra = []): PatientDocument
     {
         $type = (string) ($meta['doc_type'] ?? '');
-        if (!in_array($type, PortalCommand::DOC_TYPES, true)) {
+        if (!isset(PatientDocument::typeLabels()[$type])) {
             throw new DocumentException(Yii::t('medadmin', 'Выберите тип документа.'));
         }
         $date = (string) ($meta['doc_date'] ?? '');
@@ -169,7 +169,9 @@ class DocumentService
             }
         }
         try {
-            $type = in_array((string) $u->doc_type, PortalCommand::DOC_TYPES, true) ? (string) $u->doc_type : 'other';
+            // тип из формы пациента (портал — встроенные коды); нет в списке типов — «Другое» или первый тип списка
+            $types = PatientDocument::typeLabels();
+            $type = isset($types[(string) $u->doc_type]) ? (string) $u->doc_type : (isset($types['other']) ? 'other' : (string) array_key_first($types));
             $date = DocumentFile::validDate((string) $u->doc_date) ? (string) $u->doc_date : date('Y-m-d');
 
             return $this->create($patient, ['doc_type' => $type, 'doc_date' => $date, 'comment' => $u->comment], $tmp, $u->fileName(), $userId, null, ['source' => 'patient', 'upload_id' => (int) $u->id]);

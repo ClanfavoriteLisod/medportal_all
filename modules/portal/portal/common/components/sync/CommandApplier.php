@@ -382,6 +382,7 @@ final class CommandApplier
             'comment' => $p['comment'] ?? null, 'filename' => (string) $p['filename'], 'mime' => (string) $p['mime'], 'size' => (int) $p['size'],
             'storage_key' => (string) $p['storage_key'], 'storage_code' => $p['storage'] ?? null, 'published' => $p['published'] ? 1 : 0, 'expires_at' => $p['expires_at'] ?? null,
             'from_patient' => ($p['from_patient'] ?? false) === true ? 1 : 0,
+            'type_labels' => !empty($p['doc_type_labels']) ? json_encode($p['doc_type_labels'], JSON_UNESCAPED_UNICODE) : null,
         ];
     }
 
