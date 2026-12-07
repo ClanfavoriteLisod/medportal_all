@@ -79,6 +79,16 @@ $this->params['breadcrumbs'][] = $this->title;
             $byModule[$def['module']][$key] = $def;
         }
     }
+    // списки модулей для этого места (модуль «Списки»)
+    $slotsBy = [];
+    if (!$w->isNewRecord && \common\components\lists\Lists::enabled()) {
+        foreach (\common\components\lists\Lists::slots(null, 'workplace') as $slot => $def) {
+            if ($w->usesModule($def['module'])) {
+                $slotsBy[$def['module']][$slot] = $def;
+                $byModule[$def['module']] ??= [];
+            }
+        }
+    }
     ?>
     <?php foreach ($byModule as $moduleId => $defs): ?>
         <div class="card mt-3"><div class="card-body">
@@ -107,6 +117,11 @@ $this->params['breadcrumbs'][] = $this->title;
                 </div>
             <?php endforeach; ?>
             </div>
+            <?php if (!empty($slotsBy[$moduleId])): ?>
+                <h3 class="h6 mt-3 mb-1">Списки</h3>
+                <div class="form-text mb-2">Свой список для этого места; не выбран — список модуля по умолчанию (страница модуля). Списки — «Система → Списки».</div>
+                <?= $this->render('@backend/views/lists/_slots', ['slots' => $slotsBy[$moduleId], 'scope' => $w->listScope()]) ?>
+            <?php endif; ?>
         </div></div>
     <?php endforeach; ?>
     <?= Html::submitButton($w->isNewRecord ? 'Создать' : 'Сохранить', ['class' => 'btn btn-primary my-3']) ?>

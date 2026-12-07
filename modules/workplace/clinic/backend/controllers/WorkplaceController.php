@@ -120,6 +120,9 @@ class WorkplaceController extends SecuredController
                         }
                     }
                     AuditLog::log('workplace', (string) $w->code, $isNew ? AuditLog::ACTION_CREATE : AuditLog::ACTION_UPDATE, ['title' => $w->title, 'groups' => implode(', ', $want)]);
+                    if (!$isNew && \common\components\lists\Lists::enabled()) {
+                        \backend\controllers\ListsController::saveBindings((array) $request->post('lists', []), $w->listScope());
+                    }
                     $tx->commit();
                 } catch (\Throwable $e) {
                     $tx->rollBack();

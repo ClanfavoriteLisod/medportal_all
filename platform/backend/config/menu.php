@@ -20,6 +20,7 @@ return [
             'setting' => ['label' => Yii::t('app', 'Настройки системы'), 'route' => 'setting/index'],
             'module' => ['label' => Yii::t('app', 'Модули'), 'route' => 'module/index'],
             'menu' => ['label' => Yii::t('app', 'Меню'), 'route' => 'menu/index', 'module' => 'menu'],
+            'lists' => ['label' => Yii::t('app', 'Списки'), 'route' => 'lists/index', 'module' => 'lists'],
             'access-group' => ['label' => Yii::t('app', 'Группы доступа'), 'route' => 'access-group/index'],
             'user-access' => ['label' => Yii::t('app', 'Права пользователей'), 'route' => 'user-access/index'],
             'storage' => ['label' => Yii::t('app', 'Хранилища'), 'route' => 'storage/index', 'module' => 'storage'],

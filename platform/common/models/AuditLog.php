@@ -61,6 +61,8 @@ class AuditLog extends ActiveRecord
             'system_job' => Yii::t('app', 'Системная заявка'),
             'netshare' => Yii::t('app', 'Сетевой диск'),
             'menu_config' => Yii::t('app', 'Меню'),
+            'list_def' => Yii::t('app', 'Список'),
+            'list_binding' => Yii::t('app', 'Выбор списка'),
         ];
         $app = dirname(__DIR__) . '/config/audit-labels.php';
 

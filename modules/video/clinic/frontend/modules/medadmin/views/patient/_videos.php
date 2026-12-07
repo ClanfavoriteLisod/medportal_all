@@ -100,7 +100,7 @@ if ($records !== []) {
     </div>
 <?php if ($canAdd && $sources !== []):
     $last = (int) VideoRecord::find()->select('source_id')->where(['created_by' => $userId])->andWhere(['source_id' => array_map(static fn ($s) => $s->id, $sources)])->orderBy(['id' => SORT_DESC])->scalar();
-    $presets = $w !== null ? array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $w->option('video.title_presets'))))) : [];
+    $presets = \common\components\lists\Lists::strings('video.titles', $w?->listScope() ?? '') ?? [];
     $docs = [];
     foreach (PatientDocument::find()->where(['patient_id' => $patient->id, 'deleted_at' => null])->orderBy(['doc_date' => SORT_DESC, 'id' => SORT_DESC])->limit(100)->all() as $d) {
         $docs[] = ['id' => (int) $d->id, 'label' => $d->getTypeLabel() . ' · ' . $fmt->asDate($d->doc_date, 'php:d.m.Y') . ' · ' . $d->filename];

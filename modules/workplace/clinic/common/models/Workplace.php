@@ -139,6 +139,12 @@ class Workplace extends ActiveRecord
     }
 
     /** Используется ли модуль этим местом: у групп места есть хоть одно право модуля (настройки модуля нужны только тогда). */
+    /** Область списков этого места (модуль «Списки»): Lists::ids($slot, $w->listScope()). */
+    public function listScope(): string
+    {
+        return 'workplace:' . $this->id;
+    }
+
     public function usesModule(string $moduleId): bool
     {
         $m = ModuleRegistry::get($moduleId);

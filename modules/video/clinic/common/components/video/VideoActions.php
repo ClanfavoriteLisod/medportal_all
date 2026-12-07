@@ -213,22 +213,15 @@ final class VideoActions
     }
 
     /**
-     * Врачи для поля «Врач»: у рабочего места с настройкой `video.doctor_groups` — участники этих групп доступа;
-     * иначе — сотрудники с правом video.add (у рабочего места — ещё и с доступом к нему). Текущий — только если сам в списке.
+     * Врачи для поля «Врач»: список `video.doctors` (модуль «Списки»: у рабочего места или по умолчанию);
+     * не задан — сотрудники с правом video.add (у рабочего места — ещё и с доступом к нему). Текущий — только если сам в списке.
      *
      * @return array<int,string> id => имя
      */
     public static function doctors(?Workplace $workplace, int $userId): array
     {
-        $groups = $workplace !== null ? array_filter((array) $workplace->option('video.doctor_groups'), 'strlen') : [];
-        if ($groups !== []) {
-            $ids = [];
-            foreach ($groups as $role) {
-                foreach (Yii::$app->authManager->getUserIdsByRole((string) $role) as $id) {
-                    $ids[] = (int) $id;
-                }
-            }
-        } else {
+        $ids = \common\components\lists\Lists::ids('video.doctors', $workplace?->listScope() ?? '');
+        if ($ids === null) {
             $ids = \common\components\rbac\AccessGroups::roleUserIds('video.add');
             if ($workplace !== null) {
                 $ids = array_intersect($ids, \common\components\rbac\AccessGroups::roleUserIds($workplace->permission()));

@@ -119,6 +119,35 @@ abstract class AppModule
     }
 
     /**
+     * Списки, которые нужны модулю (модуль «Списки»): слот => ['kind' => вид элементов (users, strings или вид из listKinds()),
+     * 'label' => …, 'help' => …, 'scope' => 'workplace' (свой у каждого рабочего места, по умолчанию — общий) | 'global'].
+     * Какой список стоит в слоте, выбирает IT: у рабочего места — в его карточке, общий — на странице модуля. Значения — Lists::ids()/strings().
+     *
+     * @return array<string,array>
+     */
+    public function lists(): array
+    {
+        return [];
+    }
+
+    /**
+     * Свои виды элементов списков: вид => ['label' => …, 'options' => callable(): array<int,string> (id => подпись)].
+     * Например, «Источники видео» или «Серверы PACS». Встроенные виды основы — users (сотрудники) и strings (строки с переводами).
+     *
+     * @return array<string,array>
+     */
+    public function listKinds(): array
+    {
+        return [];
+    }
+
+    /** Подпись области списков этого модуля (`workplace:5` → «рабочее место «Ендоскопія»»); не своя область — null. */
+    public function listScopeLabel(string $scope): ?string
+    {
+        return null;
+    }
+
+    /**
      * Блоки экранов модуля: [экран => [ключ => [класс CardBlock, порядок]]]. Экран собирает блоки включённых модулей (ModuleRegistry::blocks).
      *
      * @return array<string,array<string,array{0:class-string<CardBlock>,1:int}>>

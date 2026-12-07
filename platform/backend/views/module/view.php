@@ -62,6 +62,15 @@ $this->params['breadcrumbs'][] = $this->title;
 
     <?= $extra !== null ? $this->render($extra, ['module' => $module, 'enabled' => $enabled]) : '' ?>
 
+    <?php $listSlots = \common\components\lists\Lists::enabled() ? \common\components\lists\Lists::slots($module->id()) : []; ?>
+    <?php if ($listSlots !== []): ?>
+        <div class="card mb-3"><div class="card-body">
+            <h2 class="h6">Списки</h2>
+            <p class="small text-muted">Списки модуля по умолчанию. У рабочего места можно выбрать свой — в его карточке («Рабочие места»).</p>
+            <?= $this->render('/lists/_slots', ['slots' => $listSlots, 'scope' => '', 'form' => true]) ?>
+        </div></div>
+    <?php endif; ?>
+
     <?php if ($groups !== []): ?>
         <h2 class="h5">Настройки</h2>
         <?= $this->render('/setting/_groups', ['groups' => $groups, 'module' => $module->id()]) ?>
