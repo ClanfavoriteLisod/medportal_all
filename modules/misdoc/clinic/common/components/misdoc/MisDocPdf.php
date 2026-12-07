@@ -98,7 +98,7 @@ final class MisDocPdf
             . ' table { table-layout: auto !important; } table.table-with-border > tbody > tr > td, table.table-with-border > tr > td { border: 1px solid rgb(105, 105, 105); }'
             . ' .misdoc-h { position: fixed; left: 0; right: 0; top: -' . self::n($hh) . 'pt; height: ' . self::n($hh) . 'pt; overflow: hidden; }'
             . ' .misdoc-f { position: fixed; left: 0; right: 0; bottom: -' . self::n($fh) . 'pt; height: ' . self::n($fh) . 'pt; overflow: hidden; }';
-        $body = self::prepare($html);
+        $body = self::prepare(self::linearize($html));
         $fixed = ($footer !== null && $l->footerEvery ? '<div class="misdoc-f">' . $footer . '</div>' : '')
             . ($header !== null && $l->headerEvery ? '<div class="misdoc-h">' . $header . '</div>' : '');
         $top = $header !== null && !$l->headerEvery ? '<div class="misdoc-top">' . $header . '</div>' : '';
@@ -165,6 +165,118 @@ final class MisDocPdf
     private static function prepare(string $html): string
     {
         return self::widthsToCss(self::ptToPx(self::quoteFonts(self::clean($html))));
+    }
+
+    /**
+     * МИС раскладывает документ таблицами в одну колонку (строка = раздел). dompdf не делит строку таблицы между страницами:
+     * большой раздел целиком уезжает на следующую страницу и залезает на подвал. Такие таблицы (без рамок, в каждой строке одна ячейка;
+     * пустые строки-разметка колонок пропускаются; не внутри другой таблицы) превращаются в блоки: высота ячейки → min-height, выравнивание — text-align.
+     */
+    public static function linearize(string $html): string
+    {
+        if (stripos($html, '<table') === false) {
+            return $html;
+        }
+        $dom = new \DOMDocument();
+        $prev = libxml_use_internal_errors(true);
+        $ok = $dom->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+        if (!$ok) {
+            return $html;
+        }
+        $changed = false;
+        $tables = iterator_to_array($dom->getElementsByTagName('table'));
+        foreach ($tables as $t) {
+            // у dompdf рамки border="1" действуют на все вложенные ячейки (селектор потомков), в браузере — только на свои
+            if (!$t->hasAttribute('border')) {
+                $t->setAttribute('border', '0');
+                $changed = true;
+            }
+        }
+        foreach ($tables as $t) { // сверху вниз; таблица внутри оставшейся таблицы не трогается (рамки и колонки там важнее)
+            /** @var \DOMElement $t */
+            for ($a = $t->parentNode; $a !== null; $a = $a->parentNode) {
+                if ($a instanceof \DOMElement && strtolower($a->tagName) === 'table') {
+                    continue 2;
+                }
+            }
+            $style = $t->getAttribute('style');
+            if ((int) $t->getAttribute('border') > 0 || preg_match('/\bborder(-style)?\s*:\s*[^;]*solid/i', $style) || str_contains(' ' . $t->getAttribute('class') . ' ', ' table-with-border ')) {
+                continue;
+            }
+            $rows = [];
+            foreach ($t->childNodes as $c) {
+                if ($c instanceof \DOMElement && in_array(strtolower($c->tagName), ['tbody', 'thead', 'tfoot'], true)) {
+                    foreach ($c->childNodes as $r) {
+                        if ($r instanceof \DOMElement && strtolower($r->tagName) === 'tr') {
+                            $rows[] = $r;
+                        }
+                    }
+                } elseif ($c instanceof \DOMElement && strtolower($c->tagName) === 'tr') {
+                    $rows[] = $c;
+                }
+            }
+            $cells = [];
+            foreach ($rows as $r) {
+                $tds = [];
+                foreach ($r->childNodes as $c) {
+                    if ($c instanceof \DOMElement && in_array(strtolower($c->tagName), ['td', 'th'], true)) {
+                        $tds[] = $c;
+                    }
+                }
+                $filled = array_values(array_filter($tds, static fn ($td) => trim($td->textContent, " \t\n\r\0\x0B\u{A0}") !== '' || $td->getElementsByTagName('*')->length > 0));
+                if (count($tds) > 1 && $filled === []) {
+                    continue; // строка-разметка колонок
+                }
+                if (count($tds) !== 1) {
+                    continue 2; // таблица в несколько колонок — остаётся таблицей
+                }
+                $cells[] = [$r, $tds[0]];
+            }
+            if (count($cells) < 2) {
+                continue;
+            }
+            $div = $dom->createElement('div');
+            $w = $t->getAttribute('width');
+            $css = preg_replace('/\b(border-collapse|table-layout|border-spacing)\s*:[^;]*;?/i', '', $style);
+            if ($w !== '' && !preg_match('/(^|;)\s*width\s*:/i', $css)) {
+                $css = 'width:' . (ctype_digit($w) ? $w . 'px' : $w) . ';' . $css;
+            }
+            $div->setAttribute('style', trim((string) $css));
+            if ($t->getAttribute('class') !== '') {
+                $div->setAttribute('class', $t->getAttribute('class'));
+            }
+            foreach ($cells as [$r, $td]) {
+                $d = $dom->createElement('div');
+                $cs = $td->getAttribute('style');
+                $h = $td->getAttribute('height') ?: $r->getAttribute('height');
+                $cs = (string) preg_replace_callback('/(^|;)\s*height\s*:/i', static fn ($m) => $m[1] . 'min-height:', $cs);
+                if ($h !== '' && !preg_match('/min-height\s*:/i', $cs)) {
+                    $cs = 'min-height:' . (ctype_digit($h) ? $h . 'px' : $h) . ';' . $cs;
+                }
+                if ($td->getAttribute('align') !== '') {
+                    $cs = 'text-align:' . $td->getAttribute('align') . ';' . $cs;
+                }
+                $cs = (string) preg_replace('/(^|;)\s*vertical-align\s*:[^;]*;?/i', '$1', $cs);
+                $d->setAttribute('style', trim($cs));
+                if ($td->getAttribute('class') !== '') {
+                    $d->setAttribute('class', $td->getAttribute('class'));
+                }
+                while ($td->firstChild !== null) {
+                    $d->appendChild($td->firstChild);
+                }
+                $div->appendChild($d);
+            }
+            $t->parentNode->replaceChild($div, $t);
+            $changed = true;
+        }
+        if (!$changed) {
+            return $html;
+        }
+        $out = (string) $dom->saveHTML($dom->documentElement);
+
+        return (preg_match('/^\s*<!doctype[^>]*>/i', $html, $dt) ? $dt[0] . "\n" : '') . $out;
     }
 
     /** «font: bold 12pt Microsoft Sans Serif» (МИС пишет семейство без кавычек) → семейство в кавычках: иначе dompdf его не узнаёт. */

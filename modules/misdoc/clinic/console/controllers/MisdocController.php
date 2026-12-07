@@ -4,6 +4,7 @@ namespace console\controllers;
 
 use common\components\misdoc\MisDocPdf;
 use common\components\misdoc\MisDocService;
+use common\components\misdoc\DoctorEleksSource;
 use common\components\misdoc\MisDocSources;
 use common\components\misdoc\MisDocSync;
 use common\models\Branch;
@@ -81,6 +82,20 @@ class MisdocController extends Controller
         }
         file_put_contents($base . '-layout.txt', print_r($l, true) . "\n" . $l->summary($src->parts()) . "\n");
         $out[] = $base . '-layout.txt';
+        preg_match_all('/DefaultDTNodeImage(\d+)\.\w+/i', $d['html'], $nm);
+        foreach (array_unique($nm[1]) as $node) {
+            $x = $src instanceof DoctorEleksSource ? $src->nodeXml((int) $node) : null;
+            if ($x === null) {
+                continue;
+            }
+            file_put_contents($base . '-node' . $node . '.xml', $x);
+            $out[] = $base . '-node' . $node . '.xml';
+            $bin = DoctorEleksSource::pictureBytes($x);
+            if ($bin !== null) {
+                file_put_contents($base . '-node' . $node . '-raw.bin', $bin);
+                $out[] = $base . '-node' . $node . '-raw.bin';
+            }
+        }
         preg_match_all('/<img\b[^>]*\bsrc\s*=\s*["\']?([^"\'\s>]{0,120})/i', $d['html'], $m);
         $this->stdout(implode("\n", $out) . "\nкартинки в документе: " . ($m[1] === [] ? 'нет' : implode(' | ', array_unique($m[1]))) . "\n");
 

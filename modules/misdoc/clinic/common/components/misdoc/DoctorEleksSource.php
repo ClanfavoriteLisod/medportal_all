@@ -230,17 +230,40 @@ WHERE v.DocumentTemplateVersionID = ?', [$versionId])[0] ?? [];
     public function nodeImage(int $nodeId): ?string
     {
         return MisDocCache::get($this->key('img:' . $nodeId), function () use ($nodeId): ?string {
-            $x = $this->rows('SELECT TOP 1 CAST(DocumentTemplateNodeSettingXML AS nvarchar(max)) AS x FROM dbo.DocumentTemplateNode WITH (NOLOCK) WHERE DocumentTemplateNodeID = ?', [$nodeId])[0]['x'] ?? null;
+            $x = $this->nodeXml($nodeId);
 
-            return is_string($x) ? self::pictureFromXml($x) : null;
+            return $x !== null ? self::pictureFromXml($x) : null;
         });
     }
 
-    /**
-     * Картинка из `<PictureXML>` настроек узла: там сериализованный .NET (SOAP) рисунок, байты файла — base64 в одном из текстовых узлов.
-     * Берётся самый большой узел, который раскодируется в PNG/JPEG/GIF/BMP (BMP переводится в PNG).
-     */
+    /** Настройки узла шаблона (XML) — для картинки и разбора. */
+    public function nodeXml(int $nodeId): ?string
+    {
+        $x = $this->rows('SELECT TOP 1 CAST(DocumentTemplateNodeSettingXML AS nvarchar(max)) AS x FROM dbo.DocumentTemplateNode WITH (NOLOCK) WHERE DocumentTemplateNodeID = ?', [$nodeId])[0]['x'] ?? null;
+
+        return is_string($x) ? $x : null;
+    }
+
+    /** Картинка узла как data: (PNG на белом фоне; JPEG — как есть); null — нет. */
     public static function pictureFromXml(string $xml): ?string
+    {
+        $bin = self::pictureBytes($xml);
+        if ($bin === null) {
+            return null;
+        }
+        if (str_starts_with($bin, "\xFF\xD8\xFF")) {
+            return 'data:image/jpeg;base64,' . base64_encode($bin);
+        }
+        $png = self::flatten($bin);
+
+        return $png !== null ? 'data:image/png;base64,' . base64_encode($png) : null;
+    }
+
+    /**
+     * Байты рисунка из `<PictureXML>` настроек узла: там сериализованный .NET (SOAP) рисунок, файл — base64 в одном из текстовых узлов.
+     * Берётся самый большой узел, который раскодируется в PNG/JPEG/GIF/BMP.
+     */
+    public static function pictureBytes(string $xml): ?string
     {
         if (preg_match('#<PictureXML>(.*)</PictureXML>#is', $xml, $m)) {
             $xml = $m[1];
@@ -252,31 +275,76 @@ WHERE v.DocumentTemplateVersionID = ?', [$versionId])[0] ?? [];
         usort($mm[1], static fn ($a, $b) => strlen($b) <=> strlen($a));
         foreach ($mm[1] as $b64) {
             $bin = base64_decode((string) preg_replace('/\s+/', '', $b64), true);
-            if ($bin === false || $bin === '') {
-                continue;
-            }
-            $mime = match (true) {
-                str_starts_with($bin, "\x89PNG") => 'image/png',
-                str_starts_with($bin, "\xFF\xD8\xFF") => 'image/jpeg',
-                str_starts_with($bin, 'GIF8') => 'image/gif',
-                str_starts_with($bin, 'BM') => 'image/bmp',
-                default => null,
-            };
-            if ($mime === 'image/bmp' && function_exists('imagecreatefrombmp')) {
-                $im = @imagecreatefromstring($bin);
-                if ($im !== false) {
-                    ob_start();
-                    imagepng($im);
-                    $bin = (string) ob_get_clean();
-                    $mime = 'image/png';
-                }
-            }
-            if ($mime !== null) {
-                return 'data:' . $mime . ';base64,' . base64_encode($bin);
+            if (is_string($bin) && (str_starts_with($bin, "\x89PNG") || str_starts_with($bin, "\xFF\xD8\xFF") || str_starts_with($bin, 'GIF8') || str_starts_with($bin, 'BM'))) {
+                return $bin;
             }
         }
 
         return null;
+    }
+
+    /**
+     * PNG/GIF/BMP → PNG без прозрачности на белом фоне (как в МИС). dompdf рисует прозрачные места рисунков с палитрой
+     * и 32-битные BMP (GD теряет у них альфу) серым/чёрным.
+     */
+    public static function flatten(string $bin): ?string
+    {
+        $im = str_starts_with($bin, 'BM') ? self::bmp32($bin) : null;
+        $im ??= @imagecreatefromstring($bin);
+        if ($im === false || $im === null) {
+            return null;
+        }
+        $w = imagesx($im);
+        $h = imagesy($im);
+        $out = imagecreatetruecolor($w, $h);
+        imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
+        imagealphablending($out, true);
+        imagecopy($out, $im, 0, 0, 0, 0, $w, $h);
+        ob_start();
+        imagepng($out);
+
+        return (string) ob_get_clean();
+    }
+
+    /** 32-битный BMP с альфа-каналом (BI_RGB/BI_BITFIELDS, BGRA); иначе null — пусть читает GD. */
+    private static function bmp32(string $b): ?\GdImage
+    {
+        if (strlen($b) < 54) {
+            return null;
+        }
+        $f = unpack('Voff', $b, 10);
+        $i = unpack('Vsize/lw/lh/vplanes/vbpp/Vcomp', $b, 14);
+        if ($i['bpp'] !== 32 || !in_array($i['comp'], [0, 3], true) || $i['w'] <= 0 || $i['h'] === 0 || $i['w'] * abs($i['h']) > 25_000_000) {
+            return null;
+        }
+        $w = $i['w'];
+        $h = abs($i['h']);
+        if (strlen($b) < $f['off'] + $w * $h * 4) {
+            return null;
+        }
+        $alpha = false;
+        for ($p = $f['off'] + 3, $e = $f['off'] + $w * $h * 4; $p < $e; $p += 4) {
+            if ($b[$p] !== "\0") {
+                $alpha = true;
+                break;
+            }
+        }
+        if (!$alpha) {
+            return null; // альфы нет (все 0) — обычный рисунок
+        }
+        $im = imagecreatetruecolor($w, $h);
+        imagealphablending($im, false);
+        imagesavealpha($im, true);
+        for ($y = 0; $y < $h; $y++) {
+            $row = $i['h'] > 0 ? $h - 1 - $y : $y; // положительная высота — снизу вверх
+            $o = $f['off'] + $row * $w * 4;
+            for ($x = 0; $x < $w; $x++, $o += 4) {
+                $a = 127 - (ord($b[$o + 3]) >> 1);
+                imagesetpixel($im, $x, $y, imagecolorallocatealpha($im, ord($b[$o + 2]), ord($b[$o + 1]), ord($b[$o]), $a));
+            }
+        }
+
+        return $im;
     }
 
     public function lastOfTemplate(int $templateId): ?array
