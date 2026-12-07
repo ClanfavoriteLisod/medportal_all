@@ -42,7 +42,7 @@ $types = PatientDocument::typeLabels();
                     <?php elseif ($canTake): ?>
                         <?= Html::beginForm(['mis-doc/take', 'patientId' => $patient->id], 'post', ['class' => 'd-flex gap-1 justify-content-end align-items-center flex-wrap']) ?>
                             <?= Html::hiddenInput('branch', $it['branch_id']) ?><?= Html::hiddenInput('doc', $it['doc_id']) ?><?= Html::hiddenInput('name', $it['name']) ?>
-                            <?= Html::dropDownList('doc_type', isset($types['other']) ? 'other' : array_key_first($types), $types, ['class' => 'form-select form-select-sm', 'style' => 'width:auto']) ?>
+                            <?= Html::dropDownList('doc_type', \common\components\mis\MisDocuments::guessType($it['name'], $types) ?? (isset($types['other']) ? 'other' : array_key_first($types)), $types, ['class' => 'form-select form-select-sm', 'style' => 'width:auto']) ?>
                             <?= Html::input('date', 'doc_date', substr((string) $it['date'], 0, 10) ?: date('Y-m-d'), ['class' => 'form-control form-control-sm', 'style' => 'width:auto', 'required' => true]) ?>
                             <?= Html::submitButton(Yii::t('medadmin', 'Взять'), ['class' => 'btn btn-primary btn-sm']) ?>
                         <?= Html::endForm() ?>

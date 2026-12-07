@@ -1425,4 +1425,5 @@ return [
     'поиск по названию' => 'search by name',
     'только отправленные пациенту' => 'only sent to the patient',
     'В МИС нет документов этого пациента.' => 'The MIS has no documents for this patient.',
+    'Документ № {id}' => 'Document No. {id}',
 ];

@@ -43,8 +43,10 @@ final class MisDocuments
             try {
                 $rows = $q(self::listSql(), [(int) $card->mis_pt_id]);
                 $sent = [];
+                $sentName = [];
                 foreach ($q(self::sentSql(), [(int) $card->mis_pt_id]) as $r) {
                     $r = array_change_key_case($r, CASE_LOWER);
+                    $sentName[(string) $r['doc_id']] ??= self::docName((string) ($r['descr'] ?? ''));
                     $email = trim((string) ($r['email'] ?? ''));
                     $sent[(string) $r['doc_id']] ??= [];
                     if ($email !== '' && !in_array($email, $sent[(string) $r['doc_id']], true)) {
@@ -55,12 +57,20 @@ final class MisDocuments
                 $errors[] = $branch->name . ': ' . mb_strimwidth($e->getMessage(), 0, 300, '…');
                 continue;
             }
+            $rows = array_map(static fn ($r) => array_change_key_case($r, CASE_LOWER), $rows);
+            $tpl = self::templateNames($q, $branch, array_column($rows, 'template_id'));
             foreach ($rows as $r) {
-                $r = array_change_key_case($r, CASE_LOWER);
                 $doc = (string) $r['doc_id'];
+                // название: шаблон документа → из отправки («Документ: …») → скрытое имя шаблона в документе → описание истории
+                $name = $tpl[(string) ($r['template_id'] ?? '')] ?? '';
+                foreach ([$sentName[$doc] ?? '', trim((string) ($r['tpl_name'] ?? '')), self::docName((string) ($r['descr'] ?? ''))] as $alt) {
+                    if ($name === '' && $alt !== '' && $alt !== '—') {
+                        $name = $alt;
+                    }
+                }
                 $items[] = [
                     'branch_id' => (int) $branch->id, 'branch' => (string) $branch->name, 'doc_id' => $doc,
-                    'name' => trim((string) ($r['tpl_name'] ?? '')) !== '' ? trim((string) $r['tpl_name']) : self::docName((string) ($r['descr'] ?? '')),
+                    'name' => $name !== '' ? $name : Yii::t('medadmin', 'Документ № {id}', ['id' => $doc]),
                     'date' => self::dt($r['doc_date'] ?? null) ?? self::dt($r['created'] ?? null), 'sent_at' => self::dt($r['sent_at'] ?? null),
                     'emails' => $sent[$doc] ?? [], 'sent' => isset($sent[$doc]) || self::dt($r['sent_at'] ?? null) !== null,
                     'forbidden' => !empty($r['forbidden']), 'status' => (string) ($r['status'] ?? ''), 'author' => trim((string) ($r['author'] ?? '')),
@@ -88,9 +98,59 @@ ORDER BY d.DocumentID DESC';
     /** Отправки документов пациенту (почта): документ → адреса. */
     public static function sentSql(): string
     {
-        return 'SELECT c.DocumentRef AS doc_id, c.CommunicationEmail AS email
+        return 'SELECT c.DocumentRef AS doc_id, c.CommunicationEmail AS email, c.CommunicationDesc AS descr
 FROM dbo.Communication AS c WITH (NOLOCK)
 WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL';
+    }
+
+    /** @var array<int, ?string> подразделение => поле названия в dbo.DocumentTemplate (null — не нашлось) */
+    private static array $tplColumn = [];
+
+    /**
+     * Названия шаблонов документов: dbo.DocumentTemplate (ключ DocumentTemplateID, поле названия ищется по описанию таблицы:
+     * DocumentTemplateName, иначе первое текстовое поле с «Name»). Не вышло — пусто, названия берутся из других мест.
+     *
+     * @param array<int|string|null> $ids
+     * @return array<string,string> id шаблона => название
+     */
+    public static function templateNames(callable $q, Branch $branch, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if ($ids === []) {
+            return [];
+        }
+        try {
+            if (!array_key_exists((int) $branch->id, self::$tplColumn)) {
+                $col = null;
+                foreach ($q("SELECT COLUMN_NAME AS col FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'DocumentTemplate'
+  AND DATA_TYPE IN ('varchar', 'nvarchar', 'char', 'nchar') AND COLUMN_NAME LIKE '%Name%' ORDER BY ORDINAL_POSITION", []) as $r) {
+                    $c = (string) (array_change_key_case($r, CASE_LOWER)['col'] ?? '');
+                    if (strcasecmp($c, 'DocumentTemplateName') === 0) {
+                        $col = $c;
+                        break;
+                    }
+                    $col ??= $c !== '' ? $c : null;
+                }
+                self::$tplColumn[(int) $branch->id] = $col !== null && preg_match('/^[A-Za-z0-9_]+$/', $col) ? $col : null;
+            }
+            $col = self::$tplColumn[(int) $branch->id];
+            if ($col === null) {
+                return [];
+            }
+            $out = [];
+            foreach ($q('SELECT DocumentTemplateID AS id, [' . $col . '] AS name FROM dbo.DocumentTemplate WITH (NOLOCK) WHERE DocumentTemplateID IN (' . implode(',', $ids) . ')', []) as $r) {
+                $r = array_change_key_case($r, CASE_LOWER);
+                if (trim((string) ($r['name'] ?? '')) !== '') {
+                    $out[(string) $r['id']] = trim((string) $r['name']);
+                }
+            }
+
+            return $out;
+        } catch (\Throwable $e) {
+            Yii::warning('МИС ' . $branch->id . ': названия шаблонов документов: ' . $e->getMessage(), 'mis');
+
+            return [];
+        }
     }
 
     /** HTML документа МИС (UTF-8). Документ должен принадлежать пациенту (есть запись истории документа с его PatientRef). */
@@ -242,6 +302,22 @@ WHERE d.DocumentID = ? AND EXISTS (SELECT 1 FROM dbo.DocumentHistory AS h WITH (
     public static function ptToPx(string $html): string
     {
         return (string) preg_replace_callback('/(\d+(?:\.\d+)?)pt\b/i', static fn ($m) => rtrim(rtrim(number_format((float) $m[1] * 1.25, 2, '.', ''), '0'), '.') . 'px', $html);
+    }
+
+    /** Тип документа по названию (подсказка в окне; человек может выбрать другой): виписка, висновок, призначення, протокол/опис. */
+    public static function guessType(string $name, array $types): ?string
+    {
+        $n = mb_strtolower($name);
+        foreach (['discharge' => ['випис', 'выпис'], 'conclusion' => ['висновок', 'заключен', 'консультативн'], 'prescription' => ['призначен', 'назначен', 'рецепт'],
+            'description' => ['протокол', 'опис', 'описан']] as $code => $words) {
+            foreach ($words as $w) {
+                if (isset($types[$code]) && str_contains($n, $w)) {
+                    return $code;
+                }
+            }
+        }
+
+        return null;
     }
 
     /** «Документ: Сумарно, Користувач: Гребенюк Євгеній …» → «Сумарно». */
