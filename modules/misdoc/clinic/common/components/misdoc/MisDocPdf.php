@@ -96,7 +96,7 @@ final class MisDocPdf
 
         $css = '@page { margin: ' . self::n($mt + $hh) . 'pt ' . self::n($mr) . 'pt ' . self::n($mb + $fh) . 'pt ' . self::n($ml) . 'pt; }'
             . ' td, div, span { white-space: normal !important; overflow-wrap: anywhere; }'
-            . ' table { table-layout: auto !important; } table.table-with-border > tbody > tr > td, table.table-with-border > tr > td { border: 1px solid rgb(105, 105, 105); }'
+            . ' table { table-layout: auto !important; } table.misdoc-fixed { table-layout: fixed !important; } table.table-with-border > tbody > tr > td, table.table-with-border > tr > td { border: 1px solid rgb(105, 105, 105); }'
             . ' .misdoc-h { position: fixed; left: 0; right: 0; top: -' . self::n($hh) . 'pt; height: ' . self::n($hh) . 'pt; overflow: hidden; }'
             . ' .misdoc-f { position: fixed; left: 0; right: 0; bottom: -' . self::n($fh) . 'pt; height: ' . self::n($fh) . 'pt; overflow: hidden; }';
         $body = self::prepare(self::linearize($html));
@@ -209,6 +209,44 @@ final class MisDocPdf
             if (!$t->hasAttribute('border')) {
                 $t->setAttribute('border', '0');
                 $changed = true;
+            }
+            // таблица шире своей ячейки (у МИС бывает: 700 px в ячейке 500 px) — в МИС обрезается, у dompdf раздвигает колонку
+            // и уводит соседнюю (подпись) за край страницы: ширина ограничивается ячейкой
+            // table-layout:fixed и первая строка — пустая разметка колонок с шириной у каждой ячейки — колонки как в МИС (иначе широкое содержимое
+            // одной колонки раздвигает её и уводит соседнюю — подпись — за край страницы)
+            if (preg_match('/table-layout\s*:\s*fixed/i', $t->getAttribute('style'))) {
+                $first = null;
+                foreach ($t->getElementsByTagName('tr') as $tr) {
+                    $first = $tr;
+                    break;
+                }
+                $tdsW = $first !== null ? array_filter(iterator_to_array($first->childNodes), static fn ($c) => $c instanceof \DOMElement && in_array(strtolower($c->tagName), ['td', 'th'], true)) : [];
+                if (count($tdsW) > 1 && array_filter($tdsW, static fn ($c) => !ctype_digit(rtrim($c->getAttribute('width'), 'px')) || trim($c->textContent, " \t\n\r\u{A0}") !== '' || $c->childNodes->length > 0 && $c->getElementsByTagName('*')->length > 0) === []) {
+                    $t->setAttribute('class', trim($t->getAttribute('class') . ' misdoc-fixed'));
+                    $changed = true;
+                }
+            }
+            $cw = 0; // ширина ближайшего предка с заданной шириной (ячейка — атрибут, таблица — атрибут или style)
+            for ($a = $t->parentNode; $a instanceof \DOMElement && $cw === 0; $a = $a->parentNode) {
+                if (in_array(strtolower($a->tagName), ['td', 'th', 'table'], true)) {
+                    $aw = rtrim($a->getAttribute('width'), 'px');
+                    if (ctype_digit($aw)) {
+                        $cw = (int) $aw;
+                    } elseif (strtolower($a->tagName) === 'table' && preg_match('/(?:^|;)\s*width\s*:\s*(\d+)px/i', $a->getAttribute('style'), $am)) {
+                        $cw = (int) $am[1];
+                    }
+                }
+            }
+            if ($cw > 0) {
+                $st = $t->getAttribute('style');
+                if (preg_match('/(^|;)\s*width\s*:\s*(\d+)px/i', $st, $wm) && (int) $wm[2] > $cw) {
+                    $t->setAttribute('style', (string) preg_replace('/((?:^|;)\s*width\s*:\s*)\d+px/i', '${1}' . $cw . 'px', $st, 1));
+                    $changed = true;
+                }
+                if (ctype_digit(rtrim($t->getAttribute('width'), 'px')) && (int) $t->getAttribute('width') > $cw) {
+                    $t->setAttribute('width', (string) $cw);
+                    $changed = true;
+                }
             }
         }
         foreach ($tables as $t) { // сверху вниз; таблица внутри оставшейся таблицы не трогается (рамки и колонки там важнее)
@@ -348,7 +386,7 @@ final class MisDocPdf
     {
         $d = self::dompdf($dpi);
         $d->setPaper([0, 0, $widthPt, 3000]);
-        $d->loadHtml('<html><head><style>@page { margin: 0; } body { margin: 0; } td, div, span { white-space: normal !important; } table { table-layout: auto !important; }</style></head><body>' . $html . '</body></html>', 'UTF-8');
+        $d->loadHtml('<html><head><style>@page { margin: 0; } body { margin: 0; } td, div, span { white-space: normal !important; } table { table-layout: auto !important; } table.misdoc-fixed { table-layout: fixed !important; }</style></head><body>' . $html . '</body></html>', 'UTF-8');
         $max = 0.0;
         // после render() дерево кадров уже освобождено — нижняя граница собирается по ходу отрисовки
         $d->setCallbacks(['misdoc-measure' => ['event' => 'end_frame', 'f' => static function ($frame) use (&$max) {
