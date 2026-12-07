@@ -2,6 +2,7 @@
 
 namespace console\controllers;
 
+use common\components\mis\MisDocParts;
 use common\components\mis\MisImportService;
 use common\components\mis\MisUserSyncService;
 use common\models\Branch;
@@ -21,6 +22,7 @@ use yii\console\ExitCode;
  *   php yii mis/import 1 --full --budget=0 --batch=1000   # первичная загрузка вручную: без предела времени, страницы по 1000
  *   (прервали Ctrl+C — продолжайте БЕЗ --full: водяной знак сохранён после каждой страницы)
  *   php yii mis/probe 1 20               # тестовое чтение 20 карточек без записи в базу
+ *   php yii mis/doc-parts 1              # загрузить из МИС подразделения 1 шапки и подвалы документов и список шаблонов
  *   php yii mis/users 2                  # обновить справочник пользователей МИС подразделения 2 (без номера — всех)
  *   php yii mis/users 2 --dry            # только прочитать и показать, ничего не писать
  *   php yii mis/state                    # состояние по подразделениям
@@ -179,6 +181,27 @@ class MisController extends Controller
                 $this->stdout(sprintf("    %-36s %s\n", $k, \common\components\mis\MisDocProbe::describe($v)));
             }
         }
+    }
+
+    /** Шапки и подвалы документов МИС подразделения и список шаблонов → к нам (MisDocParts::sync). Запускается и кнопкой в backend. */
+    public function actionDocParts(int $branchId): int
+    {
+        $branch = Branch::findOne($branchId);
+        if ($branch === null || !$branch->hasMisSource()) {
+            $this->stderr("Ошибка: подразделение {$branchId} не найдено или у него не настроена МИС.\n");
+
+            return ExitCode::DATAERR;
+        }
+        try {
+            $r = MisDocParts::sync($branch);
+        } catch (\Throwable $e) {
+            $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
+
+            return ExitCode::UNAVAILABLE;
+        }
+        $this->stdout("Шапок: {$r['header']}, подвалов: {$r['footer']}, шаблонов документов: {$r['templates']}.\n");
+
+        return ExitCode::OK;
     }
 
     public function actionBranches(): int

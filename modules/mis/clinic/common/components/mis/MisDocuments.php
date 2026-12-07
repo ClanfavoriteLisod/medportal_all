@@ -6,6 +6,7 @@ namespace common\components\mis;
 
 use common\components\document\DocumentService;
 use common\models\Branch;
+use common\models\MisDocPart;
 use common\models\Patient;
 use common\models\PatientDocument;
 use common\models\PatientMisCard;
@@ -106,6 +107,26 @@ WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL';
     /** @var array<int, ?string> подразделение => поле названия в dbo.DocumentTemplate (null — не нашлось) */
     private static array $tplColumn = [];
 
+    /** Поле названия в dbo.DocumentTemplate: DocumentTemplateName, иначе первое текстовое поле с «Name»; нет — null. */
+    public static function tplColumn(callable $q, Branch $branch): ?string
+    {
+        if (!array_key_exists((int) $branch->id, self::$tplColumn)) {
+            $col = null;
+            foreach ($q("SELECT COLUMN_NAME AS col FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'DocumentTemplate'
+  AND DATA_TYPE IN ('varchar', 'nvarchar', 'char', 'nchar') AND COLUMN_NAME LIKE '%Name%' ORDER BY ORDINAL_POSITION", []) as $r) {
+                $c = (string) (array_change_key_case($r, CASE_LOWER)['col'] ?? '');
+                if (strcasecmp($c, 'DocumentTemplateName') === 0) {
+                    $col = $c;
+                    break;
+                }
+                $col ??= $c !== '' ? $c : null;
+            }
+            self::$tplColumn[(int) $branch->id] = $col !== null && preg_match('/^[A-Za-z0-9_]+$/', $col) ? $col : null;
+        }
+
+        return self::$tplColumn[(int) $branch->id];
+    }
+
     /**
      * Названия шаблонов документов: dbo.DocumentTemplate (ключ DocumentTemplateID, поле названия ищется по описанию таблицы:
      * DocumentTemplateName, иначе первое текстовое поле с «Name»). Не вышло — пусто, названия берутся из других мест.
@@ -120,20 +141,7 @@ WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL';
             return [];
         }
         try {
-            if (!array_key_exists((int) $branch->id, self::$tplColumn)) {
-                $col = null;
-                foreach ($q("SELECT COLUMN_NAME AS col FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'DocumentTemplate'
-  AND DATA_TYPE IN ('varchar', 'nvarchar', 'char', 'nchar') AND COLUMN_NAME LIKE '%Name%' ORDER BY ORDINAL_POSITION", []) as $r) {
-                    $c = (string) (array_change_key_case($r, CASE_LOWER)['col'] ?? '');
-                    if (strcasecmp($c, 'DocumentTemplateName') === 0) {
-                        $col = $c;
-                        break;
-                    }
-                    $col ??= $c !== '' ? $c : null;
-                }
-                self::$tplColumn[(int) $branch->id] = $col !== null && preg_match('/^[A-Za-z0-9_]+$/', $col) ? $col : null;
-            }
-            $col = self::$tplColumn[(int) $branch->id];
+            $col = self::tplColumn($q, $branch);
             if ($col === null) {
                 return [];
             }
@@ -153,8 +161,11 @@ WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL';
         }
     }
 
-    /** HTML документа МИС (UTF-8) с шапкой и подвалом. Документ должен принадлежать пациенту (есть запись истории документа с его PatientRef). */
-    public static function html(Patient $patient, int $branchId, int $docId, bool $withParts = true): string
+    /**
+     * HTML документа МИС (UTF-8) с шапкой и подвалом. Документ должен принадлежать пациенту (есть запись истории документа с его PatientRef).
+     * Шапка и подвал — загруженные из МИС (MisDocParts): $header/$footer — ИД в МИС (0 — без), null — как выбрано для шаблона документа.
+     */
+    public static function html(Patient $patient, int $branchId, int $docId, bool $withParts = true, ?int $header = null, ?int $footer = null): string
     {
         [$card, $branch] = self::cardFor($patient, $branchId);
         $q = (new MisImportService())->queryFor($branch);
@@ -163,7 +174,7 @@ WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL';
         } catch (\Throwable $e) {
             // не у всех драйверов SET без результата проходит через fetchAll — не страшно для маленьких документов
         }
-        $rows = $q('SELECT TOP 1 d.DocumentHTML AS html, d.DocumentHtmlArchived AS archived, d.DocumentSettingXML AS setting
+        $rows = $q('SELECT TOP 1 d.DocumentHTML AS html, d.DocumentHtmlArchived AS archived, d.DocumentTemplateRef AS template_id
 FROM dbo.Document AS d WITH (NOLOCK)
 WHERE d.DocumentID = ? AND EXISTS (SELECT 1 FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID AND h.PatientRef = ?)', [$docId, (int) $card->mis_pt_id]);
         $r = array_change_key_case((array) ($rows[0] ?? []), CASE_LOWER);
@@ -186,45 +197,9 @@ WHERE d.DocumentID = ? AND EXISTS (SELECT 1 FROM dbo.DocumentHistory AS h WITH (
         if (!$withParts) {
             return $body;
         }
-        [$headerId, $footerId] = self::partIds((string) ($r['setting'] ?? ''));
+        [$h, $f] = MisDocParts::chosen($branchId, isset($r['template_id']) ? (int) $r['template_id'] : null);
 
-        return self::assemble($body, self::part($q, 'Header', $headerId), self::part($q, 'Footer', $footerId));
-    }
-
-    /**
-     * Шапка и подвал документа: из DocumentSettingXML (теги с Header/Footer и числом), иначе настройки модуля mis.doc_header_id / mis.doc_footer_id.
-     *
-     * @return array{0:int,1:int}
-     */
-    public static function partIds(string $settingXml): array
-    {
-        $find = static function (string $what) use ($settingXml): ?int {
-            return preg_match('#<(\w*' . $what . '\w*)>\s*(\d+)\s*</\1>#i', $settingXml, $m) ? (int) $m[2] : null;
-        };
-        $s = Yii::$app->settings;
-
-        return [$find('Header') ?? (int) ($s->get('mis.doc_header_id') ?? 0), $find('Footer') ?? (int) ($s->get('mis.doc_footer_id') ?? 0)];
-    }
-
-    /** Шапка или подвал из dbo.DocumentHeader / dbo.DocumentFooter → HTML с картинками внутри (data:); нет — ''. */
-    private static function part(callable $q, string $kind, int $id): string
-    {
-        if ($id <= 0) {
-            return '';
-        }
-        try {
-            $rows = $q('SELECT TOP 1 Document' . $kind . 'HTMLArchived AS bin FROM dbo.Document' . $kind . ' WITH (NOLOCK) WHERE Document' . $kind . 'ID = ?', [$id]);
-            $bin = array_change_key_case((array) ($rows[0] ?? []), CASE_LOWER)['bin'] ?? null;
-            if (is_resource($bin)) {
-                $bin = stream_get_contents($bin);
-            }
-
-            return is_string($bin) && $bin !== '' ? self::unpackPart($bin) : '';
-        } catch (\Throwable $e) {
-            Yii::warning('МИС: ' . $kind . ' ' . $id . ': ' . $e->getMessage(), 'mis');
-
-            return '';
-        }
+        return self::assemble($body, MisDocParts::html($branchId, MisDocPart::HEADER, $header ?? $h), MisDocParts::html($branchId, MisDocPart::FOOTER, $footer ?? $f));
     }
 
     /**
@@ -316,14 +291,14 @@ WHERE d.DocumentID = ? AND EXISTS (SELECT 1 FROM dbo.DocumentHistory AS h WITH (
     /**
      * Взять документ МИС в карточку: PDF → документ пациента (не опубликован; опубликовать — как обычный документ).
      */
-    public static function take(Patient $patient, int $branchId, int $docId, string $type, string $date, string $comment, int $userId): PatientDocument
+    public static function take(Patient $patient, int $branchId, int $docId, string $type, string $date, string $comment, int $userId, ?int $header = null, ?int $footer = null): PatientDocument
     {
         $ref = $branchId . ':' . $docId;
         $have = PatientDocument::find()->where(['patient_id' => (int) $patient->id, 'mis_ref' => $ref, 'deleted_at' => null])->one();
         if ($have !== null) {
             throw new \RuntimeException(Yii::t('medadmin', 'Этот документ МИС уже в карточке: {file}.', ['file' => $have->filename]));
         }
-        $pdf = self::pdf(self::html($patient, $branchId, $docId));
+        $pdf = self::pdf(self::html($patient, $branchId, $docId, true, $header, $footer));
         $tmp = tempnam(sys_get_temp_dir(), 'misdoc');
         file_put_contents($tmp, $pdf);
         try {

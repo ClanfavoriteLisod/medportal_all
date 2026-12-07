@@ -22,7 +22,10 @@
 
 ## Шапка и подвал (2026-12-07)
 - `dbo.DocumentHeader` / `dbo.DocumentFooter` (ID, Name, `…HTMLArchived`, CompanyRef): `<document><html name="up_6.html">BASE64(HTML)</html><files><file name="logo.png">BASE64</file>…</files></document>`; картинки в HTML — локальные пути МИС (`C:\…\img\logo.png`) → подставляются data: из files; скрытые запасные варианты (`<div style="display: none">`) убираются.
-- Какая шапка/подвал у документа: ищется в `Document.DocumentSettingXML` (тег с Header/Footer и числом), иначе настройки модуля «МИС» `mis.doc_header_id`, `mis.doc_footer_id` (0 — без). В шаблоне (`DocumentTemplate.SettingXML`) и версии шаблона (`DocumentTemplateVersionSettingXML`: A4, CustomPageWidth 800, Left/RightIndent 10, стили) ссылок нет. Где МИС хранит выбор — уточнить (DocumentSettingXML документа?).
+- МИС не хранит, какие шапка/подвал у документа (нет ссылок ни в `Document`, ни в `DocumentSettingXML`, ни в шаблоне и его версии, ни в других таблицах). Поэтому все шапки и подвалы загружаются к нам и выбираются у нас:
+  - `mis_doc_part` (подразделение, header|footer, ИД в МИС, название, HTML с картинками data:) — кнопка «Загрузить из МИС» в backend → Клиника → «Шапки документов МИС» или `php yii mis/doc-parts <подразделение>` (отдельный процесс); убранные в МИС удаляются; заодно загружается список шаблонов `dbo.DocumentTemplate`;
+  - `mis_doc_layout` (подразделение, шаблон; 0 — по умолчанию): ИД шапки/подвала, 0 — без, null у шаблона — как по умолчанию;
+  - в документ подставляется выбор для его шаблона (`Document.DocumentTemplateRef`), иначе по умолчанию; при «Взять» во вкладке «Документы» шапку и подвал можно сменить для одного документа (выбор попадает и в ссылку просмотра).
 - Сборка: шапка — вверху первой страницы, подвал — внизу каждой (position: fixed).
 
 ## Дальше

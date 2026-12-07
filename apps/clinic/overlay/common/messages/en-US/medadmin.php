@@ -1426,4 +1426,8 @@ return [
     'только отправленные пациенту' => 'only sent to the patient',
     'В МИС нет документов этого пациента.' => 'The MIS has no documents for this patient.',
     'Документ № {id}' => 'Document No. {id}',
+    'без шапки' => 'no header',
+    'без подвала' => 'no footer',
+    'Шапка документа' => 'Document header',
+    'Подвал документа' => 'Document footer',
 ];

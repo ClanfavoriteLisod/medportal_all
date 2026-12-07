@@ -23,12 +23,12 @@ class MisDocController extends SecuredController
         return $this->renderPartial('_list', ['patient' => $patient, 'data' => MisDocuments::listFor($patient)]);
     }
 
-    /** Документ МИС как есть (HTML без скриптов и внешних ресурсов, в «песочнице»). */
-    public function actionView(int $patientId, int $branch, int $doc)
+    /** Документ МИС как есть (HTML без скриптов и внешних ресурсов, в «песочнице»); h/f — шапка и подвал (ИД в МИС, 0 — без), нет — как выбрано для шаблона. */
+    public function actionView(int $patientId, int $branch, int $doc, ?int $h = null, ?int $f = null)
     {
         $patient = $this->findPatient($patientId);
         try {
-            $html = MisDocuments::clean(MisDocuments::html($patient, $branch, $doc));
+            $html = MisDocuments::clean(MisDocuments::html($patient, $branch, $doc, true, $h, $f));
         } catch (\Throwable $e) {
             throw new NotFoundHttpException($e->getMessage());
         }
@@ -42,14 +42,15 @@ class MisDocController extends SecuredController
         return $html;
     }
 
-    /** Взять в карточку: PDF → документ пациента (не опубликован). POST branch, doc, doc_type, doc_date, name. */
+    /** Взять в карточку: PDF → документ пациента (не опубликован). POST branch, doc, doc_type, doc_date, name, header, footer (ИД в МИС, 0 — без). */
     public function actionTake(int $patientId)
     {
         $patient = $this->findPatient($patientId);
         $req = Yii::$app->request;
         try {
             $d = MisDocuments::take($patient, (int) $req->post('branch'), (int) $req->post('doc'), (string) $req->post('doc_type'),
-                (string) $req->post('doc_date'), mb_substr(trim((string) $req->post('name')), 0, 300), (int) Yii::$app->user->id);
+                (string) $req->post('doc_date'), mb_substr(trim((string) $req->post('name')), 0, 300), (int) Yii::$app->user->id,
+                $req->post('header') === null ? null : (int) $req->post('header'), $req->post('footer') === null ? null : (int) $req->post('footer'));
             Yii::$app->session->setFlash('success', Yii::t('medadmin', 'Документ из МИС добавлен в карточку: {file}. Он не опубликован — опубликуйте, когда проверите.', ['file' => $d->filename]));
         } catch (\Throwable $e) {
             Yii::$app->session->setFlash('danger', $e->getMessage());
