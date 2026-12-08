@@ -77,6 +77,12 @@ use yii\helpers\Html;
                             $freeStudies = array_diff_key($studyLabels, array_flip($linked));
                             ?>
                             <?php if (\frontend\modules\medadmin\Module::can('document/attach')): ?><?= $ui->formDialog('dlg-att-' . (int) $d->id, Yii::t('medadmin', 'К исследованию'), Yii::t('medadmin', 'Прикрепить документ к исследованию'), $ui->attachForm((int) $patient->id, $freeStudies, 'doc', (string) $d->id, 'iuid', $studyLabels === [] ? Yii::t('medadmin', 'У пациента нет исследований в PACS.') : Yii::t('medadmin', 'Документ уже прикреплён ко всем исследованиям.')), 'btn-outline-primary', Yii::t('medadmin', 'Документ: {name}', ['name' => '<strong>' . Html::encode($d->typeLabel . ' ' . $d->doc_date) . '</strong> — ' . Html::encode($d->filename)])) ?><?php endif; ?>
+                            <?php // кнопки модулей-плагинов (точка document.row-tool), напр. «К видео»
+                            foreach (\common\modules\ModuleRegistry::extensions(\common\components\document\DocumentRowTool::POINT) as $ext) {
+                                if ($ext['enabled'] && is_subclass_of($ext['class'], \common\components\document\DocumentRowTool::class)) {
+                                    echo (new $ext['class']())->render($this, $d, $patient, $ui);
+                                }
+                            } ?>
                             <?php if (!$srcOff && ($code === 'not_published' || $code === 'hidden' || $code === 'error')): ?>
                                 <?php if (\frontend\modules\medadmin\Module::can('document/publish')): ?><?= Html::beginForm(['document/publish', 'id' => $d->id], 'post', ['class' => 'd-inline'] + \common\components\cabinet\CabinetAuto::formAttrs($this, $patient)) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-sm btn-outline-success']) ?><?= Html::endForm() ?><?php endif; ?>
                             <?php endif; ?>

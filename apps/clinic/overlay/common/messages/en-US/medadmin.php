@@ -1476,4 +1476,9 @@ return [
     'Не опубликован автоматически: правило публикации «{rule}» — не публиковать.' => 'Not published automatically: publication rule “{rule}” — do not publish.',
     'Не опубликован автоматически: правило «{rule}» — «как в МИС», а в шаблоне МИС не отмечено «Відправляти при затвердженні».' => 'Not published automatically: rule “{rule}” is “as in the MIS”, and “Send on approval” is not checked in the MIS template.',
     'Не опубликован автоматически: не подходит ни одно правило публикации (шаблон, статус или «отправлен на почту»).' => 'Not published automatically: no publication rule matches (template, status or “sent by email”).',
+    'Документ уже прикреплён ко всем видео пациента.' => 'The document is already attached to all of the patient\'s videos.',
+    'К видео' => 'To video',
+    'Прикрепить документ к видео' => 'Attach the document to a video',
+    'У пациента нет видео.' => 'The patient has no videos.',
+    'Уже прикреплён к видео: {list}' => 'Already attached to videos: {list}',
 ];

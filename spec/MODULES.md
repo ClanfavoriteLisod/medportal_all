@@ -155,6 +155,7 @@ final class VideoModule extends AppModule
 - Точки модуля «Документы» (`document`):
   - `document.source` — источник документов: ключ = `patient_document.source`, класс — `DocumentSourceHandler` (содержимое собирается источником, запреты замены/публикации, пометки, история, уведомления, ссылка `source_ref`). Модуль-плагин выключен — его документам отвечает `UnavailableSource`: открывается только облачная копия опубликованного, заменить и опубликовать нельзя, скрыть и удалить — можно (плагин сверяет своё состояние, когда его включат).
   - `document.add-tool` — кнопка в блоке «Добавить документ» карточки пациента (`DocumentAddTool::render`).
+  - `document.row-tool` — кнопка в блоке «Действия» строки документа (`DocumentRowTool::render`; право проверяет сама кнопка). «Видео процедур» — «К видео» (`VideoDocRowTool`, действие `video/doc-to`, право `video.add`).
 - «Документы из МИС» (`misdoc`) — плагин «Документов»: `document.source` → `mis` (`MisSource`), `document.add-tool` → «Документы из МИС» (`MisDocAddTool`).
 
 ## 5. Модуль «Рабочее место» (`workplace`)

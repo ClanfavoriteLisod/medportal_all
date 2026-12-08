@@ -44,6 +44,14 @@ final class VideoModule extends AppModule
         ]]);
     }
 
+    /** Плагин модуля «Документы»: кнопка «К видео» в строке документа. */
+    public function extensions(): array
+    {
+        return self::bySide(['clinic' => [
+            'document.row-tool' => ['video' => \frontend\modules\medadmin\components\VideoDocRowTool::class],
+        ]]);
+    }
+
     public function actions(): array
     {
         return self::bySide(['clinic' => [
@@ -58,6 +66,7 @@ final class VideoModule extends AppModule
                 'video/retry' => 'video.add',
                 'video/doc-attach' => 'video.add',
                 'video/doc-detach' => 'video.add',
+                'video/doc-to' => 'video.add',
                 'video/watch' => 'video.view',
             ],
         ]]);
