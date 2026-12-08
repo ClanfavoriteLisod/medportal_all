@@ -116,14 +116,24 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
                 <div class="col-auto"><?= Html::submitButton('Показать', ['class' => 'btn btn-sm btn-outline-secondary']) ?></div>
             <?= Html::endForm() ?>
             <table class="table table-sm align-middle">
-                <thead><tr><th>Когда</th><th>Событие</th><th>№ МИС</th><th>Пациент</th><th>Что</th><th></th></tr></thead>
+                <thead><tr><th>Когда</th><th>Событие</th><th>№ МИС</th><th>Пациент в МИС</th><th>Что</th><th></th></tr></thead>
                 <tbody>
-                <?php foreach ($provider->getModels() as $l): /** @var MisdocLog $l */ $item = $l->item_id ? MisdocItem::findOne((int) $l->item_id) : null; ?>
+                <?php
+                // пациент — номер карты МИС (PatientHistoryNumber) по карточке подразделения, сотрудник — по имени
+                $logs = $provider->getModels();
+                $items = MisdocItem::find()->where(['id' => array_filter(array_map(static fn ($l) => $l->item_id, $logs))])->indexBy('id')->all();
+                $cards = [];
+                foreach (\common\models\PatientMisCard::find()->where(['branch_id' => (int) $current->id, 'mis_pt_id' => array_values(array_filter(array_map(static fn ($i) => $i->mis_patient, $items)))])->all() as $c) {
+                    $cards[(string) $c->mis_pt_id] = (string) $c->mis_moid;
+                }
+                $users = \yii\helpers\ArrayHelper::map(\common\models\User::find()->where(['id' => array_filter(array_map(static fn ($l) => $l->user_id, $logs))])->all(), 'id', 'username');
+                ?>
+                <?php foreach ($logs as $l): /** @var MisdocLog $l */ $item = $items[(int) $l->item_id] ?? null; $pt = $item?->mis_patient; ?>
                     <tr>
                         <td class="small text-nowrap"><?= date('d.m.Y H:i:s', (int) $l->created_at) ?></td>
-                        <td class="small"><?= Html::encode(MisdocLog::eventLabels()[$l->event] ?? $l->event) ?><?= $l->user_id ? '<div class="text-muted">сотрудник #' . (int) $l->user_id . '</div>' : '' ?></td>
+                        <td class="small"><?= Html::encode(MisdocLog::eventLabels()[$l->event] ?? $l->event) ?><?= $l->user_id ? '<div class="text-muted">' . Html::encode($users[(int) $l->user_id] ?? 'сотрудник #' . (int) $l->user_id) . '</div>' : '' ?></td>
                         <td class="small"><?= $l->mis_doc_id ? (int) $l->mis_doc_id : '' ?></td>
-                        <td class="small"><?= $l->patient_id ? 'ИД ' . (int) $l->patient_id : '' ?></td>
+                        <td class="small text-nowrap"><?= $pt !== null && $pt !== '' ? (isset($cards[$pt]) ? 'карта ' . Html::encode($cards[$pt]) . '<div class="text-muted">PatientID ' . Html::encode($pt) . '</div>' : 'PatientID ' . Html::encode($pt)) : '' ?></td>
                         <td class="small"><?= Html::encode((string) $l->message) ?></td>
                         <td class="text-end">
                             <?php if ($item !== null && in_array($item->state, [MisdocItem::ERROR, MisdocItem::NO_PATIENT, MisdocItem::TAKEN], true)): ?>
