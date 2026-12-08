@@ -119,9 +119,11 @@ class MisdocController extends SecuredController
                 'action' => $purpose === MisdocRule::PUBLISH ? 'mis' : 'yes']);
         if (Yii::$app->request->isPost) {
             $model->load(Yii::$app->request->post());
-            foreach (['templateList', 'kindList', 'folderList', 'statusList'] as $f) {
-                $model->{$f} = array_values(array_filter((array) (Yii::$app->request->post('MisdocRule')[$f] ?? []), static fn ($v) => $v !== '__none'));
+            $post = (array) Yii::$app->request->post('MisdocRule');
+            foreach (['templateList', 'exceptList', 'kindList', 'statusList'] as $f) {
+                $model->{$f} = array_values(array_unique(array_filter(array_map('strval', (array) ($post[$f] ?? [])), static fn ($v) => $v !== '__none' && $v !== '')));
             }
+            $model->folderList = []; // выбор по папкам убран: папки при открытии формы разворачиваются в шаблоны
             if ($model->save()) {
                 MisdocRule::reset();
                 Yii::$app->session->setFlash('success', 'Правило сохранено.');
@@ -129,39 +131,60 @@ class MisdocController extends SecuredController
                 return $this->redirect(['index', 'tab' => 'rules']);
             }
         }
-        $dicts = ['templates' => [], 'kinds' => [], 'folders' => [], 'statuses' => [], 'tplMeta' => []];
+        // шаблоны по видам МИС: kind => [name, tpls => [id => [name, off]]]
+        $groups = [];
+        $statuses = [];
         $misDown = false;
         $branches = MisDocSources::branches();
+        $folders = $model->folderList; // старые правила с папками: шаблоны этих папок показываются отмеченными по одному
         foreach ($branches as $b) {
             if ($model->branch_id !== null && (int) $model->branch_id !== (int) $b->id) {
                 continue;
             }
             try {
                 $src = MisDocSources::for($b);
+                $kinds = $src->kinds();
                 foreach ($src->templates() as $tid => $t) {
-                    if ($t['can_create'] || in_array((string) $tid, $model->templateList, true)) {
-                        $dicts['templates'][(string) $tid] = $t['name'] . ' [' . $tid . ']' . ($t['can_create'] ? '' : ' — отключён в МИС');
-                        $dicts['tplMeta'][(string) $tid] = ['k' => (string) $t['kind'], 'f' => (string) $t['folder']];
+                    $tid = (string) $tid;
+                    $k = (string) $t['kind'];
+                    $groups[$k]['name'] ??= $k === '' ? 'Без вида' : ($kinds[$k] ?? 'Вид ' . $k);
+                    if ($folders !== [] && in_array((string) $t['folder'], $folders, true) && !in_array($tid, $model->templateList, true)) {
+                        $model->templateList[] = $tid;
+                    }
+                    $picked = in_array($tid, $model->templateList, true) || in_array($tid, $model->exceptList, true);
+                    if ($t['can_create'] || $picked) {
+                        $groups[$k]['tpls'][$tid] = ['name' => $t['name'], 'off' => !$t['can_create']];
                     }
                 }
-                $dicts['kinds'] += $src->kinds();
-                $dicts['folders'] += $src->folders();
-                $dicts['statuses'] += $src->statuses();
+                $statuses += $src->statuses();
             } catch (\Throwable $e) {
                 $misDown = true;
                 Yii::$app->session->setFlash('danger', $b->name . ': МИС недоступна — ' . $e->getMessage());
             }
         }
-        // выбранное в правиле, чего в МИС больше нет (удалено) или что отключено, — остаётся в списке с пометкой: сохранение правила его не теряет
-        foreach (['templates' => 'templateList', 'kinds' => 'kindList', 'folders' => 'folderList'] as $k => $prop) {
-            foreach ($model->{$prop} as $v) {
-                $dicts[$k][(string) $v] ??= ($k === 'templates' ? '№ ' . $v : $v) . ($misDown ? '' : ' — нет в МИС');
+        // выбранное в правиле, чего в МИС нет (удалено) или МИС недоступна, — остаётся в форме: сохранение правила его не теряет
+        $known = [];
+        foreach ($groups as $g) {
+            $known += $g['tpls'] ?? [];
+        }
+        foreach ($model->kindList as $k) {
+            $groups[(string) $k]['name'] ??= 'Вид ' . $k . ($misDown ? '' : ' — нет в МИС');
+        }
+        foreach (array_merge($model->templateList, $model->exceptList) as $tid) {
+            if (!isset($known[(string) $tid])) {
+                $groups['__missing']['name'] = $misDown ? 'Выбранные шаблоны (МИС недоступна)' : 'Нет в МИС';
+                $groups['__missing']['tpls'][(string) $tid] = ['name' => '№ ' . $tid, 'off' => true];
             }
         }
-        asort($dicts['templates']);
-        $dicts['statuses'] = ['' => 'без статуса утверждения'] + $dicts['statuses'];
+        foreach ($groups as &$g) {
+            $g['tpls'] ??= [];
+            uasort($g['tpls'], static fn ($x, $y) => strcasecmp($x['name'], $y['name']));
+        }
+        unset($g);
+        uksort($groups, static fn ($x, $y) => ($x === '__missing') <=> ($y === '__missing') ?: strcasecmp($groups[$x]['name'], $groups[$y]['name']));
+        $statuses = ['' => 'без статуса утверждения'] + $statuses;
 
-        return $this->render('rule', ['model' => $model, 'dicts' => $dicts, 'branches' => $branches]);
+        return $this->render('rule', ['model' => $model, 'groups' => $groups, 'statuses' => $statuses, 'branches' => $branches]);
     }
 
     public function actionRuleDelete(int $id)

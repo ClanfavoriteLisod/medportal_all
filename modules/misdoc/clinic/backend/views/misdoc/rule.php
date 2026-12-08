@@ -8,31 +8,24 @@ use yii\helpers\Html;
 
 /** @var yii\web\View $this */
 /** @var MisdocRule $model */
-/** @var array{templates: array, kinds: array, folders: array, statuses: array} $dicts */
+/** @var array<string, array{name: string, tpls: array<string, array{name: string, off: bool}>}> $groups шаблоны по видам МИС */
+/** @var array $statuses */
 /** @var common\models\Branch[] $branches */
 
 $take = $model->purpose === MisdocRule::TAKE;
 $this->title = ($model->isNewRecord ? 'Новое правило ' : 'Правило ') . ($take ? 'автозабора' : 'публикации');
 $this->params['breadcrumbs'][] = ['label' => 'Документы из МИС', 'url' => ['index', 'tab' => 'rules']];
 $this->params['breadcrumbs'][] = $this->title;
-$box = static fn (string $attr, array $items, array $opts = []) => '<div style="max-height:16rem;overflow:auto" class="border rounded p-2"' . ($opts['wrap'] ?? '') . '>'
-    . Html::activeCheckboxList($model, $attr, $items, ['unselect' => '__none', 'separator' => '<br>'] + (isset($opts['item']) ? ['item' => $opts['item']] : [])) . '</div>';
-$meta = $dicts['tplMeta'] ?? [];
-// у шаблона — его вид и папка: отмеченный вид/папка показывает свои шаблоны отмеченными (серым, «через вид/папку»), сами они не сохраняются
-$tplItem = static function ($index, $label, $name, $checked, $value) use ($meta) {
-    $m = $meta[(string) $value] ?? ['k' => '', 'f' => ''];
-
-    return '<label class="d-block"' . ' data-k="' . Html::encode($m['k']) . '" data-f="' . Html::encode($m['f']) . '">'
-        . Html::checkbox($name, $checked, ['value' => $value, 'class' => 'form-check-input me-1']) . Html::encode($label)
-        . ' <span class="small text-muted misdoc-via" hidden></span></label>';
-};
+$inT = array_flip($model->templateList);
+$inX = array_flip($model->exceptList);
+$inK = array_flip($model->kindList);
 ?>
 <div class="misdoc-rule">
     <h1 class="h3"><?= Html::encode($this->title) ?></h1>
     <p class="text-muted small">
         <?= $take ? 'Документы МИС, подходящие под условия, воркер берёт в карточку пациента (или не берёт — «не брать», чтобы исключить часть из правила ниже).'
             : 'Для документов, взятых автоматически: публиковать пациенту, не публиковать или «как в МИС» — опубликовать, если в шаблоне МИС «Відправляти при затвердженні» и документ затверджений. Неподтверждённые в МИС не публикуются; снятие подтверждения в МИС снимает публикацию.' ?>
-        Шаблоны, виды и папки складываются: правило берёт отмеченные шаблоны, а также все шаблоны отмеченных видов и папок (и новые, которые в них появятся). Статусы и «отправлен» — дополнительные условия. Пустой список — любое значение.
+        Шаблоны выбираются по видам МИС: галочка вида берёт весь вид (и новые шаблоны, которые в нём появятся), снятые внутри него шаблоны — исключения. Без галочки вида — только отмеченные шаблоны. Статусы и «отправлен» — дополнительные условия. Пустой список — любое значение.
     </p>
     <?php $form = ActiveForm::begin(); ?>
     <div class="row g-3">
@@ -46,11 +39,49 @@ $tplItem = static function ($index, $label, $name, $checked, $value) use ($meta)
                 ->hint('Правила проверяются заново при каждом изменении документа в МИС (утверждение, отправка, правка) и только включают публикацию.') ?></div>
         <?php endif; ?>
         <div class="col-12"></div>
-        <div class="col-md-6"><label class="form-label">Шаблоны <span class="small text-muted" id="misdoc-tpl-count"></span></label><?= $box('templateList', $dicts['templates'], ['item' => $tplItem, 'wrap' => ' id="misdoc-tpl"']) ?></div>
-        <div class="col-md-3"><label class="form-label">Виды (группы) МИС</label><?= $box('kindList', $dicts['kinds'], ['wrap' => ' id="misdoc-kinds"']) ?></div>
-        <div class="col-md-3">
-            <label class="form-label">Статусы утверждения</label><?= $box('statusList', $dicts['statuses']) ?>
-            <label class="form-label mt-2">Папки</label><?= $box('folderList', $dicts['folders'], ['wrap' => ' id="misdoc-folders"']) ?>
+        <div class="col-lg-9">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <label class="form-label mb-0">Шаблоны</label>
+                <span class="small text-muted" id="misdoc-tpl-count"></span>
+                <input type="search" class="form-control form-control-sm ms-auto" style="max-width:16rem" placeholder="поиск шаблона" id="misdoc-tpl-q">
+            </div>
+            <div class="border rounded p-2" style="max-height:32rem;overflow:auto" id="misdoc-tpl">
+                <?php if ($groups === []): ?><div class="text-muted small">Шаблонов нет.</div><?php endif; ?>
+                <?php foreach ($groups as $k => $g):
+                    $k = (string) $k;
+                    $real = $k !== '__missing' && $k !== ''; // «без вида» и «нет в МИС» — без галочки вида
+                    $gOn = $real && isset($inK[$k]);
+                    $open = $gOn || array_intersect_key($g['tpls'], $inT + $inX) !== [];
+                    ?>
+                    <details class="misdoc-grp mb-1" data-k="<?= Html::encode($k) ?>"<?= $open ? ' open' : '' ?>>
+                        <summary class="d-flex align-items-center gap-2">
+                            <?php if ($real): ?>
+                                <input type="checkbox" class="form-check-input m-0 misdoc-gk" value="<?= Html::encode($k) ?>"<?= $gOn ? ' checked' : '' ?> title="весь вид, включая новые шаблоны">
+                            <?php endif; ?>
+                            <span class="fw-semibold"><?= Html::encode($g['name']) ?></span>
+                            <span class="small text-muted misdoc-gc"></span>
+                        </summary>
+                        <div class="ps-4" style="columns:2 22rem">
+                            <?php foreach ($g['tpls'] as $tid => $t):
+                                $tid = (string) $tid;
+                                $on = $gOn ? !isset($inX[$tid]) : isset($inT[$tid]);
+                                ?>
+                                <label class="d-block misdoc-t" style="break-inside:avoid" data-q="<?= Html::encode(mb_strtolower($t['name'] . ' ' . $tid)) ?>">
+                                    <input type="checkbox" class="form-check-input me-1" value="<?= Html::encode($tid) ?>"<?= $on ? ' checked' : '' ?><?= !$real && isset($inX[$tid]) ? ' data-keep="x"' : '' ?>>
+                                    <span><?= Html::encode($t['name']) ?></span> <span class="small text-muted">[<?= Html::encode($tid) ?>]<?= $t['off'] ? ' — отключён в МИС' : '' ?></span>
+                                    <span class="small text-danger misdoc-x" hidden>— исключён</span>
+                                </label>
+                            <?php endforeach; ?>
+                            <?php if ($g['tpls'] === []): ?><span class="small text-muted">шаблонов нет</span><?php endif; ?>
+                        </div>
+                    </details>
+                <?php endforeach; ?>
+            </div>
+            <div id="misdoc-tpl-post"></div>
+        </div>
+        <div class="col-lg-3">
+            <label class="form-label">Статусы утверждения</label>
+            <div class="border rounded p-2"><?= Html::activeCheckboxList($model, 'statusList', $statuses, ['unselect' => '__none', 'separator' => '<br>']) ?></div>
         </div>
     </div>
     <div class="mt-3">
@@ -60,37 +91,61 @@ $tplItem = static function ($index, $label, $name, $checked, $value) use ($meta)
     <?php ActiveForm::end(); ?>
     <script>
     (function () {
-        var tpl = document.getElementById('misdoc-tpl'), kinds = document.getElementById('misdoc-kinds'), folders = document.getElementById('misdoc-folders');
-        if (!tpl || !kinds || !folders) { return; }
-        var picked = function (box) {
-            var out = {};
-            box.querySelectorAll('input[type=checkbox]:checked').forEach(function (c) { out[c.value] = true; });
-            return out;
-        };
+        var box = document.getElementById('misdoc-tpl'), q = document.getElementById('misdoc-tpl-q');
+        if (!box) { return; }
+        var grps = box.querySelectorAll('.misdoc-grp');
         function apply() {
-            var k = picked(kinds), f = picked(folders), n = 0;
-            tpl.querySelectorAll('label[data-k]').forEach(function (l) {
-                var c = l.querySelector('input'), via = l.querySelector('.misdoc-via');
-                var byK = k[l.getAttribute('data-k')], byF = f[l.getAttribute('data-f')];
-                if (byK || byF) {
-                    if (!c.disabled) { c.dataset.own = c.checked ? '1' : ''; }
-                    c.checked = true; c.disabled = true; // отмечен через вид/папку: не отправляется, хранится вид/папка
-                    via.hidden = false; via.textContent = byK ? '— через вид' : '— через папку';
-                } else {
-                    if (c.disabled) { c.disabled = false; c.checked = c.dataset.own === '1'; }
-                    via.hidden = true;
-                }
-                if (c.checked) { n++; }
+            var total = 0;
+            grps.forEach(function (g) {
+                var gk = g.querySelector('.misdoc-gk'), on = gk && gk.checked, n = 0, m = 0, x = 0;
+                g.querySelectorAll('.misdoc-t').forEach(function (l) {
+                    var c = l.querySelector('input'); m++;
+                    if (c.checked) { n++; } else if (on) { x++; }
+                    l.querySelector('.misdoc-x').hidden = !(on && !c.checked);
+                });
+                if (gk) { gk.indeterminate = !on && n > 0; }
+                g.querySelector('.misdoc-gc').textContent = (on ? 'весь вид' + (x ? ', кроме ' + x : '') + ' · ' : '') + n + ' из ' + m;
+                total += n;
             });
-            document.getElementById('misdoc-tpl-count').textContent = n ? '(в правиле: ' + n + ')' : '';
+            document.getElementById('misdoc-tpl-count').textContent = total ? '(отмечено: ' + total + ')' : '';
         }
-        // отмеченные и сами по себе (не только через вид/папку) — при сохранении отправляются
-        tpl.closest('form').addEventListener('submit', function () {
-            tpl.querySelectorAll('input[type=checkbox]:disabled').forEach(function (c) { if (c.dataset.own === '1') { c.disabled = false; } });
+        box.addEventListener('click', function (e) {
+            if (e.target.classList.contains('misdoc-gk')) { e.stopPropagation(); } // галочка вида не сворачивает группу
         });
-        kinds.addEventListener('change', apply);
-        folders.addEventListener('change', apply);
-        tpl.addEventListener('change', apply);
+        box.addEventListener('change', function (e) {
+            if (e.target.classList.contains('misdoc-gk')) { // вид целиком: отметить/снять все его шаблоны
+                e.target.closest('.misdoc-grp').querySelectorAll('.misdoc-t input').forEach(function (c) { c.checked = e.target.checked; });
+                if (e.target.checked) { e.target.closest('.misdoc-grp').open = true; }
+            }
+            apply();
+        });
+        if (q) {
+            q.addEventListener('input', function () {
+                var s = q.value.trim().toLowerCase();
+                grps.forEach(function (g) {
+                    var any = false;
+                    g.querySelectorAll('.misdoc-t').forEach(function (l) { var ok = !s || l.dataset.q.indexOf(s) >= 0; l.hidden = !ok; any = any || ok; });
+                    g.hidden = !any && !!s;
+                    if (s && any) { g.open = true; }
+                });
+            });
+        }
+        // при сохранении: отмеченный вид → kindList, снятые в нём → exceptList; без вида — отмеченные шаблоны → templateList
+        box.closest('form').addEventListener('submit', function () {
+            var out = document.getElementById('misdoc-tpl-post'), add = function (f, v) {
+                var i = document.createElement('input'); i.type = 'hidden'; i.name = 'MisdocRule[' + f + '][]'; i.value = v; out.appendChild(i);
+            };
+            out.innerHTML = '';
+            grps.forEach(function (g) {
+                var gk = g.querySelector('.misdoc-gk'), on = gk && gk.checked;
+                if (on) { add('kindList', gk.value); }
+                g.querySelectorAll('.misdoc-t input').forEach(function (c) {
+                    if (on && !c.checked) { add('exceptList', c.value); }
+                    if (!on && c.checked) { add('templateList', c.value); }
+                    if (!on && !c.checked && c.dataset.keep === 'x') { add('exceptList', c.value); } // исключение, которого сейчас не видно в МИС, — не теряем
+                });
+            });
+        });
         apply();
     })();
     </script>
