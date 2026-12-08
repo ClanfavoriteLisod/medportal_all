@@ -364,10 +364,10 @@ final class MisDocService
 
             return;
         }
+        $item->published_by = $by; // до публикации: от него зависит, уведомлять ли пациента (MisSource::notifyChannels)
+        $item->save(false);
         (new DocumentService())->setPublished($doc, true);
         $doc->refresh();
-        $item->published_by = $by;
-        $item->save(false);
         if ($patient !== null) {
             \common\components\cabinet\CabinetAuto::onPublish($patient, 0);
         }

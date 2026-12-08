@@ -33,6 +33,13 @@ interface DocumentSourceHandler
     /** Сотрудник опубликовал или скрыл документ вручную. */
     public function afterManualPublish(PatientDocument $doc, bool $published): void;
 
+    /**
+     * Уведомлять ли пациента о публикации (SMS и письмо «новый документ»).
+     *
+     * @return array{sms: bool, email: bool}
+     */
+    public function notifyChannels(PatientDocument $doc): array;
+
     /** Пометки для карточки (обычный текст). @return string[] */
     public function notes(PatientDocument $doc): array;
 

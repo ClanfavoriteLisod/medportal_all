@@ -42,9 +42,15 @@ class DocumentCloud
                 $this->uploadCloud($doc);
             }
             if (PortalPublisher::document($doc) && $doc->published) {
-                \common\components\sms\SmsQueue::newDocument(Patient::findOne((int) $doc->patient_id), (string) $doc->uid); // одна SMS на документ
+                // внешний источник может не уведомлять (напр. «Документы из МИС» при автоматической публикации — по настройкам модуля)
+                $notify = DocumentSources::for($doc)?->notifyChannels($doc) ?? ['sms' => true, 'email' => true];
+                if ($notify['sms']) {
+                    \common\components\sms\SmsQueue::newDocument(Patient::findOne((int) $doc->patient_id), (string) $doc->uid); // одна SMS на документ
+                }
                 try {
-                    \common\components\email\EmailQueue::newDocument(Patient::findOne((int) $doc->patient_id), (string) $doc->uid, (string) $doc->doc_date, null, $doc->expires_at !== null ? (int) $doc->expires_at : null); // и одно письмо
+                    if ($notify['email']) {
+                        \common\components\email\EmailQueue::newDocument(Patient::findOne((int) $doc->patient_id), (string) $doc->uid, (string) $doc->doc_date, null, $doc->expires_at !== null ? (int) $doc->expires_at : null); // и одно письмо
+                    }
                 } catch (\Throwable $e) {
                     Yii::warning('Очередь писем: ' . $e->getMessage(), 'portal');
                 }

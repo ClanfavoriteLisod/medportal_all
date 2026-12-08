@@ -85,6 +85,17 @@ final class MisSource implements DocumentSourceHandler
         $item->save(false);
     }
 
+    public function notifyChannels(PatientDocument $doc): array
+    {
+        $item = $this->item($doc);
+        if ($item === null || $item->published_by !== 'auto') {
+            return ['sms' => true, 'email' => true]; // опубликовал сотрудник — как у обычных документов
+        }
+        $s = Yii::$app->settings;
+
+        return ['sms' => (bool) $s->get('misdoc.auto_notify_sms'), 'email' => (bool) $s->get('misdoc.auto_notify_email')];
+    }
+
     public function notes(PatientDocument $doc): array
     {
         $item = $this->item($doc);

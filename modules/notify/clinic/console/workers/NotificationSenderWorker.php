@@ -13,7 +13,7 @@ use Yii;
  * Воркер отправки уведомлений пациентам: один на оба канала. Берёт из очереди (таблица notification) сообщения, которым пора уйти,
  * и шлёт каждое своим способом: email — через SMTP клиники, SMS — письмом на email-шлюз брокера (тоже через SMTP клиники). Сбой — повтор
  * с нарастающей паузой (до Notification::MAX_ATTEMPTS попыток), потом статус «не удалось». Канал, выключенный в настройках (sms.enabled /
- * email.enabled), ждёт: сообщения остаются в очереди, а второй канал при этом работает. Если почта настроена на запись в файл
+ * email.enabled) или вне разрешённого времени (NotifyWindow), ждёт: сообщения остаются в очереди, а второй канал при этом работает. Если почта настроена на запись в файл
  * (useFileTransport), сообщение помечается отправленным с предупреждением «наружу не ушло». Отдельная очередь не мешает передаче команд на портал.
  */
 class NotificationSenderWorker extends BaseWorker
@@ -29,6 +29,9 @@ class NotificationSenderWorker extends BaseWorker
         foreach (self::SWITCHES as $channel => $setting) {
             if (!(bool) Yii::$app->settings->get($setting)) {
                 continue; // канал выключен глобально: очередь ждёт
+            }
+            if (!\common\components\notify\NotifyWindow::open($channel)) {
+                continue; // вне разрешённого времени (notify.window_*): очередь ждёт до начала окна
             }
             foreach (Notification::due($channel) as $n) {
                 if ($this->stopping()) {
