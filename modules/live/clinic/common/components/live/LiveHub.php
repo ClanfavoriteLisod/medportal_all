@@ -194,7 +194,7 @@ final class LiveHub
             return;
         }
         if (substr($path, -7) === '/health') {
-            $this->respond($id, 200, 'OK', $cors + ['Content-Type' => 'text/plain', 'Cache-Control' => 'no-store'], "ok\n");
+            $this->respond($id, 200, 'OK', $cors + ['Content-Type' => 'text/plain', 'Cache-Control' => 'no-store'], "ok {$this->port}\n"); // порт — видно, на какой хаб ведёт ProxyPass (prod и dev на одном сервере)
 
             return;
         }
