@@ -22,8 +22,8 @@ $statusLabel = ['APR' => Yii::t('medadmin', 'утверждён'), 'PND' => Yii:
     <p class="text-muted mb-0"><?= Yii::t('medadmin', 'В МИС нет документов этого пациента.') ?></p>
 <?php else: ?>
     <?php
-    // по умолчанию — только те, что можно взять (настройки «Кнопка «Взять»», неподтверждённые), и уже взятые/удалённые; остальные — по галочке
-    $shown = static fn (array $it) => $it['can_take'] || ($it['item'] !== null && in_array($it['item']->state, [MisdocItem::TAKEN, MisdocItem::REMOVED, MisdocItem::DELETED], true));
+    // по умолчанию — только те, что можно взять сейчас (настройки «Кнопка «Взять»», неподтверждённые; уже взятые — нет); остальные — по галочке
+    $shown = static fn (array $it) => $it['can_take'] && ($it['item'] === null || !in_array($it['item']->state, [MisdocItem::TAKEN, MisdocItem::DELETED], true));
     $hiddenCount = count(array_filter($docs, static fn ($it) => !$shown($it)));
     ?>
     <div class="small text-muted mb-2"><?= Yii::t('medadmin', 'Документы пациента в МИС. «Открыть» — PDF так, как МИС отправляет на почту; «Взять» — в карточку пациента (не публикуется сам; файл собирается из МИС при открытии и публикации).') ?></div>
@@ -31,7 +31,7 @@ $statusLabel = ['APR' => Yii::t('medadmin', 'утверждён'), 'PND' => Yii:
         <input type="search" class="form-control form-control-sm" placeholder="<?= Html::encode(Yii::t('medadmin', 'поиск по названию')) ?>" style="max-width:18rem">
         <label class="small text-nowrap"><input type="checkbox" class="form-check-input" data-filter="sent"> <?= Yii::t('medadmin', 'только отправленные пациенту') ?></label>
         <?php if ($hiddenCount > 0): ?>
-            <label class="small text-nowrap" title="<?= Html::encode(Yii::t('medadmin', 'Документы, которые взять нельзя: не подтверждены в МИС или не подходят под правила (настройки модуля «Документы из МИС»)')) ?>"><input type="checkbox" class="form-check-input" data-filter="all"> <?= Yii::t('medadmin', 'показать все (ещё {n})', ['n' => $hiddenCount]) ?></label>
+            <label class="small text-nowrap" title="<?= Html::encode(Yii::t('medadmin', 'Уже взятые в карточку и документы, которые взять нельзя: не подтверждены в МИС или не подходят под правила (настройки модуля «Документы из МИС»)')) ?>"><input type="checkbox" class="form-check-input" data-filter="all"> <?= Yii::t('medadmin', 'показать все (ещё {n})', ['n' => $hiddenCount]) ?></label>
         <?php endif; ?>
         <span class="small text-muted ms-auto"><?= Yii::t('medadmin', 'документов: {n}', ['n' => count($docs) - $hiddenCount]) ?></span>
     </div>
