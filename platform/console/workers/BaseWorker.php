@@ -95,6 +95,7 @@ abstract class BaseWorker
         do {
             $failed = false;
             $error = null;
+            $ticked = false;
             $hooks->tickBegin($this);
             $this->refreshDb(); // после рестарта MariaDB старое соединение мертво: Yii само его не восстанавливает
             try {
@@ -106,12 +107,14 @@ abstract class BaseWorker
                     if (!$this->maintenanceWarned) {
                         $this->maintenanceWarned = true;
                         Yii::info("Воркер «{$this->name}»: режим обслуживания, проходы приостановлены.", 'worker');
+                        fwrite(STDERR, sprintf("[%s] режим обслуживания: проходы приостановлены\n", date('c')));
                     }
                 } elseif (!\common\modules\ModuleRegistry::workerEnabled((string) $this->name)) {
                     if (!$this->moduleWarned) {
                         $this->moduleWarned = true;
                         $module = \common\modules\ModuleRegistry::moduleOfWorker((string) $this->name);
                         Yii::info("Воркер «{$this->name}»: модуль «{$module}» выключен, проходы приостановлены.", 'worker');
+                        fwrite(STDERR, sprintf("[%s] модуль «%s» выключен: проходы приостановлены\n", date('c'), $module));
                     }
                 } elseif (($pause = $hooks->pauseReason($this)) !== null) {
                     if ($this->pausedResume === null) {
@@ -134,6 +137,7 @@ abstract class BaseWorker
                         Yii::info($this->pausedResume, 'worker');
                         $this->pausedResume = null;
                     }
+                    $ticked = true;
                     $this->tick();
                 }
             } catch (Throwable $e) {
@@ -153,7 +157,8 @@ abstract class BaseWorker
             if ($once) {
                 return $failed ? 1 : 0;
             }
-            if ($failed || !$this->continuous) {
+            // непрерывный воркер (live-hub) без прохода — обслуживание, модуль выключен, пауза — тоже ждёт: иначе цикл крутится вхолостую (100% CPU)
+            if ($failed || !$ticked || !$this->continuous) {
                 $this->sleep($failed ? $this->errorBackoff : $this->interval());
             }
         } while (!$this->stop);
