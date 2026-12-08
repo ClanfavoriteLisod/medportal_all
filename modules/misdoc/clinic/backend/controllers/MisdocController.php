@@ -14,6 +14,7 @@ use common\models\MisdocLog;
 use common\models\MisdocRule;
 use common\models\MisdocState;
 use common\models\MisdocTemplate;
+use common\models\MisdocTemplateSet;
 use Yii;
 use yii\data\ActiveDataProvider;
 use yii\web\MethodNotAllowedHttpException;
@@ -53,9 +54,15 @@ class MisdocController extends SecuredController
             } catch (\Throwable $e) {
                 $data['error'] = $e->getMessage();
             }
+        } elseif ($tab === 'sets') {
+            $data['sets'] = MisdocTemplateSet::find()->where(['branch_id' => (int) $current?->id])->orderBy(['name' => SORT_ASC])->all();
+            $data['rules'] = MisdocRule::find()->where(['branch_id' => (int) $current?->id])->orderBy(['purpose' => SORT_DESC, 'sort' => SORT_ASC, 'id' => SORT_ASC])->all();
+            $data['dicts'] = self::dicts($current);
         } elseif ($tab === 'rules') {
-            $data['rules'] = MisdocRule::find()->orderBy(['purpose' => SORT_DESC, 'sort' => SORT_ASC, 'id' => SORT_ASC])->all();
-            $data['dicts'] = self::dicts(); // названия и «отключён / нет в МИС» для условий правил
+            // правила своей МИС (и старые «для всех», если остались)
+            $data['rules'] = MisdocRule::find()->where(['or', ['branch_id' => (int) $current?->id], ['branch_id' => null]])->orderBy(['purpose' => SORT_DESC, 'sort' => SORT_ASC, 'id' => SORT_ASC])->all();
+            $data['sets'] = MisdocTemplateSet::find()->indexBy('id')->all();
+            $data['dicts'] = self::dicts($current); // названия и «отключён / нет в МИС» для условий правил
         } elseif ($tab === 'journal') {
             $query = MisdocLog::find()->orderBy(['id' => SORT_DESC]);
             if ($current !== null) {
@@ -114,37 +121,115 @@ class MisdocController extends SecuredController
         return Yii::$app->response->sendContentAsFile($r['pdf'], MisDocPdf::fileName('', (string) $r['meta']['title'], $last['doc_id']), ['mimeType' => 'application/pdf', 'inline' => true]);
     }
 
-    public function actionRule(?int $id = null, string $purpose = MisdocRule::TAKE)
+    public function actionRule(?int $id = null, string $purpose = MisdocRule::TAKE, ?int $branch = null)
     {
+        $branches = MisDocSources::branches();
         $model = $id !== null ? (MisdocRule::findOne($id) ?? throw new NotFoundHttpException('Правило не найдено.'))
             : new MisdocRule(['purpose' => in_array($purpose, [MisdocRule::TAKE, MisdocRule::PUBLISH], true) ? $purpose : MisdocRule::TAKE, 'enabled' => 1, 'sort' => 100,
-                'action' => $purpose === MisdocRule::PUBLISH ? 'mis' : 'yes']);
+                'action' => $purpose === MisdocRule::PUBLISH ? 'mis' : 'yes', 'branch_id' => $branch ?? ($branches[0]->id ?? null)]);
+        if ($branch !== null && !Yii::$app->request->isPost && (int) $model->branch_id !== $branch) {
+            // сменили МИС в форме: шаблоны и наборы у неё свои — выбор начинается заново
+            if (!$model->isNewRecord && ($model->templateList !== [] || $model->setList !== [])) {
+                Yii::$app->session->setFlash('warning', 'Подразделение (МИС) изменено: шаблоны и наборы у неё свои — выберите заново и сохраните.');
+            }
+            $model->branch_id = $branch;
+            $model->templateList = $model->setList = $model->kindList = $model->folderList = [];
+        }
         if (Yii::$app->request->isPost) {
             $model->load(Yii::$app->request->post());
             $post = (array) Yii::$app->request->post('MisdocRule');
-            foreach (['templateList', 'kindList', 'folderList', 'statusList'] as $f) {
-                $model->{$f} = array_values(array_unique(array_filter(array_map('strval', (array) ($post[$f] ?? [])), static fn ($v) => $v !== '__none' && $v !== '')));
+            foreach (['templateList', 'setList', 'kindList', 'folderList', 'statusList'] as $f) {
+                $model->{$f} = self::listFrom($post[$f] ?? []);
             }
-            if (!Yii::$app->request->post('keepScope')) { // хранятся только шаблоны; виды/папки/исключения старых правил развёрнуты в шаблоны при открытии формы
+            $own = MisdocTemplateSet::find()->select('id')->where(['branch_id' => (int) $model->branch_id])->column();
+            $model->setList = array_values(array_filter($model->setList, static fn ($v) => in_array((int) $v, array_map('intval', $own), true))); // только наборы своей МИС
+            if (!Yii::$app->request->post('keepScope')) { // хранятся только шаблоны и наборы; виды/папки старых правил развёрнуты в шаблоны при открытии формы
                 $model->kindList = $model->folderList = [];
             }
             if ($model->save()) {
                 MisdocRule::reset();
                 Yii::$app->session->setFlash('success', 'Правило сохранено.');
 
-                return $this->redirect(['index', 'tab' => 'rules']);
+                return $this->redirect(['index', 'branch' => $model->branch_id, 'tab' => 'rules']);
             }
         }
-        // шаблоны по видам МИС: kind => [name, tpls => [id => [name, off]]]
+        $selected = $model->templateList;
+        // «новый» — появился после последней правки правила (у нового правила — не помечается)
+        [$groups, $statuses, $misDown] = self::templateGroups($branches, $model->branch_id !== null ? (int) $model->branch_id : null, $selected,
+            $model->isNewRecord ? 0 : (int) $model->updated_at, $model->kindList, $model->folderList);
+        $model->templateList = $selected;
+        // МИС недоступна — виды/папки старого правила не развернуть: сохраняются как есть
+        $keepScope = $misDown && ($model->kindList !== [] || $model->folderList !== []);
+
+        return $this->render('rule', ['model' => $model, 'groups' => $groups, 'statuses' => ['' => 'без статуса утверждения'] + $statuses, 'branches' => $branches,
+            'keepScope' => $keepScope, 'sets' => MisdocTemplateSet::find()->where(['branch_id' => (int) $model->branch_id])->orderBy(['name' => SORT_ASC])->all()]);
+    }
+
+    /** Набор шаблонов: общий список для правил автозабора и публикации. */
+    public function actionSet(?int $id = null, ?int $branch = null)
+    {
+        $branches = MisDocSources::branches();
+        $model = $id !== null ? (MisdocTemplateSet::findOne($id) ?? throw new NotFoundHttpException('Набор не найден.'))
+            : new MisdocTemplateSet(['branch_id' => $branch ?? ($branches[0]->id ?? null)]);
+        if ($branch !== null && !Yii::$app->request->isPost && !$model->isNewRecord && (int) $model->branch_id !== $branch && $model->rulesUsing() === []) {
+            $model->branch_id = $branch; // сменили МИС в форме: шаблоны у неё свои — выбор заново
+            $model->templateList = [];
+        }
+        if (Yii::$app->request->isPost) {
+            $model->load(Yii::$app->request->post());
+            $model->templateList = self::listFrom(((array) Yii::$app->request->post('MisdocTemplateSet'))['templateList'] ?? []);
+            if (!$model->isNewRecord && $model->isAttributeChanged('branch_id') && $model->rulesUsing() !== []) {
+                $model->branch_id = $model->getOldAttribute('branch_id'); // набор выбран в правилах своей МИС — подразделение не меняется
+            }
+            if ($model->save()) {
+                MisdocRule::reset();
+                Yii::$app->session->setFlash('success', 'Набор «' . $model->name . '» сохранён' . (($n = count($model->rulesUsing())) ? ': изменились правила, где он выбран (' . $n . ')' : '') . '.');
+
+                return $this->redirect(['index', 'branch' => $model->branch_id, 'tab' => 'sets']);
+            }
+        }
+        $selected = $model->templateList;
+        [$groups] = self::templateGroups($branches, (int) $model->branch_id, $selected, $model->isNewRecord ? 0 : (int) $model->updated_at);
+
+        return $this->render('set', ['model' => $model, 'groups' => $groups, 'branches' => $branches, 'rules' => $model->isNewRecord ? [] : $model->rulesUsing()]);
+    }
+
+    public function actionSetDelete(int $id)
+    {
+        $this->post();
+        $set = MisdocTemplateSet::findOne($id) ?? throw new NotFoundHttpException('Набор не найден.');
+        if (($used = $set->rulesUsing()) !== []) {
+            Yii::$app->session->setFlash('danger', 'Набор «' . $set->name . '» выбран в правилах: ' . implode(', ', array_map(static fn (MisdocRule $r) => $r->title !== '' ? '«' . $r->title . '»' : '№ ' . $r->id, $used)) . '. Сначала уберите его из них.');
+        } else {
+            $set->delete();
+            MisdocRule::reset();
+            Yii::$app->session->setFlash('success', 'Набор «' . $set->name . '» удалён.');
+        }
+
+        return $this->redirect(['index', 'branch' => $set->branch_id, 'tab' => 'sets']);
+    }
+
+    /** @return string[] */
+    private static function listFrom(mixed $v): array
+    {
+        return array_values(array_unique(array_filter(array_map('strval', (array) $v), static fn ($x) => $x !== '__none' && $x !== '')));
+    }
+
+    /**
+     * Шаблоны МИС по видам для выбора (форма правила и набора): kind => [name, tpls => [id => [name, off, new, gone?]]].
+     * $selected — выбранные; дополняется шаблонами видов/папок старых правил; выбранные, которых в МИС нет, — группа «Нет в МИС».
+     *
+     * @param \common\models\Branch[] $branches
+     * @param string[] $selected
+     * @return array{0: array, 1: array<string,string>, 2: bool} [группы, статусы утверждения, МИС недоступна]
+     */
+    private static function templateGroups(array $branches, ?int $branchId, array &$selected, int $newSince, array $byKind = [], array $byFolder = []): array
+    {
         $groups = [];
         $statuses = [];
         $misDown = false;
-        $branches = MisDocSources::branches();
-        // старые правила с видами/папками: их шаблоны (кроме исключённых) показываются отмеченными по одному
-        $byKind = $model->kindList;
-        $folders = $model->folderList;
         foreach ($branches as $b) {
-            if ($model->branch_id !== null && (int) $model->branch_id !== (int) $b->id) {
+            if ($branchId !== null && $branchId !== (int) $b->id) {
                 continue;
             }
             try {
@@ -156,12 +241,10 @@ class MisdocController extends SecuredController
                     $tid = (string) $tid;
                     $k = (string) $t['kind'];
                     $groups[$k]['name'] ??= $k === '' ? 'Без вида' : ($kinds[$k] ?? 'Вид ' . $k);
-                    if ($t['can_create'] && (in_array($k, $byKind, true) || in_array((string) $t['folder'], $folders, true))
-                        && !in_array($tid, $model->templateList, true)) {
-                        $model->templateList[] = $tid;
+                    if ($t['can_create'] && (in_array($k, $byKind, true) || in_array((string) $t['folder'], $byFolder, true)) && !in_array($tid, $selected, true)) {
+                        $selected[] = $tid;
                     }
-                    // «новый» — появился после последней правки правила (у нового правила — не помечается)
-                    $isNew = !$model->isNewRecord && ($seen[$tid] ?? 0) > (int) $model->updated_at;
+                    $isNew = $newSince > 0 && ($seen[$tid] ?? 0) > $newSince;
                     $groups[$k]['tpls'][$tid] = ['name' => $t['name'], 'off' => !$t['can_create'], 'new' => $isNew || !empty($groups[$k]['tpls'][$tid]['new'])];
                 }
                 $statuses += $src->statuses();
@@ -170,12 +253,11 @@ class MisdocController extends SecuredController
                 Yii::$app->session->setFlash('danger', $b->name . ': МИС недоступна — ' . $e->getMessage());
             }
         }
-        // выбранное в правиле, чего в МИС нет (удалено) или МИС недоступна, — остаётся в форме: сохранение правила его не теряет
         $known = [];
         foreach ($groups as $g) {
             $known += $g['tpls'] ?? [];
         }
-        foreach ($model->templateList as $tid) {
+        foreach ($selected as $tid) {
             if (!isset($known[(string) $tid])) {
                 $groups['__missing']['name'] = $misDown ? 'Выбранные шаблоны (МИС недоступна)' : 'Нет в МИС';
                 $groups['__missing']['tpls'][(string) $tid] = ['name' => '№ ' . $tid, 'off' => false, 'gone' => !$misDown, 'new' => false];
@@ -187,21 +269,18 @@ class MisdocController extends SecuredController
         }
         unset($g);
         uksort($groups, static fn ($x, $y) => ($x === '__missing') <=> ($y === '__missing') ?: strcasecmp($groups[$x]['name'], $groups[$y]['name']));
-        $statuses = ['' => 'без статуса утверждения'] + $statuses;
 
-        // МИС недоступна — виды/папки старого правила не развернуть: сохраняются как есть
-        $keepScope = $misDown && ($model->kindList !== [] || $model->folderList !== []);
-
-        return $this->render('rule', ['model' => $model, 'groups' => $groups, 'statuses' => $statuses, 'branches' => $branches, 'keepScope' => $keepScope]);
+        return [$groups, $statuses, $misDown];
     }
 
     public function actionRuleDelete(int $id)
     {
         $this->post();
-        MisdocRule::findOne($id)?->delete();
+        $r = MisdocRule::findOne($id);
+        $r?->delete();
         Yii::$app->session->setFlash('success', 'Правило удалено.');
 
-        return $this->redirect(['index', 'tab' => 'rules']);
+        return $this->redirect(['index', 'branch' => $r?->branch_id, 'tab' => 'rules']);
     }
 
     /**
@@ -209,10 +288,10 @@ class MisdocController extends SecuredController
      *
      * @return array{templates: array<string,array{name:string,can_create:bool}>, kinds: array<string,string>, folders: array<string,string>, ok: bool}
      */
-    private static function dicts(): array
+    private static function dicts(?Branch $only = null): array
     {
         $out = ['templates' => [], 'kinds' => [], 'folders' => [], 'ok' => true];
-        foreach (MisDocSources::branches() as $b) {
+        foreach ($only !== null ? [$only] : MisDocSources::branches() as $b) {
             try {
                 $src = MisDocSources::for($b);
                 foreach ($src->templates() as $id => $t) {

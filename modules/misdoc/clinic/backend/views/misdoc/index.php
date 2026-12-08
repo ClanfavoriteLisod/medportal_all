@@ -61,7 +61,7 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
         </div>
 
         <ul class="nav nav-tabs mb-3">
-            <?php foreach (['templates' => 'Шаблоны', 'rules' => 'Правила', 'journal' => 'Журнал'] as $t => $label): ?>
+            <?php foreach (['templates' => 'Шаблоны', 'sets' => 'Наборы шаблонов', 'rules' => 'Правила', 'journal' => 'Журнал'] as $t => $label): ?>
                 <li class="nav-item"><?= Html::a($label, $tabUrl($t), ['class' => 'nav-link' . ($tab === $t ? ' active' : '')]) ?></li>
             <?php endforeach; ?>
         </ul>
@@ -74,23 +74,22 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
             <?= $this->render('_templates', ['current' => $current, 'templates' => $templates, 'kinds' => $kinds, 'folders' => $folders, 'parts' => $parts, 'overrides' => $overrides, 'source' => $source, 'q' => $q, 'kind' => $kind]) ?>
         <?php elseif ($tab === 'rules'): ?>
             <p class="text-muted small">
-                Правила проверяются по порядку, решает первое подходящее; условие с пустым списком — «любое». <b>Автозабор</b> — какие документы брать в карточку
+                Правила — у каждой МИС (подразделения) свои: показаны правила «<?= Html::encode($current?->name) ?>». Проверяются по порядку, решает первое подходящее; условие с пустым списком — «любое». <b>Автозабор</b> — какие документы брать в карточку
                 (закрытые в МИС не берутся никогда); не подошло ни одно правило — не брать. <b>Публикация</b> — для взятых автоматически: показать пациенту, скрыть
                 или «как в МИС»; не подошло ни одно — скрыт. Взятые сотрудником публикует сотрудник.
             </p>
             <div class="mb-2 d-flex gap-2">
-                <?= Html::a('Добавить правило автозабора', ['rule', 'purpose' => MisdocRule::TAKE], ['class' => 'btn btn-sm btn-primary']) ?>
-                <?= Html::a('Добавить правило публикации', ['rule', 'purpose' => MisdocRule::PUBLISH], ['class' => 'btn btn-sm btn-outline-primary']) ?>
+                <?= Html::a('Добавить правило автозабора', ['rule', 'purpose' => MisdocRule::TAKE, 'branch' => $current?->id], ['class' => 'btn btn-sm btn-primary']) ?>
+                <?= Html::a('Добавить правило публикации', ['rule', 'purpose' => MisdocRule::PUBLISH, 'branch' => $current?->id], ['class' => 'btn btn-sm btn-outline-primary']) ?>
             </div>
             <table class="table table-sm align-middle">
-                <thead><tr><th>Вид</th><th>Порядок</th><th>Название</th><th>Подразделение</th><th>Условия</th><th>Действие</th><th></th></tr></thead>
+                <thead><tr><th>Вид</th><th>Порядок</th><th>Название</th><th>Условия</th><th>Действие</th><th></th></tr></thead>
                 <tbody>
                 <?php foreach ($rules as $r): ?>
                     <tr class="<?= $r->enabled ? '' : 'text-muted' ?>">
                         <td><?= $r->purpose === MisdocRule::TAKE ? 'автозабор' : 'публикация' ?></td>
                         <td><?= (int) $r->sort ?></td>
-                        <td><?= Html::encode($r->title ?: '№ ' . $r->id) ?><?= $r->enabled ? '' : ' <span class="badge text-bg-secondary">выкл.</span>' ?></td>
-                        <td><?= $r->branch_id ? Html::encode(\common\models\Branch::findOne((int) $r->branch_id)?->name ?? ('#' . $r->branch_id)) : 'все' ?></td>
+                        <td><?= Html::encode($r->title ?: '№ ' . $r->id) ?><?= $r->enabled ? '' : ' <span class="badge text-bg-secondary">выкл.</span>' ?><?= $r->branch_id === null ? ' <span class="badge text-bg-warning" title="старое правило без МИС — откройте и сохраните">все МИС</span>' : '' ?></td>
                         <td class="small">
                             <?php
                             // название из МИС; удалённое / отключённое в МИС — пометкой (правило по нему больше ничего не возьмёт)
@@ -108,6 +107,9 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
                                 return $name !== null ? Html::encode($name) : Html::encode($v) . ($dicts['ok'] ? ' <span class="badge text-bg-danger">нет в МИС</span>' : '');
                             };
                             ?>
+                            <?php if ($r->setList !== []): ?>
+                                наборы: <?= implode(', ', array_map(static fn ($v) => isset($sets[(int) $v]) ? Html::a(Html::encode($sets[(int) $v]->name), ['set', 'id' => (int) $v]) . ' <span class="text-muted">(' . count($sets[(int) $v]->templateList) . ')</span>' : '<span class="badge text-bg-danger">набор № ' . (int) $v . ' удалён</span>', $r->setList)) ?><br>
+                            <?php endif; ?>
                             <?php if ($r->templateList):
                                 // список не выводим целиком: число, отметки о проблемах и раскрывающийся перечень
                                 $gone = $off = 0;
@@ -127,7 +129,7 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
                             <?= $r->folderList ? 'папки: ' . implode(', ', array_map(static fn ($v) => $label('folders', (string) $v), $r->folderList)) . '<br>' : '' ?>
                             <?= $r->statusList ? 'статусы: ' . Html::encode(implode(', ', array_map(static fn ($s) => $s === '' ? 'без статуса' : $s, $r->statusList))) : '' ?>
                             <?= $r->sent !== null ? ((int) $r->sent === 1 ? 'отправлен на почту' : 'не отправлен на почту') : '' ?>
-                            <?= !$r->templateList && !$r->kindList && !$r->folderList && !$r->statusList && $r->sent === null ? 'любые документы' : '' ?>
+                            <?= !$r->templateList && $r->setList === [] && !$r->kindList && !$r->folderList && !$r->statusList && $r->sent === null ? 'любые документы' : '' ?>
                         </td>
                         <td><?= Html::encode(MisdocRule::actions($r->purpose)[$r->action] ?? $r->action) ?></td>
                         <td class="text-end text-nowrap">
@@ -136,7 +138,33 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
                         </td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if ($rules === []): ?><tr><td colspan="7" class="text-muted">Правил нет — автоматически ничего не берётся.</td></tr><?php endif; ?>
+                <?php if ($rules === []): ?><tr><td colspan="6" class="text-muted">Правил нет — автоматически ничего не берётся.</td></tr><?php endif; ?>
+                </tbody>
+            </table>
+        <?php elseif ($tab === 'sets'): ?>
+            <p class="text-muted small">
+                Наборы — у каждой МИС свои (показаны «<?= Html::encode($current?->name) ?>»). Набор — именованный список шаблонов МИС, общий для правил автозабора и публикации: выберите его в правилах, и правка набора сразу изменит их все
+                (например, «Консультации» — брать в карточку и публиковать пациенту).
+            </p>
+            <div class="mb-2"><?= Html::a('Добавить набор', ['set', 'branch' => $current?->id], ['class' => 'btn btn-sm btn-primary']) ?></div>
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Название</th><th>Шаблонов</th><th>Где выбран</th><th>Изменён</th><th></th></tr></thead>
+                <tbody>
+                <?php foreach ($sets as $set):
+                    $used = array_filter($rules, static fn (MisdocRule $r) => in_array((string) $set->id, $r->setList, true));
+                    ?>
+                    <tr>
+                        <td><?= Html::a(Html::encode($set->name), ['set', 'id' => $set->id]) ?></td>
+                        <td><?= count($set->templateList) ?></td>
+                        <td class="small"><?= $used === [] ? '<span class="text-muted">нигде</span>' : implode('<br>', array_map(static fn (MisdocRule $r) => ($r->purpose === MisdocRule::TAKE ? 'автозабор' : 'публикация') . ': ' . Html::a(Html::encode($r->title !== '' ? $r->title : '№ ' . $r->id), ['rule', 'id' => $r->id]), $used)) ?></td>
+                        <td class="small text-muted"><?= $set->updated_at ? date('d.m.Y H:i', (int) $set->updated_at) : '' ?></td>
+                        <td class="text-end text-nowrap">
+                            <?= Html::a('Изменить', ['set', 'id' => $set->id], ['class' => 'btn btn-sm btn-outline-secondary']) ?>
+                            <?= Html::beginForm(['set-delete', 'id' => $set->id], 'post', ['class' => 'd-inline', 'onsubmit' => "return confirm('Удалить набор?')"]) ?><?= Html::submitButton('Удалить', ['class' => 'btn btn-sm btn-outline-danger']) ?><?= Html::endForm() ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                <?php if ($sets === []): ?><tr><td colspan="5" class="text-muted">Наборов нет.</td></tr><?php endif; ?>
                 </tbody>
             </table>
         <?php elseif ($tab === 'journal'): ?>

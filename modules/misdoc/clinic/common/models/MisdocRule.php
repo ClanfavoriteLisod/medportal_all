@@ -7,15 +7,16 @@ use yii\db\ActiveRecord;
 /**
  * Правило модуля «Документы из МИС»: автозабор (purpose = take: action yes|no) или публикация пациенту (publish: show|hide|mis).
  * Правила проверяются по порядку (sort), первое подходящее решает. Условия — списки (JSON); пустой список — любое значение.
- * Шаблоны, виды и папки — одно условие (объединение: шаблон отмечен, или его вид, или его папка); статусы и «отправлен» — дополнительно (И).
+ * Шаблоны и наборы шаблонов (MisdocTemplateSet) — одно условие (объединение; у старых правил — ещё виды и папки); статусы и «отправлен» — дополнительно (И).
  *
  * @property int $id
  * @property string $purpose take | publish
  * @property string $title
- * @property int|null $branch_id null — все подразделения
+ * @property int $branch_id подразделение (МИС): правила у каждой МИС свои (у старых правил null — все)
  * @property int $sort
  * @property int $enabled
  * @property string|null $templates
+ * @property string|null $sets JSON: ИД наборов шаблонов
  * @property string|null $kinds
  * @property string|null $folders
  * @property string|null $statuses
@@ -30,6 +31,7 @@ class MisdocRule extends ActiveRecord
 
     /** Поля формы (списки). */
     public $templateList = [];
+    public $setList = [];
     public $kindList = [];
     public $folderList = [];
     public $statusList = [];
@@ -55,23 +57,24 @@ class MisdocRule extends ActiveRecord
             ['title', 'string', 'max' => 255],
             ['sort', 'integer', 'min' => 0, 'max' => 100000],
             ['enabled', 'boolean'],
+            ['branch_id', 'required', 'message' => 'Выберите подразделение (МИС).'],
             ['branch_id', 'integer'],
             ['sent', 'filter', 'filter' => static fn ($v) => $v === '' || $v === null ? null : (int) $v],
             ['sent', 'in', 'range' => [0, 1], 'skipOnEmpty' => true],
-            [['templateList', 'kindList', 'folderList', 'statusList'], 'each', 'rule' => ['string', 'max' => 64]],
+            [['templateList', 'setList', 'kindList', 'folderList', 'statusList'], 'each', 'rule' => ['string', 'max' => 64]],
         ];
     }
 
     public function attributeLabels(): array
     {
-        return ['title' => 'Название', 'branch_id' => 'Подразделение', 'sort' => 'Порядок', 'enabled' => 'Включено', 'action' => 'Действие',
-            'templateList' => 'Шаблоны', 'kindList' => 'Виды (группы) МИС', 'folderList' => 'Папки', 'statusList' => 'Статусы утверждения', 'sent' => 'Отправлен на почту в МИС'];
+        return ['title' => 'Название', 'branch_id' => 'Подразделение (МИС)', 'sort' => 'Порядок', 'enabled' => 'Включено', 'action' => 'Действие',
+            'templateList' => 'Шаблоны', 'setList' => 'Наборы шаблонов', 'kindList' => 'Виды (группы) МИС', 'folderList' => 'Папки', 'statusList' => 'Статусы утверждения', 'sent' => 'Отправлен на почту в МИС'];
     }
 
     public function afterFind()
     {
         parent::afterFind();
-        foreach (['templates' => 'templateList', 'kinds' => 'kindList', 'folders' => 'folderList', 'statuses' => 'statusList'] as $col => $prop) {
+        foreach (['templates' => 'templateList', 'sets' => 'setList', 'kinds' => 'kindList', 'folders' => 'folderList', 'statuses' => 'statusList'] as $col => $prop) {
             $v = json_decode((string) $this->{$col}, true);
             $this->{$prop} = is_array($v) ? array_map('strval', $v) : [];
         }
@@ -79,7 +82,7 @@ class MisdocRule extends ActiveRecord
 
     public function beforeSave($insert)
     {
-        foreach (['templates' => 'templateList', 'kinds' => 'kindList', 'folders' => 'folderList', 'statuses' => 'statusList'] as $col => $prop) {
+        foreach (['templates' => 'templateList', 'sets' => 'setList', 'kinds' => 'kindList', 'folders' => 'folderList', 'statuses' => 'statusList'] as $col => $prop) {
             $list = array_values(array_unique(array_map('strval', (array) $this->{$prop})));
             $this->{$col} = $list === [] ? null : json_encode($list, JSON_UNESCAPED_UNICODE);
         }
@@ -96,7 +99,26 @@ class MisdocRule extends ActiveRecord
     public static function reset(): void
     {
         self::$cache = [];
+        MisdocTemplateSet::reset();
     }
+
+    /** Шаблоны правила вместе с шаблонами его наборов. @return string[] */
+    public function allTemplates(): array
+    {
+        if ($this->allMemo !== null) {
+            return $this->allMemo;
+        }
+        $out = $this->templateList;
+        $map = $this->setList !== [] ? MisdocTemplateSet::map() : [];
+        foreach ($this->setList as $id) {
+            array_push($out, ...($map[(int) $id] ?? []));
+        }
+
+        return $this->allMemo = array_values(array_unique($out));
+    }
+
+    /** @var string[]|null */
+    private ?array $allMemo = null;
 
     /** Подходит ли документ (meta источника, подразделение). */
     public function matches(int $branchId, array $meta): bool
@@ -105,10 +127,11 @@ class MisdocRule extends ActiveRecord
             return false;
         }
         $has = static fn (array $list, string $v) => in_array($v, $list, true);
-        // шаблоны, виды и папки — одно условие «какие шаблоны» (объединение): отмечен его шаблон, или (старые правила) его вид/папка
-        $scoped = $this->templateList !== [] || $this->kindList !== [] || $this->folderList !== [];
+        // шаблоны, наборы (и у старых правил виды/папки) — одно условие «какие шаблоны» (объединение)
+        // набор, выбранный в правиле, ограничивает его даже пустым (пустой набор — ни одного шаблона)
+        $scoped = $this->templateList !== [] || $this->setList !== [] || $this->kindList !== [] || $this->folderList !== [];
         $tid = (string) ($meta['template_id'] ?? '');
-        $inScope = !$scoped || $has($this->templateList, $tid)
+        $inScope = !$scoped || $has($this->allTemplates(), $tid)
             || (($has($this->kindList, (string) ($meta['kind'] ?? '')) || $has($this->folderList, (string) ($meta['folder'] ?? ''))));
 
         return $inScope && ($this->statusList === [] || $has($this->statusList, (string) ($meta['status'] ?? '')))

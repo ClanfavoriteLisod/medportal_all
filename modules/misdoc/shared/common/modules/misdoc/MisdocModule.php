@@ -74,6 +74,6 @@ final class MisdocModule extends AppModule
 
     public function tables(): array
     {
-        return self::bySide(['clinic' => ['misdoc_item', 'misdoc_template', 'misdoc_rule', 'misdoc_state', 'misdoc_log', 'misdoc_template_seen']]);
+        return self::bySide(['clinic' => ['misdoc_item', 'misdoc_template', 'misdoc_rule', 'misdoc_state', 'misdoc_log', 'misdoc_template_seen', 'misdoc_template_set']]);
     }
 }
