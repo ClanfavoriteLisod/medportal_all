@@ -102,13 +102,12 @@ ORDER BY p.PatientDLC ASC, p.PatientID ASC";
     /**
      * Пользователи: таблица dbo.Users (представления МИС не используем): логин (UserLogin — ключ в карточках пациентов,
      * в запросе пациентов администратор берётся как Users.UserLogin), полное имя UserName, короткое UserShortName.
-     * Без отключённых (UserIsDisabled) и пациентов (UserIsPatient) — пропавшие из списка помечаются «выбыл из МИС».
+     * Все записи, как было в представлении vw_L_UserDBList (оно брало dbo.Users без условий).
      */
     public function fetchUsers(): array
     {
         $users = [];
-        foreach (($this->query)('SELECT u.UserLogin AS login, u.UserName AS full_name, u.UserShortName AS short_name FROM dbo.Users AS u WITH (NOLOCK)
-WHERE ISNULL(u.UserIsDisabled, 0) = 0 AND ISNULL(u.UserIsPatient, 0) = 0', []) as $row) {
+        foreach (($this->query)('SELECT u.UserLogin AS login, u.UserName AS full_name, u.UserShortName AS short_name FROM dbo.Users AS u WITH (NOLOCK)', []) as $row) {
             $row = array_change_key_case($row, CASE_LOWER);
             $login = $this->raw($row, 'login');
             if ($login === null || isset($users[$login])) {
