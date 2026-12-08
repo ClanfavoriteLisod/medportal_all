@@ -108,7 +108,21 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
                                 return $name !== null ? Html::encode($name) : Html::encode($v) . ($dicts['ok'] ? ' <span class="badge text-bg-danger">нет в МИС</span>' : '');
                             };
                             ?>
-                            <?= $r->templateList ? 'шаблоны: ' . implode(', ', array_map(static fn ($v) => $label('templates', (string) $v), $r->templateList)) . '<br>' : '' ?>
+                            <?php if ($r->templateList):
+                                // список не выводим целиком: число, отметки о проблемах и раскрывающийся перечень
+                                $gone = $off = 0;
+                                foreach ($r->templateList as $v) {
+                                    $t = $dicts['templates'][(string) $v] ?? null;
+                                    $gone += $t === null && $dicts['ok'] ? 1 : 0;
+                                    $off += $t !== null && !$t['can_create'] ? 1 : 0;
+                                }
+                                ?>
+                                <details class="d-inline-block"><summary>шаблоны: <?= count($r->templateList) ?>
+                                    <?= $off ? ' <span class="badge text-bg-warning">отключено в МИС: ' . $off . '</span>' : '' ?>
+                                    <?= $gone ? ' <span class="badge text-bg-danger">нет в МИС: ' . $gone . '</span>' : '' ?></summary>
+                                    <div class="small text-muted" style="max-width:60rem"><?= implode(', ', array_map(static fn ($v) => $label('templates', (string) $v), $r->templateList)) ?></div>
+                                </details><br>
+                            <?php endif; ?>
                             <?= $r->kindList ? 'виды: ' . implode(', ', array_map(static fn ($v) => $label('kinds', (string) $v), $r->kindList)) . '<br>' : '' ?>
                             <?= $r->folderList ? 'папки: ' . implode(', ', array_map(static fn ($v) => $label('folders', (string) $v), $r->folderList)) . '<br>' : '' ?>
                             <?= $r->statusList ? 'статусы: ' . Html::encode(implode(', ', array_map(static fn ($s) => $s === '' ? 'без статуса' : $s, $r->statusList))) : '' ?>
