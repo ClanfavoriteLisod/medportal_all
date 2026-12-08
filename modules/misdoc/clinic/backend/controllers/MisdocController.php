@@ -129,7 +129,7 @@ class MisdocController extends SecuredController
                 return $this->redirect(['index', 'tab' => 'rules']);
             }
         }
-        $dicts = ['templates' => [], 'kinds' => [], 'folders' => [], 'statuses' => []];
+        $dicts = ['templates' => [], 'kinds' => [], 'folders' => [], 'statuses' => [], 'tplMeta' => []];
         $misDown = false;
         $branches = MisDocSources::branches();
         foreach ($branches as $b) {
@@ -141,6 +141,7 @@ class MisdocController extends SecuredController
                 foreach ($src->templates() as $tid => $t) {
                     if ($t['can_create'] || in_array((string) $tid, $model->templateList, true)) {
                         $dicts['templates'][(string) $tid] = $t['name'] . ' [' . $tid . ']' . ($t['can_create'] ? '' : ' — отключён в МИС');
+                        $dicts['tplMeta'][(string) $tid] = ['k' => (string) $t['kind'], 'f' => (string) $t['folder']];
                     }
                 }
                 $dicts['kinds'] += $src->kinds();

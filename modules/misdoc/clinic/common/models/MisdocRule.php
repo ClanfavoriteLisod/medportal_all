@@ -7,6 +7,7 @@ use yii\db\ActiveRecord;
 /**
  * Правило модуля «Документы из МИС»: автозабор (purpose = take: action yes|no) или публикация пациенту (publish: show|hide|mis).
  * Правила проверяются по порядку (sort), первое подходящее решает. Условия — списки (JSON); пустой список — любое значение.
+ * Шаблоны, виды и папки — одно условие (объединение: шаблон отмечен, или его вид, или его папка); статусы и «отправлен» — дополнительно (И).
  *
  * @property int $id
  * @property string $purpose take | publish
@@ -103,10 +104,13 @@ class MisdocRule extends ActiveRecord
         if (!$this->enabled || ($this->branch_id !== null && (int) $this->branch_id !== $branchId)) {
             return false;
         }
-        $in = static fn (array $list, string $v) => $list === [] || in_array($v, $list, true);
+        $has = static fn (array $list, string $v) => in_array($v, $list, true);
+        // шаблоны, виды и папки — одно условие «какие шаблоны» (объединение): подходит, если отмечен его шаблон, или его вид, или его папка
+        $scoped = $this->templateList !== [] || $this->kindList !== [] || $this->folderList !== [];
+        $inScope = !$scoped || $has($this->templateList, (string) ($meta['template_id'] ?? '')) || $has($this->kindList, (string) ($meta['kind'] ?? ''))
+            || $has($this->folderList, (string) ($meta['folder'] ?? ''));
 
-        return $in($this->templateList, (string) ($meta['template_id'] ?? '')) && $in($this->kindList, (string) ($meta['kind'] ?? ''))
-            && $in($this->folderList, (string) ($meta['folder'] ?? '')) && $in($this->statusList, (string) ($meta['status'] ?? ''))
+        return $inScope && ($this->statusList === [] || $has($this->statusList, (string) ($meta['status'] ?? '')))
             && ($this->sent === null || (int) $this->sent === (empty($meta['sent']) ? 0 : 1));
     }
 
