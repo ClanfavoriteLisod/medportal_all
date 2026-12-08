@@ -188,6 +188,15 @@ class MisdocController extends SecuredController
         return $this->redirect(['index', 'branch' => $branch, 'tab' => 'journal']);
     }
 
+    /** Переименовать взятые документы по текущему шаблону имени файла (настройка misdoc.file_name). */
+    public function actionRename(int $branch)
+    {
+        $this->post();
+        Yii::$app->session->setFlash('success', 'Переименовано документов: ' . MisDocService::renameFiles() . '.');
+
+        return $this->redirect(['index', 'branch' => $branch]);
+    }
+
     /** «Повторить» из журнала. */
     public function actionRetry(int $id)
     {

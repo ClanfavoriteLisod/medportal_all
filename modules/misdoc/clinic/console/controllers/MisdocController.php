@@ -16,6 +16,7 @@ use yii\console\ExitCode;
  *   php yii misdoc/render 1 741069 [файл.pdf]   # документ МИС подразделения 1 → PDF «как на почту» (сверка с письмом МИС)
  *   php yii misdoc/templates 1                  # шаблоны МИС: что МИС ставит в письмо (колонтитулы, номера, представление)
  *   php yii misdoc/sync [1]                     # один проход автозабора (без настройки misdoc.auto)
+ *   php yii misdoc/rename                       # переименовать взятые документы по шаблону имени (misdoc.file_name)
  *   php yii misdoc/fonts 1 741069               # каких шрифтов документа нет среди шрифтов модуля
  *   php yii misdoc/html 1 741069 [каталог]      # HTML документа из МИС как есть + его колонтитулы и настройки шаблона — для разбора вёрстки
  */
@@ -44,6 +45,14 @@ class MisdocController extends Controller
             }
             $this->stdout(sprintf("%d %s [%s] — %s\n", $id, $t['name'], $t['kind'], $t['version_id'] ? $src->layout($t['version_id'])->summary($parts) : 'нет версии'));
         }
+
+        return ExitCode::OK;
+    }
+
+    /** Переименовать взятые документы по текущему шаблону имени (настройка misdoc.file_name). */
+    public function actionRename(): int
+    {
+        $this->stdout('Переименовано: ' . MisDocService::renameFiles() . "\n");
 
         return ExitCode::OK;
     }

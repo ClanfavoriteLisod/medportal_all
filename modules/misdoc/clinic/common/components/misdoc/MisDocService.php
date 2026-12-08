@@ -179,6 +179,22 @@ final class MisDocService
     }
 
     /**
+     * Имя файла документа у нас — по шаблону настройки misdoc.file_name: {title} название (шаблон МИС), {date} дата документа (ДД.ММ.ГГГГ),
+     * {doc_id} № документа в МИС, {patient} ФИО пациента, {taken} дата взятия. Пусто после подстановки — «Документ <№>».
+     */
+    public static function docFileName(?Patient $patient, array $m, int $docId): string
+    {
+        $tpl = trim((string) (Yii::$app->settings->get('misdoc.file_name') ?? '')) ?: '{title} {date}';
+        $date = ($t = strtotime((string) ($m['date'] ?? ''))) !== false && ($m['date'] ?? '') !== '' ? date('d.m.Y', $t) : '';
+        $name = strtr($tpl, ['{title}' => (string) ($m['title'] ?? ''), '{date}' => $date, '{doc_id}' => (string) $docId,
+            '{patient}' => (string) ($patient?->fullname ?? ''), '{taken}' => date('d.m.Y')]);
+        $name = trim((string) preg_replace(['#[\x00-\x1F\x7F\\\\/:*?"<>|]+#u', '/\s{2,}/u'], [' ', ' '], $name), " .-_\t");
+        $name = mb_substr($name !== '' ? $name : 'Документ ' . $docId, 0, 150);
+
+        return $name . '.pdf';
+    }
+
+    /**
      * Взять документ МИС в карточку пациента: только запись (файла нет — собирается при открытии и публикации, spec/MIS-DOCS.md, раздел 10).
      * $userId = null — автоматически (воркер).
      *
@@ -197,7 +213,7 @@ final class MisDocService
         $type = $type !== null && $type !== '' ? $type : self::typeFor((int) $branch->id, (int) $m['template_id']);
         $date = $date !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : (substr((string) ($m['date'] ?? ''), 0, 10) ?: date('Y-m-d'));
         $doc = (new DocumentService())->createExternal($patient, ['doc_type' => $type, 'doc_date' => $date, 'comment' => mb_substr((string) $m['title'], 0, 300)],
-            MisDocPdf::fileName((string) $patient->fullname, (string) $m['title'], $docId), (int) ($userId ?? 0), ['source' => 'mis', 'mis_ref' => $branch->id . ':' . $docId]);
+            self::docFileName($patient, $m, $docId), (int) ($userId ?? 0), ['source' => 'mis', 'mis_ref' => $branch->id . ':' . $docId]);
         self::fill($item, $m);
         $item->patient_id = (int) $patient->id;
         $item->state = MisdocItem::TAKEN;
@@ -232,7 +248,7 @@ final class MisDocService
             $r = self::render($branch, (int) $item->mis_doc_id);
             $patient = $item->patient_id !== null ? Patient::findOne((int) $item->patient_id) : null;
 
-            return [$r['pdf'], MisDocPdf::fileName((string) ($patient?->fullname ?? ''), (string) $r['meta']['title'], (int) $item->mis_doc_id), $r['hash']];
+            return [$r['pdf'], self::docFileName($patient, $r['meta'], (int) $item->mis_doc_id), $r['hash']];
         };
         if ($fresh) {
             $v = $build();
@@ -403,6 +419,41 @@ final class MisDocService
         $at = $last['at'] !== '' && ($t = strtotime($last['at'])) !== false ? date('d.m.Y H:i', $t) : $last['at'];
 
         return mb_substr(trim($at . ($last['user'] !== '' ? ', ' . $last['user'] : ''), ', '), 0, 255) ?: null;
+    }
+
+    /**
+     * Переименовать взятые документы по текущему шаблону misdoc.file_name (после смены настройки). Опубликованным — новое имя и на портале.
+     *
+     * @return int сколько переименовано
+     */
+    public static function renameFiles(): int
+    {
+        $n = 0;
+        foreach (MisdocItem::find()->where(['state' => MisdocItem::TAKEN])->each(100) as $item) {
+            $doc = self::activeDoc($item);
+            if ($doc === null) {
+                continue;
+            }
+            $name = \common\components\document\DocumentFile::cleanName(self::docFileName(Patient::findOne((int) $doc->patient_id),
+                ['title' => $item->title, 'date' => $item->doc_date], (int) $item->mis_doc_id), 'pdf');
+            if ($name === $doc->filename) {
+                continue;
+            }
+            $doc->filename = $name;
+            $doc->updated_at = time();
+            $doc->save(false);
+            \common\models\PatientDocumentVersion::updateAll(['filename' => $name], ['document_id' => $doc->id, 'version' => $doc->version]);
+            if ((bool) $doc->published) {
+                try {
+                    \common\components\sync\PortalPublisher::document($doc); // только новое имя порталу, без уведомлений
+                } catch (\Throwable $e) {
+                    Yii::warning('misdoc rename ' . $doc->uid . ': ' . $e->getMessage(), 'misdoc');
+                }
+            }
+            $n++;
+        }
+
+        return $n;
     }
 
     public static function item(int $branchId, int $docId): MisdocItem
