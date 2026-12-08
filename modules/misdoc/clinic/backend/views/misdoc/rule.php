@@ -53,15 +53,16 @@ $inK = array_flip($model->kindList);
                     $gOn = $real && isset($inK[$k]);
                     $open = $gOn || array_intersect_key($g['tpls'], $inT + $inX) !== [];
                     ?>
-                    <details class="misdoc-grp mb-1" data-k="<?= Html::encode($k) ?>"<?= $open ? ' open' : '' ?>>
+                    <details class="misdoc-grp" data-k="<?= Html::encode($k) ?>"<?= $open ? ' open' : '' ?>>
                         <summary class="d-flex align-items-center gap-2">
+                            <span class="misdoc-arrow" aria-hidden="true">&#9656;</span>
                             <?php if ($real): ?>
                                 <input type="checkbox" class="form-check-input m-0 misdoc-gk" value="<?= Html::encode($k) ?>"<?= $gOn ? ' checked' : '' ?> title="весь вид, включая новые шаблоны">
                             <?php endif; ?>
                             <span class="fw-semibold"><?= Html::encode($g['name']) ?></span>
                             <span class="small text-muted misdoc-gc"></span>
                         </summary>
-                        <div class="ps-4" style="columns:2 22rem">
+                        <div class="misdoc-tpls" style="columns:2 22rem">
                             <?php foreach ($g['tpls'] as $tid => $t):
                                 $tid = (string) $tid;
                                 $on = $gOn ? !isset($inX[$tid]) : isset($inT[$tid]);
@@ -89,6 +90,17 @@ $inK = array_flip($model->kindList);
         <?= Html::a('Назад', ['index', 'tab' => 'rules'], ['class' => 'btn btn-outline-secondary']) ?>
     </div>
     <?php ActiveForm::end(); ?>
+    <style>
+        #misdoc-tpl { padding: 0 !important; }
+        .misdoc-grp + .misdoc-grp { border-top: 1px solid var(--bs-border-color, #dee2e6); }
+        .misdoc-grp > summary { list-style: none; cursor: pointer; padding: .35rem .6rem; user-select: none; }
+        .misdoc-grp > summary::-webkit-details-marker { display: none; }
+        .misdoc-grp > summary:hover { background: var(--bs-tertiary-bg, #f8f9fa); }
+        .misdoc-grp[open] > summary { background: var(--bs-tertiary-bg, #f8f9fa); border-bottom: 1px solid var(--bs-border-color-translucent, rgba(0,0,0,.08)); }
+        .misdoc-arrow { display: inline-block; width: 1rem; text-align: center; color: var(--bs-secondary-color, #6c757d); transition: transform .15s; }
+        .misdoc-grp[open] .misdoc-arrow { transform: rotate(90deg); }
+        .misdoc-tpls { padding: .35rem .6rem .5rem 3.1rem; }
+    </style>
     <script>
     (function () {
         var box = document.getElementById('misdoc-tpl'), q = document.getElementById('misdoc-tpl-q');
