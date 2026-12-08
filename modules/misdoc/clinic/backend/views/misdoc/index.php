@@ -110,7 +110,6 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
                             ?>
                             <?= $r->templateList ? 'шаблоны: ' . implode(', ', array_map(static fn ($v) => $label('templates', (string) $v), $r->templateList)) . '<br>' : '' ?>
                             <?= $r->kindList ? 'виды: ' . implode(', ', array_map(static fn ($v) => $label('kinds', (string) $v), $r->kindList)) . '<br>' : '' ?>
-                            <?= $r->exceptList ? '<span class="text-danger">кроме: ' . implode(', ', array_map(static fn ($v) => $label('templates', (string) $v), $r->exceptList)) . '</span><br>' : '' ?>
                             <?= $r->folderList ? 'папки: ' . implode(', ', array_map(static fn ($v) => $label('folders', (string) $v), $r->folderList)) . '<br>' : '' ?>
                             <?= $r->statusList ? 'статусы: ' . Html::encode(implode(', ', array_map(static fn ($s) => $s === '' ? 'без статуса' : $s, $r->statusList))) : '' ?>
                             <?= $r->sent !== null ? ((int) $r->sent === 1 ? 'отправлен на почту' : 'не отправлен на почту') : '' ?>

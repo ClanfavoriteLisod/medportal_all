@@ -16,7 +16,6 @@ use yii\db\ActiveRecord;
  * @property int $sort
  * @property int $enabled
  * @property string|null $templates
- * @property string|null $templates_except шаблоны, исключённые из отмеченных видов
  * @property string|null $kinds
  * @property string|null $folders
  * @property string|null $statuses
@@ -31,7 +30,6 @@ class MisdocRule extends ActiveRecord
 
     /** Поля формы (списки). */
     public $templateList = [];
-    public $exceptList = [];
     public $kindList = [];
     public $folderList = [];
     public $statusList = [];
@@ -60,7 +58,7 @@ class MisdocRule extends ActiveRecord
             ['branch_id', 'integer'],
             ['sent', 'filter', 'filter' => static fn ($v) => $v === '' || $v === null ? null : (int) $v],
             ['sent', 'in', 'range' => [0, 1], 'skipOnEmpty' => true],
-            [['templateList', 'exceptList', 'kindList', 'folderList', 'statusList'], 'each', 'rule' => ['string', 'max' => 64]],
+            [['templateList', 'kindList', 'folderList', 'statusList'], 'each', 'rule' => ['string', 'max' => 64]],
         ];
     }
 
@@ -73,7 +71,7 @@ class MisdocRule extends ActiveRecord
     public function afterFind()
     {
         parent::afterFind();
-        foreach (['templates' => 'templateList', 'templates_except' => 'exceptList', 'kinds' => 'kindList', 'folders' => 'folderList', 'statuses' => 'statusList'] as $col => $prop) {
+        foreach (['templates' => 'templateList', 'kinds' => 'kindList', 'folders' => 'folderList', 'statuses' => 'statusList'] as $col => $prop) {
             $v = json_decode((string) $this->{$col}, true);
             $this->{$prop} = is_array($v) ? array_map('strval', $v) : [];
         }
@@ -81,7 +79,7 @@ class MisdocRule extends ActiveRecord
 
     public function beforeSave($insert)
     {
-        foreach (['templates' => 'templateList', 'templates_except' => 'exceptList', 'kinds' => 'kindList', 'folders' => 'folderList', 'statuses' => 'statusList'] as $col => $prop) {
+        foreach (['templates' => 'templateList', 'kinds' => 'kindList', 'folders' => 'folderList', 'statuses' => 'statusList'] as $col => $prop) {
             $list = array_values(array_unique(array_map('strval', (array) $this->{$prop})));
             $this->{$col} = $list === [] ? null : json_encode($list, JSON_UNESCAPED_UNICODE);
         }
@@ -107,11 +105,11 @@ class MisdocRule extends ActiveRecord
             return false;
         }
         $has = static fn (array $list, string $v) => in_array($v, $list, true);
-        // шаблоны, виды и папки — одно условие «какие шаблоны» (объединение): отмечен его шаблон, или его вид/папка (и шаблон не исключён)
+        // шаблоны, виды и папки — одно условие «какие шаблоны» (объединение): отмечен его шаблон, или (старые правила) его вид/папка
         $scoped = $this->templateList !== [] || $this->kindList !== [] || $this->folderList !== [];
         $tid = (string) ($meta['template_id'] ?? '');
         $inScope = !$scoped || $has($this->templateList, $tid)
-            || (($has($this->kindList, (string) ($meta['kind'] ?? '')) || $has($this->folderList, (string) ($meta['folder'] ?? ''))) && !$has($this->exceptList, $tid));
+            || (($has($this->kindList, (string) ($meta['kind'] ?? '')) || $has($this->folderList, (string) ($meta['folder'] ?? ''))));
 
         return $inScope && ($this->statusList === [] || $has($this->statusList, (string) ($meta['status'] ?? '')))
             && ($this->sent === null || (int) $this->sent === (empty($meta['sent']) ? 0 : 1));

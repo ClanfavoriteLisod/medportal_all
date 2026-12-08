@@ -7,6 +7,7 @@ use common\components\misdoc\MisDocPdf;
 use common\components\misdoc\MisDocService;
 use common\components\misdoc\MisDocSources;
 use common\components\misdoc\MisDocSync;
+use common\components\misdoc\MisDocTemplateSeen;
 use common\models\Branch;
 use common\models\MisdocItem;
 use common\models\MisdocLog;
@@ -43,6 +44,7 @@ class MisdocController extends SecuredController
             try {
                 $src = MisDocSources::for($current);
                 $data['templates'] = $src->templates();
+                MisDocTemplateSeen::track((int) $current->id, $data['templates']);
                 $data['kinds'] = $src->kinds();
                 $data['folders'] = $src->folders();
                 $data['parts'] = $src->parts();
@@ -120,11 +122,11 @@ class MisdocController extends SecuredController
         if (Yii::$app->request->isPost) {
             $model->load(Yii::$app->request->post());
             $post = (array) Yii::$app->request->post('MisdocRule');
-            foreach (['templateList', 'exceptList', 'kindList', 'statusList'] as $f) {
+            foreach (['templateList', 'kindList', 'folderList', 'statusList'] as $f) {
                 $model->{$f} = array_values(array_unique(array_filter(array_map('strval', (array) ($post[$f] ?? [])), static fn ($v) => $v !== '__none' && $v !== '')));
             }
             if (!Yii::$app->request->post('keepScope')) { // хранятся только шаблоны; виды/папки/исключения старых правил развёрнуты в шаблоны при открытии формы
-                $model->kindList = $model->exceptList = $model->folderList = [];
+                $model->kindList = $model->folderList = [];
             }
             if ($model->save()) {
                 MisdocRule::reset();
@@ -148,17 +150,19 @@ class MisdocController extends SecuredController
             try {
                 $src = MisDocSources::for($b);
                 $kinds = $src->kinds();
-                foreach ($src->templates() as $tid => $t) {
+                $all = $src->templates();
+                $seen = MisDocTemplateSeen::track((int) $b->id, $all);
+                foreach ($all as $tid => $t) {
                     $tid = (string) $tid;
                     $k = (string) $t['kind'];
                     $groups[$k]['name'] ??= $k === '' ? 'Без вида' : ($kinds[$k] ?? 'Вид ' . $k);
                     if ($t['can_create'] && (in_array($k, $byKind, true) || in_array((string) $t['folder'], $folders, true))
-                        && !in_array($tid, $model->exceptList, true) && !in_array($tid, $model->templateList, true)) {
+                        && !in_array($tid, $model->templateList, true)) {
                         $model->templateList[] = $tid;
                     }
-                    if ($t['can_create'] || in_array($tid, $model->templateList, true)) {
-                        $groups[$k]['tpls'][$tid] = ['name' => $t['name'], 'off' => !$t['can_create']];
-                    }
+                    // «новый» — появился после последней правки правила (у нового правила — не помечается)
+                    $isNew = !$model->isNewRecord && ($seen[$tid] ?? 0) > (int) $model->updated_at;
+                    $groups[$k]['tpls'][$tid] = ['name' => $t['name'], 'off' => !$t['can_create'], 'new' => $isNew || !empty($groups[$k]['tpls'][$tid]['new'])];
                 }
                 $statuses += $src->statuses();
             } catch (\Throwable $e) {
@@ -174,7 +178,7 @@ class MisdocController extends SecuredController
         foreach ($model->templateList as $tid) {
             if (!isset($known[(string) $tid])) {
                 $groups['__missing']['name'] = $misDown ? 'Выбранные шаблоны (МИС недоступна)' : 'Нет в МИС';
-                $groups['__missing']['tpls'][(string) $tid] = ['name' => '№ ' . $tid, 'off' => true];
+                $groups['__missing']['tpls'][(string) $tid] = ['name' => '№ ' . $tid, 'off' => false, 'gone' => !$misDown, 'new' => false];
             }
         }
         foreach ($groups as &$g) {

@@ -36,6 +36,10 @@ final class MisDocSync
 
                 return 0;
             }
+            try {
+                MisDocTemplateSeen::track((int) $branch->id, $src->templates()); // новые шаблоны МИС — пометка «новый» в форме правила
+            } catch (\Throwable) {
+            }
             $changes = $src->changes((int) $state->last_change_id, $batch);
             $docs = [];
             foreach ($changes as $c) {
