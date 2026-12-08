@@ -53,6 +53,9 @@ abstract class BaseWorker
     /** @var resource|null */
     private $lockHandle;
 
+    /** @var string|null последняя ошибка, выведенная в STDERR (повтор не печатается) */
+    private $lastStderr;
+
     /** Один проход: взять работу, сделать, записать результат. Исключения ловит run(). */
     abstract public function tick(): void;
 
@@ -138,6 +141,13 @@ abstract class BaseWorker
                 $failed = true;
                 $error = get_class($e) . ': ' . $e->getMessage();
                 Yii::error("Воркер «{$this->name}»: " . $error, 'worker');
+                if ($error !== $this->lastStderr) { // и в журнал службы (journalctl), без повторов одной и той же ошибки
+                    $this->lastStderr = $error;
+                    fwrite(STDERR, sprintf("[%s] ошибка прохода: %s\n", date('c'), $error));
+                }
+            }
+            if (!$failed) {
+                $this->lastStderr = null;
             }
             $hooks->tickEnd($this, $error);
             if ($once) {
