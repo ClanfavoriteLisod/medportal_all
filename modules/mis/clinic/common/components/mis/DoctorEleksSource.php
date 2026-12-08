@@ -100,24 +100,22 @@ ORDER BY p.PatientDLC ASC, p.PatientID ASC";
     }
 
     /**
-     * Пользователи: представление dbo.vw_L_UserDBList (moid, fullName, login_userid), как в прежней системе, + полное имя из dbo.Users
-     * (UserName — «Фамилия Имя Отчество»; fullName представления — это UserShortName, «Фамилия Имя»).
-     * Ключ пользователя в карточках пациентов — логин (в запросе пациентов администратор берётся как Users.UserLogin).
+     * Пользователи: таблица dbo.Users (представления МИС не используем): логин (UserLogin — ключ в карточках пациентов,
+     * в запросе пациентов администратор берётся как Users.UserLogin), полное имя UserName, короткое UserShortName.
+     * Без отключённых (UserIsDisabled) и пациентов (UserIsPatient) — пропавшие из списка помечаются «выбыл из МИС».
      */
     public function fetchUsers(): array
     {
         $users = [];
-        foreach (($this->query)('SELECT v.*, u.UserName AS user_name FROM dbo.vw_L_UserDBList AS v
-OUTER APPLY (SELECT TOP 1 x.UserName FROM dbo.Users AS x WITH (NOLOCK) WHERE x.UserLogin = v.login_userid) AS u', []) as $row) {
+        foreach (($this->query)('SELECT u.UserLogin AS login, u.UserName AS full_name, u.UserShortName AS short_name FROM dbo.Users AS u WITH (NOLOCK)
+WHERE ISNULL(u.UserIsDisabled, 0) = 0 AND ISNULL(u.UserIsPatient, 0) = 0', []) as $row) {
             $row = array_change_key_case($row, CASE_LOWER);
-            $login = $this->raw($row, 'login_userid');
-            $moid = $this->raw($row, 'moid');
-            $id = $login ?? $moid;
-            if ($id === null || isset($users[$id])) {
+            $login = $this->raw($row, 'login');
+            if ($login === null || isset($users[$login])) {
                 continue;
             }
-            $short = $this->str($row, 'fullname');
-            $users[$id] = new MisUserRecord($id, $login, $this->str($row, 'user_name') ?? $short ?? $id, $moid, $short);
+            $short = $this->str($row, 'short_name');
+            $users[$login] = new MisUserRecord($login, $login, $this->str($row, 'full_name') ?? $short ?? $login, $login, $short);
         }
 
         return array_values($users);
