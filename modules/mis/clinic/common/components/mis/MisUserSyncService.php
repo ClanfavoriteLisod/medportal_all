@@ -111,10 +111,11 @@ class MisUserSyncService
                 }
                 $u->login = $r->login;
                 $u->full_name = mb_substr($r->fullName, 0, 255);
+                $u->short_name = $r->shortName !== null ? mb_substr($r->shortName, 0, 255) : null;
                 $u->mis_ref = $r->ref;
                 $u->active = 1;
                 $u->last_seen_at = $now;
-                if ($u->isNewRecord || $u->getDirtyAttributes(['login', 'full_name', 'mis_ref', 'active']) !== []) {
+                if ($u->isNewRecord || $u->getDirtyAttributes(['login', 'full_name', 'short_name', 'mis_ref', 'active']) !== []) {
                     if (!$u->isNewRecord) {
                         $res['updated']++;
                     }

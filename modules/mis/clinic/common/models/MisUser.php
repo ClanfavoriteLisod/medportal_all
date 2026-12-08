@@ -11,7 +11,8 @@ use yii\db\ActiveRecord;
  * @property int $branch_id
  * @property string $mis_id ключ в карточках пациентов (Doctor Eleks — логин, ARIA — userid)
  * @property string|null $login доменный логин
- * @property string $full_name
+ * @property string $full_name полное имя
+ * @property string|null $short_name короткое имя (Doctor Eleks — UserShortName); у ARIA нет
  * @property string|null $mis_ref
  * @property int $active
  * @property string|null $contact_phone телефон администратора для пациентов (вносится в «Пользователи МИС»; показывается в кабинете пациента)

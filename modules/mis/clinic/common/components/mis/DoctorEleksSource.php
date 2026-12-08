@@ -100,13 +100,15 @@ ORDER BY p.PatientDLC ASC, p.PatientID ASC";
     }
 
     /**
-     * Пользователи: представление dbo.vw_L_UserDBList (moid, fullName, login_userid), как в прежней системе.
+     * Пользователи: представление dbo.vw_L_UserDBList (moid, fullName, login_userid), как в прежней системе, + полное имя из dbo.Users
+     * (UserName — «Фамилия Имя Отчество»; fullName представления — это UserShortName, «Фамилия Имя»).
      * Ключ пользователя в карточках пациентов — логин (в запросе пациентов администратор берётся как Users.UserLogin).
      */
     public function fetchUsers(): array
     {
         $users = [];
-        foreach (($this->query)('SELECT * FROM dbo.vw_L_UserDBList', []) as $row) {
+        foreach (($this->query)('SELECT v.*, u.UserName AS user_name FROM dbo.vw_L_UserDBList AS v
+OUTER APPLY (SELECT TOP 1 x.UserName FROM dbo.Users AS x WITH (NOLOCK) WHERE x.UserLogin = v.login_userid) AS u', []) as $row) {
             $row = array_change_key_case($row, CASE_LOWER);
             $login = $this->raw($row, 'login_userid');
             $moid = $this->raw($row, 'moid');
@@ -114,7 +116,8 @@ ORDER BY p.PatientDLC ASC, p.PatientID ASC";
             if ($id === null || isset($users[$id])) {
                 continue;
             }
-            $users[$id] = new MisUserRecord($id, $login, $this->str($row, 'fullname') ?? $id, $moid);
+            $short = $this->str($row, 'fullname');
+            $users[$id] = new MisUserRecord($id, $login, $this->str($row, 'user_name') ?? $short ?? $id, $moid, $short);
         }
 
         return array_values($users);

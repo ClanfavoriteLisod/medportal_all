@@ -36,7 +36,7 @@ final class PatientAdmins
                 $links[$l->branch_id . '|' . $l->mis_staff_id] = (int) $l->user_id;
             }
             foreach (MisUser::find()->where(['branch_id' => array_keys($branchIds), 'mis_id' => array_keys($staffIds)])->all() as $m) {
-                $misNames[$m->branch_id . '|' . $m->mis_id] = (string) $m->full_name;
+                $misNames[$m->branch_id . '|' . $m->mis_id] = (string) ($m->short_name ?: $m->full_name); // пациенту — как раньше, коротко
             }
             if ($links !== []) {
                 $users = User::find()->where(['id' => array_values($links)])->indexBy('id')->all();
@@ -114,7 +114,7 @@ final class PatientAdmins
             }
             $user = $mu->staff?->user;
 
-            return ['name' => $user !== null ? (string) $user->displayName : (string) $mu->full_name, 'phone' => (string) $mu->contact_phone];
+            return ['name' => $user !== null ? (string) $user->displayName : (string) ($mu->short_name ?: $mu->full_name), 'phone' => (string) $mu->contact_phone];
         }
 
         return null;
