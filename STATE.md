@@ -78,6 +78,8 @@
 
 ## Журнал изменений (последние)
 
+- 2026-12-08 — live: на сервере не было ProxyPass /live/ ни у prod, ни у dev (установщик его не ставил) — отсюда «нет связи с хабом». Установщик клиники (и обновление) теперь сам добавляет блок `/live/ → 127.0.0.1:<live.port>` в каждый VirtualHost проекта (метки `# medportal-live`; смена порта — блок переписывается), `a2enmod proxy proxy_http headers`, configtest с откатом.
+
 - 2026-12-08 — live: `/live/health` отвечает `ok <порт>` — видно, на какой хаб ведёт ProxyPass сайта (prod 8765, dev 8766 на одном сервере).
 
 - 2026-12-08 — live: на dev «нет связи с хабом живых обновлений» — prod и dev на одном сервере, хабы на одном порту 8765 (настройка `live.port` по умолчанию; клон prod её не меняет), ProxyPass /live/ dev уходит на хаб prod. `clone-prod-to-dev.sh` ставит dev `live.port = 8766` (`DEV_LIVE_PORT`); docs/LIVE.md — про два проекта на сервере. На dev вручную: live.port 8766, ProxyPass dev → 8766, перезапуск live-hub.

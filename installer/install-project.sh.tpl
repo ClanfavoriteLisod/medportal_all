@@ -613,6 +613,52 @@ PYEOF
 }
 if [[ "$PROJECT" == "clinic" ]]; then allow_json_over_http; else info "только для клиники"; fi
 
+step "Живые обновления: Apache /live/ → хаб"
+# Хаб (воркер live-hub) слушает 127.0.0.1:<live.port>; страницы и SPA берут поток через /live/ своего же сайта. Блок ставится в каждый
+# <VirtualHost> проекта (по DocumentRoot), между метками medportal-live; при смене live.port — порт обновляется. Идемпотентно.
+setup_live_proxy() {
+    local port f files
+    port=$(cd "$DOC_ROOT" && runuser -u "$WEB_USER" -- "$PHP_BIN" "$YII" settings/get live.port 2>/dev/null | tr -dc '0-9' || true)
+    [[ -n "$port" ]] || port=8765
+    files=$(grep -lsE "^[[:space:]]*DocumentRoot[[:space:]]+\"?$DOC_ROOT\"?[[:space:]]*$" /etc/apache2/sites-available/*.conf 2>/dev/null || true)
+    if [[ -z "$files" ]]; then info "хост Apache проекта не найден — /live/ настройте вручную (docs/LIVE.md), порт $port"; return 0; fi
+    if (( DRY_RUN )); then info "[dry-run] /live/ → 127.0.0.1:$port в: $files"; return 0; fi
+    a2enmod -q proxy proxy_http headers >/dev/null 2>&1 || true
+    for f in $files; do
+        cp -p "$f" "$f.bak-live"
+        python3 - "$f" "$DOC_ROOT" "$port" <<'PYEOF'
+import re, sys
+path, root, port = sys.argv[1], sys.argv[2], sys.argv[3]
+s = open(path, encoding='utf-8').read()
+block = f"""    # medportal-live: живые обновления (SSE) — /live/ на хаб 127.0.0.1:{port} (воркер live-hub, docs/LIVE.md)
+    ProxyPass        /live/ http://127.0.0.1:{port}/live/ flushpackets=on timeout=1000 keepalive=Off
+    ProxyPassReverse /live/ http://127.0.0.1:{port}/live/
+    <Location "/live/">
+        SetEnv no-gzip 1
+        Header set Cache-Control "no-cache, no-transform"
+    </Location>
+    # /medportal-live
+"""
+s = re.sub(r'^[ \t]*# medportal-live:.*?# /medportal-live\n', '', s, flags=re.M | re.S)  # прежний блок (другой порт) — заменяется
+def add(m):
+    vh = m.group(0)
+    if not re.search(r'^\s*DocumentRoot\s+"?' + re.escape(root) + r'"?\s*$', vh, re.M):
+        return vh
+    return re.sub(r'(</VirtualHost>)\s*$', block + r'\1', vh)
+s = re.sub(r'<VirtualHost\b.*?</VirtualHost>', add, s, flags=re.S)
+open(path, 'w', encoding='utf-8').write(s)
+PYEOF
+        if cmp -s "$f" "$f.bak-live"; then rm -f "$f.bak-live"; ok "уже настроено: $f (порт $port)"; continue; fi
+        if apache2ctl configtest >/dev/null 2>&1; then
+            ok "$f: /live/ → 127.0.0.1:$port"
+        else
+            cp -p "$f.bak-live" "$f"; warn "apache2ctl configtest не прошёл — прежний конфиг возвращён ($f); /live/ настройте вручную (docs/LIVE.md)"
+        fi
+    done
+    systemctl reload apache2 2>/dev/null || true
+}
+if [[ "$PROJECT" == "clinic" ]]; then setup_live_proxy; else info "только для клиники"; fi
+
 step "Расширения PHP для МИС"
 if [[ "$PROJECT" == "clinic" ]]; then
     setup_mis_extensions
@@ -794,7 +840,7 @@ if [[ "$PROJECT" == "clinic" ]]; then cat <<EOF
   10. Документы пациентов: php.ini — upload_max_filesize ≥ 25M и post_max_size ≥ 30M (nginx: client_max_body_size 30m); cron раз в сутки: ${PHP_BIN} ${YII} document/purge; docs/PORTAL-SYNC.md (раздел «Документы»)
   11. Отправки от пациентов: backend → Хранилища → Назначения: «Буфер отправок пациентов» и «Портал: запись в буфер», настройка upload.enabled, воркер: systemctl enable --now ${NAME}-worker@upload-intake; страница «От пациентов» во frontend; CORS бакета — docs/AWS-S3.md
   12. Сроки хранения: политика — Настройки системы → «Хранилище и сроки хранения» (storage.expiry_policy, document.expiry_policy); воркеры: systemctl enable --now ${NAME}-worker@retention ${NAME}-worker@portal-fetch; кабинет: /medadmin/retention; docs/PORTAL-SYNC.md (раздел «Сроки хранения»)
-  13. Живые обновления (по желанию): воркер systemctl enable --now ${NAME}-worker@live-hub, Apache ProxyPass /live/ — docs/LIVE.md
+  13. Живые обновления (по желанию): воркер systemctl enable --now ${NAME}-worker@live-hub (Apache /live/ установщик настроил сам) — docs/LIVE.md
 EOF
 else cat <<EOF
   4. Связь с клиникой: <адрес сайта>/clinicapi/ping; кабинет пациента: <адрес сайта>/patient
