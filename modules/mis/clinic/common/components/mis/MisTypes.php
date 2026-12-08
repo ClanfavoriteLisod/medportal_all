@@ -16,7 +16,7 @@ final class MisTypes
     public static function all(): array
     {
         return [
-            'doctorelex' => [
+            'doctoreleks' => [
                 'label' => 'Doctor Eleks (MS SQL)',
                 'class' => DoctorEleksSource::class,
                 'charset' => CharsetFix::NONE,

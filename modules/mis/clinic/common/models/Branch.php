@@ -16,7 +16,7 @@ use yii\db\ActiveRecord;
  * @property string $name
  * @property int $is_main главная клиника (у неё приоритет профиля пациента)
  * @property string $patient_id_prefix приставка ИД пациента в этом подразделении (у главной клиники обычно пусто)
- * @property string $mis_type none | doctorelex | aria
+ * @property string $mis_type none | doctoreleks | aria
  * @property string|null $mis_dsn строка подключения PDO (dblib:…, odbc:…)
  * @property string|null $mis_username
  * @property string|null $mis_password зашифровано; читать через misPassword()

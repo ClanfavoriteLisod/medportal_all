@@ -17,7 +17,7 @@ class m261102_000001_extend_branch_for_mis extends Migration
                 $this->addColumn('{{%branch}}', $name, $type);
             }
         };
-        $add('mis_type', $this->string(16)->notNull()->defaultValue('none')); // none | doctorelex | aria
+        $add('mis_type', $this->string(16)->notNull()->defaultValue('none')); // none | doctoreleks | aria (до 2026-12-08 — doctorelex)
         $add('mis_dsn', $this->string(255)->null());
         $add('mis_username', $this->string(128)->null());
         $add('mis_password', $this->text()->null()); // зашифровано (SecretBox), в открытом виде не хранится
@@ -26,7 +26,7 @@ class m261102_000001_extend_branch_for_mis extends Migration
 
         // прежний столбец mis_driver (mssql | sybase) больше не обязателен
         $this->alterColumn('{{%branch}}', 'mis_driver', $this->string(16)->notNull()->defaultValue(''));
-        $this->update('{{%branch}}', ['mis_type' => 'doctorelex'], ['mis_type' => 'none', 'mis_driver' => 'mssql']);
+        $this->update('{{%branch}}', ['mis_type' => 'doctoreleks'], ['mis_type' => 'none', 'mis_driver' => 'mssql']);
         $this->update('{{%branch}}', ['mis_type' => 'aria', 'mis_charset' => 'cp1252_as_cp1251'], ['mis_type' => 'none', 'mis_driver' => 'sybase']);
     }
 

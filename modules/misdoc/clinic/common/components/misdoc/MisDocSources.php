@@ -10,7 +10,7 @@ use common\models\Branch;
 final class MisDocSources
 {
     /** @var array<string, class-string<MisDocSource>> */
-    public const TYPES = ['doctorelex' => DoctorEleksSource::class];
+    public const TYPES = ['doctoreleks' => DoctorEleksSource::class];
 
     /** @var array<int, MisDocSource> */
     private static array $made = [];
