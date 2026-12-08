@@ -180,14 +180,17 @@ final class MisDocService
 
     /**
      * Имя файла документа у нас — по шаблону настройки misdoc.file_name: {title} название (шаблон МИС), {date} дата документа (ДД.ММ.ГГГГ),
-     * {doc_id} № документа в МИС, {patient} ФИО пациента, {taken} дата взятия. Пусто после подстановки — «Документ <№>».
+     * {doc_id} № документа в МИС, {patient} ФИО пациента, {patient_id} ИД пациента в МИС (PatientID), {card} № карты в МИС (номер истории),
+     * {taken} дата взятия. Пусто после подстановки — «Документ <№>».
      */
-    public static function docFileName(?Patient $patient, array $m, int $docId): string
+    public static function docFileName(?Patient $patient, array $m, int $docId, int $branchId = 0): string
     {
+        $misPt = (string) ($m['patient'] ?? '');
+        $card = $misPt !== '' && $branchId > 0 ? (string) (PatientMisCard::find()->select('mis_moid')->where(['branch_id' => $branchId, 'mis_pt_id' => $misPt])->scalar() ?: '') : '';
         $tpl = trim((string) (Yii::$app->settings->get('misdoc.file_name') ?? '')) ?: '{title} {date}';
         $date = ($t = strtotime((string) ($m['date'] ?? ''))) !== false && ($m['date'] ?? '') !== '' ? date('d.m.Y', $t) : '';
         $name = strtr($tpl, ['{title}' => (string) ($m['title'] ?? ''), '{date}' => $date, '{doc_id}' => (string) $docId,
-            '{patient}' => (string) ($patient?->fullname ?? ''), '{taken}' => date('d.m.Y')]);
+            '{patient}' => (string) ($patient?->fullname ?? ''), '{taken}' => date('d.m.Y'), '{patient_id}' => $misPt, '{card}' => $card]);
         $name = trim((string) preg_replace(['#[\x00-\x1F\x7F\\\\/:*?"<>|]+#u', '/\s{2,}/u'], [' ', ' '], $name), " .-_\t");
         $name = mb_substr($name !== '' ? $name : 'Документ ' . $docId, 0, 150);
 
@@ -213,7 +216,7 @@ final class MisDocService
         $type = $type !== null && $type !== '' ? $type : self::typeFor((int) $branch->id, (int) $m['template_id']);
         $date = $date !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : (substr((string) ($m['date'] ?? ''), 0, 10) ?: date('Y-m-d'));
         $doc = (new DocumentService())->createExternal($patient, ['doc_type' => $type, 'doc_date' => $date, 'comment' => mb_substr((string) $m['title'], 0, 300)],
-            self::docFileName($patient, $m, $docId), (int) ($userId ?? 0), ['source' => 'mis', 'mis_ref' => $branch->id . ':' . $docId]);
+            self::docFileName($patient, $m, $docId, (int) $branch->id), (int) ($userId ?? 0), ['source' => 'mis', 'mis_ref' => $branch->id . ':' . $docId]);
         self::fill($item, $m);
         $item->patient_id = (int) $patient->id;
         $item->state = MisdocItem::TAKEN;
@@ -248,7 +251,7 @@ final class MisDocService
             $r = self::render($branch, (int) $item->mis_doc_id);
             $patient = $item->patient_id !== null ? Patient::findOne((int) $item->patient_id) : null;
 
-            return [$r['pdf'], self::docFileName($patient, $r['meta'], (int) $item->mis_doc_id), $r['hash']];
+            return [$r['pdf'], self::docFileName($patient, ['patient' => $r['meta']['patient'] ?? $item->mis_patient] + $r['meta'], (int) $item->mis_doc_id, (int) $item->branch_id), $r['hash']];
         };
         if ($fresh) {
             $v = $build();
@@ -435,7 +438,7 @@ final class MisDocService
                 continue;
             }
             $name = \common\components\document\DocumentFile::cleanName(self::docFileName(Patient::findOne((int) $doc->patient_id),
-                ['title' => $item->title, 'date' => $item->doc_date], (int) $item->mis_doc_id), 'pdf');
+                ['title' => $item->title, 'date' => $item->doc_date, 'patient' => $item->mis_patient], (int) $item->mis_doc_id, (int) $item->branch_id), 'pdf');
             if ($name === $doc->filename) {
                 continue;
             }
