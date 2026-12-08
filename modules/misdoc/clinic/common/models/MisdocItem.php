@@ -67,4 +67,10 @@ class MisdocItem extends ActiveRecord
         return [self::NEW => 'новый', self::NO_PATIENT => 'нет пациента у нас', self::SKIPPED => 'не берётся (правила)', self::TAKEN => 'в карточке', self::REMOVED => 'удалён сотрудником у нас',
             self::DELETED => 'удалён из МИС', self::ERROR => 'ошибка'];
     }
+
+    public function afterSave($insert, $changedAttributes)
+    {
+        parent::afterSave($insert, $changedAttributes);
+        \common\components\misdoc\MisSource::forget();
+    }
 }

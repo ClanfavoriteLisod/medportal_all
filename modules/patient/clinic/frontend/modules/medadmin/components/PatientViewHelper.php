@@ -81,11 +81,14 @@ class PatientViewHelper
             . '<div class="pv-dialog-form">' . $body . '</div></dialog>';
     }
 
+    /** @var array<int, \common\models\Patient|null> */
+    private array $patients = [];
+
     /** Форма загрузки документов; `$iuid` задан — файлы сразу прикрепляются к этому исследованию. */
     public function uploadForm(int $patientId, string $iuid, string $defType, string $defDate): string
     {
         $accept = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
-        $patient = \common\models\Patient::findOne($patientId);
+        $patient = $this->patients[$patientId] ??= \common\models\Patient::findOne($patientId); // форма — у каждого исследования
         $gate = $patient !== null && class_exists(\common\components\cabinet\CabinetAuto::class) ? \common\components\cabinet\CabinetAuto::formAttrs(Yii::$app->view, $patient, true) : [];
 
         return Html::beginForm(['document/upload', 'patientId' => $patientId], 'post', ['enctype' => 'multipart/form-data'] + $gate)

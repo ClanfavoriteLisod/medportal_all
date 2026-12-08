@@ -167,6 +167,7 @@ final class RestoreJob implements JobHandler
             case 'config-apply':
                 return $p['config'] ? ['root' => 'config-apply'] : null;
             case 'check':
+                \common\components\db\SharedCache::dropDbCaches(); // другие таблицы и права — схема и RBAC из кеша устарели
                 $tables = count(DbLoader::tables($live));
                 $m = DbLoader::manifest($c);
                 $last = BackupJob::lastMigration();

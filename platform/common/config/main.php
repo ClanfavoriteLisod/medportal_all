@@ -33,9 +33,26 @@ return [
         'cache' => [
             'class' => \yii\caching\FileCache::class,
         ],
+        // Общий кеш всех приложений проекта (backend, frontend, console, воркеры — один каталог @core-runtime/cache):
+        // схема БД и RBAC. Правка прав в backend или миграция в консоли сразу видны всем (у 'cache' каталог у каждого приложения свой).
+        'sharedCache' => [
+            'class' => \yii\caching\FileCache::class,
+            'cachePath' => '@core-runtime/cache',
+            'dirMode' => 0775,
+            'fileMode' => 0664,
+        ],
+        // схема таблиц — из кеша (без кеша каждая модель — 3 запроса к information_schema на запрос страницы);
+        // сбрасывается миграциями (console MigrateController) и восстановлением из копии
+        'db' => [
+            'enableSchemaCache' => true,
+            'schemaCacheDuration' => 86400,
+            'schemaCache' => 'sharedCache',
+        ],
         // RBAC в БД. Таблицы: php yii migrate --migrationPath=@yii/rbac/migrations
+        // Роли, права и вложенность — из кеша (без него каждая проверка права — несколько запросов); правки через authManager сбрасывают его сами
         'authManager' => [
             'class' => \common\components\rbac\ViewAsAuthManager::class,
+            'cache' => 'sharedCache',
         ],
         'i18n' => [
             'translations' => [

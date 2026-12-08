@@ -68,7 +68,7 @@ use yii\helpers\Html;
                             <?php endif; ?>
                         <?php
                         // ссылка клиники на исследование и её QR: есть, когда исследование подтверждено и архив выгружен и не просрочен
-                        $ar0 = \common\models\StudyArchive::find()->where(['patient_id' => $patient->id, 'study_iuid' => $st['study_iuid']])->orderBy(['id' => SORT_DESC])->one();
+                        $ar0 = \common\models\StudyArchive::latestByStudy((int) $patient->id)[(string) $st['study_iuid']] ?? null;
                         $gl = ($st['decision'] ?? null) === 'approved' && $ar0 !== null && $ar0->status === 'ready' && $ar0->upload_status === 'uploaded' && $ar0->retention_state !== 'deleted' ? \common\components\cabinet\GuestLinks::active((int) $patient->id, (string) $st['study_iuid']) : null;
                         $glp = \common\models\PortalServer::current();
                         $glUrl = $gl !== null && $glp !== null ? $gl->url((string) $glp->url) : null;

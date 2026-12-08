@@ -67,6 +67,29 @@ class StudyArchive extends ActiveRecord
     public const UP_DONE = 'uploaded';
     public const UP_ERROR = 'error';
 
+    /**
+     * Последний архив каждого исследования пациента (study_iuid → архив) — для карточки одним запросом вместо запроса на исследование.
+     * В веб-запросе запоминается (сбрасывается при сохранении архива); в консоли и воркерах — всегда заново.
+     *
+     * @return array<string, self>
+     */
+    public static function latestByStudy(int $patientId): array
+    {
+        $memo = \Yii::$app instanceof \yii\web\Application;
+        if ($memo && isset(self::$latest[$patientId])) {
+            return self::$latest[$patientId];
+        }
+        $out = [];
+        foreach (static::find()->where(['patient_id' => $patientId])->orderBy(['id' => SORT_ASC])->all() as $a) {
+            $out[(string) $a->study_iuid] = $a; // по возрастанию ИД — остаётся последний
+        }
+
+        return $memo ? self::$latest[$patientId] = $out : $out;
+    }
+
+    /** @var array<int, array<string, self>> */
+    private static array $latest = [];
+
     public static function tableName()
     {
         return '{{%study_archive}}';
@@ -147,6 +170,7 @@ class StudyArchive extends ActiveRecord
     public function afterSave($insert, $changedAttributes)
     {
         parent::afterSave($insert, $changedAttributes);
+        self::$latest = [];
         \common\components\notify\StaffEvents::archiveSaved($this, $insert ? ['status' => null, 'upload_status' => null] : $changedAttributes); // уведомления сотрудникам
     }
 }

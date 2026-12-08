@@ -187,9 +187,15 @@ final class Lists
     /** @return array<string,array<string,string>>|null код => [язык => подпись]; null — список не выбран */
     public static function valueTexts(string $slot, string $scope = ''): ?array
     {
+        // в веб-запросе — один раз на слот (подписи типов документов в списке из десятков строк); воркеры читают заново
+        $memo = Yii::$app instanceof \yii\web\Application;
+        $k = $slot . '|' . $scope;
+        if ($memo && array_key_exists($k, self::$valuesCache)) {
+            return self::$valuesCache[$k];
+        }
         $l = self::resolve($slot, $scope);
         if ($l === null || $l->kind !== self::KIND_VALUES) {
-            return null;
+            return $memo ? self::$valuesCache[$k] = null : null;
         }
         $out = [];
         foreach ($l->items as $it) {
@@ -198,8 +204,11 @@ final class Lists
             }
         }
 
-        return $out;
+        return $memo ? self::$valuesCache[$k] = $out : $out;
     }
+
+    /** @var array<string, array|null> */
+    private static array $valuesCache = [];
 
     /** Выбрать список в слоте (null — снять). Вид списка должен совпадать с видом слота. */
     public static function bind(string $slot, string $scope, ?int $listId): void
@@ -219,6 +228,7 @@ final class Lists
             $db->createCommand()->upsert('{{%list_binding}}', ['slot' => $slot, 'scope' => $scope, 'list_id' => $listId], ['list_id' => $listId])->execute();
         }
         self::$bindCache = [];
+        self::$valuesCache = [];
     }
 
     /** @return list<array{slot: string, scope: string}> где используется список */

@@ -14,6 +14,10 @@ return [
     'basePath' => dirname(__DIR__),
     'bootstrap' => ['log'],
     'controllerNamespace' => 'console\controllers',
+    // migrate: после миграций сбрасываются кеш схемы БД и RBAC (общий кеш приложений)
+    'controllerMap' => [
+        'migrate' => \common\components\db\MigrateController::class,
+    ],
     'aliases' => [
         '@bower' => '@vendor/bower-asset',
         '@npm'   => '@vendor/npm-asset',

@@ -151,7 +151,25 @@ final class MisSource implements DocumentSourceHandler
 
     private function item(PatientDocument $doc): ?MisdocItem
     {
-        return MisdocItem::findOne(['document_id' => (int) $doc->id]);
+        // в веб-запросе карточка спрашивает у документа пометку, заметки, запреты — один запрос на документ; воркер читает заново
+        if (!Yii::$app instanceof \yii\web\Application) {
+            return MisdocItem::findOne(['document_id' => (int) $doc->id]);
+        }
+        $id = (int) $doc->id;
+        if (!array_key_exists($id, self::$items)) {
+            self::$items[$id] = MisdocItem::findOne(['document_id' => $id]);
+        }
+
+        return self::$items[$id];
+    }
+
+    /** @var array<int, MisdocItem|null> */
+    private static array $items = [];
+
+    /** Учёт документа изменился (MisdocItem::afterSave) — перечитать. */
+    public static function forget(): void
+    {
+        self::$items = [];
     }
 
     /** @return array{0: Branch, 1: MisdocItem} @throws DocumentException */
