@@ -167,59 +167,22 @@ FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentHistoryID > ? AND h.
 
     public function history(int $docId): array
     {
-        $cols = $this->historyColumns();
-        // пользователь в истории — короткое имя (у «создан» — логин); логин берём из dbo.Users тем же запросом, имя — из нашего справочника mis_user
-        $join = '';
-        $login = '';
-        if ($cols['user'] !== null && $cols['user_text']) {
-            // в истории у «создан» — логин, у остальных — Users.UserShortName (ФИО полностью, как в импорте пациентов модуля «МИС»):
-            // приводим оба к одному виду — ФИО из Users.UserShortName (по имени или по логину) и логин для справочника mis_user
-            // OUTER APPLY TOP 1 — одна строка истории, даже если в Users несколько записей с тем же именем/логином
-            $join = ' OUTER APPLY (SELECT TOP 1 x.UserLogin, x.UserShortName FROM dbo.Users AS x WITH (NOLOCK) WHERE x.UserShortName = h.[' . $cols['user'] . '] OR x.UserLogin = h.[' . $cols['user'] . ']'
-                . ' ORDER BY CASE WHEN x.UserShortName = h.[' . $cols['user'] . '] THEN 0 ELSE 1 END) AS u';
-            $login = ', u.UserLogin AS ulogin, u.UserShortName AS uname';
-        }
-        $rows = $this->rows('SELECT TOP 300 h.DocumentHistoryID AS id, h.DocumentHistoryAction AS action'
-            . ($cols['date'] !== null ? ', h.[' . $cols['date'] . '] AS at' : '') . ($cols['user'] !== null ? ', h.[' . $cols['user'] . '] AS usr' . $login : '')
-            . ' FROM dbo.DocumentHistory AS h WITH (NOLOCK)' . $join . ' WHERE h.DocumentRef = ? ORDER BY h.DocumentHistoryID', [$docId]);
+        // DocumentHistoryDLC — когда, DocumentHistoryULC — кто (логин); имя — из нашего справочника mis_user
+        $rows = $this->rows('SELECT TOP 300 h.DocumentHistoryID AS id, h.DocumentHistoryAction AS action, h.DocumentHistoryDLC AS at, h.DocumentHistoryULC AS usr'
+            . ' FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = ? ORDER BY h.DocumentHistoryID', [$docId]);
         $out = [];
         foreach ($rows as $r) {
-            $uname = trim(MisDocProbe::toUtf8((string) ($r['uname'] ?? '')));
-            $out[] = ['at' => self::dt($r['at'] ?? null, 16) ?? '', 'user' => $uname !== '' ? $uname : $this->userName($r['ulogin'] ?? null, $r['usr'] ?? null),
-                'action' => trim(MisDocProbe::toUtf8((string) ($r['action'] ?? '')))];
+            $out[] = ['at' => self::dt($r['at'] ?? null, 16) ?? '', 'user' => $this->userName($r['usr'] ?? null), 'action' => trim(MisDocProbe::toUtf8((string) ($r['action'] ?? '')))];
         }
 
         return $out;
     }
 
-    /** Колонки даты и пользователя в dbo.DocumentHistory (имена в разных версиях МИС разные): первая дата (кроме DLC), первая с «User». */
-    private function historyColumns(): array
-    {
-        return MisDocCache::get($this->key('hist-cols2'), function (): array {
-            $date = $user = null;
-            $userText = false;
-            foreach ($this->rows("SELECT COLUMN_NAME AS col, DATA_TYPE AS t FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'DocumentHistory' ORDER BY ORDINAL_POSITION") as $r) {
-                $c = (string) ($r['col'] ?? '');
-                $t = strtolower((string) ($r['t'] ?? ''));
-                if ($date === null && in_array($t, ['datetime', 'datetime2', 'smalldatetime', 'datetimeoffset'], true) && stripos($c, 'DLC') === false) {
-                    $date = $c;
-                }
-                if ($user === null && stripos($c, 'User') !== false) {
-                    $user = $c;
-                    $userText = in_array($t, ['varchar', 'nvarchar', 'char', 'nchar'], true);
-                }
-            }
-
-            return ['date' => $date, 'user' => $user, 'user_text' => $userText];
-        });
-    }
-
-    /** Имя пользователя МИС, если в dbo.Users его нет: справочник mis_user (модуль «МИС»: логин, доменный логин, moid); не нашли — как в МИС. */
-    private function userName($login, $raw): string
+    /** Имя пользователя МИС по логину из справочника mis_user (модуль «МИС»: логин, доменный логин, moid); не нашли — логин как в МИС. */
+    private function userName($raw): string
     {
         $raw = trim(MisDocProbe::toUtf8((string) $raw));
-        $login = trim(MisDocProbe::toUtf8((string) $login));
-        if ($raw === '' && $login === '') {
+        if ($raw === '') {
             return '';
         }
         $this->misUsers ??= (function (): array {
@@ -238,15 +201,11 @@ FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentHistoryID > ? AND h.
 
             return $out;
         })();
-        foreach ([$login, $raw] as $v) {
-            $v = mb_strtolower($v);
-            $short = ($pos = strrpos($v, '\\')) !== false ? substr($v, $pos + 1) : $v;
-            if ($v !== '' && ($name = $this->misUsers[$v] ?? $this->misUsers[$short] ?? null) !== null && $name !== '') {
-                return $name;
-            }
-        }
+        $v = mb_strtolower($raw);
+        $short = ($pos = strrpos($v, '\\')) !== false ? substr($v, $pos + 1) : $v;
+        $name = $this->misUsers[$v] ?? $this->misUsers[$short] ?? '';
 
-        return $raw !== '' ? $raw : $login;
+        return $name !== '' ? $name : $raw;
     }
 
     /** @var array<string, string>|null ключ пользователя (нижний регистр) → ФИО, из mis_user */
