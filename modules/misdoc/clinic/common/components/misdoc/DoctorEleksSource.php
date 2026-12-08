@@ -209,25 +209,45 @@ FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentHistoryID > ? AND h.
         $users = MisDocCache::get($this->key('users'), function (): array {
             $out = [];
             try {
-                $have = array_map(static fn ($r) => (string) $r['col'], $this->rows("SELECT COLUMN_NAME AS col FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'Users'"));
-                $cols = array_values(array_filter($have, static fn ($c) => in_array(strtolower($c), ['userid', 'id', 'usershortname', 'userfullname', 'username'], true)));
+                // ИД, полное имя и все короткие текстовые колонки — «ключи», которыми МИС ссылается на пользователя в истории
+                // (обычно ИД, у события «создан» — логин; имя колонки логина в версиях МИС разное)
+                $info = $this->rows("SELECT COLUMN_NAME AS col, DATA_TYPE AS t, CHARACTER_MAXIMUM_LENGTH AS len FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'Users'");
+                $keyCols = [];
+                $cols = [];
+                foreach ($info as $r) {
+                    $c = (string) $r['col'];
+                    $text = in_array(strtolower((string) $r['t']), ['varchar', 'nvarchar', 'char', 'nchar'], true) && (int) $r['len'] > 0 && (int) $r['len'] <= 256;
+                    if ($text && strtolower($c) !== 'userfullname') {
+                        $keyCols[] = $c;
+                    }
+                    if ($text || in_array(strtolower($c), ['userid', 'id'], true)) {
+                        $cols[] = $c;
+                    }
+                }
+                $keyCol = static fn (string $c): bool => in_array($c, $keyCols, true);
                 if ($cols === []) {
                     return [];
                 }
                 foreach ($this->rows('SELECT ' . implode(', ', array_map(static fn ($c) => '[' . $c . ']', $cols)) . ' FROM dbo.Users WITH (NOLOCK)') as $r) {
-                    $id = null;
-                    $short = trim(MisDocProbe::toUtf8((string) ($r['usershortname'] ?? '')));
-                    foreach ($r as $k => $val) {
-                        if ($id === null && in_array($k, ['userid', 'id'], true)) {
-                            $id = (string) $val;
+                    $id = $r['userid'] ?? $r['id'] ?? null;
+                    $keys = [];
+                    foreach ($cols as $c) {
+                        if ($keyCol($c) && ($k = trim(MisDocProbe::toUtf8((string) ($r[strtolower($c)] ?? '')))) !== '') {
+                            $keys[] = $k;
                         }
                     }
-                    $name = trim(MisDocProbe::toUtf8((string) ($r['userfullname'] ?? $r['username'] ?? ''))) ?: $short;
-                    if ($id !== null) {
+                    $name = trim(MisDocProbe::toUtf8((string) ($r['userfullname'] ?? ''))) ?: (trim(MisDocProbe::toUtf8((string) ($r['username'] ?? ''))) ?: trim(MisDocProbe::toUtf8((string) ($r['usershortname'] ?? ''))));
+                    if ($name === '') {
+                        continue;
+                    }
+                    if ($id !== null && (string) $id !== '') {
                         $out['#' . $id] = $name;
                     }
-                    if ($short !== '') {
-                        $out['@' . mb_strtolower($short)] = $name;
+                    foreach ($keys as $k) {
+                        $out['@' . mb_strtolower($k)] ??= $name;
+                        if (($pos = strrpos($k, '\\')) !== false) { // DOMAIN\login
+                            $out['@' . mb_strtolower(substr($k, $pos + 1))] ??= $name;
+                        }
                     }
                 }
             } catch (\Throwable $e) {
@@ -237,7 +257,9 @@ FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentHistoryID > ? AND h.
             return $out;
         });
 
-        return $users['#' . $v] ?? $users['@' . mb_strtolower($v)] ?? $v;
+        $short = ($pos = strrpos($v, '\\')) !== false ? substr($v, $pos + 1) : $v; // DOMAIN\login → login
+
+        return $users['#' . $v] ?? $users['@' . mb_strtolower($v)] ?? $users['@' . mb_strtolower($short)] ?? $v;
     }
 
     public function templates(): array
