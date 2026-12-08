@@ -22,7 +22,7 @@ $box = static fn (string $attr, array $items) => '<div style="max-height:16rem;o
     <h1 class="h3"><?= Html::encode($this->title) ?></h1>
     <p class="text-muted small">
         <?= $take ? 'Документы МИС, подходящие под условия, воркер берёт в карточку пациента (или не берёт — «не брать», чтобы исключить часть из правила ниже).'
-            : 'Для документов, взятых автоматически: показывать пациенту, скрыть или «как в МИС» — опубликовать, если в шаблоне МИС «Відправляти при затвердженні» и документ затверджений.' ?>
+            : 'Для документов, взятых автоматически: публиковать пациенту, не публиковать или «как в МИС» — опубликовать, если в шаблоне МИС «Відправляти при затвердженні» и документ затверджений. Неподтверждённые в МИС не публикуются; снятие подтверждения в МИС снимает публикацию.' ?>
         Пустой список — любое значение.
     </p>
     <?php $form = ActiveForm::begin(); ?>
@@ -32,6 +32,10 @@ $box = static fn (string $attr, array $items) => '<div style="max-height:16rem;o
         <div class="col-md-2"><?= $form->field($model, 'sort')->input('number') ?></div>
         <div class="col-md-2 pt-4"><?= $form->field($model, 'enabled')->checkbox() ?></div>
         <div class="col-md-6"><?= $form->field($model, 'action')->dropDownList(MisdocRule::actions($model->purpose)) ?></div>
+        <?php if ($model->purpose === MisdocRule::PUBLISH): ?>
+            <div class="col-md-4"><?= $form->field($model, 'sent')->dropDownList(['' => 'любой', '1' => 'да — отправлен кому угодно', '0' => 'нет'])
+                ->hint('Правила проверяются заново при каждом изменении документа в МИС (утверждение, отправка, правка) и только включают публикацию.') ?></div>
+        <?php endif; ?>
         <div class="col-12"></div>
         <div class="col-md-6"><label class="form-label">Шаблоны</label><?= $box('templateList', $dicts['templates']) ?></div>
         <div class="col-md-3"><label class="form-label">Виды (группы) МИС</label><?= $box('kindList', $dicts['kinds']) ?></div>

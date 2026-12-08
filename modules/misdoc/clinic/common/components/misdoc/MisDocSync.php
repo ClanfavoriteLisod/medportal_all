@@ -40,8 +40,9 @@ final class MisDocSync
             $docs = [];
             foreach ($changes as $c) {
                 $d = &$docs[$c['doc_id']];
-                $d ??= ['deleted' => false, 'patient' => null];
+                $d ??= ['deleted' => false, 'sent' => false, 'patient' => null];
                 $d['deleted'] = $d['deleted'] || $src->isDeleteAction($c['action']);
+                $d['sent'] = $d['sent'] || $src->isSentAction($c['action']);
                 $d['patient'] = $c['patient'] ?? $d['patient'];
                 unset($d);
             }
@@ -58,7 +59,7 @@ final class MisDocSync
                     } else {
                         $m = $metas[$docId];
                         $m['patient'] ??= $info['patient'];
-                        self::process($branch, $m);
+                        self::process($branch, $m, $info['sent']);
                     }
                     $n++;
                 } catch (\Throwable $e) {
@@ -82,11 +83,14 @@ final class MisDocSync
         }
     }
 
-    /** Один документ МИС по правилам. */
-    public static function process(Branch $branch, array $m): void
+    /** Один документ МИС по правилам. $sentNow — в журнале МИС среди новых событий есть отправка на почту. */
+    public static function process(Branch $branch, array $m, bool $sentNow = false): void
     {
         $item = MisDocService::item((int) $branch->id, (int) $m['doc_id']);
         $was = $item->state;
+        if ($sentNow && $item->id !== null) {
+            $item->sent_seen_at = time();
+        }
         if (!empty($m['forbidden'])) {
             if ($was === MisdocItem::TAKEN) {
                 MisDocService::fill($item, $m);
@@ -99,16 +103,16 @@ final class MisDocSync
 
             return;
         }
-        if ($was === MisdocItem::TAKEN) {
-            if (MisDocService::activeDoc($item) !== null) {
-                MisDocService::refresh($branch, $item, $m);
-            } else {
-                // наш документ удалил сотрудник — заново не берётся
-                MisDocService::fill($item, $m);
-                $item->state = MisdocItem::SKIPPED;
-                $item->save(false);
-                MisdocLog::add((int) $branch->id, 'skip', $item->title . ' — изменён в МИС, но в карточке его удалили: заново не берётся', $item);
-            }
+        if ($was === MisdocItem::TAKEN && MisDocService::activeDoc($item) !== null) {
+            MisDocService::refresh($branch, $item, $m);
+
+            return;
+        }
+        if ($was === MisdocItem::TAKEN || $was === MisdocItem::REMOVED) {
+            // наш документ удалил сотрудник — автоматически заново не берётся (вручную — можно)
+            MisDocService::fill($item, $m);
+            $item->state = MisdocItem::REMOVED;
+            $item->save(false);
 
             return;
         }
@@ -194,7 +198,7 @@ final class MisDocSync
         }
         $m['patient'] ??= $item->mis_patient;
         if ($item->state === MisdocItem::TAKEN) {
-            $item->src_hash = null; // собрать заново даже без изменений
+            $item->src_hash = null; // опубликованный — собрать заново даже без изменений
             $item->save(false);
         } elseif ($item->state === MisdocItem::ERROR) {
             $item->state = MisdocItem::NEW;

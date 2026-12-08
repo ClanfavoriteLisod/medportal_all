@@ -9,7 +9,7 @@ namespace common\components\misdoc;
  * (MisDocSources). Только чтение МИС. Оформление и колонтитулы всегда берутся из МИС (кеш — MisDocCache), у нас не хранятся.
  *
  * Документ (массив meta): doc_id, title, template_id, version_id, kind, status (код статуса утверждения или ''), forbidden (bool),
- * date (Y-m-d H:i или null), created, changed (дата изменения в МИС), patient (ключ пациента в МИС), author, sent_at.
+ * date (Y-m-d H:i или null), created, changed (дата изменения в МИС), patient (ключ пациента в МИС), author, sent_at, sent (отправлен на почту кому угодно).
  */
 interface MisDocSource
 {
@@ -30,6 +30,16 @@ interface MisDocSource
 
     /** Действие журнала — документ удалён. */
     public function isDeleteAction(string $action): bool;
+
+    /** Действие журнала — документ отправлен на почту. */
+    public function isSentAction(string $action): bool;
+
+    /**
+     * История документа в МИС (для карточки), по порядку.
+     *
+     * @return list<array{at: string, user: string, action: string}>
+     */
+    public function history(int $docId): array;
 
     /** @return array<int,array{name:string,kind:string,folder:string,version_id:int,can_create:bool}> шаблоны документов */
     public function templates(): array;

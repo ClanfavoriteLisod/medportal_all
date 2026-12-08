@@ -6,7 +6,6 @@ namespace frontend\modules\api\v1\controllers;
 use common\components\i18n\Tr;
 use common\components\action\ActionException;
 use common\components\document\DocumentActions;
-use common\components\document\DocumentFiles;
 use common\components\document\DocumentList;
 use common\components\document\DocumentStatus;
 use common\components\notify\ResendNotification;
@@ -140,23 +139,20 @@ class DocumentsController extends SecuredController
                 return $this->fail(404, 'not_found', Yii::t('medadmin', 'Версия не найдена.'));
             }
         }
-        $path = DocumentFiles::localPath($item, $doc);
-        $content = null;
-        if (!is_file($path)) {
-            $content = $item === $doc ? DocumentFiles::cloudContent($doc) : null; // локальный оригинал удалён настройкой: берём из хранилища
-            if ($content === null) {
-                return $this->fail(404, 'not_found', Yii::t('medadmin', 'Файл документа не найден на сервере клиники.'));
-            }
+        try {
+            [$path, $content, $name, $mime] = DocumentActions::file($doc, $item);
+        } catch (ActionException $e) {
+            return $this->fail($e->getCode() === 503 ? 503 : 404, $e->getCode() === 503 ? 'unavailable' : 'not_found', $e->getMessage());
         }
         $download = (bool) Yii::$app->request->get('download');
-        PatientEvent::document((int) $doc->patient_id, (int) $doc->id, $download ? 'download' : 'view', Tr::fmt('{action} файл v{version}: {file}', ['action' => $download ? Tr::src('скачан') : Tr::src('просмотрен'), 'version' => $item->version, 'file' => $item->filename]));
+        PatientEvent::document((int) $doc->patient_id, (int) $doc->id, $download ? 'download' : 'view', Tr::fmt('{action} файл v{version}: {file}', ['action' => $download ? Tr::src('скачан') : Tr::src('просмотрен'), 'version' => $item->version, 'file' => $name]));
         Yii::$app->response->headers->set('X-Content-Type-Options', 'nosniff');
 
         if ($content !== null) {
-            return Yii::$app->response->sendContentAsFile($content, $item->filename, ['inline' => !$download, 'mimeType' => $item->mime]);
+            return Yii::$app->response->sendContentAsFile($content, $name, ['inline' => !$download, 'mimeType' => $mime]);
         }
 
-        return Yii::$app->response->sendFile($path, $item->filename, ['inline' => !$download, 'mimeType' => $item->mime]);
+        return Yii::$app->response->sendFile($path, $name, ['inline' => !$download, 'mimeType' => $mime]);
     }
 
     /** Выполнить действие над документом: успех — {message, document}, отказ — ошибка с кодом из ActionException. */

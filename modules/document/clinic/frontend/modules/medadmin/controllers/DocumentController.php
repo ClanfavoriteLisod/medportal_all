@@ -5,7 +5,6 @@ namespace frontend\modules\medadmin\controllers;
 use common\components\i18n\Tr;
 use common\components\action\ActionException;
 use common\components\document\DocumentActions;
-use common\components\document\DocumentFiles;
 use common\models\Patient;
 use common\models\PatientDocument;
 use common\models\PatientDocumentVersion;
@@ -107,23 +106,36 @@ class DocumentController extends SecuredController
         if ($v !== null && $v !== (int) $doc->version) {
             $item = PatientDocumentVersion::findOne(['document_id' => $doc->id, 'version' => $v]) ?? throw new NotFoundHttpException(Yii::t('medadmin', 'Версия не найдена.'));
         }
-        $path = DocumentFiles::localPath($item, $doc);
-        $content = null;
-        if (!is_file($path)) {
-            $content = $item === $doc ? DocumentFiles::cloudContent($doc) : null; // локальный оригинал удалён настройкой: берём из хранилища
-            if ($content === null) {
-                throw new NotFoundHttpException(Yii::t('medadmin', 'Файл документа не найден на сервере клиники.'));
-            }
+        try {
+            [$path, $content, $name, $mime] = DocumentActions::file($doc, $item);
+        } catch (ActionException $e) {
+            throw $e->getCode() === 503 ? new \yii\web\HttpException(503, $e->getMessage()) : new NotFoundHttpException($e->getMessage());
         }
         $download = (bool) Yii::$app->request->get('download');
-        \common\models\PatientEvent::document((int) $doc->patient_id, (int) $doc->id, $download ? 'download' : 'view', Tr::fmt('{action} файл v{version}: {file}', ['action' => $download ? Tr::src('скачан') : Tr::src('просмотрен'), 'version' => $item->version, 'file' => $item->filename]));
+        \common\models\PatientEvent::document((int) $doc->patient_id, (int) $doc->id, $download ? 'download' : 'view', Tr::fmt('{action} файл v{version}: {file}', ['action' => $download ? Tr::src('скачан') : Tr::src('просмотрен'), 'version' => $item->version, 'file' => $name]));
         Yii::$app->response->headers->set('X-Content-Type-Options', 'nosniff');
 
         if ($content !== null) {
-            return Yii::$app->response->sendContentAsFile($content, $item->filename, ['inline' => !$download, 'mimeType' => $item->mime]);
+            return Yii::$app->response->sendContentAsFile($content, $name, ['inline' => !$download, 'mimeType' => $mime]);
         }
 
-        return Yii::$app->response->sendFile($path, $item->filename, ['inline' => !$download, 'mimeType' => $item->mime]);
+        return Yii::$app->response->sendFile($path, $name, ['inline' => !$download, 'mimeType' => $mime]);
+    }
+
+    /** История документа во внешнем источнике (МИС) — кусок HTML для карточки, грузится по кнопке. */
+    public function actionSourceHistory(int $id)
+    {
+        $doc = $this->findDocument($id);
+        $h = \common\components\document\DocumentSources::for($doc) ?? throw new NotFoundHttpException(Yii::t('medadmin', 'У документа нет внешнего источника.'));
+        try {
+            $rows = $h->history($doc);
+            $error = null;
+        } catch (\common\components\document\DocumentException $e) {
+            $rows = [];
+            $error = $e->getMessage();
+        }
+
+        return $this->renderPartial('/patient/_document-source-history', ['rows' => $rows, 'error' => $error]);
     }
 
     /** Выполнить действие сервиса и вернуться к документу: успех — зелёным, причина отказа — красным. */

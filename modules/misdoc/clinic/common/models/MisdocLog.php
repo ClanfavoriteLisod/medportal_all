@@ -29,7 +29,7 @@ class MisdocLog extends ActiveRecord
     public static function eventLabels(): array
     {
         return ['take' => 'взят в карточку', 'update' => 'обновлён (изменён в МИС)', 'publish' => 'опубликован', 'hide' => 'скрыт от пациента',
-            'deleted' => 'удалён из МИС', 'forbidden' => 'закрыт в МИС', 'skip' => 'не берётся', 'no_patient' => 'нет пациента у нас', 'error' => 'ошибка', 'start' => 'запуск'];
+            'deleted' => 'удалён из МИС', 'forbidden' => 'закрыт в МИС', 'removed' => 'удалён сотрудником у нас', 'skip' => 'не берётся', 'no_patient' => 'нет пациента у нас', 'error' => 'ошибка', 'start' => 'запуск'];
     }
 
     public static function add(int $branchId, string $event, string $message, ?MisdocItem $item = null, ?int $userId = null): void

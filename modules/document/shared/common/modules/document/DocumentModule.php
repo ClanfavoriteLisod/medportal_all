@@ -46,6 +46,7 @@ final class DocumentModule extends AppModule
         return self::bySide(['clinic' => [
             'medadmin' => [
                 'document/file' => 'document.view',
+                'document/source-history' => 'document.view',
                 'document/upload' => 'document.upload',
                 'document/replace' => 'document.upload',
                 'document/reupload' => 'document.upload',

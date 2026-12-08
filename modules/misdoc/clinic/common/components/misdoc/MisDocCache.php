@@ -34,6 +34,15 @@ final class MisDocCache
         return $v;
     }
 
+    /** Положить значение (собрано заново). */
+    public static function set(string $key, $value): void
+    {
+        $ttl = max(0, (int) (Yii::$app->settings->get('misdoc.cache_minutes') ?? 10)) * 60;
+        if ($ttl > 0) {
+            (Yii::$app->has('cache') ? Yii::$app->cache : (self::$fallback ??= new ArrayCache()))->set('misdoc:' . $key, $value, $ttl);
+        }
+    }
+
     /** Сброс (кнопка «Обновить из МИС» на странице шаблонов): ключи с номером поколения. */
     public static function flush(int $branchId): void
     {

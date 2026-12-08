@@ -50,7 +50,8 @@ final class DoctorEleksSource implements MisDocSource
     private const META = 'd.DocumentID AS doc_id, d.DocumentTemplateRef AS template_id, d.DocumentTemplateVersionRef AS version_id,
     d.AndrHiddenDocumentTemplateName AS tpl_name, d.DocumentApproveStatusRef AS status, d.DocumentIsForbidden AS forbidden,
     d.DocumentDate AS doc_date, d.DocumentCreationDate AS created, d.DocumentDLC AS changed, d.DocumentUserRef AS author, d.DocumentSentByMailDate AS sent_at,
-    (SELECT TOP 1 h.PatientRef FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID AND h.PatientRef IS NOT NULL ORDER BY h.DocumentHistoryID DESC) AS patient';
+    (SELECT TOP 1 h.PatientRef FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID AND h.PatientRef IS NOT NULL ORDER BY h.DocumentHistoryID DESC) AS patient,
+    CASE WHEN d.DocumentSentByMailDate IS NOT NULL OR EXISTS (SELECT 1 FROM dbo.Communication AS c WITH (NOLOCK) WHERE c.DocumentRef = d.DocumentID) THEN 1 ELSE 0 END AS sent';
 
     public function documents(string $misPatient, int $limit): array
     {
@@ -71,7 +72,7 @@ WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL', [(int) $misPatient]) as $
         foreach ($rows as $r) {
             $m = $this->metaRow($r);
             $m['emails'] = $sent[$m['doc_id']] ?? [];
-            $m['sent'] = isset($sent[$m['doc_id']]) || $m['sent_at'] !== null;
+            $m['sent'] = $m['sent'] || isset($sent[$m['doc_id']]);
             $out[] = $m;
         }
 
@@ -139,6 +140,86 @@ FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentHistoryID > ? AND h.
     public function isDeleteAction(string $action): bool
     {
         return in_array(mb_strtolower(trim($action)), ['deleted', 'delete document'], true);
+    }
+
+    public function isSentAction(string $action): bool
+    {
+        return in_array(mb_strtolower(trim($action)), ['wassentbymail', 'sentbymail', 'sent by mail'], true);
+    }
+
+    public function history(int $docId): array
+    {
+        $cols = $this->historyColumns();
+        $rows = $this->rows('SELECT TOP 300 h.DocumentHistoryID AS id, h.DocumentHistoryAction AS action'
+            . ($cols['date'] !== null ? ', h.[' . $cols['date'] . '] AS at' : '') . ($cols['user'] !== null ? ', h.[' . $cols['user'] . '] AS usr' : '')
+            . ' FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = ? ORDER BY h.DocumentHistoryID', [$docId]);
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = ['at' => self::dt($r['at'] ?? null, 16) ?? '', 'user' => $this->userName($r['usr'] ?? null), 'action' => trim(MisDocProbe::toUtf8((string) ($r['action'] ?? '')))];
+        }
+
+        return $out;
+    }
+
+    /** Колонки даты и пользователя в dbo.DocumentHistory (имена в разных версиях МИС разные): первая дата (кроме DLC), первая с «User». */
+    private function historyColumns(): array
+    {
+        return MisDocCache::get($this->key('hist-cols'), function (): array {
+            $date = $user = null;
+            foreach ($this->rows("SELECT COLUMN_NAME AS col, DATA_TYPE AS t FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'DocumentHistory' ORDER BY ORDINAL_POSITION") as $r) {
+                $c = (string) ($r['col'] ?? '');
+                $t = strtolower((string) ($r['t'] ?? ''));
+                if ($date === null && in_array($t, ['datetime', 'datetime2', 'smalldatetime', 'datetimeoffset'], true) && stripos($c, 'DLC') === false) {
+                    $date = $c;
+                }
+                if ($user === null && stripos($c, 'User') !== false) {
+                    $user = $c;
+                }
+            }
+
+            return ['date' => $date, 'user' => $user];
+        });
+    }
+
+    /** Пользователь МИС: имя из dbo.Users (по ИД или короткому имени), иначе как есть. */
+    private function userName($v): string
+    {
+        $v = trim(MisDocProbe::toUtf8((string) $v));
+        if ($v === '') {
+            return '';
+        }
+        $users = MisDocCache::get($this->key('users'), function (): array {
+            $out = [];
+            try {
+                $have = array_map(static fn ($r) => (string) $r['col'], $this->rows("SELECT COLUMN_NAME AS col FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'dbo' AND TABLE_NAME = 'Users'"));
+                $cols = array_values(array_filter($have, static fn ($c) => in_array(strtolower($c), ['userid', 'id', 'usershortname', 'userfullname', 'username'], true)));
+                if ($cols === []) {
+                    return [];
+                }
+                foreach ($this->rows('SELECT ' . implode(', ', array_map(static fn ($c) => '[' . $c . ']', $cols)) . ' FROM dbo.Users WITH (NOLOCK)') as $r) {
+                    $id = null;
+                    $short = trim(MisDocProbe::toUtf8((string) ($r['usershortname'] ?? '')));
+                    foreach ($r as $k => $val) {
+                        if ($id === null && in_array($k, ['userid', 'id'], true)) {
+                            $id = (string) $val;
+                        }
+                    }
+                    $name = trim(MisDocProbe::toUtf8((string) ($r['userfullname'] ?? $r['username'] ?? ''))) ?: $short;
+                    if ($id !== null) {
+                        $out['#' . $id] = $name;
+                    }
+                    if ($short !== '') {
+                        $out['@' . mb_strtolower($short)] = $name;
+                    }
+                }
+            } catch (\Throwable $e) {
+                Yii::warning('misdoc: dbo.Users: ' . $e->getMessage(), 'misdoc');
+            }
+
+            return $out;
+        });
+
+        return $users['#' . $v] ?? $users['@' . mb_strtolower($v)] ?? $v;
     }
 
     public function templates(): array
@@ -385,6 +466,7 @@ FROM dbo.Document AS d WITH (NOLOCK) WHERE d.DocumentTemplateRef = ? ORDER BY d.
             'date' => self::dt($r['doc_date'] ?? null) ?? self::dt($r['created'] ?? null), 'created' => self::dt($r['created'] ?? null),
             'changed' => self::dt($r['changed'] ?? null, 19), 'author' => trim((string) ($r['author'] ?? '')), 'sent_at' => self::dt($r['sent_at'] ?? null),
             'patient' => isset($r['patient']) && $r['patient'] !== null && $r['patient'] !== '' ? (string) (int) $r['patient'] : null,
+            'sent' => !empty($r['sent']) || ($r['sent_at'] ?? null) !== null,
         ];
     }
 

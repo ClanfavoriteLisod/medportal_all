@@ -18,6 +18,7 @@ use yii\db\ActiveRecord;
  * @property string|null $kinds
  * @property string|null $folders
  * @property string|null $statuses
+ * @property int|null $sent отправлен на почту в МИС: null — любой, 1 — да, 0 — нет
  * @property string $action
  * @property int $updated_at
  */
@@ -41,7 +42,7 @@ class MisdocRule extends ActiveRecord
     {
         return $purpose === self::TAKE
             ? ['yes' => 'брать в карточку', 'no' => 'не брать']
-            : ['show' => 'публиковать пациенту', 'hide' => 'скрыть от пациента', 'mis' => 'как в МИС («Відправляти при затвердженні» и статус «затверджений»)'];
+            : ['show' => 'публиковать пациенту', 'hide' => 'не публиковать', 'mis' => 'как в МИС («Відправляти при затвердженні» и статус «затверджений»)'];
     }
 
     public function rules(): array
@@ -54,6 +55,8 @@ class MisdocRule extends ActiveRecord
             ['sort', 'integer', 'min' => 0, 'max' => 100000],
             ['enabled', 'boolean'],
             ['branch_id', 'integer'],
+            ['sent', 'filter', 'filter' => static fn ($v) => $v === '' || $v === null ? null : (int) $v],
+            ['sent', 'in', 'range' => [0, 1], 'skipOnEmpty' => true],
             [['templateList', 'kindList', 'folderList', 'statusList'], 'each', 'rule' => ['string', 'max' => 64]],
         ];
     }
@@ -61,7 +64,7 @@ class MisdocRule extends ActiveRecord
     public function attributeLabels(): array
     {
         return ['title' => 'Название', 'branch_id' => 'Подразделение', 'sort' => 'Порядок', 'enabled' => 'Включено', 'action' => 'Действие',
-            'templateList' => 'Шаблоны', 'kindList' => 'Виды (группы) МИС', 'folderList' => 'Папки', 'statusList' => 'Статусы утверждения'];
+            'templateList' => 'Шаблоны', 'kindList' => 'Виды (группы) МИС', 'folderList' => 'Папки', 'statusList' => 'Статусы утверждения', 'sent' => 'Отправлен на почту в МИС'];
     }
 
     public function afterFind()
@@ -103,7 +106,8 @@ class MisdocRule extends ActiveRecord
         $in = static fn (array $list, string $v) => $list === [] || in_array($v, $list, true);
 
         return $in($this->templateList, (string) ($meta['template_id'] ?? '')) && $in($this->kindList, (string) ($meta['kind'] ?? ''))
-            && $in($this->folderList, (string) ($meta['folder'] ?? '')) && $in($this->statusList, (string) ($meta['status'] ?? ''));
+            && $in($this->folderList, (string) ($meta['folder'] ?? '')) && $in($this->statusList, (string) ($meta['status'] ?? ''))
+            && ($this->sent === null || (int) $this->sent === (empty($meta['sent']) ? 0 : 1));
     }
 
     /** Первое подходящее правило (включённые, по порядку). */

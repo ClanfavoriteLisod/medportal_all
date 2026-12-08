@@ -143,10 +143,13 @@ final class MisDocService
         return $p;
     }
 
-    /** Ручное «Взять» разрешено для документа (настройка misdoc.manual_take: любой / только по правилам автозабора). */
+    /** Ручное «Взять» разрешено для документа (misdoc.manual_take: любой / только по правилам автозабора; неподтверждённые — misdoc.manual_take_unapproved). */
     public static function canTakeManually(int $branchId, array $meta): bool
     {
         if (!empty($meta['forbidden'])) {
+            return false;
+        }
+        if (!self::approved($meta) && !(bool) Yii::$app->settings->get('misdoc.manual_take_unapproved')) {
             return false;
         }
         if ((string) Yii::$app->settings->get('misdoc.manual_take') !== 'rules') {
@@ -155,6 +158,12 @@ final class MisDocService
         $r = MisdocRule::first(MisdocRule::TAKE, $branchId, $meta);
 
         return $r !== null && $r->action === 'yes';
+    }
+
+    /** Документ подтверждён в МИС (статус «затверджений», не закрыт). */
+    public static function approved(array $meta): bool
+    {
+        return ($meta['status'] ?? '') === 'APR' && empty($meta['forbidden']);
     }
 
     /** Тип документа у нас: переопределение шаблона → «Другое» → первый тип списка. */
@@ -170,7 +179,8 @@ final class MisDocService
     }
 
     /**
-     * Взять документ МИС в карточку пациента. $userId = null — автоматически (воркер).
+     * Взять документ МИС в карточку пациента: только запись (файла нет — собирается при открытии и публикации, spec/MIS-DOCS.md, раздел 10).
+     * $userId = null — автоматически (воркер).
      *
      * @throws \RuntimeException
      */
@@ -180,69 +190,94 @@ final class MisDocService
         if ($item->state === MisdocItem::TAKEN && ($d = self::activeDoc($item)) !== null) {
             throw new \RuntimeException(Yii::t('medadmin', 'Этот документ МИС уже в карточке: {file}.', ['file' => $d->filename]));
         }
-        $r = self::render($branch, $docId, $misPatient);
-        $m = $r['meta'];
+        $m = MisDocSources::for($branch)->meta([$docId])[$docId] ?? null;
+        if ($m === null || ($misPatient !== null && ($m['patient'] ?? null) !== null && (string) $m['patient'] !== $misPatient)) {
+            throw new \RuntimeException(Yii::t('medadmin', 'Документ МИС не найден у этого пациента.'));
+        }
         $type = $type !== null && $type !== '' ? $type : self::typeFor((int) $branch->id, (int) $m['template_id']);
         $date = $date !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : (substr((string) ($m['date'] ?? ''), 0, 10) ?: date('Y-m-d'));
-        $tmp = tempnam(sys_get_temp_dir(), 'misdoc');
-        file_put_contents($tmp, $r['pdf']);
-        try {
-            $doc = (new DocumentService())->create($patient, ['doc_type' => $type, 'doc_date' => $date, 'comment' => mb_substr((string) $m['title'], 0, 300)], $tmp,
-                MisDocPdf::fileName((string) $patient->fullname, (string) $m['title'], $docId), (int) ($userId ?? 0), false,
-                ['source' => 'mis', 'mis_ref' => $branch->id . ':' . $docId]);
-        } finally {
-            @unlink($tmp);
-        }
+        $doc = (new DocumentService())->createExternal($patient, ['doc_type' => $type, 'doc_date' => $date, 'comment' => mb_substr((string) $m['title'], 0, 300)],
+            MisDocPdf::fileName((string) $patient->fullname, (string) $m['title'], $docId), (int) ($userId ?? 0), ['source' => 'mis', 'mis_ref' => $branch->id . ':' . $docId]);
         self::fill($item, $m);
         $item->patient_id = (int) $patient->id;
         $item->state = MisdocItem::TAKEN;
         $item->document_id = (int) $doc->id;
         $item->taken_by = $userId === null ? 'auto' : 'user';
-        $item->src_hash = $r['hash'];
+        $item->published_by = null;
+        $item->hidden_reason = null;
+        $item->hidden_info = null;
+        $item->hidden_at = null;
+        $item->removed_at = null;
+        $item->removed_by = null;
+        $item->src_hash = null;
         $item->error = null;
         $item->save(false);
-        MisdocLog::add((int) $branch->id, 'take', ($userId === null ? 'автоматически' : 'сотрудником') . ': ' . $m['title'] . ' → ' . $doc->filename
-            . ($r['warnings'] !== [] ? '; ' . implode('; ', $r['warnings']) : ''), $item, $userId);
+        MisdocLog::add((int) $branch->id, 'take', ($userId === null ? 'автоматически' : 'сотрудником') . ': ' . $m['title'] . ' → ' . $doc->filename, $item, $userId);
         if ($userId === null) {
-            self::applyPublish($branch, $item, $m, $r['layout']);
+            self::applyPublish($branch, $item, $m);
         }
 
         return $doc;
     }
 
-    /** Документ изменён в МИС: собрать заново и тихо заменить файл (опубликованный — переопубликуется новой версией). @return bool заменён */
+    /**
+     * PDF документа «как на почту» для открытия и публикации (кеш misdoc.cache_minutes). $fresh — собрать заново (изменён в МИС).
+     *
+     * @return array{0: string, 1: string, 2: string} PDF, имя файла, отпечаток источника
+     */
+    public static function pdf(Branch $branch, MisdocItem $item, bool $fresh = false): array
+    {
+        $key = $branch->id . ':' . MisDocCache::gen((int) $branch->id) . ':pdf:' . (int) $item->mis_doc_id;
+        $build = static function () use ($branch, $item): array {
+            $r = self::render($branch, (int) $item->mis_doc_id);
+            $patient = $item->patient_id !== null ? Patient::findOne((int) $item->patient_id) : null;
+
+            return [$r['pdf'], MisDocPdf::fileName((string) ($patient?->fullname ?? ''), (string) $r['meta']['title'], (int) $item->mis_doc_id), $r['hash']];
+        };
+        if ($fresh) {
+            $v = $build();
+            MisDocCache::set($key, $v);
+
+            return $v;
+        }
+
+        return MisDocCache::get($key, $build);
+    }
+
+    /**
+     * Документ изменился в МИС (событие журнала): учёт обновляется; опубликованный — собирается заново и, если изменился, новая версия
+     * пациенту (тихо). Неопубликованный не собирается (файла нет). Затем — публикация по событию (applyPublish).
+     *
+     * @return bool опубликованный документ заменён
+     */
     public static function refresh(Branch $branch, MisdocItem $item, array $meta): bool
     {
         $doc = self::activeDoc($item);
         if ($doc === null) {
             return false;
         }
-        $r = self::render($branch, (int) $item->mis_doc_id);
-        self::fill($item, $r['meta']);
-        $changed = $r['hash'] !== $item->src_hash;
-        if ($changed) {
-            $tmp = tempnam(sys_get_temp_dir(), 'misdoc');
-            file_put_contents($tmp, $r['pdf']);
-            try {
-                (new DocumentService())->replace($doc, $tmp, MisDocPdf::fileName((string) (Patient::findOne((int) $doc->patient_id)?->fullname ?? ''), (string) $r['meta']['title'], (int) $item->mis_doc_id), 0);
-            } finally {
-                @unlink($tmp);
+        self::fill($item, $meta);
+        $changed = false;
+        if ((bool) $doc->published) {
+            [, $name, $hash] = self::pdf($branch, $item, true);
+            if ($hash !== $item->src_hash) {
+                $err = (new DocumentService())->newExternalVersion($doc, $name, 0);
+                $changed = true;
+                MisdocLog::add((int) $branch->id, 'update', $item->title . ' — изменён в МИС: пациенту новая версия' . ($err !== null ? ' (облако: ' . $err . ')' : ''), $item);
             }
-            $item->src_hash = $r['hash'];
-            MisdocLog::add((int) $branch->id, 'update', $r['meta']['title'] . ' — новая версия файла' . ((bool) $doc->published ? ', пациенту — новая версия' : '')
-                . ($r['warnings'] !== [] ? '; ' . implode('; ', $r['warnings']) : ''), $item);
+            $item->src_hash = $hash;
+        } else {
+            $item->src_hash = null;
         }
         $item->error = null;
         $item->save(false);
-        if ($item->taken_by === 'auto') {
-            self::applyPublish($branch, $item, $r['meta'], $r['layout']);
-        }
+        self::applyPublish($branch, $item, $meta);
 
         return $changed;
     }
 
     /**
-     * Удалён или закрыт в МИС: наш документ → «удалён из МИС», файлы сразу убираются из хранилища и с сервера, запись остаётся.
+     * Удалён или закрыт в МИС: наш документ → «удалён из МИС» (облачная копия — сразу), запись остаётся.
      *
      * @param string $why deleted | forbidden
      */
@@ -252,7 +287,7 @@ final class MisDocService
         if ($doc !== null) {
             (new DocumentService())->delete($doc, 0);
             foreach (PatientDocumentVersion::find()->where(['document_id' => $doc->id])->all() as $v) {
-                @unlink(DocumentFiles::localPath($v, $doc));
+                @unlink(DocumentFiles::localPath($v, $doc)); // взятые до 2026-12-08 — с файлом
             }
             $doc->refresh();
             $doc->files_purged_at = time();
@@ -265,37 +300,96 @@ final class MisDocService
         $item->save(false);
         if ($doc !== null || $was !== MisdocItem::DELETED) {
             MisdocLog::add((int) $item->branch_id, $why === 'forbidden' ? 'forbidden' : 'deleted', $item->title . ($doc !== null
-                ? ' — документ «' . $doc->filename . '» удалён из карточки, файлы убраны из хранилища и с сервера' : ' — в карточку не брался'), $item);
+                ? ' — документ «' . $doc->filename . '» удалён из карточки' : ' — в карточку не брался'), $item);
         }
     }
 
-    /** Публикация по правилам (для взятых автоматически): первое подходящее правило публикации; нет правила — скрыт. */
-    public static function applyPublish(Branch $branch, MisdocItem $item, array $meta, DocLayout $layout): void
+    /**
+     * Публикация по событию МИС (spec/MIS-DOCS.md, раздел 10):
+     * снято подтверждение — публикация снимается (опубликованное сотрудником — по misdoc.unapprove_hide_manual), пометка «скрыт: снято подтверждение»;
+     * снова подтверждён — по misdoc.reapprove (сразу / после новой отправки); взятые автоматически — по правилам публикации, правила только включают.
+     */
+    public static function applyPublish(Branch $branch, MisdocItem $item, array $meta): void
     {
         $doc = self::activeDoc($item);
         if ($doc === null) {
             return;
         }
+        if (!self::approved($meta)) {
+            if ((bool) $doc->published && ($item->published_by !== 'user' || (bool) Yii::$app->settings->get('misdoc.unapprove_hide_manual'))) {
+                (new DocumentService())->setPublished($doc, false);
+                $item->hidden_reason = 'unapproved';
+                $item->hidden_info = self::lastEvent($branch, (int) $item->mis_doc_id);
+                $item->hidden_at = time();
+                $item->save(false);
+                MisdocLog::add((int) $branch->id, 'hide', $item->title . ' — в МИС снято подтверждение' . ($item->hidden_info !== null ? ' (' . $item->hidden_info . ')' : '') . ': публикация снята', $item);
+            }
+
+            return;
+        }
+        if ($item->hidden_reason === 'unapproved') {
+            if ((string) Yii::$app->settings->get('misdoc.reapprove') === 'send' && (int) $item->sent_seen_at <= (int) $item->hidden_at) {
+                return; // ждём новую отправку на почту
+            }
+            $by = $item->published_by;
+            $item->hidden_reason = null;
+            $item->hidden_info = null;
+            $item->hidden_at = null;
+            $item->save(false);
+            if ($by === 'user') {
+                self::publish($branch, $item, $doc, 'user', 'снова подтверждён в МИС; публиковал сотрудник');
+
+                return;
+            }
+        }
+        if ((bool) $doc->published || $item->hidden_reason === 'staff' || ($item->taken_by !== 'auto' && $item->published_by !== 'auto')) {
+            return; // правила только включают публикацию; скрытое сотрудником и взятое сотрудником — не трогаются
+        }
         $rule = MisdocRule::first(MisdocRule::PUBLISH, (int) $branch->id, $meta);
         $want = match ($rule?->action) {
             'show' => true,
-            'mis' => $layout->sendAfterApproved !== false && ($meta['status'] ?? '') === 'APR',
+            'mis' => MisDocSources::for($branch)->layout((int) ($meta['version_id'] ?? 0))->sendAfterApproved !== false,
             default => false,
         };
-        if ($want === (bool) $doc->published) {
-            return;
+        if ($want) {
+            self::publish($branch, $item, $doc, 'auto', 'правило «' . ($rule->title ?: '№ ' . $rule->id) . '»');
         }
+    }
+
+    private static function publish(Branch $branch, MisdocItem $item, PatientDocument $doc, string $by, string $why): void
+    {
         $patient = Patient::findOne((int) $doc->patient_id);
-        if ($want && $patient !== null && ($blocked = \common\components\cabinet\CabinetAuto::blockedState($patient)) !== null) {
+        if ($patient !== null && ($blocked = \common\components\cabinet\CabinetAuto::blockedState($patient)) !== null) {
             MisdocLog::add((int) $branch->id, 'hide', $item->title . ' — не опубликован: ' . ($blocked === 'refused' ? 'пациент против портала' : 'кабинет пациента удалён'), $item);
 
             return;
         }
-        (new DocumentService())->setPublished($doc, $want);
-        if ($want && $patient !== null) {
+        (new DocumentService())->setPublished($doc, true);
+        $doc->refresh();
+        $item->published_by = $by;
+        $item->save(false);
+        if ($patient !== null) {
             \common\components\cabinet\CabinetAuto::onPublish($patient, 0);
         }
-        MisdocLog::add((int) $branch->id, $want ? 'publish' : 'hide', $item->title . ($rule !== null ? ' (правило «' . ($rule->title ?: '№ ' . $rule->id) . '»)' : ' (нет правила публикации)'), $item);
+        $cloud = $doc->cloudCurrent() || \common\models\PortalServer::current() === null ? '' : ' (файл в облако не выгружен — «Опубликовать» в карточке повторит)';
+        MisdocLog::add((int) $branch->id, 'publish', $item->title . ' (' . $why . ')' . $cloud, $item);
+    }
+
+    /** «дата, кто» последнего события документа в истории МИС (снятие подтверждения); МИС не ответила — null. */
+    private static function lastEvent(Branch $branch, int $docId): ?string
+    {
+        try {
+            $h = MisDocSources::for($branch)->history($docId);
+        } catch (\Throwable $e) {
+            return null;
+        }
+        $last = end($h);
+        if ($last === false) {
+            return null;
+        }
+        $at = $last['at'] !== '' && ($t = strtotime($last['at'])) !== false ? date('d.m.Y H:i', $t) : $last['at'];
+
+        return mb_substr(trim($at . ($last['user'] !== '' ? ', ' . $last['user'] : ''), ', '), 0, 255) ?: null;
     }
 
     public static function item(int $branchId, int $docId): MisdocItem

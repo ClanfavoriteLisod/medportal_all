@@ -67,7 +67,7 @@ class MisDocController extends SecuredController
             ['mimeType' => 'application/pdf', 'inline' => true]);
     }
 
-    /** Взять в карточку: PDF «как на почту» → документ пациента (не опубликован). POST branch, doc, doc_type, doc_date. */
+    /** Взять в карточку: документ пациента из МИС (не опубликован; PDF собирается при открытии). POST branch, doc, doc_type, doc_date. */
     public function actionTake(int $patientId)
     {
         $patient = $this->findPatient($patientId);
@@ -75,12 +75,12 @@ class MisDocController extends SecuredController
         try {
             [$card, $branch] = $this->card($patient, (int) $req->post('branch'));
             $docId = (int) $req->post('doc');
-            $meta = MisDocSources::for($branch)->document($docId, (string) $card->mis_pt_id);
-            if ($meta === null) {
+            $meta = MisDocSources::for($branch)->meta([$docId])[$docId] ?? null;
+            if ($meta === null || (string) ($meta['patient'] ?? '') !== (string) $card->mis_pt_id) {
                 throw new \RuntimeException(Yii::t('medadmin', 'Документ МИС не найден у этого пациента.'));
             }
             if (!MisDocService::canTakeManually((int) $branch->id, $meta)) {
-                throw new \RuntimeException(Yii::t('medadmin', 'Этот документ МИС брать нельзя: закрыт в МИС или не подходит под правила автозабора.'));
+                throw new \RuntimeException(Yii::t('medadmin', 'Этот документ МИС брать нельзя: закрыт или не подтверждён в МИС, или не подходит под правила автозабора.'));
             }
             $d = MisDocService::take($branch, $patient, $docId, (string) $card->mis_pt_id, (string) $req->post('doc_type'), (string) $req->post('doc_date'), (int) Yii::$app->user->id);
             Yii::$app->session->setFlash('success', Yii::t('medadmin', 'Документ из МИС добавлен в карточку: {file}. Он не опубликован — опубликуйте, когда проверите.', ['file' => $d->filename]));

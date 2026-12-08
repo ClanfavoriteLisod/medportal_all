@@ -21,7 +21,7 @@ $statusLabel = ['APR' => Yii::t('medadmin', 'утверждён'), 'PND' => Yii:
 <?php if ($docs === []): ?>
     <p class="text-muted mb-0"><?= Yii::t('medadmin', 'В МИС нет документов этого пациента.') ?></p>
 <?php else: ?>
-    <div class="small text-muted mb-2"><?= Yii::t('medadmin', 'Документы пациента в МИС. «Открыть» — PDF так, как МИС отправляет на почту; «Взять» — этот PDF в карточку пациента (не публикуется сам).') ?></div>
+    <div class="small text-muted mb-2"><?= Yii::t('medadmin', 'Документы пациента в МИС. «Открыть» — PDF так, как МИС отправляет на почту; «Взять» — в карточку пациента (не публикуется сам; файл собирается из МИС при открытии и публикации).') ?></div>
     <div class="d-flex gap-2 align-items-center mb-2" id="mis-docs-filter">
         <input type="search" class="form-control form-control-sm" placeholder="<?= Html::encode(Yii::t('medadmin', 'поиск по названию')) ?>" style="max-width:18rem">
         <label class="small text-nowrap"><input type="checkbox" class="form-check-input"> <?= Yii::t('medadmin', 'только отправленные пациенту') ?></label>
@@ -43,15 +43,20 @@ $statusLabel = ['APR' => Yii::t('medadmin', 'утверждён'), 'PND' => Yii:
                 <td class="text-end">
                     <?php if ($item !== null && $item->state === MisdocItem::TAKEN): ?>
                         <span class="badge text-bg-success"><?= $item->taken_by === 'auto' ? Yii::t('medadmin', 'в карточке (автоматически)') : Yii::t('medadmin', 'в карточке') ?></span>
-                    <?php elseif ($canTake && $it['can_take']): ?>
+                    <?php elseif ($item !== null && $item->state === MisdocItem::DELETED): ?>
+                        <span class="badge text-bg-secondary"><?= Yii::t('medadmin', 'удалён из карточки (закрыт в МИС)') ?></span>
+                    <?php else: ?>
+                        <?php if ($item !== null && $item->state === MisdocItem::REMOVED): ?>
+                            <div class="small text-muted mb-1"><?= Yii::t('medadmin', 'удалён сотрудником {date}', ['date' => $item->removed_at !== null ? date('d.m.Y H:i', (int) $item->removed_at) : '']) ?></div>
+                        <?php endif; ?>
+                        <?php if ($canTake && $it['can_take']): ?>
                         <?= Html::beginForm(['mis-doc/take', 'patientId' => $patient->id], 'post', ['class' => 'd-flex gap-1 justify-content-end align-items-center flex-wrap']) ?>
                             <?= Html::hiddenInput('branch', $it['branch_id']) ?><?= Html::hiddenInput('doc', $it['doc_id']) ?>
                             <?= Html::dropDownList('doc_type', $it['type'], $types, ['class' => 'form-select form-select-sm', 'style' => 'width:auto']) ?>
                             <?= Html::input('date', 'doc_date', substr((string) $it['date'], 0, 10) ?: date('Y-m-d'), ['class' => 'form-control form-control-sm', 'style' => 'width:auto', 'required' => true]) ?>
                             <?= Html::submitButton(Yii::t('medadmin', 'Взять'), ['class' => 'btn btn-primary btn-sm']) ?>
                         <?= Html::endForm() ?>
-                    <?php elseif ($item !== null && $item->state === MisdocItem::DELETED): ?>
-                        <span class="badge text-bg-secondary"><?= Yii::t('medadmin', 'удалён из карточки (закрыт в МИС)') ?></span>
+                        <?php endif; ?>
                     <?php endif; ?>
                 </td>
             </tr>

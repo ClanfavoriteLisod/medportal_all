@@ -95,7 +95,8 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
                             <?= $r->kindList ? 'виды: ' . Html::encode(implode(', ', $r->kindList)) . '<br>' : '' ?>
                             <?= $r->folderList ? 'папки: ' . Html::encode(implode(', ', $r->folderList)) . '<br>' : '' ?>
                             <?= $r->statusList ? 'статусы: ' . Html::encode(implode(', ', array_map(static fn ($s) => $s === '' ? 'без статуса' : $s, $r->statusList))) : '' ?>
-                            <?= !$r->templateList && !$r->kindList && !$r->folderList && !$r->statusList ? 'любые документы' : '' ?>
+                            <?= $r->sent !== null ? ((int) $r->sent === 1 ? 'отправлен на почту' : 'не отправлен на почту') : '' ?>
+                            <?= !$r->templateList && !$r->kindList && !$r->folderList && !$r->statusList && $r->sent === null ? 'любые документы' : '' ?>
                         </td>
                         <td><?= Html::encode(MisdocRule::actions($r->purpose)[$r->action] ?? $r->action) ?></td>
                         <td class="text-end text-nowrap">

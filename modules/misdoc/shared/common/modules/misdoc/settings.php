@@ -17,6 +17,23 @@ return [
     'misdoc.manual_take' => [
         'group' => 'misdoc', 'type' => 'enum', 'default' => 'any', 'label' => 'Кнопка «Взять» в карточке пациента', 'projects' => ['clinic'],
         'options' => ['any' => 'для любого документа (кроме закрытых в МИС)', 'rules' => 'только для документов, подходящих под правила автозабора'],
+        'help' => 'Неподтверждённые в МИС — ещё и по настройке «Можно вручную брать неподтверждённые».',
+    ],
+    'misdoc.manual_take_unapproved' => [
+        'group' => 'misdoc', 'type' => 'bool', 'default' => false, 'label' => 'Можно вручную брать неподтверждённые в МИС документы', 'projects' => ['clinic'],
+        'help' => 'Неподтверждённый — статус утверждения в МИС не «затверджений».',
+    ],
+    'misdoc.manual_publish_unapproved' => [
+        'group' => 'misdoc', 'type' => 'bool', 'default' => false, 'label' => 'Можно вручную публиковать неподтверждённые в МИС документы', 'projects' => ['clinic'],
+    ],
+    'misdoc.unapprove_hide_manual' => [
+        'group' => 'misdoc', 'type' => 'bool', 'default' => true, 'label' => 'Снимать публикацию, сделанную сотрудником, когда в МИС снимают подтверждение', 'projects' => ['clinic'],
+        'help' => 'Опубликованное автоматически (по правилам) снимается всегда. У документа — пометка «скрыт: в МИС снято подтверждение».',
+    ],
+    'misdoc.reapprove' => [
+        'group' => 'misdoc', 'type' => 'enum', 'default' => 'now', 'label' => 'Документ снова подтвердили в МИС', 'projects' => ['clinic'],
+        'options' => ['now' => 'публиковать снова сразу (взятые автоматически — по правилам публикации, прежняя отправка засчитывается)', 'send' => 'публиковать снова только после новой отправки на почту'],
+        'help' => 'Только для документов, которые скрыты из-за снятия подтверждения в МИС.',
     ],
     'misdoc.media_share' => [
         'group' => 'misdoc', 'type' => 'string', 'default' => '', 'options_from' => 'netshare', 'label' => 'Сетевой диск с файлами МИС (MediaCache)', 'projects' => ['clinic'],

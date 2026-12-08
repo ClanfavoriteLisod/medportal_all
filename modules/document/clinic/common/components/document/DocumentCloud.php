@@ -61,7 +61,35 @@ class DocumentCloud
     /** Кладёт текущую версию в хранилище «данные» и проверяет размер. */
     public function uploadCloud(PatientDocument $doc): void
     {
-        $path = DocumentFiles::localPath($doc);
+        $handler = DocumentSources::for($doc);
+        $tmp = null;
+        if ($handler !== null) {
+            // внешний источник: файл собирается сейчас и кладётся только в облако
+            [$bytes, $name] = $handler->content($doc);
+            $tmp = tempnam(\common\components\storage\WorkDir::tmp(), 'dsrc');
+            file_put_contents($tmp, $bytes);
+            $info = DocumentFile::inspect($tmp, $name, PHP_INT_MAX);
+            $doc->filename = $info['filename'];
+            $doc->mime = $info['mime'];
+            $doc->size = $info['size'];
+            $doc->sha256 = $info['sha256'];
+            \common\models\PatientDocumentVersion::updateAll(['filename' => $info['filename'], 'mime' => $info['mime'], 'size' => $info['size'], 'sha256' => $info['sha256']],
+                ['document_id' => $doc->id, 'version' => $doc->version]);
+            $path = $tmp;
+        } else {
+            $path = DocumentFiles::localPath($doc);
+        }
+        try {
+            $this->putCloud($doc, $path, $handler === null);
+        } finally {
+            if ($tmp !== null) {
+                @unlink($tmp);
+            }
+        }
+    }
+
+    private function putCloud(PatientDocument $doc, string $path, bool $local): void
+    {
         if (!is_file($path)) {
             throw new DocumentException(Yii::t('medadmin', 'Оригинал файла не найден на сервере клиники.'));
         }
@@ -94,7 +122,7 @@ class DocumentCloud
         if ($previous !== null && $previous !== '' && $previous !== $key) {
             self::dropCloud($previous, $previousCode); // заменённая версия в облаке больше не нужна (в истории она остаётся на сервере клиники)
         }
-        if ((bool) $s->get('document.delete_local_after_upload')) {
+        if ($local && (bool) $s->get('document.delete_local_after_upload')) {
             @unlink($path); // файл проверен в хранилище: локальный оригинал текущей версии не нужен
             \common\models\PatientEvent::document((int) $doc->patient_id, (int) $doc->id, 'local_deleted', Tr::src('локальный оригинал удалён после выгрузки в хранилище'));
         }
@@ -108,7 +136,7 @@ class DocumentCloud
     public function reuploadCloud(PatientDocument $doc): ?string
     {
         DocumentService::assertActive($doc);
-        if (!is_file(DocumentFiles::localPath($doc))) {
+        if (DocumentSources::for($doc) === null && !is_file(DocumentFiles::localPath($doc))) {
             return Yii::t('medadmin', 'Оригинал файла не найден на сервере клиники.'); // облачная копия — единственная: не трогаем её
         }
         $old = $doc->storage_key;
