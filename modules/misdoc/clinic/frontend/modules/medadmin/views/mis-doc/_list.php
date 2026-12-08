@@ -21,17 +21,25 @@ $statusLabel = ['APR' => Yii::t('medadmin', 'утверждён'), 'PND' => Yii:
 <?php if ($docs === []): ?>
     <p class="text-muted mb-0"><?= Yii::t('medadmin', 'В МИС нет документов этого пациента.') ?></p>
 <?php else: ?>
+    <?php
+    // по умолчанию — только те, что можно взять (настройки «Кнопка «Взять»», неподтверждённые), и уже взятые/удалённые; остальные — по галочке
+    $shown = static fn (array $it) => $it['can_take'] || ($it['item'] !== null && in_array($it['item']->state, [MisdocItem::TAKEN, MisdocItem::REMOVED, MisdocItem::DELETED], true));
+    $hiddenCount = count(array_filter($docs, static fn ($it) => !$shown($it)));
+    ?>
     <div class="small text-muted mb-2"><?= Yii::t('medadmin', 'Документы пациента в МИС. «Открыть» — PDF так, как МИС отправляет на почту; «Взять» — в карточку пациента (не публикуется сам; файл собирается из МИС при открытии и публикации).') ?></div>
     <div class="d-flex gap-2 align-items-center mb-2" id="mis-docs-filter">
         <input type="search" class="form-control form-control-sm" placeholder="<?= Html::encode(Yii::t('medadmin', 'поиск по названию')) ?>" style="max-width:18rem">
-        <label class="small text-nowrap"><input type="checkbox" class="form-check-input"> <?= Yii::t('medadmin', 'только отправленные пациенту') ?></label>
-        <span class="small text-muted ms-auto"><?= Yii::t('medadmin', 'документов: {n}', ['n' => count($docs)]) ?></span>
+        <label class="small text-nowrap"><input type="checkbox" class="form-check-input" data-filter="sent"> <?= Yii::t('medadmin', 'только отправленные пациенту') ?></label>
+        <?php if ($hiddenCount > 0): ?>
+            <label class="small text-nowrap" title="<?= Html::encode(Yii::t('medadmin', 'Документы, которые взять нельзя: не подтверждены в МИС или не подходят под правила (настройки модуля «Документы из МИС»)')) ?>"><input type="checkbox" class="form-check-input" data-filter="all"> <?= Yii::t('medadmin', 'показать все (ещё {n})', ['n' => $hiddenCount]) ?></label>
+        <?php endif; ?>
+        <span class="small text-muted ms-auto"><?= Yii::t('medadmin', 'документов: {n}', ['n' => count($docs) - $hiddenCount]) ?></span>
     </div>
     <div class="table-responsive" style="max-height:60vh;overflow:auto"><table class="table table-sm align-middle mb-0">
         <thead><tr><th><?= Yii::t('medadmin', 'Документ') ?></th><th><?= Yii::t('medadmin', 'Дата') ?></th><th><?= Yii::t('medadmin', 'Отправлен') ?></th><th></th></tr></thead>
         <tbody>
         <?php foreach ($docs as $it): /** @var MisdocItem|null $item */ $item = $it['item']; ?>
-            <tr data-name="<?= Html::encode(mb_strtolower($it['title'])) ?>" data-sent="<?= $it['sent'] ? '1' : '' ?>">
+            <tr data-name="<?= Html::encode(mb_strtolower($it['title'])) ?>" data-sent="<?= $it['sent'] ? '1' : '' ?>" data-extra="<?= $shown($it) ? '' : '1' ?>"<?= $shown($it) ? '' : ' hidden' ?>>
                 <td>
                     <?= Html::a(Html::encode($it['title']), ['mis-doc/view', 'patientId' => $patient->id, 'branch' => $it['branch_id'], 'doc' => $it['doc_id']], ['target' => '_blank', 'rel' => 'noopener', 'title' => Yii::t('medadmin', 'Открыть документ МИС')]) ?>
                     <?= $it['forbidden'] ? ' <span class="badge text-bg-warning">' . Yii::t('medadmin', 'закрыт в МИС') . '</span>' : '' ?>
@@ -68,14 +76,16 @@ $statusLabel = ['APR' => Yii::t('medadmin', 'утверждён'), 'PND' => Yii:
 (function () {
     var box = document.getElementById('mis-docs-filter');
     if (!box) { return; }
-    var q = box.querySelector('input[type=search]'), only = box.querySelector('input[type=checkbox]');
+    var q = box.querySelector('input[type=search]'), only = box.querySelector('[data-filter=sent]'), all = box.querySelector('[data-filter=all]');
     function apply() {
         var t = q.value.trim().toLowerCase();
         box.parentNode.querySelectorAll('tr[data-name]').forEach(function (tr) {
-            tr.hidden = (t !== '' && tr.getAttribute('data-name').indexOf(t) < 0) || (only.checked && !tr.getAttribute('data-sent'));
+            tr.hidden = (t !== '' && tr.getAttribute('data-name').indexOf(t) < 0) || (only.checked && !tr.getAttribute('data-sent'))
+                || (!(all && all.checked) && tr.getAttribute('data-extra'));
         });
     }
     q.addEventListener('input', apply);
     only.addEventListener('change', apply);
+    if (all) { all.addEventListener('change', apply); }
 })();
 </script>
