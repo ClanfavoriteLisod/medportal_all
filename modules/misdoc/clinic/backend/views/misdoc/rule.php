@@ -99,6 +99,7 @@ $inK = array_flip($model->kindList);
         .misdoc-grp[open] > summary { background: var(--bs-tertiary-bg, #f8f9fa); border-bottom: 1px solid var(--bs-border-color-translucent, rgba(0,0,0,.08)); }
         .misdoc-arrow { display: inline-block; width: 1rem; text-align: center; color: var(--bs-secondary-color, #6c757d); transition: transform .15s; }
         .misdoc-grp[open] .misdoc-arrow { transform: rotate(90deg); }
+        .misdoc-off { display: none !important; }
         .misdoc-tpls { padding: .35rem .6rem .5rem 3.1rem; }
     </style>
     <script>
@@ -132,15 +133,24 @@ $inK = array_flip($model->kindList);
             apply();
         });
         if (q) {
+            // апострофы бывают разные (' ’ ʼ `) — сравниваем без различия
+            var norm = function (t) { return t.toLowerCase().replace(/[\u0027\u2019\u02BC\u0060\u00B4]/g, "'").replace(/\s+/g, ' ').trim(); };
+            box.querySelectorAll('.misdoc-t').forEach(function (l) { l.dataset.q = norm(l.dataset.q); });
+            grps.forEach(function (g) { g.dataset.open0 = g.open ? '1' : ''; });
             q.addEventListener('input', function () {
-                var s = q.value.trim().toLowerCase();
+                var s = norm(q.value);
                 grps.forEach(function (g) {
                     var any = false;
-                    g.querySelectorAll('.misdoc-t').forEach(function (l) { var ok = !s || l.dataset.q.indexOf(s) >= 0; l.hidden = !ok; any = any || ok; });
-                    g.hidden = !any && !!s;
-                    if (s && any) { g.open = true; }
+                    g.querySelectorAll('.misdoc-t').forEach(function (l) {
+                        var ok = !s || l.dataset.q.indexOf(s) >= 0;
+                        l.classList.toggle('misdoc-off', !ok); // не hidden: у label d-block (display: block !important)
+                        any = any || ok;
+                    });
+                    g.classList.toggle('misdoc-off', !!s && !any);
+                    g.open = s ? any : g.dataset.open0 === '1'; // поиск очищен — группы как были
                 });
             });
+            box.addEventListener('toggle', function (e) { if (!q.value && e.target.classList && e.target.classList.contains('misdoc-grp')) { e.target.dataset.open0 = e.target.open ? '1' : ''; } }, true);
         }
         // при сохранении: отмеченный вид → kindList, снятые в нём → exceptList; без вида — отмеченные шаблоны → templateList
         box.closest('form').addEventListener('submit', function () {
