@@ -26,7 +26,7 @@ use yii\db\ActiveRecord;
  * @property string|null $error
  * @property int|null $changed_at последнее изменение в МИС (по журналу)
  * @property string|null $published_by auto | user — кто опубликовал пациенту
- * @property string|null $hidden_reason unapproved — скрыт: в МИС снято подтверждение; staff — скрыл сотрудник (правила не публикуют снова); no_cabinet — правило не опубликовало: у пациента нет кабинета
+ * @property string|null $hidden_reason unapproved — скрыт: в МИС снято подтверждение; staff — скрыл сотрудник (правила не публикуют снова); no_cabinet — правило не опубликовало: у пациента нет кабинета; no_rule — правила публикации не публикуют (hidden_info: none | hide:<правило> | mis:<правило>)
  * @property string|null $hidden_info «дата, кто» снятия подтверждения (история МИС)
  * @property int|null $hidden_at
  * @property int|null $sent_seen_at когда в журнале МИС видели отправку на почту

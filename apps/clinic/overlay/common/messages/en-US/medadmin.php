@@ -1473,4 +1473,7 @@ return [
     'заменить файл документа нельзя.' => 'the document file cannot be replaced.',
     'опубликовать документ нельзя.' => 'the document cannot be published.',
     'документ открывается только из копии для пациента (если опубликован), заменить и опубликовать нельзя.' => 'the document opens only from the patient copy (if published); it cannot be replaced or published.',
+    'Не опубликован автоматически: правило публикации «{rule}» — не публиковать.' => 'Not published automatically: publication rule “{rule}” — do not publish.',
+    'Не опубликован автоматически: правило «{rule}» — «как в МИС», а в шаблоне МИС не отмечено «Відправляти при затвердженні».' => 'Not published automatically: rule “{rule}” is “as in the MIS”, and “Send on approval” is not checked in the MIS template.',
+    'Не опубликован автоматически: не подходит ни одно правило публикации (шаблон, статус или «отправлен на почту»).' => 'Not published automatically: no publication rule matches (template, status or “sent by email”).',
 ];

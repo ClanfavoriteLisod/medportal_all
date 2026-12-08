@@ -371,7 +371,25 @@ final class MisDocService
             default => false,
         };
         if ($want) {
+            if ($item->hidden_reason === 'no_rule') {
+                $item->hidden_reason = null;
+                $item->hidden_info = null;
+                $item->save(false);
+            }
             self::publish($branch, $item, $doc, 'auto', 'правило «' . ($rule->title ?: '№ ' . $rule->id) . '»');
+
+            return;
+        }
+        // не публикуется по правилам — пометка в карточке почему (проверяется снова при каждом событии МИС)
+        $info = match (true) {
+            $rule === null => 'none',
+            $rule->action === 'mis' => 'mis:' . ($rule->title ?: '№ ' . $rule->id),
+            default => 'hide:' . ($rule->title ?: '№ ' . $rule->id),
+        };
+        if ($item->hidden_reason !== 'no_rule' || $item->hidden_info !== $info) {
+            $item->hidden_reason = 'no_rule';
+            $item->hidden_info = mb_substr($info, 0, 255);
+            $item->save(false);
         }
     }
 
