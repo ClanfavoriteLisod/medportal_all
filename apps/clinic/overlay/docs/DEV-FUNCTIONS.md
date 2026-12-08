@@ -13,7 +13,7 @@
 
 | Функция | Вход | Что делает | Связи |
 |---|---|---|---|
-| Импорт карточек | `[worker] mis-import`, `[cli] mis/import` | читает изменения страницами от «водяного знака», объединяет карточки разных подразделений в одну персону | `MisImportService` → `AriaSource`/`DoctorElexSource` (через `MisTypes`) → `PatientImporter::import()` → `DbPatientRepository` ⇒ `patient`, `patient_mis_card`, `mis_import_state` |
+| Импорт карточек | `[worker] mis-import`, `[cli] mis/import` | читает изменения страницами от «водяного знака», объединяет карточки разных подразделений в одну персону | `MisImportService` → `AriaSource`/`DoctorEleksSource` (через `MisTypes`) → `PatientImporter::import()` → `DbPatientRepository` ⇒ `patient`, `patient_mis_card`, `mis_import_state` |
 | Справочник сотрудников МИС | `mis-import` (раз в сутки), `[cli] mis/users` | обновляет `mis_user`, исчезнувших помечает `active = 0` | `MisUserSyncService` ⇒ `mis_user` |
 | Ответственный администратор | чтение карточки | находит учётку системы по `staff_branch_id` при каждом чтении | `PatientAdmins` ← `PatientController::actionIndex/actionView`; `[web] actionView` позволяет взять себе/передать/вернуть на данные МИС |
 | Список и поиск пациентов | `[web] patient/index`, `patient/suggest` | поиск с подсказкой от 2 знаков, фильтры | `PatientController` → `patient_mis_card` |

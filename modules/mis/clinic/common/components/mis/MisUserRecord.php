@@ -13,7 +13,7 @@ final class MisUserRecord
     public $login;
     /** @var string */
     public $fullName;
-    /** @var string|null moid (ДокторЕлекс) / stkh_id (ARIA) */
+    /** @var string|null moid (Doctor Eleks) / stkh_id (ARIA) */
     public $ref;
 
     public function __construct(string $misId, ?string $login, string $fullName, ?string $ref = null)

@@ -9,7 +9,7 @@ use yii\db\ActiveRecord;
  *
  * @property int $id
  * @property int $branch_id
- * @property string $mis_id ключ в карточках пациентов (ДокторЕлекс — логин, ARIA — userid)
+ * @property string $mis_id ключ в карточках пациентов (Doctor Eleks — логин, ARIA — userid)
  * @property string|null $login доменный логин
  * @property string $full_name
  * @property string|null $mis_ref

@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace common\components\mis;
 
 /**
- * ДокторЕлекс (MS SQL), главная клиника. Запрос взят из прежней системы (UpdatePatients DE); отличия:
+ * Doctor Eleks (MS SQL), главная клиника. Запрос взят из прежней системы (UpdatePatients DE); отличия:
  * дата и ключ страницы — параметры (а не подстановка в строку), постраничное чтение по (PatientDLC, PatientID).
  * Кодировка: nvarchar приходит в UTF-8 (для FreeTDS в freetds.conf: client charset = UTF-8).
  */
-final class DoctorElexSource extends BaseSource
+final class DoctorEleksSource extends BaseSource
 {
     /** @var string|null SQL-тип столбца PatientDLC: datetime | smalldatetime | datetime2(n); определяется один раз запросом к схеме */
     private $dlcType;
@@ -134,7 +134,7 @@ ORDER BY p.PatientDLC ASC, p.PatientID ASC";
         $misMoid = $this->raw($row, 'moid');
         $dlc = $this->raw($row, 'dlc');
         if ($misPtId === null || $misMoid === null || $dlc === null) {
-            throw new \RuntimeException('ДокторЕлекс: в строке нет PatientID, PatientHistoryNumber или PatientDLC.');
+            throw new \RuntimeException('Doctor Eleks: в строке нет PatientID, PatientHistoryNumber или PatientDLC.');
         }
 
         return new PatientRecord([

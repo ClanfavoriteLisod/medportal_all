@@ -329,7 +329,7 @@ finish_app_setup() {
 # END app_setup
 
 # BEGIN mis_ext
-# ДокторЕлекс читается через pdo_dblib (FreeTDS), ARIA — через pdo_dblib (dblib:) либо pdo_odbc + unixODBC + tdsodbc; freetds-bin — утилиты диагностики (tsql).
+# Doctor Eleks читается через pdo_dblib (FreeTDS), ARIA — через pdo_dblib (dblib:) либо pdo_odbc + unixODBC + tdsodbc; freetds-bin — утилиты диагностики (tsql).
 # Пакеты PHP берутся под установленную версию (php8.4-sybase …), иначе общие php-sybase / php-odbc.
 setup_mis_extensions() {
     local miss=() ver ext v pkgs=(unixodbc tdsodbc freetds-common freetds-bin)

@@ -17,8 +17,8 @@ final class MisTypes
     {
         return [
             'doctorelex' => [
-                'label' => 'ДокторЕлекс (MS SQL)',
-                'class' => DoctorElexSource::class,
+                'label' => 'Doctor Eleks (MS SQL)',
+                'class' => DoctorEleksSource::class,
                 'charset' => CharsetFix::NONE,
                 'dsnHint' => 'dblib:version=8.0;host=АДРЕС;charset=UTF-8;dbname=БАЗА',
             ],
