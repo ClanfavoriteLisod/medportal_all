@@ -42,6 +42,10 @@ final class UnavailableSource implements DocumentSourceHandler
     {
     }
 
+    public function prime(array $docs): void
+    {
+    }
+
     public function afterManualPublish(PatientDocument $doc, bool $published): void
     {
     }

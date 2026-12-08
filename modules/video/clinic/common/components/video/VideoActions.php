@@ -281,7 +281,7 @@ final class VideoActions
             return [];
         }
         $out = [];
-        foreach (\common\models\User::find()->where(['id' => array_values(array_unique($ids)), 'status' => \common\models\User::STATUS_ACTIVE])->all() as $u) {
+        foreach (\common\models\User::find()->with('profile')->where(['id' => array_values(array_unique($ids)), 'status' => \common\models\User::STATUS_ACTIVE])->all() as $u) {
             $out[(int) $u->id] = $u->getDisplayName();
         }
         asort($out, SORT_NATURAL | SORT_FLAG_CASE);

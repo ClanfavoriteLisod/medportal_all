@@ -145,19 +145,57 @@ final class AccessGroups
      */
     public static function roleUserIds(string $permission, ?string $without = null): array
     {
+        // вложенность прав — одним чтением auth_item_child на запрос (getPermissionsByRole читает её на каждую роль), выдачи — одним запросом
         $auth = Yii::$app->authManager;
-        $ids = [];
-        foreach ($auth->getRoles() as $role) {
-            $perms = $auth->getPermissionsByRole($role->name);
-            if (isset($perms[$permission]) && ($without === null || !isset($perms[$without]))) {
-                foreach ($auth->getUserIdsByRole($role->name) as $id) {
-                    $ids[(int) $id] = true;
+        $children = self::childMap();
+        $has = static function (string $item, string $want) use ($children): bool {
+            $seen = [];
+            $stack = [$item];
+            while ($stack !== []) {
+                $x = array_pop($stack);
+                if ($x === $want) {
+                    return true;
                 }
+                if (isset($seen[$x])) {
+                    continue;
+                }
+                $seen[$x] = true;
+                array_push($stack, ...($children[$x] ?? []));
+            }
+
+            return false;
+        };
+        $roles = [];
+        foreach ($auth->getRoles() as $role) {
+            if ($has($role->name, $permission) && ($without === null || !$has($role->name, $without))) {
+                $roles[] = $role->name;
             }
         }
+        if ($roles === []) {
+            return [];
+        }
 
-        return array_keys($ids);
+        return array_values(array_unique(array_map('intval', (new \yii\db\Query())->select('user_id')->from($auth->assignmentTable)
+            ->where(['item_name' => $roles])->column($auth->db))));
     }
+
+    /** @return array<string, string[]> родитель → дети (auth_item_child), один раз на веб-запрос */
+    private static function childMap(): array
+    {
+        if (self::$childMap !== null && Yii::$app instanceof \yii\web\Application) {
+            return self::$childMap;
+        }
+        $auth = Yii::$app->authManager;
+        $map = [];
+        foreach ((new \yii\db\Query())->select(['parent', 'child'])->from($auth->itemChildTable)->all($auth->db) as $r) {
+            $map[(string) $r['parent']][] = (string) $r['child'];
+        }
+
+        return self::$childMap = $map;
+    }
+
+    /** @var array<string, string[]>|null */
+    private static ?array $childMap = null;
 
     /** Удалить группу и её роль. Нельзя — роли ядра и группы с участниками. */
     public static function delete(AccessGroup $group): void

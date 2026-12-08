@@ -30,6 +30,34 @@ class CabinetPatient extends ActiveRecord
         return self::findOne($patientId) ?? new self(['patient_id' => $patientId]);
     }
 
+    /** Отметки пациента для показа (карточка спрашивает в нескольких местах): в веб-запросе — один запрос; после сохранения — заново. */
+    public static function flags(int $patientId): ?self
+    {
+        if (!\Yii::$app instanceof \yii\web\Application) {
+            return self::findOne($patientId);
+        }
+        if (!array_key_exists($patientId, self::$flags)) {
+            self::$flags[$patientId] = self::findOne($patientId);
+        }
+
+        return self::$flags[$patientId];
+    }
+
+    /** @var array<int, self|null> */
+    private static array $flags = [];
+
+    public function afterSave($insert, $changedAttributes)
+    {
+        parent::afterSave($insert, $changedAttributes);
+        self::$flags = [];
+    }
+
+    public function afterDelete()
+    {
+        parent::afterDelete();
+        self::$flags = [];
+    }
+
     public function isRefused(): bool
     {
         return $this->refused_at !== null;

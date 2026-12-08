@@ -14,7 +14,7 @@ use yii\helpers\Html;
     <?php if ($cab === null): ?>
         <div class="card ma-intro mb-3"><div class="card-body">
             <h2 class="h6"><?= Yii::t('medadmin', 'Кабинет на портале') ?></h2>
-            <?php $flags = \common\models\CabinetPatient::findOne($patient->id); $canManage = \frontend\modules\medadmin\Module::can('cabinet/cabinet-register'); ?>
+            <?php $flags = \common\models\CabinetPatient::flags((int) $patient->id); $canManage = \frontend\modules\medadmin\Module::can('cabinet/cabinet-register'); ?>
             <?php if (!$flags?->isRefused() && !$flags?->wasDeleted()): ?>
             <p class="mb-2 small text-muted"><?= Yii::t('medadmin', 'Кабинет не зарегистрирован. Он создаётся сам при первой публикации пациенту (исследование, документ, видео) — с адресами для писем из МИС и ссылкой для входа; телефон-логин и пароль выдаёт сотрудник. Ссылки на отдельные исследования (в блоке исследования) работают и без кабинета.') ?></p>
             <?php endif; ?>

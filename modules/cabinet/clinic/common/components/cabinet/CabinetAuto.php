@@ -108,7 +108,7 @@ final class CabinetAuto
         if ($patient->cabinet !== null || !ModuleRegistry::isEnabled('cabinet') || PortalServer::current() === null) {
             return null;
         }
-        $flags = CabinetPatient::findOne($patient->id);
+        $flags = CabinetPatient::flags((int) $patient->id);
 
         return $flags?->isRefused() ? 'refused' : ($flags?->wasDeleted() ? 'deleted' : null);
     }
@@ -127,7 +127,7 @@ final class CabinetAuto
             $state = self::blockedState($patient);
             $cache[$id] = null;
             if ($state !== null) {
-                $f = CabinetPatient::findOne($id);
+                $f = CabinetPatient::flags($id);
                 $cache[$id] = $state === 'refused' ? [
                     'state' => 'refused',
                     'title' => Yii::t('medadmin', 'Пациент против портала'),

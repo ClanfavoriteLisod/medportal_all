@@ -166,6 +166,23 @@ final class MisSource implements DocumentSourceHandler
     /** @var array<int, MisdocItem|null> */
     private static array $items = [];
 
+    public function prime(array $docs): void
+    {
+        if (!Yii::$app instanceof \yii\web\Application) {
+            return;
+        }
+        $ids = array_values(array_diff(array_map(static fn (PatientDocument $d) => (int) $d->id, $docs), array_keys(self::$items)));
+        if ($ids === []) {
+            return;
+        }
+        foreach ($ids as $id) {
+            self::$items[$id] = null;
+        }
+        foreach (MisdocItem::find()->where(['document_id' => $ids])->all() as $it) {
+            self::$items[(int) $it->document_id] = $it;
+        }
+    }
+
     /** Учёт документа изменился (MisdocItem::afterSave) — перечитать. */
     public static function forget(): void
     {

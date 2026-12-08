@@ -57,7 +57,7 @@ class PatientViewHelper
         foreach ($evs as $ev) {
             $uid = $ev->user_id ? (int) $ev->user_id : 0;
             if ($uid && !array_key_exists($uid, $this->evUsers)) {
-                $this->evUsers[$uid] = User::findOne($uid);
+                $this->evUsers[$uid] = User::find()->with('profile')->where(['id' => $uid])->one();
             }
             $who = $uid ? ($this->evUsers[$uid] !== null ? $this->evUsers[$uid]->displayName : '#' . $uid) : Yii::t('medadmin', 'система / пациент');
             $sec = $id === 'hist-all' ? \common\components\patient\EventText::section((string) $ev->entity) : ($section((string) $ev->action) ?: (strpos($id, 'hist-doc-') === 0 ? Yii::t('medadmin', 'Документы') : ''));

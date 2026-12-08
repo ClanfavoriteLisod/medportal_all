@@ -48,6 +48,24 @@ final class DocumentSources
         return $h instanceof UnavailableSource ? null : $h;
     }
 
+    /**
+     * Список документов будет показан: обработчики источников могут загрузить свои данные сразу для всех (а не по запросу на документ).
+     *
+     * @param PatientDocument[] $docs
+     */
+    public static function prime(array $docs): void
+    {
+        $by = [];
+        foreach ($docs as $d) {
+            if ((string) $d->source !== '') {
+                $by[(string) $d->source][] = $d;
+            }
+        }
+        foreach ($by as $source => $list) {
+            self::for($source)?->prime($list);
+        }
+    }
+
     /** Для проверок: подставить обработчик (null — сбросить к расширениям модулей). */
     public static function set(string $source, ?DocumentSourceHandler $h): void
     {

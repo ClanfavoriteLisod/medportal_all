@@ -51,6 +51,13 @@ interface DocumentSourceHandler
      */
     public function history(PatientDocument $doc): array;
 
+    /**
+     * Документы источника будут показаны списком: загрузить свои данные для всех сразу (необязательно — можно ничего не делать).
+     *
+     * @param PatientDocument[] $docs
+     */
+    public function prime(array $docs): void;
+
     /** Подпись источника истории («МИС»). */
     public function historyTitle(): string;
 

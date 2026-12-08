@@ -53,7 +53,7 @@ final class ConsentGate
             return null;
         }
         if (!PatientCabinet::find()->where(['patient_id' => $patientId])->exists()) {
-            $f = \common\models\CabinetPatient::findOne($patientId);
+            $f = \common\models\CabinetPatient::flags($patientId);
             if ($f?->isRefused()) {
                 return \Yii::t('medadmin', 'Пациент отказался от портала: исследования, документы и видео ему не публикуются, кабинет не создаётся. Снять отметку — во вкладке «Кабинет на портале».');
             }
@@ -69,7 +69,7 @@ final class ConsentGate
     /** Оформление предупреждения notice(): warning — кабинет удалён, danger — пациент против портала, info — кабинета ещё нет. */
     public static function noticeTone(?int $patientId): string
     {
-        $f = $patientId !== null ? \common\models\CabinetPatient::findOne($patientId) : null;
+        $f = $patientId !== null ? \common\models\CabinetPatient::flags($patientId) : null;
 
         return $f?->isRefused() ? 'danger' : ($f?->wasDeleted() ? 'warning' : 'info');
     }

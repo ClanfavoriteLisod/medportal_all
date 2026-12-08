@@ -39,7 +39,7 @@ final class PatientAdmins
                 $misNames[$m->branch_id . '|' . $m->mis_id] = (string) ($m->short_name ?: $m->full_name); // пациенту — как раньше, коротко
             }
             if ($links !== []) {
-                $users = User::find()->where(['id' => array_values($links)])->indexBy('id')->all();
+                $users = User::find()->with('profile')->where(['id' => array_values($links)])->indexBy('id')->all();
             }
         }
         $out = [];

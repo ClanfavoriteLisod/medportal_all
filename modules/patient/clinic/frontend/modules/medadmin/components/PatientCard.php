@@ -203,7 +203,18 @@ final class PatientCard
     /** @return array<string,array{html:string,more:bool,next:int}> первые порции журналов */
     public function feeds(): array
     {
-        return $this->once('feeds', fn () => ['events' => ($this->feedPage)($this->patient, 'events', 0), 'activity' => ($this->feedPage)($this->patient, 'activity', 0)]);
+        return $this->once('feeds', function (): array {
+            // первая порция журналов — из уже прочитанного карточкой (история событий и действия на портале), без повторных запросов
+            $events = [];
+            foreach ($this->events() as $byKey) {
+                foreach ($byKey as $list) {
+                    array_push($events, ...$list);
+                }
+            }
+            usort($events, static fn ($a, $b) => (int) $b->id <=> (int) $a->id);
+
+            return ['events' => ($this->feedPage)($this->patient, 'events', 0, $events), 'activity' => ($this->feedPage)($this->patient, 'activity', 0, $this->activity())];
+        });
     }
 
     public function lockedUntil(): ?int

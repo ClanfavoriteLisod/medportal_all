@@ -22,6 +22,7 @@ final class DocumentList
     public static function forPatient(Patient $patient, array $filter): array
     {
         $all = PatientDocument::find()->where(['patient_id' => $patient->id, 'deleted_at' => null])->orderBy(['doc_date' => SORT_DESC, 'id' => SORT_DESC])->all();
+        DocumentSources::prime($all); // данные источников (напр. учёт «Документов из МИС») — одним запросом на источник
         $outbox = DocumentStatus::outboxStatuses(array_map(static fn ($d) => $d->uid, $all));
         $links = [];
         foreach (PatientDocumentStudy::find()->where(['document_id' => array_map(static fn ($d) => $d->id, $all)])->orderBy(['attached_at' => SORT_ASC])->all() as $l) {
