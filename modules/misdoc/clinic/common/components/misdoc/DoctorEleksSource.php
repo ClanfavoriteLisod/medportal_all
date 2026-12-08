@@ -171,16 +171,22 @@ FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentHistoryID > ? AND h.
         // пользователь в истории — короткое имя (у «создан» — логин); логин берём из dbo.Users тем же запросом, имя — из нашего справочника mis_user
         $join = '';
         $login = '';
-        if ($cols['user'] !== null && $cols['user_text']) { // как в импорте пациентов (модуль «МИС»): Users.UserShortName → Users.UserLogin
-            $join = ' LEFT OUTER JOIN dbo.Users AS u WITH (NOLOCK) ON u.UserShortName = h.[' . $cols['user'] . ']';
-            $login = ', u.UserLogin AS ulogin';
+        if ($cols['user'] !== null && $cols['user_text']) {
+            // в истории у «создан» — логин, у остальных — Users.UserShortName (ФИО полностью, как в импорте пациентов модуля «МИС»):
+            // приводим оба к одному виду — ФИО из Users.UserShortName (по имени или по логину) и логин для справочника mis_user
+            // OUTER APPLY TOP 1 — одна строка истории, даже если в Users несколько записей с тем же именем/логином
+            $join = ' OUTER APPLY (SELECT TOP 1 x.UserLogin, x.UserShortName FROM dbo.Users AS x WITH (NOLOCK) WHERE x.UserShortName = h.[' . $cols['user'] . '] OR x.UserLogin = h.[' . $cols['user'] . ']'
+                . ' ORDER BY CASE WHEN x.UserShortName = h.[' . $cols['user'] . '] THEN 0 ELSE 1 END) AS u';
+            $login = ', u.UserLogin AS ulogin, u.UserShortName AS uname';
         }
         $rows = $this->rows('SELECT TOP 300 h.DocumentHistoryID AS id, h.DocumentHistoryAction AS action'
             . ($cols['date'] !== null ? ', h.[' . $cols['date'] . '] AS at' : '') . ($cols['user'] !== null ? ', h.[' . $cols['user'] . '] AS usr' . $login : '')
             . ' FROM dbo.DocumentHistory AS h WITH (NOLOCK)' . $join . ' WHERE h.DocumentRef = ? ORDER BY h.DocumentHistoryID', [$docId]);
         $out = [];
         foreach ($rows as $r) {
-            $out[] = ['at' => self::dt($r['at'] ?? null, 16) ?? '', 'user' => $this->userName($r['ulogin'] ?? null, $r['usr'] ?? null), 'action' => trim(MisDocProbe::toUtf8((string) ($r['action'] ?? '')))];
+            $uname = trim(MisDocProbe::toUtf8((string) ($r['uname'] ?? '')));
+            $out[] = ['at' => self::dt($r['at'] ?? null, 16) ?? '', 'user' => $uname !== '' ? $uname : $this->userName($r['ulogin'] ?? null, $r['usr'] ?? null),
+                'action' => trim(MisDocProbe::toUtf8((string) ($r['action'] ?? '')))];
         }
 
         return $out;
@@ -208,7 +214,7 @@ FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentHistoryID > ? AND h.
         });
     }
 
-    /** Имя пользователя МИС из справочника mis_user (модуль «МИС»: ключ — логин, ещё доменный логин и ИД); не нашли — как в МИС. */
+    /** Имя пользователя МИС, если в dbo.Users его нет: справочник mis_user (модуль «МИС»: логин, доменный логин, moid); не нашли — как в МИС. */
     private function userName($login, $raw): string
     {
         $raw = trim(MisDocProbe::toUtf8((string) $raw));
