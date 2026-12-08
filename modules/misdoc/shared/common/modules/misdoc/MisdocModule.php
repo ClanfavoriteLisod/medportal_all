@@ -10,7 +10,7 @@ use common\modules\AppModule;
 /**
  * Документы из МИС (spec/MIS-DOCS.md): документы пациента из МИС — список и просмотр «как на почту», взять в карточку вручную,
  * автозабор и публикация по правилам, обновление/удаление вслед за МИС. Реализация под каждую МИС (MisDocSources), первая — Doctor Eleks.
- * Настройки шаблонов, правила и журнал — backend → Интеграции → «Документы из МИС».
+ * Плагин модуля «Документы» (extensions: document.source, document.add-tool). Настройки шаблонов, правила и журнал — backend → Интеграции → «Документы из МИС».
  */
 final class MisdocModule extends AppModule
 {
@@ -55,6 +55,15 @@ final class MisdocModule extends AppModule
                 'mis-doc/view' => 'misdoc.view',
                 'mis-doc/take' => 'misdoc.take',
             ],
+        ]]);
+    }
+
+    /** Плагин модуля «Документы»: источник документов `mis` и кнопка «Документы из МИС» в блоке «Добавить документ». */
+    public function extensions(): array
+    {
+        return self::bySide(['clinic' => [
+            'document.source' => ['mis' => \common\components\misdoc\MisSource::class],
+            'document.add-tool' => ['misdoc' => \frontend\modules\medadmin\components\MisDocAddTool::class],
         ]]);
     }
 

@@ -101,6 +101,7 @@ if ($mode === 'live') {
     $remove[] = 'common/config/project-components.php'; // заменён project.php (давние версии надстройки)
     $remove[] = 'common/components/mis/DoctorElexSource.php'; // переименован в DoctorEleksSource (2026-12-08)
     $remove[] = 'docs/site/classes/DoctorElexSource.html';
+    $remove[] = 'common/components/document/source/MisSource.php'; // перенесён в common/components/misdoc (расширение модуля, 2026-12-08)
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }

@@ -2,12 +2,10 @@
 
 declare(strict_types=1);
 
-namespace common\components\document\source;
+namespace common\components\misdoc;
 
 use common\components\document\DocumentException;
 use common\components\document\DocumentSourceHandler;
-use common\components\misdoc\MisDocService;
-use common\components\misdoc\MisDocSources;
 use common\models\Branch;
 use common\models\MisdocItem;
 use common\models\MisdocLog;
@@ -15,7 +13,7 @@ use common\models\PatientDocument;
 use Yii;
 
 /**
- * Документы из МИС в документах пациента (модуль «Документы из МИС», spec/MIS-DOCS.md, раздел 10): файла на сервере клиники нет —
+ * Документы из МИС в документах пациента — расширение `document.source` → `mis` модуля «Документы из МИС» (spec/MIS-DOCS.md, раздел 10): файла на сервере клиники нет —
  * PDF собирается из МИС при открытии и публикации; заменить файл нельзя (правится в МИС); история — из МИС.
  */
 final class MisSource implements DocumentSourceHandler
@@ -26,7 +24,7 @@ final class MisSource implements DocumentSourceHandler
         try {
             [$pdf, $name, $hash] = MisDocService::pdf($branch, $item);
         } catch (\Throwable $e) {
-            Yii::warning('misdoc ' . $doc->mis_ref . ': ' . $e->getMessage(), 'misdoc');
+            Yii::warning('misdoc ' . $doc->source_ref . ': ' . $e->getMessage(), 'misdoc');
             throw new DocumentException(Yii::t('medadmin', 'МИС недоступна — документ сейчас открыть нельзя: {error}', ['error' => mb_strimwidth($e->getMessage(), 0, 300, '…')]));
         }
         if ($item->src_hash !== $hash && (bool) $doc->published) {
@@ -141,6 +139,16 @@ final class MisSource implements DocumentSourceHandler
         return Yii::t('medadmin', 'МИС');
     }
 
+    public function hasHistory(): bool
+    {
+        return true;
+    }
+
+    public function label(PatientDocument $doc): ?array
+    {
+        return [(int) $doc->created_by > 0 ? Yii::t('medadmin', 'из МИС (сотрудником)') : Yii::t('medadmin', 'из МИС (автоматически)'), (string) $doc->source_ref];
+    }
+
     private function item(PatientDocument $doc): ?MisdocItem
     {
         return MisdocItem::findOne(['document_id' => (int) $doc->id]);
@@ -150,7 +158,7 @@ final class MisSource implements DocumentSourceHandler
     private function resolve(PatientDocument $doc): array
     {
         $item = $this->item($doc);
-        if ($item === null && preg_match('/^(\d+):(\d+)$/', (string) $doc->mis_ref, $m) === 1) {
+        if ($item === null && preg_match('/^(\d+):(\d+)$/', (string) $doc->source_ref, $m) === 1) {
             $item = MisdocItem::findOne(['branch_id' => (int) $m[1], 'mis_doc_id' => (int) $m[2]]);
         }
         $branch = $item !== null ? Branch::findOne((int) $item->branch_id) : null;

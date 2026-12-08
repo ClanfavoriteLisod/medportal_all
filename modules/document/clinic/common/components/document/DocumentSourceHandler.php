@@ -9,7 +9,7 @@ use common\models\PatientDocument;
 /**
  * Документ, файл которого собирается из внешнего источника (`PatientDocument::source`, напр. mis — модуль «Документы из МИС»):
  * на сервере клиники файла нет, «Открыть» собирает его на лету, публикация кладёт собранный файл только в облако.
- * Обработчик — класс `common\components\document\source\<Source>Source` модуля-источника (DocumentSources).
+ * Обработчик объявляет модуль-источник: `extensions()` → `['document.source' => ['<source>' => Класс::class]]` (DocumentSources).
  */
 interface DocumentSourceHandler
 {
@@ -53,4 +53,14 @@ interface DocumentSourceHandler
 
     /** Подпись источника истории («МИС»). */
     public function historyTitle(): string;
+
+    /** Есть ли у источника история (кнопка «История в …» в карточке). */
+    public function hasHistory(): bool;
+
+    /**
+     * Пометка документа в карточке: [подпись, подсказка]; null — без пометки.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public function label(PatientDocument $doc): ?array;
 }

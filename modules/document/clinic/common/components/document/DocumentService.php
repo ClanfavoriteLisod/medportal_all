@@ -146,15 +146,15 @@ class DocumentService
 
     /**
      * Документ из внешнего источника без файла (DocumentSourceHandler, напр. «Документы из МИС»): файл собирается при открытии и публикации.
-     * Не опубликован. $extra — source (обязательно, с обработчиком), mis_ref и т.п.
+     * Не опубликован. $extra — source (обязательно, модуль-источник включён), source_ref и т.п.
      *
      * @param array{doc_type:string,doc_date:string,comment?:?string} $meta
      * @throws DocumentException
      */
     public function createExternal(Patient $patient, array $meta, string $filename, int $userId, array $extra): PatientDocument
     {
-        if (DocumentSources::for((string) ($extra['source'] ?? '')) === null) {
-            throw new DocumentException('Нет обработчика источника документа «' . ($extra['source'] ?? '') . '».');
+        if (DocumentSources::active((string) ($extra['source'] ?? '')) === null) {
+            throw new DocumentException('Нет обработчика источника документа «' . ($extra['source'] ?? '') . '» (модуль-источник выключен?).');
         }
         $type = (string) ($meta['doc_type'] ?? '');
         if (!isset(PatientDocument::typeLabels()[$type])) {

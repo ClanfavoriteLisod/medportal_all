@@ -1468,4 +1468,9 @@ return [
     'показать все (ещё {n})' => 'show all ({n} more)',
     'Уже взятые в карточку и документы, которые взять нельзя: не подтверждены в МИС или не подходят под правила (настройки модуля «Документы из МИС»)' => 'Documents already taken into the card and documents that cannot be taken: not approved in MIS or not matching the rules («Documents from MIS» module settings)',
     'Не опубликован автоматически: у пациента нет кабинета на портале.' => 'Not published automatically: the patient has no portal account.',
+    'Модуль «{module}» выключен' => 'The “{module}” module is disabled',
+    'файл документа сейчас недоступен (открывается только копия для пациента, если документ опубликован).' => 'the document file is unavailable now (only the patient copy opens, if the document is published).',
+    'заменить файл документа нельзя.' => 'the document file cannot be replaced.',
+    'опубликовать документ нельзя.' => 'the document cannot be published.',
+    'документ открывается только из копии для пациента (если опубликован), заменить и опубликовать нельзя.' => 'the document opens only from the patient copy (if published); it cannot be replaced or published.',
 ];

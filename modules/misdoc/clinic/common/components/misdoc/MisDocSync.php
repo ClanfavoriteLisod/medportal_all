@@ -36,6 +36,7 @@ final class MisDocSync
 
                 return 0;
             }
+            self::reconcile((int) $branch->id);
             try {
                 MisDocTemplateSeen::track((int) $branch->id, $src->templates()); // новые шаблоны МИС — пометка «новый» в форме правила
             } catch (\Throwable) {
@@ -249,5 +250,38 @@ final class MisDocSync
             $item->save(false);
         }
         self::process($branch, $m);
+    }
+
+    /**
+     * Сверка с документами пациента: пока модуль был выключен, сотрудник мог удалить или скрыть взятый документ
+     * (обработчик источника не вызывался) — отмечаем так же, как MisSource::afterDelete / afterManualPublish.
+     */
+    public static function reconcile(int $branchId): void
+    {
+        $doc = \common\models\PatientDocument::tableName();
+        $rows = (new \yii\db\Query())->select(['i.id', 'd.deleted_at', 'd.deleted_by', 'd.published'])->from(['i' => MisdocItem::tableName()])
+            ->innerJoin(['d' => $doc], 'd.id = i.document_id')
+            ->where(['i.branch_id' => $branchId, 'i.state' => MisdocItem::TAKEN])
+            ->andWhere(['or', ['is not', 'd.deleted_at', null], ['and', ['d.published' => 0], ['is not', 'i.published_by', null], ['i.hidden_reason' => null]]])
+            ->limit(500)->all();
+        foreach ($rows as $r) {
+            $item = MisdocItem::findOne((int) $r['id']);
+            if ($item === null) {
+                continue;
+            }
+            if ($r['deleted_at'] !== null) {
+                $item->state = MisdocItem::REMOVED;
+                $item->removed_at = (int) $r['deleted_at'];
+                $item->removed_by = (int) $r['deleted_by'] ?: null;
+                $item->published_by = null;
+                $item->save(false);
+                MisdocLog::add($branchId, 'removed', $item->title . ' — удалён из карточки, пока модуль был выключен: автоматически заново не берётся', $item);
+            } else {
+                $item->published_by = null;
+                $item->hidden_reason = 'staff';
+                $item->hidden_at = time();
+                $item->save(false);
+            }
+        }
     }
 }

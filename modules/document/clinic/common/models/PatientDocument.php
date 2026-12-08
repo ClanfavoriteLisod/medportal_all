@@ -31,8 +31,8 @@ use yii\db\ActiveRecord;
  * @property int|null $deleted_at
  * @property int|null $deleted_by
  * @property int|null $files_purged_at
- * @property string $source clinic — загружено клиникой; patient — прислано самим пациентом и принято мед.администратором; mis — взято из МИС
- * @property string|null $mis_ref документ МИС «<подразделение>:<DocumentID>» (source = mis)
+ * @property string $source clinic — загружено клиникой; patient — прислано самим пациентом и принято мед.администратором; иное — внешний источник (модуль-плагин, DocumentSources), напр. mis — «Документы из МИС»
+ * @property string|null $source_ref документ во внешнем источнике (у mis — «<подразделение>:<DocumentID>»)
  * @property int|null $upload_id отправка пациента (patient_upload.id), из которой создан документ
  * @property string|null $retention_state NULL — хранится; hidden — скрыто от пациента по сроку; deleted — удалено из хранилища по сроку; pinned — бессрочно (администратор)
  * @property int|null $retention_at когда перешло в retention_state

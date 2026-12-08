@@ -200,6 +200,23 @@ final class ModuleRegistry
     }
 
     /**
+     * Расширения точки от всех модулей (и выключенных — чтобы читающий модуль отличал «нет такого» от «модуль выключен»), в порядке модулей.
+     *
+     * @return array<string,array{class:class-string,module:string,enabled:bool}> ключ => расширение
+     */
+    public static function extensions(string $point): array
+    {
+        $out = [];
+        foreach (self::all() as $id => $m) {
+            foreach ($m->extensions()[$point] ?? [] as $key => $class) {
+                $out[(string) $key] ??= ['class' => $class, 'module' => (string) $id, 'enabled' => self::isEnabled((string) $id)];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Разделы меню экрана от включённых модулей, по порядку.
      *
      * @return array<string,array{label:string,route:string,module:string}> ключ => раздел

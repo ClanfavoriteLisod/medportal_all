@@ -216,7 +216,7 @@ final class MisDocService
         $type = $type !== null && $type !== '' ? $type : self::typeFor((int) $branch->id, (int) $m['template_id']);
         $date = $date !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) ? $date : (substr((string) ($m['date'] ?? ''), 0, 10) ?: date('Y-m-d'));
         $doc = (new DocumentService())->createExternal($patient, ['doc_type' => $type, 'doc_date' => $date, 'comment' => mb_substr((string) $m['title'], 0, 300)],
-            self::docFileName($patient, $m, $docId, (int) $branch->id), (int) ($userId ?? 0), ['source' => 'mis', 'mis_ref' => $branch->id . ':' . $docId]);
+            self::docFileName($patient, $m, $docId, (int) $branch->id), (int) ($userId ?? 0), ['source' => 'mis', 'source_ref' => $branch->id . ':' . $docId]);
         self::fill($item, $m);
         $item->patient_id = (int) $patient->id;
         $item->state = MisdocItem::TAKEN;

@@ -193,6 +193,17 @@ abstract class AppModule
         return [];
     }
 
+    /**
+     * Расширения других модулей (плагины): [точка => [ключ => класс]]. Точку объявляет и описывает модуль, который её читает
+     * (ModuleRegistry::extensions), например «Документы» — `document.source` (обработчик источника документа по `source`).
+     *
+     * @return array<string,array<string,class-string>>
+     */
+    public function extensions(): array
+    {
+        return [];
+    }
+
     /** У модуля есть раздел на портале пациента. */
     public function portal(): bool
     {
