@@ -106,6 +106,8 @@ final class MisSource implements DocumentSourceHandler
         if ($item->hidden_reason === 'unapproved') {
             $out[] = Yii::t('medadmin', 'Скрыт: в МИС снято подтверждение') . ($item->hidden_info !== null ? ' (' . $item->hidden_info . ')' : '')
                 . ((string) Yii::$app->settings->get('misdoc.reapprove') === 'send' ? '. ' . Yii::t('medadmin', 'Опубликуется снова после подтверждения и новой отправки на почту.') : '. ' . Yii::t('medadmin', 'Опубликуется снова после подтверждения.'));
+        } elseif ($item->hidden_reason === 'no_cabinet' && !(bool) $doc->published) {
+            $out[] = Yii::t('medadmin', 'Не опубликован автоматически: у пациента нет кабинета на портале.');
         } elseif ($item->status !== 'APR') {
             $out[] = Yii::t('medadmin', 'Не подтверждён в МИС.');
         }

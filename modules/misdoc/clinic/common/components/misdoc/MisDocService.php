@@ -364,11 +364,24 @@ final class MisDocService
 
             return;
         }
+        if ($by === 'auto' && ($patient?->cabinet === null || !$patient->cabinet->isActive())) {
+            // автоматически — только пациенту с кабинетом на портале (кабинет сам не создаётся); проверяется снова при следующем событии МИС
+            if ($item->hidden_reason !== 'no_cabinet') {
+                $item->hidden_reason = 'no_cabinet';
+                $item->save(false);
+                MisdocLog::add((int) $branch->id, 'hide', $item->title . ' — не опубликован автоматически: у пациента нет кабинета на портале', $item);
+            }
+
+            return;
+        }
         $item->published_by = $by; // до публикации: от него зависит, уведомлять ли пациента (MisSource::notifyChannels)
+        if ($item->hidden_reason === 'no_cabinet') {
+            $item->hidden_reason = null;
+        }
         $item->save(false);
         (new DocumentService())->setPublished($doc, true);
         $doc->refresh();
-        if ($patient !== null) {
+        if ($patient !== null && $by !== 'auto') {
             \common\components\cabinet\CabinetAuto::onPublish($patient, 0);
         }
         $cloud = $doc->cloudCurrent() || \common\models\PortalServer::current() === null ? '' : ' (файл в облако не выгружен — «Опубликовать» в карточке повторит)';

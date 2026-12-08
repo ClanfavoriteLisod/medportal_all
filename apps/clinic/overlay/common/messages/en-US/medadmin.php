@@ -1467,4 +1467,5 @@ return [
     'изменён в источнике (версия {version})' => 'changed in the source (version {version})',
     'показать все (ещё {n})' => 'show all ({n} more)',
     'Уже взятые в карточку и документы, которые взять нельзя: не подтверждены в МИС или не подходят под правила (настройки модуля «Документы из МИС»)' => 'Documents already taken into the card and documents that cannot be taken: not approved in MIS or not matching the rules («Documents from MIS» module settings)',
+    'Не опубликован автоматически: у пациента нет кабинета на портале.' => 'Not published automatically: the patient has no portal account.',
 ];
