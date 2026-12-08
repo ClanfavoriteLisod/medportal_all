@@ -20,14 +20,29 @@ $this->params['breadcrumbs'][] = $this->title;
 $set = UpdateSource::set();
 $curCommit = (string) ($current['commit'] ?? '');
 $appliedSet = array_flip($applied);
-// откат: прежние версии из удачных установок
+// откат: на сервере хранятся наборы 3 последних установок из backend (ops-runner.sh) — это версии, на которые ставили (to), а не с которых;
+// текущая из них не предлагается
 $rollback = [];
+$seen = [];
 foreach ($history as $h) {
     $r = $h->resultArray();
-    if ($h->status === SystemJob::DONE && ($h->paramsArray()['mode'] ?? '') === 'install' && !empty($r['from']['commit']) && $r['from']['commit'] !== $curCommit) {
-        $rollback[$r['from']['commit']] = ($r['from']['branch'] ?? '') . ' · ' . substr((string) $r['from']['commit'], 0, 8) . ' (до установки #' . $h->id . ')';
+    if ($h->status !== SystemJob::DONE || ($h->paramsArray()['mode'] ?? '') !== 'install' || empty($r['to']['commit'])) {
+        continue;
     }
+    $c = (string) $r['to']['commit'];
+    if (isset($seen[$c])) {
+        continue;
+    }
+    $seen[$c] = true;
+    if (count($seen) > 3) {
+        break; // набор старше трёх последних установок уже удалён с сервера
+    }
+    if ($c === $curCommit) {
+        continue;
+    }
+    $rollback[$c] = ($r['to']['ref'] ?? '') . ' · ' . substr($c, 0, 8) . ' — установлена ' . date('d.m.Y H:i', (int) $h->created_at) . ' (#' . $h->id . ')';
 }
+$historyShown = 10;
 $pw = static fn () => !PasswordConfirm::required() ? '' : Html::passwordInput('password', '', ['class' => 'form-control form-control-sm', 'placeholder' => 'ваш пароль', 'required' => true, 'autocomplete' => 'current-password', 'style' => 'max-width:12rem']);
 ?>
 <div class="update-index">
@@ -88,20 +103,19 @@ $pw = static fn () => !PasswordConfirm::required() ? '' : Html::passwordInput('p
 
     <?php if ($rollback !== []): ?>
         <h2 class="h5 mt-3">Откатить</h2>
-        <p class="small text-muted">Ставит сохранённый на сервере набор прежней версии (хранятся 3 последних). База не меняется: если новая версия выполнила миграции, после отката восстановите копию «перед обновлением» (Резервные копии).</p>
-        <?php foreach ($rollback as $commit => $label): ?>
-            <?= Html::beginForm(['run'], 'post', ['class' => 'd-flex gap-2 align-items-center mb-1']) ?><?= Html::hiddenInput('mode', 'rollback') ?><?= Html::hiddenInput('commit', $commit) ?>
-                <span class="small"><?= Html::encode($label) ?></span><?= $pw() ?><?= Html::submitButton('Откатить', ['class' => 'btn btn-outline-warning btn-sm', 'data-confirm' => 'Поставить прежнюю версию ' . substr($commit, 0, 8) . '?']) ?>
-            <?= Html::endForm() ?>
-        <?php endforeach; ?>
+        <p class="small text-muted">Ставит сохранённый на сервере набор прежней версии (хранятся наборы 3 последних установок отсюда). База не меняется: если новая версия выполнила миграции, после отката восстановите копию «перед обновлением» (Резервные копии).</p>
+        <?= Html::beginForm(['run'], 'post', ['class' => 'd-flex flex-wrap gap-2 align-items-center mb-2']) ?><?= Html::hiddenInput('mode', 'rollback') ?>
+            <?= Html::dropDownList('commit', null, $rollback, ['class' => 'form-select form-select-sm', 'style' => 'max-width:32rem']) ?>
+            <?= $pw() ?><?= Html::submitButton('Откатить', ['class' => 'btn btn-outline-warning btn-sm', 'data-confirm' => 'Поставить выбранную прежнюю версию?']) ?>
+        <?= Html::endForm() ?>
     <?php endif; ?>
 
     <h2 class="h5 mt-3">История</h2>
-    <table class="table table-sm align-middle">
+    <table class="table table-sm align-middle w-auto">
         <thead><tr><th>№</th><th>Что</th><th>С версии</th><th>На версию</th><th>Итог</th><th>Кто, когда</th></tr></thead>
         <tbody>
-        <?php foreach ($history as $h): $p = $h->paramsArray(); $r = $h->resultArray(); ?>
-            <tr class="<?= $h->status === SystemJob::FAILED ? 'table-danger' : '' ?>">
+        <?php foreach ($history as $i => $h): $p = $h->paramsArray(); $r = $h->resultArray(); ?>
+            <tr class="<?= $h->status === SystemJob::FAILED ? 'table-danger' : '' ?><?= $i >= $historyShown ? ' upd-more' : '' ?>"<?= $i >= $historyShown ? ' hidden' : '' ?>>
                 <td><?= Html::a('#' . $h->id, ['ops/view', 'id' => $h->id]) ?></td>
                 <td class="small"><?= Html::encode(['check' => 'проверка', 'install' => 'установка', 'rollback' => 'откат'][$p['mode'] ?? ''] ?? '') ?> <?= Html::encode($p['tag'] ?: substr((string) $p['commit'], 0, 8)) ?></td>
                 <td class="small"><?= Html::encode(isset($r['from']['commit']) ? ($r['from']['branch'] . ' · ' . substr((string) $r['from']['commit'], 0, 8)) : '') ?></td>
@@ -114,4 +128,7 @@ $pw = static fn () => !PasswordConfirm::required() ? '' : Html::passwordInput('p
         <?php if ($history === []): ?><tr><td colspan="6" class="text-muted">Обновлений из backend ещё не было.</td></tr><?php endif; ?>
         </tbody>
     </table>
+    <?php if (count($history) > $historyShown): ?>
+        <button type="button" class="btn btn-link btn-sm p-0" onclick="document.querySelectorAll('.upd-more').forEach(function (r) { r.hidden = false; }); this.remove();">показать ещё <?= count($history) - $historyShown ?></button>
+    <?php endif; ?>
 </div>
