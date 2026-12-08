@@ -19,8 +19,15 @@ interface MisDocSource
     /** Документ с HTML (meta + html); null — нет в МИС (удалён). $misPatient — проверка принадлежности. */
     public function document(int $docId, ?string $misPatient = null): ?array;
 
-    /** @param int[] $docIds @return array<int,array> doc_id => meta (без HTML); удалённых в ответе нет */
-    public function meta(array $docIds): array;
+    /**
+     * @param int[] $docIds
+     * @param bool $full false — без пациента и признака «отправлен» из других таблиц (patient = null, sent — только по дате отправки): легче для МИС
+     * @return array<int,array> doc_id => meta (без HTML); удалённых в ответе нет
+     */
+    public function meta(array $docIds, bool $full = true): array;
+
+    /** @param int[] $docIds @return int[] документы, по которым есть отправки пациенту (Communication) */
+    public function sentDocs(array $docIds): array;
 
     /** @return list<array{id:int,doc_id:int,action:string,patient:?string}> изменения документов после водяного знака, по порядку */
     public function changes(int $afterId, int $limit): array;

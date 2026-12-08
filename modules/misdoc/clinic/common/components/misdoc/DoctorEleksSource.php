@@ -47,15 +47,19 @@ final class DoctorEleksSource implements MisDocSource
         return $this->branch->id . ':' . MisDocCache::gen((int) $this->branch->id) . ':' . $k;
     }
 
-    private const META = 'd.DocumentID AS doc_id, d.DocumentTemplateRef AS template_id, d.DocumentTemplateVersionRef AS version_id,
+    /** Поля документа без подзапросов (только dbo.Document по ключу). */
+    private const META_LITE = 'd.DocumentID AS doc_id, d.DocumentTemplateRef AS template_id, d.DocumentTemplateVersionRef AS version_id,
     d.AndrHiddenDocumentTemplateName AS tpl_name, d.DocumentApproveStatusRef AS status, d.DocumentIsForbidden AS forbidden,
-    d.DocumentDate AS doc_date, d.DocumentCreationDate AS created, d.DocumentDLC AS changed, d.DocumentUserRef AS author, d.DocumentSentByMailDate AS sent_at,
+    d.DocumentDate AS doc_date, d.DocumentCreationDate AS created, d.DocumentDLC AS changed, d.DocumentUserRef AS author, d.DocumentSentByMailDate AS sent_at';
+
+    /** + пациент (последний PatientRef журнала) и «отправлен» (дата отправки или запись в Communication): подзапросы на каждый документ. */
+    private const META = self::META_LITE . ',
     (SELECT TOP 1 h.PatientRef FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentRef = d.DocumentID AND h.PatientRef IS NOT NULL ORDER BY h.DocumentHistoryID DESC) AS patient,
     CASE WHEN d.DocumentSentByMailDate IS NOT NULL OR EXISTS (SELECT 1 FROM dbo.Communication AS c WITH (NOLOCK) WHERE c.DocumentRef = d.DocumentID) THEN 1 ELSE 0 END AS sent';
 
     public function documents(string $misPatient, int $limit): array
     {
-        $rows = $this->rows('SELECT TOP ' . max(1, min(1000, $limit)) . ' ' . self::META . '
+        $rows = $this->rows('SELECT TOP ' . max(1, min(1000, $limit)) . ' ' . self::META_LITE . '
 FROM dbo.Document AS d WITH (NOLOCK)
 WHERE d.DocumentID IN (SELECT h.DocumentRef FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.PatientRef = ?)
 ORDER BY d.DocumentID DESC', [(int) $misPatient]);
@@ -71,6 +75,7 @@ WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL', [(int) $misPatient]) as $
         $out = [];
         foreach ($rows as $r) {
             $m = $this->metaRow($r);
+            $m['patient'] = $misPatient; // выбраны по PatientRef журнала — пациент известен
             $m['emails'] = $sent[$m['doc_id']] ?? [];
             $m['sent'] = $m['sent'] || isset($sent[$m['doc_id']]);
             $out[] = $m;
@@ -109,12 +114,12 @@ WHERE c.PatientRef = ? AND c.DocumentRef IS NOT NULL', [(int) $misPatient]) as $
         return $m;
     }
 
-    public function meta(array $docIds): array
+    public function meta(array $docIds, bool $full = true): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $docIds))));
         $out = [];
         foreach (array_chunk($ids, 300) as $chunk) {
-            foreach ($this->rows('SELECT ' . self::META . ' FROM dbo.Document AS d WITH (NOLOCK) WHERE d.DocumentID IN (' . implode(',', $chunk) . ')') as $r) {
+            foreach ($this->rows('SELECT ' . ($full ? self::META : self::META_LITE) . ' FROM dbo.Document AS d WITH (NOLOCK) WHERE d.DocumentID IN (' . implode(',', $chunk) . ')') as $r) {
                 $m = $this->metaRow($r);
                 $out[$m['doc_id']] = $m;
             }
@@ -140,6 +145,19 @@ FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentHistoryID > ? AND h.
     public function isDeleteAction(string $action): bool
     {
         return in_array(mb_strtolower(trim($action)), ['deleted', 'delete document'], true);
+    }
+
+    public function sentDocs(array $docIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $docIds))));
+        $out = [];
+        foreach (array_chunk($ids, 300) as $chunk) {
+            foreach ($this->rows('SELECT DISTINCT c.DocumentRef AS id FROM dbo.Communication AS c WITH (NOLOCK) WHERE c.DocumentRef IN (' . implode(',', $chunk) . ')') as $r) {
+                $out[] = (int) $r['id'];
+            }
+        }
+
+        return $out;
     }
 
     public function isSentAction(string $action): bool

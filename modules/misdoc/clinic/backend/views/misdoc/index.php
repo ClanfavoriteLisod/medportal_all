@@ -92,9 +92,25 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
                         <td><?= Html::encode($r->title ?: '№ ' . $r->id) ?><?= $r->enabled ? '' : ' <span class="badge text-bg-secondary">выкл.</span>' ?></td>
                         <td><?= $r->branch_id ? Html::encode(\common\models\Branch::findOne((int) $r->branch_id)?->name ?? ('#' . $r->branch_id)) : 'все' ?></td>
                         <td class="small">
-                            <?= $r->templateList ? 'шаблоны: ' . Html::encode(implode(', ', $r->templateList)) . '<br>' : '' ?>
-                            <?= $r->kindList ? 'виды: ' . Html::encode(implode(', ', $r->kindList)) . '<br>' : '' ?>
-                            <?= $r->folderList ? 'папки: ' . Html::encode(implode(', ', $r->folderList)) . '<br>' : '' ?>
+                            <?php
+                            // название из МИС; удалённое / отключённое в МИС — пометкой (правило по нему больше ничего не возьмёт)
+                            $label = static function (string $kind, string $v) use ($dicts): string {
+                                if ($kind === 'templates') {
+                                    $t = $dicts['templates'][$v] ?? null;
+                                    if ($t === null) {
+                                        return Html::encode('№ ' . $v) . ($dicts['ok'] ? ' <span class="badge text-bg-danger">нет в МИС</span>' : '');
+                                    }
+
+                                    return Html::encode($t['name']) . ($t['can_create'] ? '' : ' <span class="badge text-bg-warning">отключён в МИС</span>');
+                                }
+                                $name = $dicts[$kind][$v] ?? null;
+
+                                return $name !== null ? Html::encode($name) : Html::encode($v) . ($dicts['ok'] ? ' <span class="badge text-bg-danger">нет в МИС</span>' : '');
+                            };
+                            ?>
+                            <?= $r->templateList ? 'шаблоны: ' . implode(', ', array_map(static fn ($v) => $label('templates', (string) $v), $r->templateList)) . '<br>' : '' ?>
+                            <?= $r->kindList ? 'виды: ' . implode(', ', array_map(static fn ($v) => $label('kinds', (string) $v), $r->kindList)) . '<br>' : '' ?>
+                            <?= $r->folderList ? 'папки: ' . implode(', ', array_map(static fn ($v) => $label('folders', (string) $v), $r->folderList)) . '<br>' : '' ?>
                             <?= $r->statusList ? 'статусы: ' . Html::encode(implode(', ', array_map(static fn ($s) => $s === '' ? 'без статуса' : $s, $r->statusList))) : '' ?>
                             <?= $r->sent !== null ? ((int) $r->sent === 1 ? 'отправлен на почту' : 'не отправлен на почту') : '' ?>
                             <?= !$r->templateList && !$r->kindList && !$r->folderList && !$r->statusList && $r->sent === null ? 'любые документы' : '' ?>

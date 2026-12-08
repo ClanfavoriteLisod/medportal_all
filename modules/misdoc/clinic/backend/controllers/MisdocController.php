@@ -53,6 +53,7 @@ class MisdocController extends SecuredController
             }
         } elseif ($tab === 'rules') {
             $data['rules'] = MisdocRule::find()->orderBy(['purpose' => SORT_DESC, 'sort' => SORT_ASC, 'id' => SORT_ASC])->all();
+            $data['dicts'] = self::dicts(); // названия и «отключён / нет в МИС» для условий правил
         } elseif ($tab === 'journal') {
             $query = MisdocLog::find()->orderBy(['id' => SORT_DESC]);
             if ($current !== null) {
@@ -129,6 +130,7 @@ class MisdocController extends SecuredController
             }
         }
         $dicts = ['templates' => [], 'kinds' => [], 'folders' => [], 'statuses' => []];
+        $misDown = false;
         $branches = MisDocSources::branches();
         foreach ($branches as $b) {
             if ($model->branch_id !== null && (int) $model->branch_id !== (int) $b->id) {
@@ -138,14 +140,21 @@ class MisdocController extends SecuredController
                 $src = MisDocSources::for($b);
                 foreach ($src->templates() as $tid => $t) {
                     if ($t['can_create'] || in_array((string) $tid, $model->templateList, true)) {
-                        $dicts['templates'][(string) $tid] = $t['name'] . ' [' . $tid . ']';
+                        $dicts['templates'][(string) $tid] = $t['name'] . ' [' . $tid . ']' . ($t['can_create'] ? '' : ' — отключён в МИС');
                     }
                 }
                 $dicts['kinds'] += $src->kinds();
                 $dicts['folders'] += $src->folders();
                 $dicts['statuses'] += $src->statuses();
             } catch (\Throwable $e) {
+                $misDown = true;
                 Yii::$app->session->setFlash('danger', $b->name . ': МИС недоступна — ' . $e->getMessage());
+            }
+        }
+        // выбранное в правиле, чего в МИС больше нет (удалено) или что отключено, — остаётся в списке с пометкой: сохранение правила его не теряет
+        foreach (['templates' => 'templateList', 'kinds' => 'kindList', 'folders' => 'folderList'] as $k => $prop) {
+            foreach ($model->{$prop} as $v) {
+                $dicts[$k][(string) $v] ??= ($k === 'templates' ? '№ ' . $v : $v) . ($misDown ? '' : ' — нет в МИС');
             }
         }
         asort($dicts['templates']);
@@ -161,6 +170,40 @@ class MisdocController extends SecuredController
         Yii::$app->session->setFlash('success', 'Правило удалено.');
 
         return $this->redirect(['index', 'tab' => 'rules']);
+    }
+
+    /**
+     * Справочники МИС всех подразделений (кеш MisDocCache): шаблоны (название, можно ли создавать), виды, папки; МИС недоступна — пусто.
+     *
+     * @return array{templates: array<string,array{name:string,can_create:bool}>, kinds: array<string,string>, folders: array<string,string>, ok: bool}
+     */
+    private static function dicts(): array
+    {
+        $out = ['templates' => [], 'kinds' => [], 'folders' => [], 'ok' => true];
+        foreach (MisDocSources::branches() as $b) {
+            try {
+                $src = MisDocSources::for($b);
+                foreach ($src->templates() as $id => $t) {
+                    $out['templates'][(string) $id] = ['name' => $t['name'], 'can_create' => $t['can_create']];
+                }
+                $out['kinds'] += $src->kinds();
+                $out['folders'] += $src->folders();
+            } catch (\Throwable $e) {
+                $out['ok'] = false;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Убрать наши настройки шаблона, которого больше нет в МИС. */
+    public function actionTemplateForget(int $branch, int $id)
+    {
+        $this->post();
+        MisdocTemplate::deleteAll(['branch_id' => $branch, 'template_id' => $id]);
+        Yii::$app->session->setFlash('success', 'Настройки шаблона № ' . $id . ' удалены.');
+
+        return $this->redirect(['index', 'branch' => $branch, 'tab' => 'templates']);
     }
 
     /** Сбросить кеш данных МИС подразделения (колонтитулы, шаблоны, справочники). */

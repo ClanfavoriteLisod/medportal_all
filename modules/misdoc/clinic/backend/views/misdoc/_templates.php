@@ -16,10 +16,21 @@ use yii\helpers\Html;
 /** @var string $kind */
 
 $types = PatientDocument::typeLabels();
-$list = array_filter($templates, static function ($t, $id) use ($q, $kind, $overrides) {
+// берётся ли подтверждённый документ по шаблону правилами автозабора (подразделение — текущее)
+\common\models\MisdocRule::reset();
+$covered = static function (int $id, array $t) use ($current): bool {
+    $r = \common\models\MisdocRule::first(\common\models\MisdocRule::TAKE, (int) $current->id, ['template_id' => $id, 'kind' => $t['kind'], 'folder' => $t['folder'], 'status' => 'APR', 'sent' => false]);
+
+    return $r !== null && $r->action === 'yes';
+};
+$noRule = (bool) Yii::$app->request->get('norule');
+$list = array_filter($templates, static function ($t, $id) use ($q, $kind, $overrides, $noRule, $covered) {
     return ($t['can_create'] || isset($overrides[$id])) && ($kind === '' || $t['kind'] === $kind)
-        && ($q === '' || mb_stripos($t['name'], $q) !== false || (string) $id === $q);
+        && ($q === '' || mb_stripos($t['name'], $q) !== false || (string) $id === $q)
+        && (!$noRule || ($t['can_create'] && !$covered((int) $id, $t)));
 }, ARRAY_FILTER_USE_BOTH);
+$uncovered = count(array_filter($templates, static fn ($t, $id) => $t['can_create'] && !$covered((int) $id, $t), ARRAY_FILTER_USE_BOTH));
+$orphans = array_diff_key($overrides, $templates); // наши настройки шаблонов, которых в МИС больше нет
 uasort($list, static fn ($a, $b) => strcasecmp($a['name'], $b['name']));
 $mode = ['mis' => null, 'none' => 'без', 'part' => 'своя'];
 ?>
@@ -27,6 +38,7 @@ $mode = ['mis' => null, 'none' => 'без', 'part' => 'своя'];
     <?= Html::hiddenInput('branch', $current->id) ?><?= Html::hiddenInput('tab', 'templates') ?>
     <div class="col-auto"><?= Html::textInput('q', $q, ['class' => 'form-control form-control-sm', 'placeholder' => 'название или № шаблона']) ?></div>
     <div class="col-auto"><?= Html::dropDownList('kind', $kind, ['' => 'все виды'] + $kinds, ['class' => 'form-select form-select-sm']) ?></div>
+    <div class="col-auto align-self-center"><label class="small"><?= Html::checkbox('norule', $noRule, ['value' => 1, 'class' => 'form-check-input']) ?> только не берущиеся правилами (<?= $uncovered ?>)</label></div>
     <div class="col-auto"><?= Html::submitButton('Показать', ['class' => 'btn btn-sm btn-outline-secondary']) ?></div>
     <div class="col-auto small text-muted align-self-center">шаблонов: <?= count($list) ?> (только те, по которым в МИС создаются документы)</div>
 <?= Html::endForm() ?>
@@ -37,7 +49,7 @@ $mode = ['mis' => null, 'none' => 'без', 'part' => 'своя'];
     <?php foreach ($list as $id => $t): $o = $overrides[$id] ?? null; ?>
         <tr id="tpl-<?= (int) $id ?>">
             <td class="small"><?= (int) $id ?></td>
-            <td><?= Html::encode($t['name']) ?></td>
+            <td><?= Html::encode($t['name']) ?><?= !$t['can_create'] ? ' <span class="badge text-bg-warning">отключён в МИС</span>' : (!$covered((int) $id, $t) ? ' <span class="badge text-bg-light border" title="Подтверждённые документы по шаблону правила автозабора не берут (их можно взять вручную)">нет правила автозабора</span>' : '') ?></td>
             <td class="small"><?= Html::encode($kinds[$t['kind']] ?? $t['kind']) ?><div class="text-muted"><?= Html::encode($folders[$t['folder']] ?? $t['folder']) ?></div></td>
             <td class="small"><?php
                 try {
@@ -62,3 +74,17 @@ $mode = ['mis' => null, 'none' => 'без', 'part' => 'своя'];
     <?php endforeach; ?>
     </tbody>
 </table>
+<?php if ($orphans !== []): ?>
+    <h2 class="h6 mt-3">Настройки шаблонов, которых больше нет в МИС</h2>
+    <table class="table table-sm align-middle">
+        <tbody>
+        <?php foreach ($orphans as $id => $o): ?>
+            <tr>
+                <td class="small">№ <?= (int) $id ?></td>
+                <td class="small text-muted">шаблон удалён в МИС — настройки не используются<?= $o->doc_type ? ' (тип: ' . Html::encode($types[$o->doc_type] ?? $o->doc_type) . ')' : '' ?></td>
+                <td class="text-end"><?= Html::beginForm(['template-forget', 'branch' => $current->id, 'id' => $id], 'post', ['onsubmit' => "return confirm('Удалить наши настройки шаблона № " . (int) $id . "?')"]) ?><?= Html::submitButton('Удалить', ['class' => 'btn btn-sm btn-outline-danger']) ?><?= Html::endForm() ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+<?php endif; ?>

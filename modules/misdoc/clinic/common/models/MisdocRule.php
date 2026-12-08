@@ -110,6 +110,19 @@ class MisdocRule extends ActiveRecord
             && ($this->sent === null || (int) $this->sent === (empty($meta['sent']) ? 0 : 1));
     }
 
+    /** Есть ли включённое правило публикации с условием «отправлен на почту» (иначе отправки в МИС не запрашиваются). */
+    public static function usesSent(): bool
+    {
+        self::$cache[self::PUBLISH] ??= self::find()->where(['purpose' => self::PUBLISH, 'enabled' => 1])->orderBy(['sort' => SORT_ASC, 'id' => SORT_ASC])->all();
+        foreach (self::$cache[self::PUBLISH] as $r) {
+            if ($r->sent !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Первое подходящее правило (включённые, по порядку). */
     public static function first(string $purpose, int $branchId, array $meta): ?self
     {

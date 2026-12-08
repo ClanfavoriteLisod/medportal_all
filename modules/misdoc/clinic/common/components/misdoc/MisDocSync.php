@@ -46,7 +46,7 @@ final class MisDocSync
                 $d['patient'] = $c['patient'] ?? $d['patient'];
                 unset($d);
             }
-            $metas = $src->meta(array_keys($docs));
+            $metas = self::enrich($src, $src->meta(array_keys($docs), false), $docs);
             $n = 0;
             foreach ($docs as $docId => $info) {
                 try {
@@ -151,7 +151,12 @@ final class MisDocSync
         if ($ready === []) {
             return 0;
         }
-        $metas = MisDocSources::for($branch)->meta(array_map(static fn ($i) => (int) $i->mis_doc_id, $ready));
+        $src = MisDocSources::for($branch);
+        $info = [];
+        foreach ($ready as $i) {
+            $info[(int) $i->mis_doc_id] = ['patient' => $i->mis_patient, 'sent' => false];
+        }
+        $metas = self::enrich($src, $src->meta(array_keys($info), false), $info);
         foreach ($ready as $i) {
             try {
                 if (!isset($metas[(int) $i->mis_doc_id])) {
@@ -168,6 +173,41 @@ final class MisDocSync
         }
 
         return $n;
+    }
+
+    /**
+     * Метаданные без подзапросов (meta(..., false)) + пациент и «отправлен» — так, чтобы МИС делала поменьше:
+     * пациент — из события журнала (запрос с подзапросом — только для документов без пациента в событии);
+     * «отправлен» — дата отправки в документе, событие отправки в журнале, а Communication — одним запросом и только если правила публикации на это смотрят.
+     *
+     * @param array<int,array{patient:?string,sent:bool}> $info doc_id => что известно из журнала
+     */
+    private static function enrich(MisDocSource $src, array $metas, array $info): array
+    {
+        $noPatient = [];
+        foreach ($metas as $id => $m) {
+            $metas[$id]['patient'] = $info[$id]['patient'] ?? null;
+            $metas[$id]['sent'] = !empty($m['sent']) || !empty($info[$id]['sent']);
+            if ($metas[$id]['patient'] === null || $metas[$id]['patient'] === '') {
+                $noPatient[] = $id;
+            }
+        }
+        if ($noPatient !== []) {
+            foreach ($src->meta($noPatient, true) as $id => $m) {
+                $metas[$id]['patient'] = $m['patient'];
+                $metas[$id]['sent'] = $metas[$id]['sent'] || !empty($m['sent']);
+            }
+        }
+        if (MisdocRule::usesSent()) {
+            $unknown = array_keys(array_filter($metas, static fn ($m) => !$m['sent']));
+            foreach ($unknown !== [] ? $src->sentDocs($unknown) : [] as $id) {
+                if (isset($metas[$id])) {
+                    $metas[$id]['sent'] = true;
+                }
+            }
+        }
+
+        return $metas;
     }
 
     private static function fail(Branch $branch, int $docId, ?array $m, \Throwable $e): void
