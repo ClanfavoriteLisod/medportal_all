@@ -18,11 +18,20 @@ $this->title = Yii::t('portal', 'Настройки');
         <label class="d-block mb-1"><input type="checkbox" class="js-notify" data-key="sms"<?= (int) $patient->sms_enabled ? ' checked' : '' ?>> <?= Yii::t('portal', 'SMS на телефон') ?></label>
         <label class="d-block"><input type="checkbox" class="js-notify" data-key="email"<?= (int) $patient->email_enabled ? ' checked' : '' ?>> <?= Yii::t('portal', 'Письмо на электронную почту') ?></label>
         <div class="mt-3 row g-2 align-items-end">
-            <div class="col-sm-5"><label class="form-label small mb-1" for="notify-phone"><?= Yii::t('portal', 'Номер для SMS') ?></label><input type="tel" id="notify-phone" class="form-control form-control-sm js-contact" data-key="phone" maxlength="20" autocomplete="tel" placeholder="+380501234567" value="<?= Html::encode((string) $patient->notify_phone) ?>"></div>
-            <div class="col-sm-5"><label class="form-label small mb-1" for="notify-email"><?= Yii::t('portal', 'Электронная почта для писем') ?></label><input type="email" id="notify-email" class="form-control form-control-sm js-contact" data-key="email" maxlength="254" autocomplete="email" placeholder="name@example.com" value="<?= Html::encode((string) $patient->notify_email) ?>"></div>
-            <div class="col-sm-2"><button type="button" class="btn btn-sm btn-lisod w-100 js-contact-save"><?= Yii::t('portal', 'Сохранить') ?></button></div>
+            <div class="col-sm-8"><label class="form-label small mb-1" for="notify-phone"><?= Yii::t('portal', 'Номер для SMS') ?></label><input type="tel" id="notify-phone" class="form-control form-control-sm js-contact" data-key="phone" maxlength="20" autocomplete="tel" placeholder="+380501234567" value="<?= Html::encode((string) $patient->notify_phone) ?>"></div>
+            <div class="col-sm-4"><button type="button" class="btn btn-sm btn-lisod w-100 js-contact-save"><?= Yii::t('portal', 'Сохранить') ?></button></div>
         </div>
-        <div class="note text-muted small mt-2"><?= Yii::t('portal', 'Этот номер нужен только для уведомлений; он не меняет номер, по которому вы входите в кабинет. Чтобы не получать сообщений, снимите галочку или оставьте поле пустым. ') ?><span class="js-notify-state" aria-live="polite"></span></div>
+        <div class="note text-muted small mt-1"><?= Yii::t('portal', 'Этот номер нужен только для уведомлений; он не меняет номер, по которому вы входите в кабинет. Чтобы не получать SMS, снимите галочку или оставьте поле пустым.') ?></div>
+        <div class="mt-3">
+            <div class="form-label small mb-1"><?= Yii::t('portal', 'Электронная почта для писем') ?></div>
+            <ul class="list-group mb-2 js-email-list"></ul>
+            <div class="input-group input-group-sm">
+                <input type="email" id="notify-email-add" class="form-control js-email-add" maxlength="254" autocomplete="email" placeholder="name@example.com" aria-label="<?= Html::encode(Yii::t('portal', 'Новый адрес электронной почты')) ?>">
+                <button type="button" class="btn btn-outline-lisod js-email-add-btn"><?= Yii::t('portal', 'Добавить') ?></button>
+            </div>
+            <div class="note text-muted small mt-1"><?= Yii::t('portal', 'Письма приходят на все включённые адреса. Адрес, который клиника взяла из вашей медицинской карты, можно только выключить.') ?></div>
+        </div>
+        <div class="small mt-2 js-notify-state" aria-live="polite"></div>
     </div></div>
         <div class="card card-form mt-3"><div class="card-body p-4">
             <h2 class="h6"><?= Yii::t('portal', 'Вход в кабинет') ?></h2>
@@ -40,4 +49,7 @@ $this->title = Yii::t('portal', 'Настройки');
     </div>
 </div>
 <?php
-ViewScript::js($this, '@frontend/modules/patient/assets/js/settings.js');
+ViewScript::js($this, '@frontend/modules/patient/assets/js/settings.js', [
+    'emails' => $patient->emails(),
+    'emailUrl' => \yii\helpers\Url::to(['/patient/settings/email-set']),
+]);

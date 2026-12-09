@@ -155,6 +155,9 @@ final class CommandApplier
                 $m->$f = $p[$f] !== null && $p[$f] !== '' ? (string) $p[$f] : null;
             }
         }
+        if (array_key_exists('notify_emails', $p)) { // весь список адресов кабинета; прежняя клиника его не шлёт — тогда остаётся один notify_email
+            $m->setEmails(array_map(static fn ($r) => ['email' => (string) $r['email'], 'on' => !empty($r['on']), 'mis' => !empty($r['mis'])], (array) $p['notify_emails']));
+        }
         if (array_key_exists('admin_name', $p) || array_key_exists('admin_phone', $p)) { // прежняя клиника этих полей не шлёт — тогда не трогаем
             $m->admin_name = $p['admin_name'] ?? null;
             $m->admin_phone = $p['admin_phone'] ?? null;

@@ -171,6 +171,7 @@ final class PortalPublisher
             'email_enabled' => (bool) ($p->email_enabled ?? false),
             'notify_phone' => $p->cabinet !== null && (string) $p->cabinet->notify_phone !== '' ? (string) $p->cabinet->notify_phone : null,
             'notify_email' => $p->cabinet !== null && (string) $p->cabinet->notify_email !== '' ? (string) $p->cabinet->notify_email : null,
+            'notify_emails' => $p->cabinet !== null ? array_map(static fn ($r) => ['email' => $r['email'], 'on' => $r['on'], 'mis' => $r['src'] === PatientCabinet::EMAIL_MIS], $p->cabinet->emails()) : [],
         ] + self::adminContact($p);
     }
 

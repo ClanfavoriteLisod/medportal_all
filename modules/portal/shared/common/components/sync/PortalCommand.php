@@ -160,6 +160,11 @@ final class PortalCommand
                 if (isset($p['notify_email']) && $p['notify_email'] !== null && (!is_string($p['notify_email']) || strlen($p['notify_email']) > 254 || filter_var($p['notify_email'], FILTER_VALIDATE_EMAIL) === false)) {
                     $e[] = 'notify_email: адрес электронной почты.';
                 }
+                if (array_key_exists('notify_emails', $p) && (!is_array($p['notify_emails']) || !array_is_list($p['notify_emails']) || count($p['notify_emails']) > 50
+                    || array_filter($p['notify_emails'], static fn ($r): bool => !is_array($r) || !is_string($r['email'] ?? null) || strlen($r['email']) > 254 || filter_var($r['email'], FILTER_VALIDATE_EMAIL) === false
+                        || !is_bool($r['on'] ?? null) || (isset($r['mis']) && !is_bool($r['mis']))) !== [])) {
+                    $e[] = 'notify_emails: список [{email, on, mis}], не больше 50 адресов.';
+                }
                 self::str($p, 'admin_name', 255, false, $e);
                 if (isset($p['admin_phone']) && $p['admin_phone'] !== null && (!is_string($p['admin_phone']) || preg_match('/^\+\d{9,15}$/', $p['admin_phone']) !== 1)) {
                     $e[] = 'admin_phone: формат +380501234567.';

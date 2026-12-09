@@ -23,7 +23,8 @@ use Yii;
  *   study.download — пациент скачал архив: считаем обращение; если срок хранения отсчитывается от первого скачивания — он начинается;
  *   document.open  — пациент открыл документ: то же;
  *   login.failed / login.locked — неудачная попытка входа и блокировка входа: пишутся в журнал активности (PortalActivity), как и все остальные события;
- *   notify.contacts — пациент сам указал номер для SMS и адрес для писем: записываем в кабинет (patient_cabinet.notify_phone, notify_email);
+ *   notify.contacts — пациент сам указал номер для SMS (прежний портал — и один адрес для писем): записываем в кабинет (patient_cabinet.notify_phone, notify_email);
+ *   notify.email   — пациент добавил, выключил, включил или убрал адрес для писем: применяем к списку адресов кабинета (CabinetActions::portalEmail);
  *   notify.prefs   — пациент сам включил или выключил SMS / email-уведомления: применяем к пациенту (patient.sms_enabled, patient.email_enabled) и язык писем (patient.language);
  *   consent.accepted — пациент принял согласия (uid = md5 версии): запоминаем (ConsentGate), ничего не удерживается;
  *   study.rebuild  — пациент просит подготовить исследование заново (политика «с кнопкой»): создаётся заявка, исследование ставится на скачивание из PACS.
@@ -151,8 +152,13 @@ class PortalEvents
             case EventApi::TYPE_NOTIFY_PREFS: // пациент сам включил или выключил SMS / email на портале
                 self::notifyPrefs($patientId, $data);
                 break;
-            case EventApi::TYPE_NOTIFY_CONTACTS: // пациент сам указал номер для SMS и адрес для писем
+            case EventApi::TYPE_NOTIFY_CONTACTS: // пациент сам указал номер для SMS (прежний портал — и адрес для писем)
                 self::notifyContacts($patientId, $data);
+                break;
+            case EventApi::TYPE_NOTIFY_EMAIL: // пациент изменил один адрес для писем
+                if (is_array($data) && is_string($data['op'] ?? null) && is_string($data['email'] ?? null) && ($p = Patient::findOne($patientId)) !== null) {
+                    \common\components\cabinet\CabinetActions::portalEmail($p, $data['op'], $data['email']);
+                }
                 break;
             case EventApi::TYPE_STUDY_REBUILD: // заявка пациента «Підготувати образ»
                 self::rebuild($id, $patientId, $uid, $at);
@@ -173,23 +179,35 @@ class PortalEvents
         \common\models\PatientEvent::cabinet($patientId, 'password_changed', Tr::src('пациент сменил пароль на портале'));
     }
 
-    /** Пациент сам указал номер для SMS и адрес для писем: номер записывается в кабинет, адрес становится основным (остальные адреса кабинета — без отметки). Некорректное значение пропускается. */
+    /**
+     * Пациент сам указал номер для SMS: номер записывается в кабинет. Прежний портал шлёт и один адрес (data.email): он становится основным,
+     * остальные адреса кабинета — без отметки. Некорректное значение пропускается.
+     */
     private static function notifyContacts(int $patientId, ?array $data): void
     {
         $cab = \common\models\PatientCabinet::findOne(['patient_id' => $patientId]);
-        if ($cab === null || $data === null || !array_key_exists('phone', $data) || !array_key_exists('email', $data)) {
+        if ($cab === null || $data === null || !array_key_exists('phone', $data)) {
             return;
         }
+        $withEmail = array_key_exists('email', $data);
         try {
             $phone = \common\models\PatientCabinet::normalizePhone(is_string($data['phone']) ? $data['phone'] : null);
-            $email = \common\models\PatientCabinet::normalizeEmail(is_string($data['email']) ? $data['email'] : null);
+            $email = $withEmail ? \common\models\PatientCabinet::normalizeEmail(is_string($data['email']) ? $data['email'] : null) : null;
         } catch (\InvalidArgumentException $e) {
+            return;
+        }
+        if (!$withEmail) {
+            if ((string) $cab->notify_phone !== (string) $phone) {
+                $cab->updateAttributes(['notify_phone' => $phone, 'updated_at' => time()]);
+                \common\models\PatientEvent::cabinet($patientId, 'notify_phone', Tr::fmt('пациент на портале: номер для SMS {phone}', ['phone' => $phone ?? '—']));
+            }
+
             return;
         }
         if ((string) $cab->notify_phone === (string) $phone && (string) $cab->notify_email === (string) $email) {
             return;
         }
-        // на портале у пациента один адрес: он становится основным и отмеченным, у остальных адресов кабинета отметка снимается
+        // прежний портал: у пациента один адрес — он становится основным и отмеченным, у остальных адресов кабинета отметка снимается
         $cab->setPrimaryEmail($email, \common\models\PatientCabinet::EMAIL_PORTAL);
         $cab->updateAttributes(['notify_phone' => $phone, 'notify_email' => $cab->notify_email, 'notify_emails' => $cab->notify_emails, 'updated_at' => time()]);
         \common\models\PatientEvent::cabinet($patientId, 'notify_contacts', Tr::fmt('пациент на портале: номер для SMS {phone}, email {email}', ['phone' => $phone ?? '—', 'email' => $email ?? '—']));

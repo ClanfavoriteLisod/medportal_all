@@ -41,8 +41,10 @@ final class EventApi
     public const TYPE_UPLOAD_REMOVED = 'upload.removed';
     /** Пациент сам включил или выключил SMS / email-уведомления на портале; data.sms и data.email — новые значения (bool), data.language — язык пациента (uk-UA, ru-RU, en-US; необязательно). Клиника применяет их к пациенту. */
     public const TYPE_NOTIFY_PREFS = 'notify.prefs';
-    /** Пациент сам указал телефон для SMS и/или адрес для писем на портале; data.phone (+380…) и data.email — новые значения (null — убрано). Клиника записывает их в кабинет. */
+    /** Пациент сам указал номер для SMS на портале; data.phone (+380…, null — убран). Прежний портал шлёт и data.email (один адрес — становится основным); новый портал адреса меняет событием notify.email. */
     public const TYPE_NOTIFY_CONTACTS = 'notify.contacts';
+    /** Пациент изменил один адрес для писем на портале: data.op — add (свой адрес), on / off (присылать ли письма), remove (убрать); data.email — адрес. Клиника применяет к списку кабинета. */
+    public const TYPE_NOTIFY_EMAIL = 'notify.email';
     /** Доступ по ссылке «поделиться исследованием» (другой врач): создание и отмена ссылки пациентом, действия получателя (data.ip, data.share — метка ссылки). */
     public const TYPE_SHARE_CREATED = 'share.created';
     public const TYPE_SHARE_REVOKED = 'share.revoked';
@@ -51,7 +53,7 @@ final class EventApi
     public const TYPE_SHARE_PASSWORD = 'share.password';
     public const TYPE_SHARE_DOCUMENT = 'share.document';
     public const TYPES = [self::TYPE_STUDY_DOWNLOAD, self::TYPE_DOCUMENT_OPEN, self::TYPE_STUDY_REBUILD, self::TYPE_CONSENT, self::TYPE_ACCESS_LINK, self::TYPE_LOGIN_FAILED, self::TYPE_LOGIN_LOCKED,
-        self::TYPE_LOGIN_OK, self::TYPE_LOGOUT, self::TYPE_LOGIN_UNLOCKED, self::TYPE_PASSWORD_CHANGED, self::TYPE_STUDY_PASSWORD, self::TYPE_PAGE_VIEW, self::TYPE_UPLOAD_SENT, self::TYPE_UPLOAD_CANCELLED, self::TYPE_UPLOAD_REMOVED, self::TYPE_NOTIFY_PREFS, self::TYPE_NOTIFY_CONTACTS,
+        self::TYPE_LOGIN_OK, self::TYPE_LOGOUT, self::TYPE_LOGIN_UNLOCKED, self::TYPE_PASSWORD_CHANGED, self::TYPE_STUDY_PASSWORD, self::TYPE_PAGE_VIEW, self::TYPE_UPLOAD_SENT, self::TYPE_UPLOAD_CANCELLED, self::TYPE_UPLOAD_REMOVED, self::TYPE_NOTIFY_PREFS, self::TYPE_NOTIFY_CONTACTS, self::TYPE_NOTIFY_EMAIL,
         self::TYPE_SHARE_CREATED, self::TYPE_SHARE_REVOKED, self::TYPE_SHARE_OPENED, self::TYPE_SHARE_DOWNLOAD, self::TYPE_SHARE_PASSWORD, self::TYPE_SHARE_DOCUMENT, self::TYPE_VIDEO_OPEN];
     public const KEEP_CONSENT_DAYS = 400;
     /** Сколько суток события хранятся на портале (клиника могла быть недоступна); от них же считается дневной лимит заявок. */

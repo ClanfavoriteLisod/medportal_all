@@ -197,6 +197,50 @@ final class CabinetActions
         return Yii::t('medadmin', 'Адреса для писем сохранены.');
     }
 
+    /**
+     * Изменение адреса пациентом на портале (событие notify.email): add — свой адрес (уже есть — отмечается), on / off — отметка «присылать письма»,
+     * remove — убрать (адрес из МИС не убирается, только снимается отметка: при следующем обновлении из МИС он вернулся бы). Некорректное — пропускается.
+     * Изменение по одному адресу, а не весь список: правки сотрудника, сделанные тем временем, не затираются.
+     */
+    public static function portalEmail(Patient $patient, string $op, string $raw): void
+    {
+        $cabinet = $patient->cabinet;
+        $email = PatientCabinet::parseEmails($raw)[0] ?? null;
+        if ($cabinet === null || $email === null || !in_array($op, ['add', 'on', 'off', 'remove'], true)) {
+            return;
+        }
+        $prev = $cabinet->emails();
+        $before = $cabinet->activeEmails();
+        $list = [];
+        $found = false;
+        foreach ($prev as $r) {
+            if ($r['email'] === $email) {
+                $found = true;
+                if ($op === 'remove' && $r['src'] !== PatientCabinet::EMAIL_MIS) {
+                    continue;
+                }
+                $r['on'] = $op === 'add' || $op === 'on';
+            }
+            $list[] = $r;
+        }
+        if (!$found && $op === 'add') {
+            $list[] = ['email' => $email, 'on' => true, 'src' => PatientCabinet::EMAIL_PORTAL];
+        }
+        $cabinet->setEmails($list);
+        if ($cabinet->emails() === $prev) {
+            return;
+        }
+        $text = match ($op) {
+            'add' => Tr::fmt('пациент на портале добавил адрес {email}', ['email' => $email]),
+            'on' => Tr::fmt('пациент на портале включил письма на {email}', ['email' => $email]),
+            'off' => Tr::fmt('пациент на портале выключил письма на {email}', ['email' => $email]),
+            default => $found && in_array($email, array_column($cabinet->emails(), 'email'), true)
+                ? Tr::fmt('пациент на портале выключил письма на {email}', ['email' => $email])
+                : Tr::fmt('пациент на портале убрал адрес {email}', ['email' => $email]),
+        };
+        self::storeEmails($patient, $cabinet, $before, $text);
+    }
+
     /** «Подтянуть из МИС»: адреса из карточек МИС пациента, которых ещё нет в кабинете, добавляются отмеченными. */
     public static function pullMisEmails(Patient $patient): string
     {
@@ -261,12 +305,12 @@ final class CabinetActions
         if ($cabinet->emails() === $before) {
             return;
         }
-        $primaryChanged = $cabinet->isAttributeChanged('notify_email', false);
+        $listChanged = $cabinet->isAttributeChanged('notify_emails', false) || $cabinet->isAttributeChanged('notify_email', false); // портал показывает пациенту весь список
         $cabinet->updateAttributes(['notify_emails' => $cabinet->notify_emails, 'notify_email' => $cabinet->notify_email, 'updated_at' => time()]);
         foreach ($events as $text) {
             PatientEvent::cabinet((int) $patient->id, 'email', $text);
         }
-        if ($primaryChanged) {
+        if ($listChanged) {
             self::publishPatient($patient);
         }
     }
@@ -320,15 +364,15 @@ final class CabinetActions
         return $acc;
     }
 
-    /** Сохранить адреса кабинета, записать в журнал (было → стало) и, если сменился основной адрес, передать на портал. */
+    /** Сохранить адреса кабинета, записать в журнал (было → стало) и, если список изменился, передать на портал. */
     private static function storeEmails(Patient $patient, PatientCabinet $cabinet, array $before, ?string $event = null): void
     {
-        $primaryChanged = $cabinet->isAttributeChanged('notify_email', false);
+        $listChanged = $cabinet->isAttributeChanged('notify_emails', false) || $cabinet->isAttributeChanged('notify_email', false); // портал показывает пациенту весь список
         $cabinet->updateAttributes(['notify_emails' => $cabinet->notify_emails, 'notify_email' => $cabinet->notify_email, 'updated_at' => time()]);
         $after = $cabinet->activeEmails();
         PatientEvent::cabinet((int) $patient->id, 'email', $event ?? Tr::fmt('адреса для писем: {old} → {new}', ['old' => $before !== [] ? implode(', ', $before) : '—', 'new' => $after !== [] ? implode(', ', $after) : '—']));
-        if ($primaryChanged) {
-            self::publishPatient($patient); // основной адрес пациент видит на портале
+        if ($listChanged) {
+            self::publishPatient($patient); // весь список адресов пациент видит на портале
         }
     }
 

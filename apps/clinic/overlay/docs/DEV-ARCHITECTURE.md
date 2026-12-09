@@ -174,7 +174,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 
 ### 5.3. Портал → клиника (события и файлы)
 
-* **События** (`portal-fetch` → `PortalEvents`): скачал архив, открыл документ, вход/блокировка, «Підготувати образ», **пациент сам включил SMS/email** (`notify.prefs`), **указал номер/адрес для уведомлений** (`notify.contacts`). Клиника помнит номер последнего события и запрашивает дальше; результат — в `portal_activity` и `patient_event`.
+* **События** (`portal-fetch` → `PortalEvents`): скачал архив, открыл документ, вход/блокировка, «Підготувати образ», **пациент сам включил SMS/email** (`notify.prefs`), **указал номер для SMS** (`notify.contacts`), **изменил адрес для писем** (`notify.email`: add / on / off / remove по одному адресу — правки сотрудника не затираются; весь список адресов кабинета уходит на портал в `patient.upsert` → `notify_emails`). Клиника помнит номер последнего события и запрашивает дальше; результат — в `portal_activity` и `patient_event`.
 * **Отправки пациентов** (`upload-intake` → `UploadIntake`): `pull()` → `processNext()` (проверка `UploadProcessor`) → `pushResults()` → `expire()`.
 
 ### 5.4. Импорт из МИС

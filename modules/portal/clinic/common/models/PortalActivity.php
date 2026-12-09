@@ -24,7 +24,7 @@ class PortalActivity extends ActiveRecord
         'logins' => ['login.ok', 'logout'],
         'failures' => ['login.failed', 'login.locked', 'login.unlocked'],
         'files' => ['study.download', 'study.password', 'study.rebuild', 'document.open', 'video.open', 'upload.sent', 'upload.cancelled', 'upload.removed'],
-        'account' => ['password.changed', 'access.link', 'consent.accepted', 'notify.prefs', 'notify.contacts'],
+        'account' => ['password.changed', 'access.link', 'consent.accepted', 'notify.prefs', 'notify.contacts', 'notify.email'],
         'share' => ['share.created', 'share.revoked', 'share.opened', 'share.download', 'share.password', 'share.document'],
         'views' => ['page.view'],
     ];
@@ -109,7 +109,15 @@ class PortalActivity extends ActiveRecord
             'password.changed' => Yii::t('medadmin', 'Пациент сменил пароль'),
             'access.link' => Yii::t('medadmin', 'Пациент создал новую ссылку для входа'),
             'consent.accepted' => Yii::t('medadmin', 'Пациент принял согласия'),
-            'notify.contacts' => Yii::t('medadmin', 'Пациент указал контакты для уведомлений: номер для SMS {phone}, email {email}', ['phone' => (string) ($i['phone'] ?? '') !== '' ? $i['phone'] : '—', 'email' => (string) ($i['email'] ?? '') !== '' ? $i['email'] : '—']),
+            'notify.contacts' => array_key_exists('email', $i)
+                ? Yii::t('medadmin', 'Пациент указал контакты для уведомлений: номер для SMS {phone}, email {email}', ['phone' => (string) ($i['phone'] ?? '') !== '' ? $i['phone'] : '—', 'email' => (string) ($i['email'] ?? '') !== '' ? $i['email'] : '—'])
+                : Yii::t('medadmin', 'Пациент указал номер для SMS: {phone}', ['phone' => (string) ($i['phone'] ?? '') !== '' ? $i['phone'] : '—']),
+            'notify.email' => match ((string) ($i['op'] ?? '')) {
+                'add' => Yii::t('medadmin', 'Пациент добавил адрес для писем {email}', ['email' => (string) ($i['email'] ?? '')]),
+                'on' => Yii::t('medadmin', 'Пациент включил письма на {email}', ['email' => (string) ($i['email'] ?? '')]),
+                'off' => Yii::t('medadmin', 'Пациент выключил письма на {email}', ['email' => (string) ($i['email'] ?? '')]),
+                default => Yii::t('medadmin', 'Пациент убрал адрес для писем {email}', ['email' => (string) ($i['email'] ?? '')]),
+            },
             'notify.prefs' => isset($i['language'])
                 ? Yii::t('medadmin', 'Пациент выбрал язык портала: {lang}', ['lang' => \common\components\i18n\PortalLang::LANGS[\common\components\i18n\PortalLang::of((string) $i['language'])]])
                 : Yii::t('medadmin', 'Пациент изменил уведомления: SMS {sms}, email {email}', ['sms' => $yes(!empty($i['sms'])), 'email' => $yes(!empty($i['email']))]),
