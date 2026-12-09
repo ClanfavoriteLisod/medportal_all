@@ -1507,4 +1507,5 @@ return [
     'пациент на портале убрал адрес {email}' => 'patient removed address {email} on the portal',
     'пациент на портале включил письма на {email}' => 'patient switched on emails to {email} on the portal',
     'пациент на портале выключил письма на {email}' => 'patient switched off emails to {email} on the portal',
+    'Буклет исследования' => 'Study booklet',
 ];

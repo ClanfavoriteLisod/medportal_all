@@ -1,0 +1,1 @@
+{% if b.text|trim %}<div class="t-text t-{{ b.style }}" style="text-align:{{ b.align }};{% if b.color %}color:{{ b.color }};{% endif %}">{{ b.text|md(b.numbered) }}</div>{% endif %}

@@ -1,0 +1,7 @@
+{% set look = {
+  'normal': 'font-size:14px;line-height:21px;color:' ~ theme.text ~ ';',
+  'hello': 'font-size:16px;line-height:24px;color:' ~ theme.text ~ ';margin-top:6px;',
+  'lead': 'font-size:15px;line-height:22px;color:' ~ theme.muted ~ ';margin-bottom:8px;',
+  'note': 'font-size:13px;line-height:19px;color:' ~ theme.muted ~ ';',
+  'small': 'font-size:12px;line-height:18px;color:' ~ theme.faint ~ ';'} %}
+{% if b.text|trim %}<div style="{{ look[b.style] }}text-align:{{ b.align }};font-family:{{ theme.mail_font }};{% if b.color %}color:{{ b.color }};{% endif %}">{{ b.text|md(b.numbered) }}</div>{% endif %}

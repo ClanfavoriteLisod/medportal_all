@@ -40,4 +40,10 @@ final class HandoutModule extends AppModule
             'patient.card-extra' => ['handout' => \frontend\modules\medadmin\components\HandoutCardExtra::class],
         ]]);
     }
+
+    /** Конструктор документов: изменённые типы блоков и документы, история версий, картинки (только клиника). */
+    public function tables(): array
+    {
+        return self::bySide(['clinic' => ['handout_block_type', 'handout_document', 'handout_version', 'handout_asset']]);
+    }
 }

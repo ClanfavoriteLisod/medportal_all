@@ -5,18 +5,21 @@ declare(strict_types=1);
 namespace common\components\cabinet;
 
 use common\components\email\EmailSender;
+use common\components\handout\HandoutDoc;
+use common\components\handout\HandoutException;
+use common\components\handout\HandoutPdf;
+use common\components\handout\tpl\TplDoc;
 use common\components\i18n\PortalLang;
 use common\components\i18n\Tr;
-use common\components\qr\QrCode;
 use common\models\Notification;
 use common\models\Patient;
 use common\models\PatientEvent;
 use Yii;
 
 /**
- * Письма в виде буклета: тот же лист (BookletSheet), что и печатная страница, — контакты клиники, приветствие, блоки с QR-кодом и ссылкой, для кабинета — адрес портала, логин и пароль.
- * Используется для трёх писем: буклет входа и буклет исследования (кнопка «Отправить на почту» в окне буклета — отправляется сразу, причина отказа видна администратору)
- * и письмо пациенту «исследование готово» (его отправляет воркер уведомлений). Язык — язык пациента. В истории уведомлений пароль заменён точками.
+ * Письма в виде буклета — документы конструктора («Буклет входа», «Буклет исследования»; вид и тексты правят в backend → Модули → Печать и отправка →
+ * Шаблоны документов): то же, что печатная страница, письмом. Три письма: буклет входа и буклет исследования (кнопка «Отправить на почту» в окне буклета и API —
+ * отправляется сразу, причина отказа видна администратору) и письмо пациенту «исследование готово» (отправляет воркер уведомлений). В истории уведомлений пароль — точками.
  */
 final class BookletMail
 {
@@ -24,24 +27,23 @@ final class BookletMail
      * Буклет исследования на почту (кнопки окна буклета).
      *
      * @param array{format?:string,recipient?:string,email?:string,save?:bool,lang?:string} $opt
-     *   format — letter (только письмо), pdf, jpg (письмо с текстом буклета и ссылкой + файл буклета);
-     *   recipient — all (все отмеченные адреса кабинета), адрес из списка кабинета или new (адрес из `email`; save — запомнить его в кабинете);
-     *   lang — язык буклета (как выбран в окне), иначе язык пациента
+     *   format — letter (только письмо), pdf, jpg (письмо + тот же буклет файлом); recipient — all (все отмеченные адреса кабинета), адрес из списка кабинета
+     *   или new (адрес из `email`; save — запомнить его в кабинете); lang — язык буклета (как выбран в окне), иначе язык пациента
      * @throws CabinetActionException нет адреса, подтверждения, срока хранения или ссылки; почта не приняла письмо
      */
     public static function study(Patient $patient, string $studyUid, bool $toMe = false, array $opt = []): string
     {
         $d = StudyBooklet::context($patient, $studyUid);
         $lang = PortalLang::normalize($opt['lang'] ?? null) ?? PortalLang::of($patient->language);
-        $m = BookletSheet::study($d, $lang);
-        $file = self::file($m, $lang, (string) ($opt['format'] ?? 'letter'), PortalLang::t('Исследование', [], $lang) . ($d['date'] !== null ? ' ' . $d['date'] : ''));
+        $tpl = BookletDocs::study($d);
+        $file = self::file(new StudyBookletHandout(), $patient, ['d' => $d, 'uid' => $studyUid, 'tpl' => $tpl], $lang, (string) ($opt['format'] ?? 'letter'));
         [$to, $saved] = $toMe ? [[CabinetMailTo::staffAddress()], ''] : CabinetMailTo::recipients($patient, $opt);
-        $subject = CabinetMailTo::subject(PortalLang::t('Исследование', [], $lang));
+        $subject = CabinetMailTo::subject($tpl->title($lang));
         if ($toMe) {
-            return self::copyToStaff($patient, $to[0], $subject, $m, $lang, $file);
+            return self::copyToStaff($patient, $to[0], $subject, $tpl, $lang, $file);
         }
         foreach ($to as $address) {
-            self::deliver($patient, $studyUid, $address, $subject, $m, $lang, 'booklet', $file);
+            self::deliver($patient, $studyUid, $address, $subject, $tpl, $lang, 'booklet', $file);
         }
         PatientEvent::study((int) $patient->id, $studyUid, 'booklet_mail', Tr::src('буклет исследования отправлен на почту пациента'));
 
@@ -57,14 +59,15 @@ final class BookletMail
     {
         $d = Booklet::context($patient);
         $lang = PortalLang::normalize($opt['lang'] ?? null) ?? PortalLang::of($patient->language);
-        $m = BookletSheet::cabinet($d, $lang);
-        $file = self::file($m, $lang, (string) ($opt['format'] ?? 'letter'), (string) $m['title']);
+        $tpl = BookletDocs::login($d);
+        $file = self::file(new CabinetLoginHandout(), $patient, ['d' => $d, 'tpl' => $tpl], $lang, (string) ($opt['format'] ?? 'letter'));
         [$to, $saved] = $toMe ? [[CabinetMailTo::staffAddress()], ''] : CabinetMailTo::recipients($patient, $opt);
+        $subject = CabinetMailTo::subject($tpl->title($lang));
         if ($toMe) {
-            return self::copyToStaff($patient, $to[0], CabinetMailTo::subject($m['title']), $m, $lang, $file);
+            return self::copyToStaff($patient, $to[0], $subject, $tpl, $lang, $file);
         }
         foreach ($to as $address) {
-            self::deliver($patient, 'cabinet', $address, CabinetMailTo::subject($m['title']), $m, $lang, 'booklet', $file);
+            self::deliver($patient, 'cabinet', $address, $subject, $tpl, $lang, 'booklet', $file);
         }
         PatientEvent::cabinet((int) $patient->id, 'booklet_mail', Tr::src('буклет входа отправлен на почту пациента'));
 
@@ -75,24 +78,6 @@ final class BookletMail
     public static function options(\yii\web\Request $r): array
     {
         return CabinetMailTo::options($r);
-    }
-
-    /** Файл буклета для письма (pdf/jpg) или null — только письмо. @return array{data:string,name:string,mime:string}|null */
-    private static function file(array $m, string $lang, string $format, string $title): ?array
-    {
-        if (!in_array($format, BookletFile::FORMATS, true)) {
-            return null;
-        }
-        $base = trim(preg_replace('/[^\p{L}\p{N} ._-]+/u', ' ', $title)) ?: 'booklet';
-
-        return BookletFile::render($m, $lang, $format, mb_substr($base, 0, 60));
-    }
-
-    private static function sentText(array $to, ?array $file): string
-    {
-        return $file === null
-            ? Yii::t('medadmin', 'Письмо с буклетом отправлено: {email}.', ['email' => implode(', ', $to)])
-            : Yii::t('medadmin', 'Письмо с буклетом ({format}) отправлено: {email}.', ['email' => implode(', ', $to), 'format' => strtoupper(pathinfo($file['name'], PATHINFO_EXTENSION))]);
     }
 
     /**
@@ -107,19 +92,38 @@ final class BookletMail
             return null;
         }
         try {
-            $d = StudyBooklet::context($patient, (string) $n->ref_uid);
+            $tpl = BookletDocs::study(StudyBooklet::context($patient, (string) $n->ref_uid));
         } catch (CabinetActionException) {
             return null;
         }
-        $lang = PortalLang::of($patient->language);
 
-        return self::send($patient, (string) $n->address, (string) $n->subject, BookletSheet::study($d, $lang), $lang);
+        return self::send((string) $n->address, (string) $n->subject, $tpl, PortalLang::of($patient->language));
+    }
+
+    /** Буклет файлом для письма (pdf/jpg) или null — только письмо. @return array{data:string,name:string,mime:string}|null */
+    private static function file(HandoutDoc $doc, Patient $patient, array $ctx, string $lang, string $format): ?array
+    {
+        if (!in_array($format, HandoutPdf::FORMATS, true)) {
+            return null;
+        }
+        try {
+            return HandoutPdf::file($doc, $patient, $ctx, $lang, $format);
+        } catch (HandoutException $e) {
+            throw new CabinetActionException($e->getMessage());
+        }
+    }
+
+    private static function sentText(array $to, ?array $file): string
+    {
+        return $file === null
+            ? Yii::t('medadmin', 'Письмо с буклетом отправлено: {email}.', ['email' => implode(', ', $to)])
+            : Yii::t('medadmin', 'Письмо с буклетом ({format}) отправлено: {email}.', ['email' => implode(', ', $to), 'format' => strtoupper(pathinfo($file['name'], PATHINFO_EXTENSION))]);
     }
 
     /** Копия буклета сотруднику: письмо уходит сразу, в историю уведомлений и события пациента не пишется (пациенту ничего не отправлено). */
-    private static function copyToStaff(Patient $patient, string $to, string $subject, array $m, string $lang, ?array $file = null): string
+    private static function copyToStaff(Patient $patient, string $to, string $subject, TplDoc $tpl, string $lang, ?array $file = null): string
     {
-        $r = self::send($patient, $to, $subject, $m, $lang, $file);
+        $r = self::send($to, $subject, $tpl, $lang, $file);
         if (!$r['ok']) {
             throw new CabinetActionException((string) Tr::out((string) $r['error']));
         }
@@ -129,12 +133,11 @@ final class BookletMail
     }
 
     /**
-     * Отправить письмо по листу буклета.
+     * Отправить письмо-документ: HTML целиком от конструктора (картинки — вложениями), текст письма — от него же.
      *
-     * @param array<string,mixed> $m модель листа
      * @return array{ok:bool,error:?string,fileTransport:bool}
      */
-    private static function send(Patient $patient, string $to, string $subject, array $m, string $lang, ?array $file = null): array
+    private static function send(string $to, string $subject, TplDoc $tpl, string $lang, ?array $file = null): array
     {
         $sender = \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account');
         if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
@@ -143,23 +146,13 @@ final class BookletMail
         if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
             return ['ok' => false, 'error' => Tr::src('Некорректный адрес получателя.'), 'fileTransport' => false];
         }
-        $qr = self::qrPngs($m);
-        $plain = self::plainLines($m);
-
         $mailer = \common\components\mail\MailAccounts::forEmail();
         $toFile = (bool) ($mailer->useFileTransport ?? false);
         $mark = count(Yii::getLogger()->messages);
-        $prevLang = Yii::$app->language;
-        Yii::$app->language = PortalLang::of($lang);
-        $view = $mailer->getView();
         try {
-            EmailSender::useTemplates($mailer);
-            $view->params['mailTitle'] = (string) ($m['title'] ?? '');
-            $view->params['mailFooter'] = '';
-            $view->params['mailWarn'] = $m['warn'];
-            $view->params['mailContacts'] = $m['contacts'];
-            $msg = $mailer->compose(['html' => 'booklet-mail-html'], ['m' => $m, 'qr' => $qr])
-                ->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody(implode("\n", $plain));
+            $msg = $mailer->compose();
+            $msg->setHtmlBody($tpl->renderer($lang, ['embed' => static fn (string $data, string $mime, string $name): string => $msg->embedContent($data, ['fileName' => $name, 'contentType' => $mime])])->mail());
+            $msg->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($tpl->renderer($lang)->text());
             if ($file !== null) { // текст и ссылка — в самом письме, буклет — ещё и файлом
                 $msg->attachContent($file['data'], ['fileName' => $file['name'], 'contentType' => $file['mime']]);
             }
@@ -168,121 +161,21 @@ final class BookletMail
         } catch (\Throwable $e) {
             $ok = false;
             $why = mb_strimwidth($e->getMessage(), 0, 300, '…');
-        } finally {
-            unset($view->params['mailTitle'], $view->params['mailFooter'], $view->params['mailWarn'], $view->params['mailContacts']);
-            Yii::$app->language = $prevLang;
         }
 
         return ['ok' => (bool) $ok, 'error' => $ok ? null : Tr::fmt('Почтовый компонент не принял письмо: {why}', ['why' => $why !== '' ? $why : Tr::src('причину см. в логе приложения (runtime/logs)')]), 'fileTransport' => $toFile];
     }
 
-    /** HTML письма по листу без отправки (предпросмотр в редакторе шаблонов): QR-коды — картинками data:, вёрстка та же, что у письма. */
-    public static function previewHtml(array $m, string $lang): string
+    /** Отправка из окна буклета: сразу, с записью в историю уведомлений (пароль — точками). */
+    private static function deliver(Patient $patient, string $ref, string $to, string $subject, TplDoc $tpl, string $lang, string $kind, ?array $file = null): void
     {
-        $mailer = \common\components\mail\MailAccounts::forEmail();
-        $prevLang = Yii::$app->language;
-        Yii::$app->language = PortalLang::of($lang);
-        $view = $mailer->getView();
-        // вместо письма: embedContent отдаёт картинку data:, как её покажет почтовая программа
-        $message = new class ((string) ($m['title'] ?? '')) {
-            public function __construct(private string $subject)
-            {
-            }
-
-            public function embedContent(string $content, array $options = []): string
-            {
-                return 'data:' . ($options['contentType'] ?? 'image/png') . ';base64,' . base64_encode($content);
-            }
-
-            public function embed(string $path, array $options = []): string
-            {
-                return $this->embedContent((string) file_get_contents($path), $options);
-            }
-
-            public function getSubject(): string
-            {
-                return $this->subject;
-            }
-        };
-        try {
-            EmailSender::useTemplates($mailer);
-            $view->params['mailTitle'] = (string) ($m['title'] ?? '');
-            $view->params['mailFooter'] = '';
-            $view->params['mailWarn'] = $m['warn'];
-            $view->params['mailContacts'] = $m['contacts'];
-            $body = $view->render('booklet-mail-html', ['m' => $m, 'qr' => self::qrPngs($m), 'message' => $message], $mailer);
-            $html = $view->render((string) $mailer->htmlLayout, ['content' => $body, 'message' => $message], $mailer);
-        } finally {
-            unset($view->params['mailTitle'], $view->params['mailFooter'], $view->params['mailWarn'], $view->params['mailContacts']);
-            Yii::$app->language = $prevLang;
-        }
-
-        return $html;
-    }
-
-    /** Отправка из окна буклета: сразу, с записью в историю уведомлений (без пароля). */
-    private static function deliver(Patient $patient, string $ref, string $to, string $subject, array $m, string $lang, string $kind, ?array $file = null): void
-    {
-        $r = self::send($patient, $to, $subject, $m, $lang, $file);
+        $r = self::send($to, $subject, $tpl, $lang, $file);
         if (!$r['ok']) {
             throw new CabinetActionException((string) Tr::out((string) $r['error']));
         }
-        $lines = self::logLines($m);
         (new Notification([
             'patient_id' => (int) $patient->id, 'channel' => Notification::EMAIL, 'ref_uid' => $ref, 'kind' => $kind . '-' . (int) (microtime(true) * 1000), 'address' => $to,
-            'subject' => $subject, 'text' => implode("\n", $lines), 'status' => Notification::SENT, 'attempts' => 1, 'created_at' => time(), 'sent_at' => time(),
+            'subject' => $subject, 'text' => $tpl->renderer($lang, ['mask' => true])->text(), 'status' => Notification::SENT, 'attempts' => 1, 'created_at' => time(), 'sent_at' => time(),
         ]))->save(false);
-    }
-
-    /** PNG QR-кодов листа для письма: адрес → картинка. @return array<string,string|null> */
-    public static function qrPngs(array $m): array
-    {
-        $qr = [];
-        foreach ($m['boxes'] as $b) {
-            if ($b['qr'] !== null) {
-                $qr[$b['qr']] = QrCode::png($b['qr'], 5, 3);
-            }
-        }
-
-        return $qr;
-    }
-
-    /** Текст письма без разметки по листу. @return string[] */
-    public static function plainLines(array $m): array
-    {
-        $plain = [$m['hello'], '', $m['lead'], ''];
-        foreach ($m['boxes'] as $b) {
-            $plain[] = $b['title'];
-            foreach ($b['notes'] as $note) {
-                $plain[] = $note;
-            }
-            if ($b['url'] !== null) {
-                $plain[] = $b['url'];
-            }
-            foreach ($b['rows'] as [$label, $value]) {
-                $plain[] = $label . ': ' . $value;
-            }
-            if ($b['after'] !== null) {
-                $plain[] = $b['after'];
-            }
-            $plain[] = '';
-        }
-        $plain[] = $m['warn'];
-
-        return $plain;
-    }
-
-    /** Строки для истории уведомлений: без пароля (точки). @return string[] */
-    public static function logLines(array $m): array
-    {
-        $lines = [$m['lead']];
-        foreach ($m['boxes'] as $b) {
-            $lines[] = $b['title'] . ($b['url'] !== null ? ': ' . $b['url'] : '');
-            foreach ($b['rows'] as [$label, $value, $big]) {
-                $lines[] = $label . ': ' . ($big ? '••••••••' : $value);
-            }
-        }
-
-        return $lines;
     }
 }

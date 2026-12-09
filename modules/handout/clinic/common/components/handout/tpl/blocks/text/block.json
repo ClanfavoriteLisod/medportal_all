@@ -1,0 +1,49 @@
+{
+  "title": "Текст",
+  "order": 30,
+  "description": "Абзацы, списки, жирный — разметкой Markdown (**жирный**, *серым*, «1. » — шаги, «- » — пункты, «## » — раздел). Подстановки {name} и {if флаг}…{/if}.",
+  "fields": [
+    {
+      "key": "text",
+      "label": "Текст (Markdown)",
+      "type": "markdown",
+      "default": ""
+    },
+    {
+      "key": "style",
+      "label": "Вид",
+      "type": "select",
+      "default": "normal",
+      "options": {
+        "normal": "обычный",
+        "hello": "приветствие (крупнее)",
+        "lead": "вступление (серым)",
+        "note": "примечание (мелко, серым)",
+        "small": "мелкая подпись"
+      }
+    },
+    {
+      "key": "align",
+      "label": "Выравнивание",
+      "type": "select",
+      "default": "left",
+      "options": {
+        "left": "слева",
+        "center": "по центру",
+        "right": "справа"
+      }
+    },
+    {
+      "key": "color",
+      "label": "Цвет (пусто — по виду)",
+      "type": "color",
+      "default": ""
+    },
+    {
+      "key": "numbered",
+      "label": "Нумеровать разделы «## » (сквозная нумерация по документу)",
+      "type": "bool",
+      "default": false
+    }
+  ]
+}

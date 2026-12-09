@@ -1,0 +1,2 @@
+.t-warn { margin-top: 12px; padding: 8px 12px; background: {{ theme.warn_bg }}; border: 1px solid {{ theme.warn_border }}; border-radius: 8px; font-size: 9.5pt; }
+.t-warn p { margin: 0; }

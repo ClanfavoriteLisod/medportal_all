@@ -1,0 +1,47 @@
+{
+  "title": "Блок в рамке",
+  "order": 40,
+  "container": true,
+  "description": "Рамка с заголовком и номером; внутрь кладутся другие блоки (текст, QR-код, поля). Несколько блоков рядом — в «Колонках».",
+  "fields": [
+    {
+      "key": "title",
+      "label": "Заголовок",
+      "type": "text",
+      "default": ""
+    },
+    {
+      "key": "numbered",
+      "label": "Номер",
+      "type": "select",
+      "default": "auto",
+      "options": {
+        "auto": "есть, если рядом несколько блоков",
+        "none": "без номера"
+      }
+    },
+    {
+      "key": "align",
+      "label": "Выравнивание содержимого",
+      "type": "select",
+      "default": "auto",
+      "options": {
+        "auto": "по центру, если блок один",
+        "left": "слева",
+        "center": "по центру"
+      }
+    },
+    {
+      "key": "border",
+      "label": "Цвет рамки (пусто — из оформления)",
+      "type": "color",
+      "default": ""
+    },
+    {
+      "key": "bg",
+      "label": "Фон (пусто — без фона)",
+      "type": "color",
+      "default": ""
+    }
+  ]
+}

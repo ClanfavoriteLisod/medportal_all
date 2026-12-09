@@ -83,8 +83,8 @@ final class CabinetModule extends AppModule
     {
         return self::bySide(['clinic' => [
             'handout.doc' => ['cabinet-login' => \common\components\cabinet\CabinetLoginHandout::class],
-            // шаблоны буклетов в редакторе модуля «Печать и отправка» (без handout редактора нет — буклеты берут шаблоны из настроек как есть)
-            'handout.template' => ['cabinet-login' => \common\components\cabinet\LoginBookletTemplate::class, 'study' => \common\components\cabinet\StudyBookletTemplate::class],
+            // буклеты — документы конструктора модуля «Печать и отправка» (по умолчанию — documents/*.json; правят в backend)
+            'handout.document' => ['cabinet-login' => \common\components\cabinet\LoginBookletDoc::class, 'study' => \common\components\cabinet\StudyBookletDoc::class],
         ]]);
     }
 

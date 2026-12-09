@@ -95,8 +95,13 @@ final class HandoutMail
                 $view->params['mailFooter'] = $mail['footer'];
             }
             $view->params['mailContacts'] = BookletSheet::contactRows($patient, $lang);
-            $msg = $mailer->compose(['html' => $mail['view']], $mail['params'])
-                ->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($mail['text']);
+            if (isset($mail['html']) && $mail['html'] instanceof \Closure) { // документ конструктора: письмо целиком (своя рамка), картинки — вложениями
+                $msg = $mailer->compose();
+                $msg->setHtmlBody(($mail['html'])(static fn (string $data, string $mime, string $name): string => $msg->embedContent($data, ['fileName' => $name, 'contentType' => $mime])));
+            } else {
+                $msg = $mailer->compose(['html' => $mail['view']], $mail['params']);
+            }
+            $msg->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($mail['text']);
             foreach ($files as $f) {
                 $msg->attachContent($f['data'], ['fileName' => $f['name'], 'contentType' => $f['mime']]);
             }

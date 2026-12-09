@@ -1,0 +1,5 @@
+{% set l = b.show_logo ? logo() : '' %}
+<table class="t-head" style="border-bottom:2.5px solid {{ b.line ?: theme.primary }}"><tr>
+  <td>{% if l %}<img src="{{ l }}" alt="" style="max-height:{{ b.logo_height }}mm">{% elseif b.show_logo %}<span class="t-brand">{{ theme.brand_text }}</span>{% endif %}</td>
+  <td class="t-head-contacts">{% for c in contacts(b.show_phones, b.show_admin) %}{% if not loop.first %}<br>{% endif %}<span class="t-head-lbl">{{ c.label }}</span><br><strong>{{ c.value }}</strong>{% endfor %}</td>
+</tr></table>

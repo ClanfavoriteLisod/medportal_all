@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace common\components\cabinet;
 
 use common\components\handout\HandoutDoc;
+use common\components\handout\tpl\TplDoc;
 use common\components\handout\HandoutException;
 use common\components\i18n\PortalLang;
 use common\components\i18n\Tr;
@@ -17,7 +18,7 @@ use Yii;
  * Буклет входа в кабинет в окне «Печать и отправка» (точка handout.doc, тип `cabinet-login`): QR-код и ссылка входа, адрес портала, логин и временный пароль.
  * Плагин мягкий: модуль «Печать и отправка» выключен — кнопки «Печать буклета» нет, остальной кабинет работает (буклет в API — Booklet, BookletMail).
  */
-final class CabinetLoginHandout implements HandoutDoc
+final class CabinetLoginHandout implements HandoutDoc, \common\components\handout\HandoutOwnLayout
 {
     public function permission(): string
     {
@@ -44,7 +45,9 @@ final class CabinetLoginHandout implements HandoutDoc
             throw new HandoutException(Yii::t('medadmin', 'Нечего печатать и отправлять: сначала выдайте пациенту пароль или ссылку для входа.'));
         }
         try {
-            return ['d' => Booklet::context($patient)];
+            $d = Booklet::context($patient);
+
+            return ['d' => $d, 'tpl' => BookletDocs::login($d)];
         } catch (CabinetActionException $e) {
             throw new HandoutException($e->getMessage());
         }
@@ -52,32 +55,33 @@ final class CabinetLoginHandout implements HandoutDoc
 
     public function title(array $ctx, string $lang): string
     {
-        return PortalLang::t('Личный кабинет пациента', [], $lang);
+        return $this->doc($ctx)->title($lang);
     }
 
     public function pages(array $ctx, string $lang): array
     {
-        return [BookletSheet::sheet(BookletSheet::cabinet($ctx['d'], $lang))];
+        return $this->doc($ctx)->pages($lang);
     }
 
     public function foot(array $ctx, string $lang): string
     {
-        return '<div class="bk-printed">' . \yii\helpers\Html::encode(PortalLang::t('Распечатано {date}', ['date' => date('d.m.Y')], $lang)) . '</div>';
+        return $this->doc($ctx)->foot($lang);
     }
 
     public function style(): string
     {
-        return BookletSheet::STYLE;
+        return TplDoc::css();
     }
 
     public function mail(array $ctx, string $lang): array
     {
-        $m = BookletSheet::cabinet($ctx['d'], $lang);
+        return $this->doc($ctx)->mail($lang, 'cabinet');
+    }
 
-        return [
-            'view' => 'booklet-mail-html', 'params' => ['m' => $m, 'qr' => BookletMail::qrPngs($m)], 'text' => implode("\n", BookletMail::plainLines($m)),
-            'title' => (string) $m['title'], 'warn' => (string) $m['warn'], 'footer' => '', 'log' => implode("\n", BookletMail::logLines($m)), 'ref' => 'cabinet',
-        ];
+    /** Документ конструктора «Буклет входа» с данными пациента (один на окно: листы трёх языков, письмо). */
+    private function doc(array $ctx): TplDoc
+    {
+        return $ctx['tpl'] ?? BookletDocs::login($ctx['d']);
     }
 
     public function attachable(): bool

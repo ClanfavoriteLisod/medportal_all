@@ -1,0 +1,31 @@
+{
+  "title": "QR-код",
+  "order": 50,
+  "description": "QR-код по ссылке (обычно {link}) и ссылка текстом под ним.",
+  "fields": [
+    {
+      "key": "value",
+      "label": "Ссылка",
+      "type": "text",
+      "default": "{link}"
+    },
+    {
+      "key": "size",
+      "label": "Размер в печати, мм",
+      "type": "number",
+      "default": 44
+    },
+    {
+      "key": "mail_size",
+      "label": "Размер в письме, px",
+      "type": "number",
+      "default": 174
+    },
+    {
+      "key": "show_url",
+      "label": "Ссылка текстом под кодом",
+      "type": "bool",
+      "default": true
+    }
+  ]
+}

@@ -161,14 +161,14 @@ JS;
      *
      * @param string[] $pages HTML страниц (без шапки)
      */
-    public static function draft(array $pages, string $foot, string $style, string $lang): string
+    public static function draft(array $pages, string $foot, string $style, string $lang, bool $withHead = true): string
     {
         $t = static fn (string $ru, array $p = []): string => \common\components\i18n\PortalLang::t($ru, $p, $lang);
         $phones = array_values(array_filter(array_map('trim', explode(',', (string) Yii::$app->settings->get('portal.phones')))));
         $head = self::headOf(BookletSheet::contacts(['phones' => $phones, 'admin' => ['name' => 'Петренко Олена', 'phone' => '+380 44 000 00 00']], $t));
         $sheets = '';
         foreach ($pages ?: [''] as $i => $body) {
-            $sheets .= '<div class="sheet"><div class="ho-page">' . ($i === 0 ? $head : '') . '<div class="ho-body">' . $body . '</div>'
+            $sheets .= '<div class="sheet"><div class="ho-page">' . ($i === 0 && $withHead ? $head : '') . '<div class="ho-body">' . $body . '</div>'
                 . ($foot !== '' ? '<div class="ho-foot">' . $foot . '</div>' : '') . '</div><div class="ho-num">' . ($i + 1) . '</div></div>';
         }
         $css = self::BASE . "\n" . self::FLEX . "\n" . <<<'CSS'
@@ -185,6 +185,9 @@ body { padding: 12px 0; }
 .gd-cond.gd-off > :not(.gd-cond-label) { opacity: .55; }
 .gd-cond-label { font: 600 8.5pt Arial, sans-serif; color: #0b7a5d; margin: 0 0 1mm; }
 .gd-off > .gd-cond-label { color: #8a6d00; }
+.tpl-b { cursor: pointer; }
+.tpl-b:hover { outline: 1px dashed #0f9d78; outline-offset: 1px; }
+.tpl-b.tpl-sel { outline: 2px solid #0d6efd; outline-offset: 1px; }
 CSS;
         $js = <<<'JS'
 (function () {
@@ -201,6 +204,17 @@ CSS;
   window.addEventListener('resize', fit);
   window.addEventListener('load', fit);
   fit();
+  // конструктор: щелчок по блоку выбирает его в редакторе; редактор подсвечивает выбранный
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tpl-path]');
+    if (b && window.parent !== window) { e.preventDefault(); window.parent.postMessage({tplPath: b.getAttribute('data-tpl-path')}, '*'); }
+  });
+  window.addEventListener('message', function (e) {
+    if (!e.data || e.data.tplSelect === undefined) { return; }
+    document.querySelectorAll('.tpl-sel').forEach(function (x) { x.classList.remove('tpl-sel'); });
+    var el = document.querySelector('[data-tpl-path="' + e.data.tplSelect + '"]');
+    if (el) { el.classList.add('tpl-sel'); if (e.data.scroll) { el.scrollIntoView({block: 'nearest'}); } }
+  });
 })();
 JS;
         $over = 'Не помещается на лист — при печати низ обрежется: сократите текст или разделите страницу строкой ===';
@@ -239,7 +253,7 @@ JS;
         $foot = $withFoot ? $doc->foot($ctx, $lang) : '';
         $out = [];
         foreach ($doc->pages($ctx, $lang) ?: [''] as $i => $body) {
-            $out[] = '<div class="ho-page">' . ($i === 0 ? self::head($patient, $lang) : '') . '<div class="ho-body">' . $body . '</div>'
+            $out[] = '<div class="ho-page">' . ($i === 0 && !$doc instanceof HandoutOwnLayout ? self::head($patient, $lang) : '') . '<div class="ho-body">' . $body . '</div>'
                 . ($foot !== '' ? '<div class="ho-foot">' . $foot . '</div>' : '') . '</div>';
         }
 

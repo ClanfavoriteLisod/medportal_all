@@ -1,0 +1,43 @@
+{
+  "title": "Шапка: логотип и телефоны",
+  "order": 10,
+  "description": "Логотип клиники (backend → Оформление портала) слева, телефоны клиники и личный администратор пациента справа, линия снизу.",
+  "fields": [
+    {
+      "key": "show_logo",
+      "label": "Логотип",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "show_phones",
+      "label": "Телефоны клиники",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "show_admin",
+      "label": "Личный администратор пациента",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "line",
+      "label": "Цвет линии (пусто — основной цвет)",
+      "type": "color",
+      "default": ""
+    },
+    {
+      "key": "logo_height",
+      "label": "Высота логотипа в печати, мм",
+      "type": "number",
+      "default": 16
+    },
+    {
+      "key": "mail_logo_height",
+      "label": "Высота логотипа в письме, px",
+      "type": "number",
+      "default": 56
+    }
+  ]
+}

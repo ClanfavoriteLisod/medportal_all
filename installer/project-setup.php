@@ -102,6 +102,11 @@ if ($mode === 'live') {
     $remove[] = 'common/components/mis/DoctorElexSource.php'; // переименован в DoctorEleksSource (2026-12-08)
     $remove[] = 'docs/site/classes/DoctorElexSource.html';
     $remove[] = 'common/components/document/source/MisSource.php'; // перенесён в common/components/misdoc (расширение модуля, 2026-12-08)
+    // буклеты — документы конструктора (модуль handout, 2026-12-09): прежняя сборка листа, PDF буклета и текстовые шаблоны буклетов
+    foreach (['common/components/cabinet/BookletFile.php', 'common/components/cabinet/BookletTemplate.php', 'common/components/cabinet/BookletHandoutTemplate.php',
+        'common/components/cabinet/LoginBookletTemplate.php', 'common/components/cabinet/StudyBookletTemplate.php', 'backend/views/handout-template/index.php'] as $rel) {
+        $remove[] = $rel;
+    }
     // редактор инструкции стал общим редактором шаблонов модуля handout (handout-template, 2026-12-09)
     $remove[] = 'backend/controllers/GuideEditorController.php';
     $remove[] = 'backend/views/guide-editor';

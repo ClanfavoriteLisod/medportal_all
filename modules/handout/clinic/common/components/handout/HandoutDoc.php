@@ -54,9 +54,10 @@ interface HandoutDoc
     /**
      * Письмо: view — шаблон письма (common/mail), params — его данные (шаблону доступен $message для встроенных картинок), text — текст без разметки,
      * title — заголовок в оболочке письма, warn — жёлтая плашка ('' — нет), footer — подпись внизу (null — общая «автоматическое сообщение…», '' — без подписи),
-     * log — текст для истории уведомлений (без паролей), ref — ref_uid истории.
+     * log — текст для истории уведомлений (без паролей), ref — ref_uid истории. html (необязательно) — функция (вложить картинку → адрес) → письмо целиком
+     * без общей оболочки (документ конструктора, TplDoc::mail); тогда view и params не нужны.
      *
-     * @return array{view:string,params:array,text:string,title:string,warn:string,footer:?string,log:string,ref:string}
+     * @return array{view:string,params:array,text:string,title:string,warn:string,footer:?string,log:string,ref:string,html?:\Closure}
      */
     public function mail(array $ctx, string $lang): array;
 

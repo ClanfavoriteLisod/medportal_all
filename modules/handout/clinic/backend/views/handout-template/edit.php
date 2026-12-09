@@ -17,7 +17,7 @@ use yii\helpers\Url;
 $this->title = $t->title() . ' — шаблон';
 $this->params['breadcrumbs'][] = ['label' => 'Модули', 'url' => ['/module/index']];
 $this->params['breadcrumbs'][] = ['label' => 'Печать и отправка пациенту', 'url' => ['/module/view', 'id' => 'handout']];
-$this->params['breadcrumbs'][] = ['label' => 'Шаблоны документов', 'url' => ['index']];
+$this->params['breadcrumbs'][] = ['label' => 'Шаблоны документов', 'url' => ['/handout-doc/index']];
 $this->params['breadcrumbs'][] = $t->title();
 
 $button = static function (array $b): string {

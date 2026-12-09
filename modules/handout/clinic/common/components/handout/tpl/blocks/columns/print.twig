@@ -1,0 +1,6 @@
+{% if items|length == 1 %}
+<table class="t-cols" style="width:{{ b.single_width }}%;margin-left:auto;margin-right:auto"><tr><td>{{ items[0] }}</td></tr></table>
+{% elseif items|length > 1 %}
+{% set w = (100 - b.gap * (items|length - 1)) / items|length %}
+<table class="t-cols"><tr>{% for it in items %}{% if not loop.first %}<td style="width:{{ b.gap }}%"></td>{% endif %}<td style="width:{{ w|round(2) }}%">{{ it }}</td>{% endfor %}</tr></table>
+{% endif %}

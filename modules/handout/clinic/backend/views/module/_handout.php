@@ -1,17 +1,21 @@
 <?php
 // namespace backend\views\module
 
-use common\components\handout\HandoutTemplates;
+use yii\helpers\Html;
 
-/** Блок страницы модуля «Печать и отправка пациенту»: шаблоны документов (редактор с предпросмотром). */
+/** Блок страницы модуля «Печать и отправка пациенту»: шаблоны документов (конструктор). */
 /** @var yii\web\View $this */
 /** @var common\modules\AppModule $module */
 /** @var bool $enabled */
 ?>
 <div class="card mb-3">
-    <div class="card-header"><strong>Шаблоны документов</strong></div>
-    <div class="card-body">
-        <p class="small text-muted mb-2">Тексты буклетов и инструкции на трёх языках: редактор с панелью разметки и предпросмотром печати и письма. ✎ — текст изменён (не по умолчанию).</p>
-        <?= $this->render('/handout-template/_list', ['templates' => HandoutTemplates::all()]) ?>
+    <div class="card-body d-flex flex-wrap align-items-center gap-2">
+        <div class="me-auto">
+            <strong>Шаблоны документов</strong>
+            <div class="small text-muted">Буклеты, инструкция, письма: конструктор из блоков, типы блоков (код), оформление, версии, перенос между серверами.</div>
+        </div>
+        <?= Html::a('Шаблоны документов', ['/handout-doc/index'], ['class' => 'btn btn-sm btn-primary']) ?>
+        <?= Html::a('Оформление', ['/handout-block/theme'], ['class' => 'btn btn-sm btn-outline-primary']) ?>
+        <?= Html::a('Справка', ['/handout-doc/help'], ['class' => 'btn btn-sm btn-outline-secondary']) ?>
     </div>
 </div>

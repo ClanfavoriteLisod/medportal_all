@@ -1,0 +1,42 @@
+{
+  "title": "Картинка",
+  "order": 80,
+  "description": "Картинка из загруженных (кнопка «Картинки» в конструкторе).",
+  "fields": [
+    {
+      "key": "image",
+      "label": "Картинка",
+      "type": "image",
+      "default": ""
+    },
+    {
+      "key": "width",
+      "label": "Ширина в печати, мм",
+      "type": "number",
+      "default": 60
+    },
+    {
+      "key": "mail_width",
+      "label": "Ширина в письме, px",
+      "type": "number",
+      "default": 220
+    },
+    {
+      "key": "align",
+      "label": "Выравнивание",
+      "type": "select",
+      "default": "center",
+      "options": {
+        "left": "слева",
+        "center": "по центру",
+        "right": "справа"
+      }
+    },
+    {
+      "key": "alt",
+      "label": "Подпись для незрячих (alt)",
+      "type": "text",
+      "default": ""
+    }
+  ]
+}

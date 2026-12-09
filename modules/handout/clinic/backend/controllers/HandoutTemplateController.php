@@ -16,9 +16,10 @@ use yii\web\NotFoundHttpException;
  */
 class HandoutTemplateController extends SecuredController
 {
+    /** Список шаблонов — общий с конструктором. */
     public function actionIndex()
     {
-        return $this->render('index', ['templates' => HandoutTemplates::all()]);
+        return $this->redirect(['/handout-doc/index']);
     }
 
     public function actionEdit(string $doc, string $lang = 'uk')

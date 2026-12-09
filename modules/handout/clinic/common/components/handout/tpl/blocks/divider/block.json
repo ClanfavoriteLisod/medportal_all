@@ -1,0 +1,19 @@
+{
+  "title": "Линия",
+  "order": 70,
+  "description": "Горизонтальная линия.",
+  "fields": [
+    {
+      "key": "color",
+      "label": "Цвет (пусто — цвет рамки)",
+      "type": "color",
+      "default": ""
+    },
+    {
+      "key": "thickness",
+      "label": "Толщина, px",
+      "type": "number",
+      "default": 1
+    }
+  ]
+}
