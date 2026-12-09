@@ -38,7 +38,10 @@ CSS;
     /** Лист для браузера и Chromium: высота печатной области A4, низ прижат flex. */
     private const FLEX = <<<'CSS'
 @page { size: A4; margin: 14mm; }
-.ho-page { display: flex; flex-direction: column; height: 269mm; overflow: hidden; }
+.ho-page { display: flex; flex-direction: column; height: 264mm; overflow: hidden; }
+/* при печати лист — ровно печатная область страницы (100vh в печати Chrome — высота области): бумага принтера может быть не A4 (Letter),
+   поля могут поменять в окне печати — с фиксированной высотой лист тогда переносился и печаталась лишняя страница */
+@media print { .ho-page { height: calc(100vh - 1mm); } }
 .ho-body { flex: 0 1 auto; }
 .ho-foot { margin-top: auto; }
 CSS;

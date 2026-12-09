@@ -31,7 +31,8 @@ $inline = static function (string $html) use ($styles, $font): string {
     <?= $inline($page) ?>
 <?php endforeach; ?>
 <?php if ($help !== ''): ?>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;border-collapse:separate;"><tr>
+    <div style="height:14px;line-height:14px;font-size:0;">&nbsp;</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr>
         <td style="padding:10px 14px;border:1.5px solid #0f9d78;border-radius:12px;<?= $font ?>"><?= $inline((string) preg_replace('#<h[1-4]>(.*?)</h[1-4]>#s', '<p><strong>$1</strong></p>', $help)) ?></td>
     </tr></table>
 <?php endif; ?>
