@@ -29,6 +29,8 @@
 - `TplFields` — поля блоков: типы, переводимые значения (`{"uk","ru","en"}` или строка), подстановки `{имя}` и `{if флаг}…{/if}`.
 - `TplExpr` — условие блока: `a`, `!a`, `a | b`, `a & b`.
 - `TplDoc` — документ с данными пациента для окна печати (`HandoutDoc` + `HandoutOwnLayout`: шапка — блок), PDF (`HandoutPdf`), писем (`HandoutMail` с `html`-функцией).
+- Условия-цели: у всех документов есть флаги `print`, `mail` (и текст письма), `web` (страница портала) — «где показывать блок».
+- `TplRenderer::web(отложенные флаги)` — страница портала: блоки подряд, без рамки; условия по отложенным флагам (модули клиники) остаются `data-tpl-if` — их решает портал (`Guide::web`), нумерация «## » — счётчиком CSS. `TplPublisher::publish()` — после каждого сохранения документа, типа блока, оформления (`Tpl::published`): инструкция пересобирает `guide.web_<язык>` (JSON title/html/css, ≤ 60 000 байт; не влезает — без встроенных картинок).
 - Особые типы (`block.json` → `system`): `frame`, `page-break` (новый лист, верхний уровень), `page-footer` (низ каждого листа, верхний уровень).
 
 ## Документы
@@ -36,6 +38,7 @@
 | Код | Модуль | Источник (`TplSource`) | Данные | Где используется |
 |---|---|---|---|---|
 | `cabinet-login` | cabinet | `LoginBookletDoc` | `BookletDocs::login()`: name, link, portal, login, password; флаги link, password | окно «Печать и отправка» (`CabinetLoginHandout`), `BookletMail::cabinet`, `Booklet::html` (API) |
+| `guide` | guide | `GuideDoc` (+ `TplPublisher`) | `GuideDoc::data()`: portal; флаги — точка `guide.condition` (video, upload) | окно «Печать и отправка» (`GuideHandout`), приложение к буклету входа, страница портала (`guide.web_<язык>`) |
 | `study` | cabinet | `StudyBookletDoc` | `BookletDocs::study()`: name, link, what, date, until; флаги what, date, until | `StudyBooklet::html` (страница буклета, API), `BookletMail::study`, `BookletMail::studyNotice` (письмо «исследование готово») |
 
 Новый документ: класс `TplSource` (подстановки, условия, пример, документ по умолчанию — JSON) в `extensions()` модуля под `handout.document`,
@@ -43,6 +46,5 @@
 
 ## Дальше
 
-1. Инструкция для пациента — документ конструктора (сейчас — текстовый шаблон `guide.*`, `GuideTemplate`; портал получает текст снимком настроек — нужен перенос и на портал).
-2. Письма пациенту («новый документ», «новое видео», обычное «исследование готово» без буклета) и общая рамка писем вместо `common/mail/layouts/html.php`.
-3. SMS и письма сотрудникам (`StaffMailer`, сейчас — прежняя модель `BookletSheet::study` + `mail/booklet-mail-html`).
+1. Письма пациенту («новый документ», «новое видео», обычное «исследование готово» без буклета) и общая рамка писем вместо `common/mail/layouts/html.php`.
+2. SMS и письма сотрудникам (`StaffMailer`, сейчас — прежняя модель `BookletSheet::study` + `mail/booklet-mail-html`).

@@ -312,6 +312,7 @@ final class Tpl
         $db->createCommand()->upsert('{{%' . $table . '}}', ['code' => $code, 'body' => $json, 'updated_at' => time(), 'updated_by' => self::userId()], ['body' => $json, 'updated_at' => time(), 'updated_by' => self::userId()])->execute();
         $db->createCommand()->insert('{{%handout_version}}', ['kind' => $kind, 'code' => $code, 'body' => $json, 'note' => $note !== '' ? mb_substr($note, 0, 255) : null, 'created_at' => time(), 'created_by' => self::userId()])->execute();
         self::forget($table);
+        self::published($kind, $code);
     }
 
     private static function drop(string $table, string $kind, string $code): void
@@ -320,6 +321,21 @@ final class Tpl
         $db->createCommand()->delete('{{%' . $table . '}}', ['code' => $code])->execute();
         $db->createCommand()->insert('{{%handout_version}}', ['kind' => $kind, 'code' => $code, 'body' => null, 'note' => 'возвращено по умолчанию', 'created_at' => time(), 'created_by' => self::userId()])->execute();
         self::forget($table);
+        self::published($kind, $code);
+    }
+
+    /** Обновить копии документов (TplPublisher): после документа — его, после типа блока или оформления — всех. Сбой копии сохранение не отменяет. */
+    public static function published(string $kind, string $code): void
+    {
+        foreach (self::sources() as $c => $src) {
+            if ($src instanceof TplPublisher && ($kind !== 'document' || $c === $code)) {
+                try {
+                    $src->publish();
+                } catch (\Throwable $e) {
+                    Yii::warning('Документ «' . $c . '»: копия не обновлена: ' . $e->getMessage(), 'handout');
+                }
+            }
+        }
     }
 
     private static function forget(string $table): void

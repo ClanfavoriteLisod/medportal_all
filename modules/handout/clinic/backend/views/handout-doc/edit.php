@@ -114,6 +114,7 @@ $sample = $src->sample();
                         <button type="button" class="btn btn-outline-primary active js-hd-target" data-target="print">Лист</button>
                         <button type="button" class="btn btn-outline-primary js-hd-target" data-target="mail">Письмо</button>
                         <button type="button" class="btn btn-outline-primary js-hd-target" data-target="text">Текст письма</button>
+                        <?php if ($src instanceof \common\components\handout\tpl\TplPublisher): ?><button type="button" class="btn btn-outline-primary js-hd-target" data-target="web">Портал</button><?php endif; ?>
                     </div>
                     <span class="text-muted js-hd-info"></span>
                 </div>
@@ -139,7 +140,7 @@ $sample = $src->sample();
 <?php
 ViewScript::js($this, '@backend/assets/js/handout-doc.js', [
     'code' => $code, 'lang' => $lang, 'doc' => ['subject' => $doc['subject'], 'blocks' => $doc['blocks']], 'types' => $types,
-    'vars' => $src->vars(), 'flags' => $src->flags(), 'assets' => $assets,
+    'vars' => $src->vars(), 'flags' => $src->flags() + ['print' => 'в печати и PDF', 'mail' => 'в письме', 'web' => 'на странице портала'], 'assets' => $assets,
     'previewUrl' => Url::to(['preview']), 'saveUrl' => Url::to(['save']), 'uploadUrl' => Url::to(['asset-upload']), 'assetUrl' => Url::to(['asset', 'id' => '__ID__']),
     'csrfParam' => Yii::$app->request->csrfParam, 'csrf' => Yii::$app->request->csrfToken,
 ]);

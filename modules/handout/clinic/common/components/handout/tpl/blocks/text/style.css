@@ -13,3 +13,5 @@
 .t-note p { margin: 0; }
 .t-small { font-size: 8.5pt; color: {{ theme.faint }}; }
 .t-small p { margin: 0; }
+.t-box .t-text > :first-child, .t-foot .t-text > :first-child { margin-top: 0; }
+.t-box .t-text > :last-child { margin-bottom: 0; }

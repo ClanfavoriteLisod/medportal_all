@@ -38,6 +38,8 @@ final class TplRenderer
     private array $theme;
     private array $vars;
     private array $flags;
+    /** @var list<string> флаги, которые решает портал (web()) */
+    private array $deferred = [];
 
     /**
      * @param array{subject:mixed,blocks:list<array>} $doc
@@ -66,7 +68,7 @@ final class TplRenderer
     /** @return array{pages:list<string>,foot:string,css:string} листы (без шапки страницы — она тоже блок), низ каждого листа, CSS */
     public function print(): array
     {
-        $this->target = 'print';
+        $this->target('print');
         $pages = [''];
         $foot = '';
         foreach ($this->visible($this->doc['blocks'], '') as [$b, $pos, $count, $path, $hidden]) {
@@ -93,7 +95,7 @@ final class TplRenderer
     /** Письмо целиком (рамка `frame` → mail, внутри — блоки). */
     public function mail(): string
     {
-        $this->target = 'mail';
+        $this->target('mail');
         $content = '';
         foreach ($this->visible($this->doc['blocks'], '') as [$b, $pos, $count, $path, $hidden]) {
             $type = Tpl::type($b['type']);
@@ -109,7 +111,7 @@ final class TplRenderer
     /** Текст письма без разметки. */
     public function text(): string
     {
-        $this->target = 'text';
+        $this->target('text');
         $out = '';
         foreach ($this->visible($this->doc['blocks'], '') as [$b, $pos, $count, $path, $hidden]) {
             if (!$hidden && (Tpl::type($b['type'])['system'] ?? '') !== 'page-break') {
@@ -121,10 +123,52 @@ final class TplRenderer
         return trim((string) preg_replace("/\n{3,}/", "\n\n", (string) preg_replace('/[ \t]+\n/', "\n", html_entity_decode($out, ENT_QUOTES | ENT_HTML5, 'UTF-8'))));
     }
 
+    /**
+     * Страница на портале: блоки подряд (новый лист — ничего, низ листа — в конце), без рамки документа. Условия по модулям клиники не решаются здесь,
+     * а остаются атрибутом data-tpl-if (портал решает сам, по своему знанию модулей клиники — Guide::web()); условия, которые от модулей не зависят
+     * (web, print, mail), решаются сразу. Нумерация разделов «## » — счётчиком CSS (скрытый портала раздел не оставляет дыры).
+     *
+     * @param list<string> $deferred флаги, которые решает портал
+     * @return array{html:string,css:string}
+     */
+    public function web(array $deferred = []): array
+    {
+        $this->target('web');
+        $this->deferred = array_values(array_intersect($deferred, array_keys($this->flags)));
+        $html = '';
+        $foot = '';
+        foreach ($this->visible($this->doc['blocks'], '') as [$b, $pos, $count, $path, $hidden]) {
+            $sys = Tpl::type($b['type'])['system'] ?? '';
+            if ($sys === 'page-break' || $hidden) {
+                continue;
+            }
+            $out = $this->block($b, $pos, $count, $path, false);
+            $sys === 'page-footer' ? $foot .= $out : $html .= $out;
+        }
+        $this->deferred = [];
+        $css = '';
+        foreach (array_keys($this->used) as $code) {
+            if ($code !== 'frame') {
+                $css .= "\n" . $this->renderCss($code);
+            }
+        }
+
+        return ['html' => '<div class="tpl-web">' . $html . $foot . '</div>', 'css' => ".tpl-web { counter-reset: tplsec; }\n.tpl-web h2.tpl-num::before { counter-increment: tplsec; content: counter(tplsec) '. '; }\n" . $css . "\n" . $this->theme['css']];
+    }
+
     /** @return list<string> замечания: ошибки шаблонов, неизвестные подстановки и условия */
     public function warnings(): array
     {
         return array_values(array_unique($this->warnings));
+    }
+
+    /** Что собирается: print | mail | text | web — и условия-цели (print, mail, web: «показывать только в письме» и т. п.). */
+    private function target(string $t): void
+    {
+        $this->target = $t;
+        $this->flags['print'] = $t === 'print';
+        $this->flags['mail'] = $t === 'mail' || $t === 'text';
+        $this->flags['web'] = $t === 'web';
     }
 
     /** CSS листов: рамка, типы блоков документа, свой CSS из оформления. */
@@ -159,6 +203,11 @@ final class TplRenderer
         $shown = [];
         foreach ($blocks as $i => $b) {
             $unknown = [];
+            if ($this->deferred !== [] && ($v = self::partial((string) $b['if'], $this->flags, $this->deferred)) === null) {
+                $out[] = [$b + ['defer' => true], 0, 0, $prefix . $i, false]; // решит портал: блок есть, номер — как у видимого
+                $shown[] = count($out) - 1;
+                continue;
+            }
             $ok = TplExpr::test((string) $b['if'], $this->flags, $unknown);
             foreach ($unknown as $u) {
                 $this->warnings[] = 'Неизвестное условие «' . $u . '» у блока «' . (Tpl::type($b['type'])['title'] ?? $b['type']) . '». Есть: ' . implode(', ', array_keys($this->flags)) . '.';
@@ -176,6 +225,28 @@ final class TplRenderer
         }
 
         return $out;
+    }
+
+    /** Условие при всех сочетаниях отложенных флагов: true / false — всегда так, null — зависит от них (решит портал). */
+    private static function partial(string $expr, array $flags, array $deferred): ?bool
+    {
+        if (trim($expr) === '') {
+            return true;
+        }
+        $seen = [];
+        $n = min(count($deferred), 8);
+        for ($m = 0; $m < (1 << $n); $m++) {
+            $f = $flags;
+            foreach (array_slice($deferred, 0, $n) as $k => $name) {
+                $f[$name] = (bool) ($m & (1 << $k));
+            }
+            $seen[TplExpr::test($expr, $f) ? 1 : 0] = true;
+            if (count($seen) === 2) {
+                return null;
+            }
+        }
+
+        return isset($seen[1]);
     }
 
     private function block(array $b, int $pos, int $count, string $path, bool $hidden): string
@@ -201,6 +272,9 @@ final class TplRenderer
             'b' => $set, 'children' => new Markup(implode('', array_map('strval', $items)), 'UTF-8'), 'items' => $items,
             'pos' => $pos, 'count' => $count,
         ]);
+        if (!empty($b['defer'])) {
+            return '<div data-tpl-if="' . Html::encode($b['if']) . '">' . $out . '</div>';
+        }
         if ($this->target !== 'print') {
             return $out;
         }
@@ -224,7 +298,7 @@ final class TplRenderer
 
     private function renderType(array $type, string $target, array $ctx): string
     {
-        $src = $type[$target] !== '' ? $type[$target] : ($target === 'mail' ? $type['print'] : '');
+        $src = $target === 'web' ? $type['print'] : ($type[$target] !== '' ? $type[$target] : ($target === 'mail' ? $type['print'] : '')); // портал — как печать
         if (trim($src) === '') {
             return '';
         }
@@ -350,8 +424,10 @@ final class TplRenderer
      */
     public function fnMd(string $md, bool $numbered = false): string
     {
-        if ($numbered) {
+        if ($numbered && $this->target !== 'web') {
             $md = (string) preg_replace_callback('/^##[ \t]+(?:\d+[.)][ \t]*)?(?=\S)/m', fn (): string => '## ' . (++$this->sections) . '. ', $md);
+        } elseif ($numbered) {
+            $md = (string) preg_replace('/^(##[ \t]+)\d+[.)][ \t]*(?=\S)/m', '$1', $md); // на портале номер ставит счётчик CSS (tpl-num)
         }
         $html = trim(HtmlPurifier::process(Markdown::process($md, 'gfm'), static function ($config): void {
             $config->set('HTML.Allowed', 'h1,h2,h3,h4,p,br,hr,strong,b,em,i,u,s,del,ol[start],ul,li,blockquote,code,pre,a[href|title],table,thead,tbody,tr,th,td');
@@ -359,6 +435,9 @@ final class TplRenderer
             $config->set('Attr.EnableID', false);
             $config->set('Cache.DefinitionImpl', null);
         }));
+        if ($numbered && $this->target === 'web') {
+            $html = str_replace('<h2>', '<h2 class="tpl-num">', $html);
+        }
         if ($this->target === 'mail') {
             $t = $this->theme;
             $html = strtr($html, [

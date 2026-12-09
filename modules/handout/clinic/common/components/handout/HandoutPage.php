@@ -233,7 +233,9 @@ JS;
         $css = self::BASE . "\n" . ($flex ? self::FLEX . "\n.ho-page + .ho-page { break-before: page; }" : "@page { size: A4; margin: 14mm 14mm {$bottom}mm; }\n"
             . 'body { font-family: "DejaVu Sans", sans-serif; font-size: 9.6pt; line-height: 1.3; }' . "\n"
             . ".ho-sheet + .ho-sheet { page-break-before: always; }\n"
-            . '.ho-foot { position: fixed; left: 0; right: 0; bottom: -' . ($bottom - 12) . 'mm; }') . "\n" . $doc->style();
+            . '.ho-foot { position: fixed; left: 0; right: 0; bottom: -' . ($bottom - 12) . 'mm; }') . "\n" . $doc->style()
+            // dompdf: шрифт DejaVu (кириллица) и плотнее строки — после стилей документа, иначе их body (документы конструктора) возвращает размер браузера
+            . ($flex ? '' : "\n" . 'body { font-family: "DejaVu Sans", sans-serif; font-size: 9.6pt; line-height: 1.3; }');
         $body = '';
         foreach ($sheets as $s) {
             $body .= $flex ? $s : '<div class="ho-sheet">' . $s . '</div>';
@@ -284,7 +286,8 @@ JS;
     private static function footMm(string $html): int
     {
         $text = trim(strip_tags($html));
-        $blocks = max(1, preg_match_all('#<(p|h[1-6]|li|div)\b#i', $html));
+        // строки текста — абзацы, заголовки, пункты; обёртки-div (документы конструктора) — не строки, рамка с отступами — ещё одна
+        $blocks = max(1, preg_match_all('#<(p|h[1-6]|li)\b#i', $html) + (preg_match('#class="[^"]*\b(t-box|gd-help)\b#', $html) === 1 ? 1 : 0));
 
         return 6 + 5 * ($blocks + intdiv(mb_strlen($text), 110));
     }

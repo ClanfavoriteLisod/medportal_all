@@ -1,13 +1,11 @@
 <?php
 // namespace backend\views\handout-doc
 
-use common\components\handout\HandoutTemplates;
 use common\components\handout\tpl\Tpl;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
 /** @var array<string,common\components\handout\tpl\TplSource> $sources документы конструктора */
-/** @var array<string,common\components\handout\HandoutTemplate> $texts текстовые шаблоны (инструкция) */
 /** @var array<string,array> $types типы блоков */
 /** @var bool $ready таблицы конструктора есть */
 
@@ -42,11 +40,7 @@ $this->params['breadcrumbs'][] = 'Шаблоны документов';
     <?php if ($sources === []): ?><div class="list-group-item text-muted">Нет документов: модули с документами пациенту выключены.</div><?php endif; ?>
 </div>
 
-<?php if ($texts !== []): ?>
-    <h2 class="h6">Текстовые шаблоны</h2>
-    <p class="small text-muted mb-2">Пока правятся текстом с разметкой (с предпросмотром); перевод в конструктор — следующим шагом.</p>
-    <?= $this->render('/handout-template/_list', ['templates' => $texts]) ?>
-<?php endif; ?>
+
 
 <h2 class="h6 mt-4" id="blocks">Типы блоков</h2>
 <p class="small text-muted mb-2">Из них собираются документы. У каждого типа — поля (что настраивается в конструкторе) и шаблоны: печать и PDF, письмо, текст письма, CSS.

@@ -3,7 +3,6 @@
 namespace backend\controllers;
 
 use common\components\handout\HandoutPage;
-use common\components\handout\HandoutTemplates;
 use common\components\handout\tpl\Tpl;
 use common\components\handout\tpl\TplRenderer;
 use common\components\handout\tpl\TplSource;
@@ -16,15 +15,15 @@ use yii\web\Response;
 use yii\web\UploadedFile;
 
 /**
- * Конструктор документов пациенту (модуль «Печать и отправка»): документы из блоков (буклеты…), типы блоков (их шаблоны — код), общее оформление,
+ * Конструктор документов пациенту (модуль «Печать и отправка»): документы из блоков (буклеты, инструкция…), типы блоков (их шаблоны — код), общее оформление,
  * версии, перенос файлом, картинки, справка. Хранилище — Tpl. Доступ — manageSystem (SecuredController).
  */
 class HandoutDocController extends SecuredController
 {
-    /** Список: документы конструктора, текстовые шаблоны (инструкция), типы блоков, оформление. */
+    /** Список: документы конструктора, типы блоков, оформление. */
     public function actionIndex()
     {
-        return $this->render('index', ['sources' => Tpl::sources(), 'texts' => HandoutTemplates::all(), 'types' => Tpl::types(), 'ready' => Tpl::ready()]);
+        return $this->render('index', ['sources' => Tpl::sources(), 'types' => Tpl::types(), 'ready' => Tpl::ready()]);
     }
 
     // ---- документ ----
@@ -237,6 +236,13 @@ class HandoutDocController extends SecuredController
             case 'mail':
                 $html = $r->mail();
                 $info = 'Тема: ' . $r->subject();
+                break;
+            case 'web':
+                $w = $r->web();
+                $html = '<!doctype html><html><head><meta charset="utf-8"><style>body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1b2a26;margin:0;background:#f4f6f5}'
+                    . '.pg{max-width:860px;margin:16px auto;background:#fff;border-radius:12px;padding:20px 24px}.pg>h2{font-size:1.4rem;margin:0 0 12px}</style><style>' . $w['css'] . '</style></head><body><div class="pg"><h2>'
+                    . Html::encode($r->subject()) . '</h2>' . $w['html'] . '</div></body></html>';
+                $info = 'страница портала (блоки по модулям — как сейчас в клинике; портал решает их сам)';
                 break;
             case 'text':
                 $html = '<!doctype html><meta charset="utf-8"><pre style="white-space:pre-wrap;font:13px/1.5 monospace;margin:16px">' . Html::encode($r->text()) . '</pre>';

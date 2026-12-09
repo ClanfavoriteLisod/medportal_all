@@ -11,7 +11,8 @@ use yii\helpers\HtmlPurifier;
 use yii\helpers\Markdown;
 
 /**
- * Текст инструкции для пациента (настройки guide.*, на портал приходят снимком настроек): заголовок, страницы и блок помощи на языке пациента.
+ * Инструкция для пациента: страница портала из конструктора (web) и прежний текст из настроек guide.* (заголовок, страницы, блок помощи) —
+ * пока клиника не прислала страницу конструктора; условия блоков (точка guide.condition).
  * Текст — Markdown; строка «===» делит его на печатные страницы; {portal} — адрес портала. HTML проходит через HtmlPurifier: текст пишет
  * сотрудник в backend, но страница открыта пациентам, поэтому скрипты и чужие атрибуты не пропускаются.
  */
@@ -134,82 +135,61 @@ final class Guide
     }
 
     /**
-     * Предпросмотр редактора (backend): страницы из переданного текста (ещё не сохранённого). $all — показать и блоки выключенных модулей:
-     * каждый блок в рамке `gd-cond` с подписью условия (выключен — `gd-off`); иначе — как увидит пациент сейчас.
+     * Страница портала из конструктора (настройка guide.web_<язык>, её собирает клиника — GuideDoc): JSON {title, html, css}; блоки
+     * data-tpl-if="условие" остаются, только если условие выполнено (флаги — guide.condition: модули клиники; web — да, print и mail — нет).
+     * null — клиника страницу ещё не присылала (прежний текст guide.text_*).
      *
-     * @return array{pages: string[], warnings: string[]}
+     * @return array{title:string,html:string,css:string}|null
      */
-    public static function preview(string $md, string $portalUrl, bool $all): array
+    public static function web(string $lang): ?array
     {
-        $md = str_replace("\r\n", "\n", $md);
-        $warnings = self::checkTags($md);
-        if ($all) {
-            $md = (string) preg_replace_callback('/^[ \t]*\[\[(\/?)([a-z][a-z0-9_-]*)\]\][ \t]*$/m', static fn (array $m): string => "\n\n" . ($m[1] === '/' ? 'GDCONDEND' : 'GDCONDSTART' . $m[2]) . "\n\n", $md);
-        } else {
-            $md = self::conditional($md);
+        $d = json_decode((string) Yii::$app->settings->get('guide.web_' . self::suffix($lang)), true);
+        if (!is_array($d) || !is_string($d['html'] ?? null) || $d['html'] === '') {
+            return null;
         }
-        $md = str_replace('{portal}', $portalUrl, self::number($md));
-        $pages = [];
-        $open = [];
-        foreach (preg_split('/^[ \t]*={3,}[ \t]*$/m', $md) ?: [] as $part) {
-            if (trim($part) === '') {
-                continue;
+        $flags = array_map(static fn (GuideCondition $c): bool => $c->active(), self::conditions()) + ['web' => true, 'print' => false, 'mail' => false];
+        $html = $d['html'];
+        if (str_contains($html, 'data-tpl-if')) {
+            $dom = new \DOMDocument();
+            libxml_use_internal_errors(true);
+            $dom->loadHTML('<?xml encoding="utf-8"?><div id="tpl-root">' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+            libxml_clear_errors();
+            foreach (iterator_to_array((new \DOMXPath($dom))->query('//*[@data-tpl-if]')) as $node) {
+                if ($node->parentNode !== null && !self::test((string) $node->getAttribute('data-tpl-if'), $flags)) {
+                    $node->parentNode->removeChild($node);
+                }
             }
-            $html = implode('', array_map(static fn (string $t): string => self::condOpen($t), $open)) . self::html($part);
-            $html = (string) preg_replace_callback('#<p>GDCOND(START([a-z0-9_-]+)|END)</p>#', static function (array $m) use (&$open): string {
-                if ($m[1] === 'END') {
-                    if ($open === []) {
-                        return '';
-                    }
-                    array_pop($open);
-
-                    return '</div>';
-                }
-                $open[] = $m[2];
-
-                return self::condOpen($m[2]);
-            }, $html);
-            $pages[] = $html . str_repeat('</div>', count($open));
-        }
-
-        return ['pages' => $pages, 'warnings' => $warnings];
-    }
-
-    /** @return string[] ошибки меток блоков: незакрытая, лишняя закрывающая, неизвестная метка */
-    public static function checkTags(string $md): array
-    {
-        $out = [];
-        $stack = [];
-        $known = self::conditions();
-        preg_match_all('/^[ \t]*\[\[(\/?)([a-z][a-z0-9_-]*)\]\][ \t]*$/m', str_replace("\r\n", "\n", $md), $tags, PREG_SET_ORDER);
-        foreach ($tags as [, $close, $tag]) {
-            if ($close === '') {
-                if (!isset($known[$tag])) {
-                    $out[] = 'Неизвестная метка [[' . $tag . ']] — блок будет виден всегда. Метки: ' . implode(', ', array_map(static fn ($k) => '[[' . $k . ']]', array_keys($known))) . '.';
-                }
-                $stack[] = $tag;
-            } elseif ($stack !== [] && end($stack) === $tag) {
-                array_pop($stack);
-            } else {
-                $out[] = 'Лишняя закрывающая метка [[/' . $tag . ']] — нет открывающей [[' . $tag . ']] перед ней.';
+            $root = $dom->getElementById('tpl-root') ?? $dom->documentElement;
+            $html = '';
+            foreach ($root->childNodes as $child) {
+                $html .= $dom->saveHTML($child);
             }
         }
-        foreach ($stack as $tag) {
-            $out[] = 'Метка [[' . $tag . ']] не закрыта: в конце блока нужна строка [[/' . $tag . ']] — без неё блок не работает.';
-        }
-        if (preg_match('/\S[ \t]*\[\[\/?[a-z][a-z0-9_-]*\]\]|\[\[\/?[a-z][a-z0-9_-]*\]\][ \t]*\S/', $md) === 1) {
-            $out[] = 'Метка блока должна стоять одна на своей строке — внутри строки она не работает.';
-        }
 
-        return array_values(array_unique($out));
+        return ['title' => (string) ($d['title'] ?? ''), 'html' => $html, 'css' => (string) ($d['css'] ?? '')];
     }
 
-    private static function condOpen(string $tag): string
+    /** Условие блока: `a`, `!a`, `a | b` (любое), `a & b` (оба); неизвестное имя — нет (как в конструкторе, TplExpr). */
+    public static function test(string $expr, array $flags): bool
     {
-        $c = self::conditions()[$tag] ?? null;
-        $label = $c === null ? 'неизвестная метка [[' . $tag . ']] — видно всегда' : 'только если ' . $c->label() . ($c->active() ? ' — сейчас да' : ' — сейчас нет: пациент этого не увидит');
+        if (trim($expr) === '') {
+            return true;
+        }
+        foreach (explode('|', $expr) as $or) {
+            $all = true;
+            foreach (explode('&', $or) as $term) {
+                $term = trim($term);
+                $name = trim(ltrim($term, '!'));
+                if ($name !== '') {
+                    $all = $all && ((bool) ($flags[$name] ?? false) !== str_starts_with($term, '!'));
+                }
+            }
+            if ($all) {
+                return true;
+            }
+        }
 
-        return '<div class="gd-cond' . ($c !== null && !$c->active() ? ' gd-off' : '') . '"><div class="gd-cond-label">' . \yii\helpers\Html::encode($label) . '</div>';
+        return false;
     }
 
     /** HTML блока «Если что-то не получается» (пусто — блока нет). */

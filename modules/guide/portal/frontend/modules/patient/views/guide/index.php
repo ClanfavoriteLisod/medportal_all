@@ -3,8 +3,10 @@
 
 /** @var yii\web\View $this */
 /** @var string $title */
-/** @var string[] $pages HTML страниц (Markdown из настроек guide.*, очищен HtmlPurifier) */
+/** @var string[] $pages HTML страниц (из конструктора клиники или Markdown из настроек guide.*, очищен HtmlPurifier) */
 /** @var string $help HTML блока «Если что-то не получается» */
+/** @var string $css стили страницы из конструктора документов клиники ('' — прежний текст) */
+$css = $css ?? '';
 
 $this->title = $title;
 $this->registerCss(<<<'CSS'
@@ -18,6 +20,9 @@ $this->registerCss(<<<'CSS'
 .guide-help > :first-child { margin-top: 0; }
 .guide-help > :last-child { margin-bottom: 0; }
 CSS);
+if ($css !== '') {
+    $this->registerCss($css);
+}
 ?>
 <div class="patient-guide-index">
     <h2 class="section-title"><?= \yii\helpers\Html::encode($title) ?></h2>
