@@ -91,43 +91,6 @@ CSS;
 })();
 JS;
 
-    /** Переключатели приложений (BookletAttachment) рядом с «Печать» и их листы: печатаются после буклета, каждый с новой страницы. */
-    public const ATTACH_STYLE = <<<'CSS'
-.bar .att { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: #0b7a5d; cursor: pointer; }
-.bar .att input { width: 18px; height: 18px; accent-color: #0f9d78; }
-@media print { .sheet.att-sheet { break-before: page; } }
-CSS;
-
-    /** Переключатель приложения: класс `att-<ключ>` у body показывает его листы; масштаб предпросмотра пересчитывается. */
-    public const ATTACH_JS = <<<'JS'
-(function () {
-  var boxes = document.querySelectorAll('.bar .att input');
-  for (var i = 0; i < boxes.length; i++) {
-    boxes[i].addEventListener('change', function () {
-      document.body.classList.toggle('att-' + this.getAttribute('data-att'), this.checked);
-      window.dispatchEvent(new Event('resize'));
-    });
-  }
-})();
-JS;
-
-    /**
-     * Приложения к буклету входа от включённых модулей (точка cabinet.booklet-attach).
-     *
-     * @return array<string,BookletAttachment> ключ => приложение
-     */
-    public static function attachments(): array
-    {
-        $out = [];
-        foreach (\common\modules\ModuleRegistry::extensions(BookletAttachment::POINT) as $key => $ext) {
-            if ($ext['enabled'] && is_subclass_of($ext['class'], BookletAttachment::class)) {
-                $out[$key] = new $ext['class']();
-            }
-        }
-
-        return $out;
-    }
-
     /** Готовый HTML буклета на выбранном языке (uk-UA, ru-RU, en-US; не указан — язык пациента). @throws CabinetActionException нет кабинета или нечего печатать (не выдан ни пароль, ни ссылка) */
     /** Данные листа буклета входа (общие для печатной страницы и письма). @return array<string,mixed> */
     public static function data(Patient $patient, \common\models\PatientCabinet $cabinet, ?PortalServer $portal, ?string $linkUrl, ?string $password): array
@@ -179,7 +142,6 @@ JS;
 
         $h = static fn (?string $s): string => Html::encode((string) $s);
         $langs = ['uk-UA' => 'UK', 'ru-RU' => 'RU', 'en-US' => 'EN']; // страница содержит буклет на всех трёх языках; переключение — кнопками рядом с «Печать», без обращения к серверу
-        $attach = self::attachments();
         ob_start();
         ?><!doctype html>
 <html lang="<?= $h(PortalLang::short($lang)) ?>" translate="no">
@@ -189,29 +151,19 @@ JS;
 <meta name="robots" content="noindex">
 <title><?= $h(PortalLang::t('Личный кабинет пациента', [], $lang)) ?></title>
 <style>
-<?= self::STYLE ?>
-<?= self::ATTACH_STYLE ?>
-<?php foreach ($attach as $key => $a): ?>
-body:not(.att-<?= $h($key) ?>) .sheet[data-att="<?= $h($key) ?>"] { display: none; }
-<?= $a->style() ?>
-<?php endforeach; ?></style>
+<?= self::STYLE ?></style>
 </head>
 <body>
 <div class="bar">
-    <?php foreach ($attach as $key => $a): ?><label class="att"><input type="checkbox" data-att="<?= $h($key) ?>"> <?= $h($a->label()) ?></label><?php endforeach; ?>
     <span class="langs"><?php foreach ($langs as $code => $label): ?><button type="button" data-lang="<?= $h($code) ?>"<?= $code === $lang ? ' class="on"' : '' ?>><?= $h($label) ?></button><?php endforeach; ?></span>
     <button type="button" class="print" onclick="window.print()"><?= $h(Yii::t('medadmin', 'Печать')) ?></button>
 </div>
 <?php foreach ($langs as $code => $unused): ?>
 <?= BookletSheet::page(BookletSheet::cabinet($data, $code), $code, $code !== $lang, $logoSrc, PortalLang::t('Распечатано {date}', ['date' => $printed], $code)) ?>
-<?php foreach ($attach as $key => $a): ?><?php foreach ($a->pages($patient, $code) as $page): ?>
-<div class="sheet att-sheet" data-lang="<?= $h($code) ?>" data-att="<?= $h($key) ?>"<?= $code !== $lang ? ' hidden' : '' ?>><?= $page ?></div>
-<?php endforeach; ?><?php endforeach; ?>
 <?php endforeach; ?>
 <script><?= $qrJs ?></script>
 <script>
 <?= self::LANG_JS ?>
-<?= self::ATTACH_JS ?>
 </script>
 </body>
 </html>

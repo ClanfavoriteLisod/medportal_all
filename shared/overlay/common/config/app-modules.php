@@ -15,6 +15,7 @@ return [
     \common\modules\video\VideoModule::class,
     \common\modules\upload\UploadModule::class,
     \common\modules\cabinet\CabinetModule::class,
+    \common\modules\handout\HandoutModule::class,
     \common\modules\guide\GuideModule::class,
     \common\modules\notify\NotifyModule::class,
     \common\modules\staff\StaffModule::class,

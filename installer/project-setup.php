@@ -102,6 +102,11 @@ if ($mode === 'live') {
     $remove[] = 'common/components/mis/DoctorElexSource.php'; // переименован в DoctorEleksSource (2026-12-08)
     $remove[] = 'docs/site/classes/DoctorElexSource.html';
     $remove[] = 'common/components/document/source/MisSource.php'; // перенесён в common/components/misdoc (расширение модуля, 2026-12-08)
+    // инструкция и буклет входа переехали в окно «Печать и отправка» (модуль handout, 2026-12-09)
+    foreach (['common/components/guide/GuideSheets.php', 'common/components/guide/GuidePdf.php', 'common/components/guide/GuideMail.php', 'common/components/guide/GuideAttachment.php',
+        'frontend/modules/medadmin/controllers/GuideController.php', 'common/components/cabinet/BookletAttachment.php'] as $rel) {
+        $remove[] = $rel;
+    }
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }

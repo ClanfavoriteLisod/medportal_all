@@ -145,4 +145,63 @@ final class BookletSheet
 
         return (string) ob_get_clean();
     }
+
+    /** Стили листа простой разметки (sheet()): таблицы и блоки, без flex — для браузера, Chromium и dompdf. */
+    public const STYLE = <<<'CSS'
+.bk h1 { font-size: 19pt; margin: 10px 0 4px; }
+.bk-hello { font-size: 12pt; margin: 8px 0 4px; }
+.bk-lead { color: #55645f; margin: 0 0 12px; }
+.bk-cols { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.bk-cols.single { width: 62%; margin: 0 auto; }
+.bk-cols td { vertical-align: top; }
+.bk-gap { width: 4%; }
+.bk-box { border: 1.5px solid #cfe3dc; border-radius: 10px; padding: 10px 12px; }
+.single .bk-box { text-align: center; }
+.bk-box h2 { margin: 0 0 6px; font-size: 12pt; color: #0b7a5d; }
+.bk-n { padding: 1px 6px; border-radius: 9px; background: #0f9d78; color: #fff; font-size: 10pt; margin-right: 5px; }
+.bk-note { color: #55645f; font-size: 9.5pt; }
+.bk-qr { text-align: center; margin: 6px 0; }
+.bk-qr img { width: 44mm; height: 44mm; }
+.bk-url { word-wrap: break-word; word-break: break-all; font-family: "Courier New", "DejaVu Sans Mono", monospace; font-size: 8pt; color: #33423d; margin-top: 4px; }
+.bk-lbl { font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; color: #6a7a74; margin-top: 8px; text-align: left; }
+.bk-val { font-size: 12pt; word-break: break-all; text-align: left; }
+.bk-pw { font-family: "Courier New", "DejaVu Sans Mono", monospace; font-weight: bold; font-size: 16pt; letter-spacing: .06em; background: #eaf7f2; border: 1.5px dashed #0f9d78; border-radius: 8px; padding: 4px 8px; }
+.bk-warn { margin-top: 12px; padding: 8px 12px; background: #fff7e0; border: 1px solid #f0d78a; border-radius: 8px; font-size: 9.5pt; }
+.bk-printed { text-align: right; color: #8a9a94; font-size: 8.5pt; }
+CSS;
+
+    /** Лист простой разметкой (окно «Печать и отправка»: печать, PDF любым движком): QR-код — картинкой PNG, без скрипта. */
+    public static function sheet(array $m): string
+    {
+        $h = static fn (?string $s): string => Html::encode((string) $s);
+        $box = static function (array $b) use ($h): string {
+            $o = '<h2>' . ($b['n'] !== null ? '<span class="bk-n">' . $h((string) $b['n']) . '</span>' : '') . $h($b['title']) . '</h2>';
+            foreach ($b['notes'] as $note) {
+                $o .= '<div class="bk-note">' . $h($note) . '</div>';
+            }
+            if ($b['qr'] !== null && ($png = \common\components\qr\QrCode::png($b['qr'], 6, 2)) !== null) {
+                $o .= '<div class="bk-qr"><img src="data:image/png;base64,' . base64_encode($png) . '" alt="QR"></div>';
+            }
+            if ($b['url'] !== null) {
+                $o .= '<div class="bk-url">' . $h($b['url']) . '</div>';
+            }
+            foreach ($b['rows'] as [$label, $value, $mono]) {
+                $o .= '<div class="bk-lbl">' . $h($label) . '</div><div class="bk-val' . ($mono ? ' bk-pw' : '') . '">' . $h($value) . '</div>';
+            }
+            if ($b['after'] !== null) {
+                $o .= '<div class="bk-note" style="margin-top:6px">' . $h($b['after']) . '</div>';
+            }
+
+            return $o;
+        };
+        $cells = [];
+        foreach ($m['boxes'] as $b) {
+            $cells[] = '<td class="bk-box" style="width:' . ($m['single'] ? '100' : '48') . '%">' . $box($b) . '</td>';
+        }
+
+        return '<div class="bk">' . ($m['title'] !== null ? '<h1>' . $h($m['title']) . '</h1>' : '')
+            . '<p class="bk-hello">' . self::hello($m) . '</p><p class="bk-lead">' . $h($m['lead']) . '</p>'
+            . '<table class="bk-cols' . ($m['single'] ? ' single' : '') . '"><tr>' . implode('<td class="bk-gap"></td>', $cells) . '</tr></table>'
+            . '<div class="bk-warn">' . $h($m['warn']) . '</div></div>';
+    }
 }

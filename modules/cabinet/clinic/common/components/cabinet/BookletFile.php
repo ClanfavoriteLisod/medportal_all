@@ -5,10 +5,11 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
+use common\components\pdf\HtmlPdf;
+use common\components\pdf\PdfException;
 use common\components\i18n\PortalLang;
 use common\components\qr\QrCode;
 use common\components\portal\Branding;
-use Symfony\Component\Process\Process;
 use yii\helpers\Html;
 
 /**
@@ -35,84 +36,21 @@ final class BookletFile
 
     public static function pdf(array $m, string $lang): string
     {
-        if (!class_exists(\Dompdf\Dompdf::class)) {
-            throw new CabinetActionException(\Yii::t('medadmin', 'PDF не собрать: на сервере нет библиотеки dompdf (обновите набор установки — composer).'));
+        try {
+            return HtmlPdf::dompdf(self::html($m, $lang));
+        } catch (PdfException $e) {
+            throw new CabinetActionException(\Yii::t('medadmin', 'PDF не собрать: {error}', ['error' => $e->getMessage()]));
         }
-        $opts = new \Dompdf\Options();
-        $opts->set('defaultFont', 'DejaVu Sans');
-        $opts->set('isRemoteEnabled', false); // только встроенные картинки (data:)
-        $opts->set('isHtml5ParserEnabled', true);
-        $opts->set('chroot', [sys_get_temp_dir()]);
-        $tmp = sys_get_temp_dir() . '/dompdf-' . getmypid();
-        @mkdir($tmp, 0700, true);
-        $opts->set('tempDir', $tmp);
-        $opts->set('fontCache', $tmp);
-        $d = new \Dompdf\Dompdf($opts);
-        $d->setPaper('A4', 'portrait');
-        $d->loadHtml(self::html($m, $lang), 'UTF-8');
-        $d->render();
-
-        return (string) $d->output();
     }
 
-    /** Все страницы PDF → JPEG 150 dpi, одна картинка (страницы друг под другом). */
+    /** Все страницы PDF → JPEG одной картинкой. */
     public static function jpg(string $pdf): string
     {
-        $bin = self::which('pdftoppm');
-        if ($bin === null) {
-            throw new CabinetActionException(\Yii::t('medadmin', 'JPG не собрать: на сервере нет poppler-utils (apt install poppler-utils).'));
-        }
-        $dir = sys_get_temp_dir() . '/booklet-' . bin2hex(random_bytes(6));
-        mkdir($dir, 0700);
         try {
-            file_put_contents($dir . '/b.pdf', $pdf);
-            $p = new Process([$bin, '-jpeg', '-jpegopt', 'quality=88', '-r', '150', $dir . '/b.pdf', $dir . '/p'], null, null, null, 60);
-            $p->run();
-            $pages = glob($dir . '/p*.jpg') ?: [];
-            sort($pages, SORT_NATURAL);
-            if (!$p->isSuccessful() || $pages === []) {
-                throw new CabinetActionException(\Yii::t('medadmin', 'JPG не собрать: {error}', ['error' => mb_strimwidth(trim($p->getErrorOutput()), 0, 200, '…')]));
-            }
-            if (!function_exists('imagecreatefromjpeg')) {
-                return (string) file_get_contents($pages[0]);
-            }
-            $imgs = array_map('imagecreatefromjpeg', $pages);
-            $last = count($imgs) - 1;
-            $hs = array_map('imagesy', $imgs);
-            $hs[$last] = self::usedHeight($imgs[$last]); // пустой низ последней страницы не нужен
-            $w = max(array_map('imagesx', $imgs));
-            $out = imagecreatetruecolor($w, array_sum($hs));
-            imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));
-            $y = 0;
-            foreach ($imgs as $i => $im) {
-                imagecopy($out, $im, 0, $y, 0, 0, imagesx($im), $hs[$i]);
-                $y += $hs[$i];
-            }
-            ob_start();
-            imagejpeg($out, null, 88);
-
-            return (string) ob_get_clean();
-        } finally {
-            array_map('unlink', glob($dir . '/*') ?: []);
-            @rmdir($dir);
+            return HtmlPdf::jpg($pdf);
+        } catch (PdfException $e) {
+            throw new CabinetActionException(\Yii::t('medadmin', 'JPG не собрать: {error}', ['error' => $e->getMessage()]));
         }
-    }
-
-    /** Высота страницы до последней непустой строки + поле 60 px (как отступ сверху). */
-    private static function usedHeight(\GdImage $im): int
-    {
-        $w = imagesx($im);
-        $h = imagesy($im);
-        for ($y = $h - 1; $y > 0; $y--) {
-            for ($x = 0; $x < $w; $x += 3) {
-                $c = imagecolorat($im, $x, $y);
-                if ((($c >> 16) & 255) < 235 || (($c >> 8) & 255) < 235 || ($c & 255) < 235) {
-                    return min($h, $y + 90);
-                }
-            }
-        }
-
-        return $h;
     }
 
     /** Разметка листа для dompdf: таблицы и простые стили (dompdf не знает flex/grid). */
@@ -168,21 +106,5 @@ dd.pw { font-family: "DejaVu Sans Mono", monospace; font-size: 13pt; letter-spac
 <?php
 
         return (string) ob_get_clean();
-    }
-
-    private static function which(string $bin): ?string
-    {
-        foreach (explode(PATH_SEPARATOR, (string) getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin') as $dir) {
-            if ($dir !== '' && is_executable($dir . '/' . $bin)) {
-                return $dir . '/' . $bin;
-            }
-        }
-        foreach (['/usr/bin/', '/usr/local/bin/'] as $dir) {
-            if (is_executable($dir . $bin)) {
-                return $dir . $bin;
-            }
-        }
-
-        return null;
     }
 }

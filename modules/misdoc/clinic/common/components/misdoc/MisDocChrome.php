@@ -13,24 +13,10 @@ use Yii;
  */
 final class MisDocChrome
 {
-    private const BINARIES = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
-
-    /** Путь к браузеру: из настройки или первый найденный; null — не установлен. */
+    /** Путь к браузеру: общая настройка «Путь к Chromium» (pdf.chrome_path) или первый найденный; null — не установлен. */
     public static function binary(): ?string
     {
-        $set = trim((string) (Yii::$app !== null && Yii::$app->has('settings') ? (Yii::$app->settings->get('misdoc.chrome_path') ?? '') : ''));
-        if ($set !== '') {
-            return is_file($set) && is_executable($set) ? $set : null;
-        }
-        foreach (self::BINARIES as $b) {
-            foreach (explode(PATH_SEPARATOR, (string) getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin') as $dir) {
-                if ($dir !== '' && is_file($dir . '/' . $b) && is_executable($dir . '/' . $b)) {
-                    return $dir . '/' . $b;
-                }
-            }
-        }
-
-        return null;
+        return \common\components\pdf\HtmlPdf::chromeBinary();
     }
 
     public static function render(string $html, DocLayout $l, ?string $header = null, ?string $footer = null, ?string $bin = null): string

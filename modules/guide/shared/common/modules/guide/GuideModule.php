@@ -9,8 +9,8 @@ use common\modules\AppModule;
 
 /**
  * Инструкция для пациента: как войти на портал и скачать исследование, как отправить нам документ, как скачать видео.
- * Текст на трёх языках редактируется в backend (настройки модуля) и передаётся порталу. В клинике — кнопка «Инструкция» в блоке входа
- * карточки пациента (печать, письмо, PDF/JPG) и приложение к буклету входа; на портале — раздел «Інструкція» (открыт и без входа).
+ * Текст на трёх языках редактируется в backend (настройки модуля) и передаётся порталу. В клинике — документ окна «Печать и отправка»: кнопка
+ * «Инструкция» в блоке входа карточки (печать, письмо, PDF/JPG) и приложение к другим документам (буклет входа); на портале — раздел «Інструкція» (открыт и без входа).
  */
 final class GuideModule extends AppModule
 {
@@ -31,7 +31,7 @@ final class GuideModule extends AppModule
 
     public function requires(): array
     {
-        return ['cabinet'];
+        return self::bySide(['*' => ['cabinet'], 'clinic' => ['handout']]);
     }
 
     public function permissions(): array
@@ -41,22 +41,12 @@ final class GuideModule extends AppModule
         ]]);
     }
 
-    public function actions(): array
-    {
-        return self::bySide(['clinic' => [
-            'medadmin' => [
-                'guide/print' => 'guide.send',
-                'guide/email' => 'guide.send',
-            ],
-        ]]);
-    }
-
-    /** Плагины модуля «Кабинет пациента»: кнопка в блоке входа карточки и приложение к буклету входа (печать и письмо). */
+    /** Плагины: документ окна «Печать и отправка» (печать, письмо, приложение к другим документам) и кнопка в блоке входа карточки. */
     public function extensions(): array
     {
         return self::bySide(['clinic' => [
+            'handout.doc' => ['guide' => \common\components\guide\GuideHandout::class],
             'cabinet.portal-tool' => ['guide' => \common\components\guide\GuidePortalTool::class],
-            'cabinet.booklet-attach' => ['guide' => \common\components\guide\GuideAttachment::class],
         ]]);
     }
 
