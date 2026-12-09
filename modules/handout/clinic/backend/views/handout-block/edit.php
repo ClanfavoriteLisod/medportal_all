@@ -55,7 +55,7 @@ $area = static fn (string $name, string $value, int $rows = 18): string => Html:
             <div class="tab-content border border-top-0 p-2 mb-2">
                 <div class="tab-pane" id="hb-fields">
                     <p class="small text-muted mb-1">Что настраивается у блока в конструкторе. JSON-список: <code>key</code> (латиница, в шаблоне — <code>b.key</code>), <code>label</code>,
-                        <code>type</code>, <code>default</code>, для <code>select</code> — <code>options</code> {"значение": "подпись"}, <code>hint</code> — подсказка.
+                        <code>type</code>, <code>default</code>, для <code>select</code> — <code>options</code> {"значение": "подпись"}, <code>hint</code> — подсказка, <code>sample</code> — значение для предпросмотра здесь.
                         Типы: <?php foreach (HandoutBlockController::fieldTypes() as $k => $v): ?><code><?= $k ?></code> — <?= Html::encode($v) ?>; <?php endforeach; ?></p>
                     <?= $area('fields', (string) $fieldsJson, 16) ?>
                     <div class="small text-danger js-hb-json" hidden></div>
@@ -118,7 +118,7 @@ $area = static fn (string $name, string $value, int $rows = 18): string => Html:
                     <select class="form-select form-select-sm js-hb-source" style="width:auto" title="Данные пациента для примера">
                         <?php foreach ($sources as $c => $s): ?><option value="<?= Html::encode($c) ?>">данные: <?= Html::encode($s->title()) ?></option><?php endforeach; ?>
                     </select>
-                    <span class="text-muted">блок с полями по умолчанию<?= $t['container'] ? ' и двумя вложенными' : '' ?></span>
+                    <span class="text-muted">блок с полями по умолчанию (пустые тексты — примером)<?= $t['container'] ? ' и двумя вложенными' : '' ?></span>
                 </div>
                 <div class="alert alert-warning py-1 px-2 small mb-1 js-hb-warn" hidden></div>
                 <iframe id="hb-frame" class="w-100 border rounded bg-light" style="height:calc(100vh - 140px);min-height:420px" title="Предпросмотр"></iframe>

@@ -56,7 +56,7 @@ class HandoutBlockController extends SecuredController
         }
         $system = Tpl::type($code)['system'] ?? '';
         Tpl::tryType($code, $body + ['system' => $system]); // предпросмотр видит несохранённые шаблоны
-        $block = ['type' => $code, 'if' => '', 'set' => [], 'children' => []];
+        $block = ['type' => $code, 'if' => '', 'set' => self::sampleSet((array) ($body['fields'] ?? [])), 'children' => []];
         if (!empty($body['container'])) {
             $block['children'] = [
                 ['type' => 'text', 'if' => '', 'set' => ['text' => 'Вложенный блок: текст для примера, **{name}**.', 'style' => 'note'], 'children' => []],
@@ -201,6 +201,40 @@ class HandoutBlockController extends SecuredController
             'print' => str_replace("\r\n", "\n", (string) $r->post('print')), 'mail' => str_replace("\r\n", "\n", (string) $r->post('mail')),
             'text' => str_replace("\r\n", "\n", (string) $r->post('text')), 'css' => str_replace("\r\n", "\n", (string) $r->post('css')),
         ];
+    }
+
+    /**
+     * Значения для предпросмотра типа: пустые по умолчанию тексты заполняются примером (иначе блок с «если текст не пустой» не видно).
+     * Своё значение для примера — ключ `sample` у поля.
+     *
+     * @return array<string,mixed>
+     */
+    private static function sampleSet(array $fields): array
+    {
+        $set = [];
+        foreach ($fields as $f) {
+            if (!is_array($f) || !is_string($f['key'] ?? null)) {
+                continue;
+            }
+            if (array_key_exists('sample', $f)) {
+                $set[$f['key']] = $f['sample'];
+                continue;
+            }
+            $default = $f['default'] ?? '';
+            if ((is_string($default) && trim($default) !== '') || is_array($default)) {
+                continue;
+            }
+            $label = (string) ($f['label'] ?? $f['key']);
+            $set[$f['key']] = match ($f['type'] ?? 'text') {
+                'text' => 'Пример: ' . $label,
+                'textarea' => "Пример: {$label}\nвторая строка",
+                'markdown' => "Пример текста ({$label}): **жирный**, *серым*, {name}.\n\n1. Первый шаг\n2. Второй шаг",
+                'code' => '<p style="margin:0">Пример HTML: <strong>' . htmlspecialchars($label) . '</strong></p>',
+                default => $default,
+            };
+        }
+
+        return $set;
     }
 
     /** @return list<string> названия документов, где есть блок этого типа */
