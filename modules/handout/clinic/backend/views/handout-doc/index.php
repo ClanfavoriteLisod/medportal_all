@@ -24,16 +24,23 @@ $this->params['breadcrumbs'][] = 'Шаблоны документов';
 <?php endif; ?>
 
 <h2 class="h6">Документы (конструктор из блоков)</h2>
+<p class="small text-muted mb-2">У документа может быть несколько вариантов («Варианты» → «Создать копию» в конструкторе); какой использовать — настройка модуля, которому нужен документ
+    (буклеты — модуль «Кабинет пациента», инструкция — «Инструкция для пациента»).</p>
 <div class="list-group mb-4">
-    <?php foreach ($sources as $code => $src): $doc = Tpl::document($code); ?>
-        <div class="list-group-item d-flex flex-wrap align-items-center gap-2">
-            <div class="me-auto">
-                <?= Html::a(Html::encode($src->title()), ['edit', 'code' => $code], ['class' => 'fw-semibold']) ?>
-                <?php if ($doc['customized'] ?? false): ?><span class="badge text-bg-light border fw-normal ms-1">изменён</span><?php endif; ?>
-                <div class="small text-muted"><?= Html::encode($src->description()) ?></div>
-            </div>
-            <?php foreach (Tpl::LANGS as $lang => $name): ?>
-                <?= Html::a(strtoupper($lang), ['edit', 'code' => $code, 'lang' => $lang], ['class' => 'btn btn-sm btn-outline-primary']) ?>
+    <?php foreach ($sources as $base => $src): ?>
+        <div class="list-group-item">
+            <div class="small text-muted mb-1"><strong class="text-body"><?= Html::encode($src->title()) ?></strong> — <?= Html::encode($src->description()) ?></div>
+            <?php foreach (Tpl::variants($base) as $code => $vt): $doc = Tpl::document($code); $used = Tpl::usage($code); ?>
+                <div class="d-flex flex-wrap align-items-center gap-2 py-1 border-top">
+                    <div class="me-auto">
+                        <?= Html::a(Html::encode($vt), ['edit', 'code' => $code], ['class' => 'fw-semibold']) ?>
+                        <?php if ($code !== $base): ?><span class="badge text-bg-info fw-normal">вариант</span><?php elseif ($doc['customized'] ?? false): ?><span class="badge text-bg-light border fw-normal">изменён</span><?php endif; ?>
+                        <?php if ($used !== []): ?><span class="badge text-bg-success fw-normal" title="<?= Html::encode(implode('; ', $used)) ?>">используется</span><?php endif; ?>
+                    </div>
+                    <?php foreach (Tpl::LANGS as $lang => $name): ?>
+                        <?= Html::a(strtoupper($lang), ['edit', 'code' => $code, 'lang' => $lang], ['class' => 'btn btn-sm btn-outline-primary']) ?>
+                    <?php endforeach; ?>
+                </div>
             <?php endforeach; ?>
         </div>
     <?php endforeach; ?>

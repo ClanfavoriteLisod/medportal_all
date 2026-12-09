@@ -62,7 +62,7 @@ final class ResendNotification
         }
         $variant = base_convert((string) time(), 10, 36);
         $sms = SmsQueue::newDocument($patient, (string) $doc->uid, $variant);
-        $mail = EmailQueue::newDocument($patient, (string) $doc->uid, (string) $doc->doc_date, $variant, $doc->expires_at !== null ? (int) $doc->expires_at : null);
+        $mail = false; // письма о новом документе нет — только SMS
         PatientEvent::document((int) $patient->id, (int) $doc->id, 'notify_resend', Tr::fmt('уведомление отправлено повторно{channels}', ['channels' => self::channelsRu($sms, $mail)]));
 
         return self::result($sms, $mail);

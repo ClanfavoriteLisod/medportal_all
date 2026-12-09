@@ -39,8 +39,10 @@ class HandoutDocController extends SecuredController
             }
         }
 
+        $doc = Tpl::document($code) ?? throw new NotFoundHttpException('Нет такого варианта документа.');
+
         return $this->render('edit', [
-            'code' => $code, 'src' => $src, 'lang' => $lang, 'doc' => Tpl::document($code), 'types' => $types,
+            'code' => $code, 'src' => $src, 'lang' => $lang, 'doc' => $doc, 'types' => $types, 'variants' => Tpl::variants(Tpl::base($code)), 'usage' => Tpl::usage($code),
             'versions' => Tpl::versions('document', $code), 'assets' => Tpl::assets(),
         ]);
     }
@@ -73,10 +75,46 @@ class HandoutDocController extends SecuredController
         return $this->asJson(['ok' => true, 'message' => 'Сохранено: ' . $src->title() . '.', 'warnings' => $check]);
     }
 
+    /** Новый вариант документа — копия этого (название — своё). Выбрать его — настройкой модуля, которому нужен документ. */
+    public function actionVariant(string $code)
+    {
+        $this->post();
+        $this->source($code);
+        $new = Tpl::createVariant($code, (string) Yii::$app->request->post('title'));
+        Yii::$app->session->setFlash('success', 'Создан вариант «' . Tpl::variants(Tpl::base($code))[$new] . '». Чтобы его использовать, выберите его в настройке модуля: ' . $this->settingsHint($code) . '.');
+
+        return $this->redirect(['edit', 'code' => $new]);
+    }
+
+    public function actionRename(string $code)
+    {
+        $this->post();
+        $this->source($code);
+        $doc = Tpl::document($code) ?? throw new NotFoundHttpException();
+        unset($doc['customized'], $doc['variant']);
+        $doc['title'] = trim((string) Yii::$app->request->post('title'));
+        Tpl::saveDocument($code, $doc, 'переименован');
+
+        return $this->redirect(['edit', 'code' => $code]);
+    }
+
+    /** Основной — вернуть по умолчанию; вариант — удалить (если ни один модуль его не использует). */
     public function actionReset(string $code)
     {
         $this->post();
         $src = $this->source($code);
+        if ($code !== Tpl::base($code)) {
+            if (($used = Tpl::usage($code)) !== []) {
+                Yii::$app->session->setFlash('danger', 'Вариант используется: ' . implode(', ', $used) . '. Сначала выберите там другой.');
+
+                return $this->redirect(['edit', 'code' => $code]);
+            }
+            $title = Tpl::variants(Tpl::base($code))[$code] ?? $code;
+            Tpl::resetDocument($code);
+            Yii::$app->session->setFlash('success', 'Вариант «' . $title . '» удалён (его содержимое — в истории версий).');
+
+            return $this->redirect(['index']);
+        }
         Tpl::resetDocument($code);
         Yii::$app->session->setFlash('success', 'Возвращён документ по умолчанию: ' . $src->title() . '. Прежний — в версиях.');
 
@@ -255,6 +293,19 @@ class HandoutDocController extends SecuredController
         }
 
         return ['html' => $html, 'info' => $info, 'warnings' => $r->warnings()];
+    }
+
+    /** Где выбирается вариант этого документа: названия настроек модулей. */
+    private function settingsHint(string $code): string
+    {
+        $out = [];
+        foreach (Yii::$app->settings->definitions() as $def) {
+            if (($def['options_from'] ?? '') === Tpl::class . '::variantOptions' && ($def['options_arg'] ?? '') === Tpl::base($code)) {
+                $out[] = '«' . $def['label'] . '» (модуль «' . (\common\modules\ModuleRegistry::get((string) ($def['module'] ?? ''))?->title() ?? '') . '»)';
+            }
+        }
+
+        return $out !== [] ? implode(', ', $out) : 'ни один модуль пока не выбирает вариант этого документа';
     }
 
     private function source(string $code): TplSource

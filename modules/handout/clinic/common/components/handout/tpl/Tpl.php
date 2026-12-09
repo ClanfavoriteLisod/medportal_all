@@ -60,9 +60,96 @@ final class Tpl
         return $out;
     }
 
+    /** Источник документа или его варианта (`study.2` → `study`). */
     public static function source(string $code): ?TplSource
     {
-        return self::sources()[$code] ?? null;
+        return self::sources()[self::base($code)] ?? null;
+    }
+
+    // ---- варианты документа ----
+
+    /** Код документа без варианта: `study.2` → `study`. */
+    public static function base(string $code): string
+    {
+        return explode('.', $code, 2)[0];
+    }
+
+    /** @return array<string,string> варианты документа: код => название (основной — первым) */
+    public static function variants(string $base): array
+    {
+        $src = self::source($base);
+        if ($src === null) {
+            return [];
+        }
+        $out = [$base => (string) (self::rows('handout_document')[$base]['title'] ?? '') ?: $src->title()];
+        foreach (self::rows('handout_document') as $code => $body) {
+            if (str_starts_with((string) $code, $base . '.')) {
+                $out[(string) $code] = (string) ($body['title'] ?? '') ?: $src->title() . ' (' . substr((string) $code, strlen($base) + 1) . ')';
+            }
+        }
+
+        return $out;
+    }
+
+    /** Новый вариант — копия существующего (или документа по умолчанию). @return string код варианта */
+    public static function createVariant(string $from, string $title): string
+    {
+        $base = self::base($from);
+        $n = 2;
+        while (isset(self::rows('handout_document')[$base . '.' . $n])) {
+            $n++;
+        }
+        $doc = self::document($from) ?? throw new \InvalidArgumentException('Нет такого документа.');
+        unset($doc['customized'], $doc['variant']);
+        $doc['title'] = trim($title) !== '' ? trim($title) : self::source($base)->title() . ' — вариант ' . $n;
+        self::saveDocument($base . '.' . $n, $doc, 'создан копией «' . (self::variants($base)[$from] ?? $from) . '»');
+
+        return $base . '.' . $n;
+    }
+
+    /** Варианты для выбора в настройке модуля (`'options_from' => Tpl::class . '::variantOptions', 'options_arg' => код документа`); '' — основной. */
+    public static function variantOptions(string $base): array
+    {
+        $out = [];
+        foreach (self::variants($base) as $code => $title) {
+            $out[$code === $base ? '' : $code] = $title . ($code === $base ? ' (основной)' : '');
+        }
+
+        return $out;
+    }
+
+    /** Какой вариант выбран в настройке модуля; нет такого (удалён) — основной. */
+    public static function chosen(string $setting, string $base): string
+    {
+        $v = Yii::$app->has('settings') && Yii::$app->settings->has($setting) ? (string) Yii::$app->settings->get($setting) : '';
+
+        return $v !== '' && self::base($v) === $base && isset(self::variants($base)[$v]) ? $v : $base;
+    }
+
+    /** @return list<string> где вариант выбран: названия настроек модулей */
+    public static function usage(string $code): array
+    {
+        $out = [];
+        if (!Yii::$app->has('settings')) {
+            return $out;
+        }
+        foreach (Yii::$app->settings->definitions() as $name => $def) {
+            if (($def['options_from'] ?? '') === self::class . '::variantOptions' && ($def['options_arg'] ?? '') === self::base($code)
+                && self::chosen($name, self::base($code)) === $code) {
+                $out[] = (string) ($def['label'] ?? $name);
+            }
+        }
+
+        return $out;
+    }
+
+    /** Изменилась настройка (SettingsService → settingChanged): выбран другой вариант документа — обновить его копии (страницу инструкции на портале). */
+    public static function settingChanged(string $name): void
+    {
+        $def = Yii::$app->settings->definitions()[$name] ?? [];
+        if (($def['options_from'] ?? '') === self::class . '::variantOptions' && self::ready()) {
+            self::published('document', (string) ($def['options_arg'] ?? ''));
+        }
     }
 
     // ---- типы блоков ----
@@ -160,6 +247,7 @@ final class Tpl
     // ---- документы ----
 
     /** Документ: изменённый в backend или по умолчанию от модуля. null — нет такого (или модуль выключен). */
+    /** Документ или его вариант (`study.2`): изменённый в backend или по умолчанию от модуля. null — нет такого (модуль выключен, вариант удалён). */
     public static function document(string $code): ?array
     {
         $src = self::source($code);
@@ -167,8 +255,12 @@ final class Tpl
             return null;
         }
         $row = self::rows('handout_document')[$code] ?? null;
+        $variant = $code !== self::base($code);
+        if ($variant && $row === null) {
+            return null;
+        }
 
-        return self::normDoc($row ?? $src->defaultDocument()) + ['customized' => $row !== null];
+        return self::normDoc($row ?? $src->defaultDocument()) + ['customized' => $row !== null, 'variant' => $variant];
     }
 
     public static function defaultDocument(string $code): ?array
@@ -204,7 +296,8 @@ final class Tpl
             return $out;
         };
 
-        return ['subject' => is_array($d['subject'] ?? null) || is_string($d['subject'] ?? null) ? $d['subject'] : '', 'blocks' => $clean((array) ($d['blocks'] ?? []))];
+        return ['subject' => is_array($d['subject'] ?? null) || is_string($d['subject'] ?? null) ? $d['subject'] : '', 'blocks' => $clean((array) ($d['blocks'] ?? []))]
+            + (is_string($d['title'] ?? null) && trim($d['title']) !== '' ? ['title' => trim($d['title'])] : []);
     }
 
     // ---- оформление ----
@@ -328,7 +421,7 @@ final class Tpl
     public static function published(string $kind, string $code): void
     {
         foreach (self::sources() as $c => $src) {
-            if ($src instanceof TplPublisher && ($kind !== 'document' || $c === $code)) {
+            if ($src instanceof TplPublisher && ($kind !== 'document' || $c === self::base($code))) {
                 try {
                     $src->publish();
                 } catch (\Throwable $e) {

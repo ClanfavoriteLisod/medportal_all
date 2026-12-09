@@ -62,7 +62,7 @@ final class GuideDoc implements TplSource, TplPublisher
     /** Документ с данными: адрес портала, включённые модули клиники, контакты пациента (шапка). */
     public static function doc(?Patient $patient): TplDoc
     {
-        return new TplDoc('guide', self::data($patient));
+        return new TplDoc(Tpl::chosen('guide.doc', 'guide'), self::data($patient));
     }
 
     /** @return array{vars:array<string,string>,flags:array<string,bool>,contacts:array} */
@@ -78,7 +78,7 @@ final class GuideDoc implements TplSource, TplPublisher
     /** Страница портала на трёх языках → настройки guide.web_<язык> (JSON: title, html, css). */
     public function publish(): void
     {
-        $doc = Tpl::document('guide');
+        $doc = Tpl::document(Tpl::chosen('guide.doc', 'guide'));
         if ($doc === null) {
             return;
         }

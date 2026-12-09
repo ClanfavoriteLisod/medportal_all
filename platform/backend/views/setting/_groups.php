@@ -20,6 +20,9 @@ $renderRow = static function (array $row, string $gid) use ($module): string {
     } elseif (($def['options_from'] ?? null) === 'netshare') {
         // выбор из сетевых дисков модуля «Сетевые диски»
         $input = Html::dropDownList('value', (string) $row['value'], ['' => '— не выбран —'] + \common\models\NetShare::options(), ['class' => 'form-select form-select-sm']);
+    } elseif (is_string($def['options_from'] ?? null) && str_contains($def['options_from'], '::') && is_callable($def['options_from'])) {
+        // выбор из списка, который даёт модуль: 'options_from' => 'Класс::метод', 'options_arg' => аргумент (например, варианты документа)
+        $input = Html::dropDownList('value', (string) $row['value'], (array) call_user_func($def['options_from'], $def['options_arg'] ?? null), ['class' => 'form-select form-select-sm']);
     } elseif ($def['type'] === 'bool') {
         $input = Html::dropDownList('value', $row['value'] ? '1' : '0', ['1' => 'да', '0' => 'нет'], ['class' => 'form-select form-select-sm']);
     } elseif ($def['type'] === 'enum') {

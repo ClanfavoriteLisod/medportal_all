@@ -26,6 +26,9 @@ $helps = [
 // в клинике в списке настроек вместо полей — кнопка конструктора
 $editor = \common\modules\AppModule::side() === 'clinic' ? ['editor' => ['route' => ['/handout-doc/edit', 'code' => 'guide'], 'label' => 'Инструкция в конструкторе документов']] : [];
 $out = [
+    'guide.doc' => ['group' => 'guide', 'type' => 'string', 'default' => '', 'projects' => ['clinic'], 'label' => 'Какую инструкцию использовать',
+        'options_from' => 'common\\components\\handout\\tpl\\Tpl::variantOptions', 'options_arg' => 'guide',
+        'help' => 'Вариант документа «Инструкция для пациента»: печать, письмо, приложение к буклету входа и страница портала (пересобирается сразу). Варианты создаются в конструкторе.'],
     'guide.portal_menu' => ['group' => 'guide', 'type' => 'bool', 'default' => true, 'label' => 'Пункт «Інструкція» в меню портала и ссылка на странице входа', 'projects' => ['clinic', 'portal']],
 ];
 foreach ($langs as $code => $name) {

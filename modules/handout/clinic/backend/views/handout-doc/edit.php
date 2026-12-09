@@ -14,19 +14,37 @@ use yii\helpers\Url;
 /** @var array<string,array> $types типы блоков для конструктора */
 /** @var list<array> $versions */
 /** @var list<array> $assets картинки */
+/** @var array<string,string> $variants варианты документа: код => название */
+/** @var list<string> $usage где этот вариант выбран (настройки модулей) */
 
-$this->title = $src->title() . ' — конструктор';
+$title = $variants[$code] ?? $src->title();
+$this->title = $title . ' — конструктор';
 $this->params['breadcrumbs'][] = ['label' => 'Модули', 'url' => ['/module/index']];
 $this->params['breadcrumbs'][] = ['label' => 'Печать и отправка пациенту', 'url' => ['/module/view', 'id' => 'handout']];
 $this->params['breadcrumbs'][] = ['label' => 'Шаблоны документов', 'url' => ['index']];
-$this->params['breadcrumbs'][] = $src->title();
+$this->params['breadcrumbs'][] = $title;
 $users = \common\models\User::find()->select(['username', 'id'])->where(['id' => array_filter(array_column($versions, 'created_by'))])->indexBy('id')->column();
 $sample = $src->sample();
 ?>
 <div class="handout-doc-edit">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-        <h1 class="h4 mb-0"><?= Html::encode($src->title()) ?></h1>
-        <?php if ($doc['customized']): ?><span class="badge text-bg-light border fw-normal">изменён</span><?php else: ?><span class="badge text-bg-light border fw-normal">по умолчанию</span><?php endif; ?>
+        <h1 class="h4 mb-0"><?= Html::encode($title) ?></h1>
+        <?php if ($doc['variant']): ?><span class="badge text-bg-info fw-normal">вариант</span><?php elseif ($doc['customized']): ?><span class="badge text-bg-light border fw-normal">изменён</span><?php else: ?><span class="badge text-bg-light border fw-normal">по умолчанию</span><?php endif; ?>
+        <span class="badge <?= $usage !== [] ? 'text-bg-success' : 'text-bg-light border' ?> fw-normal" title="<?= Html::encode($usage !== [] ? 'Выбран в настройках: ' . implode('; ', $usage) : 'Ни один модуль этот вариант не выбрал — он нигде не используется') ?>"><?= $usage !== [] ? 'используется' : 'не используется' ?></span>
+        <div class="dropdown">
+            <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">Варианты (<?= count($variants) ?>)</button>
+            <div class="dropdown-menu p-2" style="min-width:22rem">
+                <?php foreach ($variants as $vc => $vt): ?>
+                    <?= Html::a(Html::encode($vt) . ($vc === $code ? ' ✓' : ''), ['edit', 'code' => $vc, 'lang' => $lang], ['class' => 'dropdown-item small' . ($vc === $code ? ' active' : ''), 'data-hd-leave' => 1]) ?>
+                <?php endforeach; ?>
+                <div class="dropdown-divider"></div>
+                <?= Html::beginForm(['variant', 'code' => $code], 'post', ['class' => 'd-flex gap-1']) ?>
+                    <?= Html::textInput('title', '', ['class' => 'form-control form-control-sm', 'placeholder' => 'название нового варианта']) ?>
+                    <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap" data-hd-leave="1" title="Копия этого варианта">Создать копию</button>
+                <?= Html::endForm() ?>
+                <div class="small text-muted mt-1">Какой вариант использовать — настройка модуля, которому нужен документ.</div>
+            </div>
+        </div>
         <ul class="nav nav-pills ms-3">
             <?php foreach (Tpl::LANGS as $l => $name): ?>
                 <li class="nav-item"><?= Html::a(Html::encode($name), ['edit', 'code' => $code, 'lang' => $l], ['class' => 'nav-link py-1' . ($l === $lang ? ' active' : ''), 'data-hd-leave' => 1]) ?></li>
@@ -45,8 +63,12 @@ $sample = $src->sample();
                 <li><?= Html::a('Оформление (цвета, шрифты, письмо)', ['/handout-block/theme'], ['class' => 'dropdown-item', 'data-hd-leave' => 1]) ?></li>
                 <li><?= Html::a('Типы блоков', ['index', '#' => 'blocks'], ['class' => 'dropdown-item', 'data-hd-leave' => 1]) ?></li>
                 <li><?= Html::a('Как устроены блоки и шаблоны', ['help'], ['class' => 'dropdown-item', 'target' => '_blank']) ?></li>
-                <?php if ($doc['customized']): ?>
-                    <li><hr class="dropdown-divider"></li>
+                <li><hr class="dropdown-divider"></li>
+                <li class="px-3 py-1"><?= Html::beginForm(['rename', 'code' => $code], 'post', ['class' => 'd-flex gap-1']) . Html::textInput('title', $doc['title'] ?? '', ['class' => 'form-control form-control-sm', 'placeholder' => $src->title()])
+                    . Html::submitButton('Переименовать', ['class' => 'btn btn-sm btn-outline-secondary', 'data-hd-leave' => 1]) . Html::endForm() ?></li>
+                <?php if ($doc['variant']): ?>
+                    <li><?= Html::beginForm(['reset', 'code' => $code], 'post') . Html::submitButton('Удалить вариант', ['class' => 'dropdown-item text-danger', 'data-hd-confirm' => 'Удалить вариант «' . $title . '»?']) . Html::endForm() ?></li>
+                <?php elseif ($doc['customized']): ?>
                     <li><?= Html::beginForm(['reset', 'code' => $code], 'post') . Html::submitButton('Вернуть документ по умолчанию', ['class' => 'dropdown-item text-danger', 'data-hd-confirm' => 'Вернуть документ по умолчанию? Нынешний останется в версиях.']) . Html::endForm() ?></li>
                 <?php endif; ?>
             </ul>
@@ -139,7 +161,7 @@ $sample = $src->sample();
 </div>
 <?php
 ViewScript::js($this, '@backend/assets/js/handout-doc.js', [
-    'code' => $code, 'lang' => $lang, 'doc' => ['subject' => $doc['subject'], 'blocks' => $doc['blocks']], 'types' => $types,
+    'code' => $code, 'lang' => $lang, 'doc' => ['subject' => $doc['subject'], 'blocks' => $doc['blocks']] + (isset($doc['title']) ? ['title' => $doc['title']] : []), 'types' => $types,
     'vars' => $src->vars(), 'flags' => $src->flags() + ['print' => 'в печати и PDF', 'mail' => 'в письме', 'web' => 'на странице портала'], 'assets' => $assets,
     'previewUrl' => Url::to(['preview']), 'saveUrl' => Url::to(['save']), 'uploadUrl' => Url::to(['asset-upload']), 'assetUrl' => Url::to(['asset', 'id' => '__ID__']),
     'csrfParam' => Yii::$app->request->csrfParam, 'csrf' => Yii::$app->request->csrfToken,

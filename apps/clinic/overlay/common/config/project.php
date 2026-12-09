@@ -19,9 +19,12 @@ return [
         'settings' => [
             'class' => \common\components\settings\SettingsService::class,
             'project' => 'clinic',
-            // изменение настройки портала ставит передачу настроек порталу в очередь
+            // изменение настройки портала ставит передачу настроек порталу в очередь; выбран другой вариант документа (шаблона) — обновить его копии
             'on settingChanged' => static function (\common\components\settings\SettingChangedEvent $e): void {
                 \common\components\sync\PortalPublisher::settingsChanged($e->setting);
+                if (class_exists(\common\components\handout\tpl\Tpl::class)) {
+                    \common\components\handout\tpl\Tpl::settingChanged($e->setting);
+                }
             },
         ],
         'loginThrottle' => ['class' => \common\components\security\LoginThrottle::class],

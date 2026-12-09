@@ -81,9 +81,9 @@ final class BookletMail
     }
 
     /**
-     * Письмо пациенту «исследование готово» в виде буклета исследования (отправляет воркер уведомлений; тема — из очереди).
+     * Письмо пациенту, когда исследование готово: буклет исследования с гостевой ссылкой (отправляет воркер уведомлений; тема — из шаблона).
      *
-     * @return array{ok:bool,error:?string,fileTransport:bool}|null null — буклет собрать нельзя (ссылки на исследование ещё нет, срок вышел): тогда уходит обычное письмо
+     * @return array{ok:bool,error:?string,fileTransport:bool}|null null — буклет собрать нельзя (ссылки на исследование ещё нет, срок вышел): воркер повторит позже
      */
     public static function studyNotice(Notification $n): ?array
     {
@@ -92,12 +92,19 @@ final class BookletMail
             return null;
         }
         try {
+            GuestLinks::ensure($patient, (string) $n->ref_uid); // гостевая ссылка на исследование — та же, что у буклета
             $tpl = BookletDocs::study(StudyBooklet::context($patient, (string) $n->ref_uid));
         } catch (CabinetActionException) {
             return null;
         }
+        $lang = PortalLang::of($patient->language);
+        $subject = CabinetMailTo::subject($tpl->title($lang));
+        $r = self::send((string) $n->address, $subject, $tpl, $lang);
+        if ($r['ok']) { // в истории уведомлений — то, что ушло (пароль точками — у буклета исследования его нет)
+            $n->updateAttributes(['subject' => mb_substr($subject, 0, 255), 'text' => $tpl->renderer($lang, ['mask' => true])->text()]);
+        }
 
-        return self::send((string) $n->address, (string) $n->subject, $tpl, PortalLang::of($patient->language));
+        return $r;
     }
 
     /** Буклет файлом для письма (pdf/jpg) или null — только письмо. @return array{data:string,name:string,mime:string}|null */

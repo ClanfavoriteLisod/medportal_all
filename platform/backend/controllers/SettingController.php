@@ -98,6 +98,12 @@ class SettingController extends SecuredController
 
             return $this->back();
         }
+        if (is_string($def['options_from'] ?? null) && str_contains($def['options_from'], '::') && is_callable($def['options_from'])
+            && !array_key_exists((string) $value, (array) call_user_func($def['options_from'], $def['options_arg'] ?? null))) {
+            Yii::$app->session->setFlash('danger', "{$name}: нет такого варианта.");
+
+            return $this->back();
+        }
         try {
             $settings->set($name, $value);
             Yii::$app->session->setFlash('success', "Сохранено: {$name}");

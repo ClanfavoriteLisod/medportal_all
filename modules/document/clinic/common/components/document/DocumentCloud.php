@@ -47,13 +47,7 @@ class DocumentCloud
                 if ($notify['sms']) {
                     \common\components\sms\SmsQueue::newDocument(Patient::findOne((int) $doc->patient_id), (string) $doc->uid); // одна SMS на документ
                 }
-                try {
-                    if ($notify['email']) {
-                        \common\components\email\EmailQueue::newDocument(Patient::findOne((int) $doc->patient_id), (string) $doc->uid, (string) $doc->doc_date, null, $doc->expires_at !== null ? (int) $doc->expires_at : null); // и одно письмо
-                    }
-                } catch (\Throwable $e) {
-                    Yii::warning('Очередь писем: ' . $e->getMessage(), 'portal');
-                }
+                // письма о новом документе нет — будет буклет документа с гостевой ссылкой (как у исследования)
             }
         } catch (\Throwable $e) {
             Yii::warning('Документ ' . $doc->uid . ': ' . $e->getMessage(), 'portal');

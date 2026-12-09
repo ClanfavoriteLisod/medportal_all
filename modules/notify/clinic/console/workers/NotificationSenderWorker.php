@@ -45,10 +45,14 @@ class NotificationSenderWorker extends BaseWorker
     private function deliver(Notification $n): void
     {
         $sms = $n->channel === Notification::SMS;
-        $r = $sms
-            ? SmsSender::send((string) $n->address, (string) $n->text)
-            : ((str_starts_with((string) $n->kind, 'ready') ? \common\components\cabinet\BookletMail::studyNotice($n) : null) // «исследование готово» — письмо в виде буклета исследования (если ссылка уже есть)
-                ?? EmailSender::send((string) $n->address, (string) $n->subject, (string) $n->text, PortalLang::of((string) Patient::find()->select('language')->where(['id' => $n->patient_id])->scalar())));
+        if ($sms) {
+            $r = SmsSender::send((string) $n->address, (string) $n->text);
+        } elseif (str_starts_with((string) $n->kind, 'ready')) { // исследование готово — письмом уходит буклет исследования с гостевой ссылкой (шаблон — модуль «Кабинет пациента»)
+            $r = \common\components\cabinet\BookletMail::studyNotice($n)
+                ?? ['ok' => false, 'error' => 'буклет исследования не собрать: ссылки на исследование ещё нет (или срок хранения вышел) — повтор позже', 'fileTransport' => false];
+        } else {
+            $r = EmailSender::send((string) $n->address, (string) $n->subject, (string) $n->text, PortalLang::of((string) Patient::find()->select('language')->where(['id' => $n->patient_id])->scalar()));
+        }
         $label = $sms ? 'SMS' : 'email';
         if ($r['ok']) {
             $n->markSent($r['fileTransport'] ? 'ВНИМАНИЕ: почта пишет письма в файл (useFileTransport=true) — наружу не отправлено.' : null);

@@ -12,9 +12,9 @@ use common\models\Patient;
 use Yii;
 
 /**
- * Постановка письма пациенту в очередь клиники: когда исследование стало «готово» или опубликован новый документ (те же события, что у SMS).
- * Письмо не ставится, если выключен глобальный переключатель (email.enabled), индивидуальный (у пациента), кабинет закрыт или в нём нет адреса.
- * Текст зависит от события (исследование / документ) и содержит только дату, без ФИО и медицинских подробностей. Повтор события письмо не дублирует.
+ * Постановка письма пациенту в очередь клиники: исследование готово — буклет исследования с гостевой ссылкой (документ конструктора, собирается при отправке,
+ * BookletMail::studyNotice); опубликовано видео — короткое письмо (тексты email.*_video). Письма о новом документе нет (будет буклет документа).
+ * Письмо не ставится, если выключен глобальный переключатель (email.enabled), индивидуальный (у пациента), кабинет закрыт или в нём нет адреса. Повтор события письмо не дублирует.
  */
 final class EmailQueue
 {
@@ -26,12 +26,6 @@ final class EmailQueue
     public static function studyReady(?Patient $p, string $studyUid, ?string $date = null, ?string $variant = null, ?int $expiresAt = null): bool
     {
         return $p !== null && !\common\components\notify\PatientOrigin::study((int) $p->id, $studyUid) && self::enqueue($p, $studyUid, 'ready' . ($variant !== null ? '-' . $variant : ''), $date, $expiresAt);
-    }
-
-    /** @param string|null $date дата документа */
-    public static function newDocument(?Patient $p, string $documentUid, ?string $date = null, ?string $variant = null, ?int $expiresAt = null): bool
-    {
-        return $p !== null && !\common\components\notify\PatientOrigin::document($documentUid) && self::enqueue($p, $documentUid, 'document' . ($variant !== null ? '-' . $variant : ''), $date, $expiresAt);
     }
 
     /** Опубликовано видео процедуры (одно письмо на видео). @param string|null $date дата записи */
@@ -68,13 +62,16 @@ final class EmailQueue
         if (!(bool) $s->get('email.enabled') || !(int) $p->email_enabled || $cabinet === null || !$cabinet->isActive() || $to === []) {
             return false;
         }
-        // тексты разные: пациент сразу видит, что именно добавлено — исследование, документ или видео
-        $what = str_starts_with($kind, 'document') ? 'document' : (str_starts_with($kind, 'video') ? 'video' : 'study');
         $lang = PortalLang::of($p->language); // письмо — на языке, который пациент выбрал на портале
-        $subject = EmailSender::cleanLine(self::fill(PortalText::setting('email.subject_' . $what, $lang), $date, $expiresAt, $what, $lang));
-        $text = self::fill(PortalText::setting('email.text_' . $what, $lang), $date, $expiresAt, $what, $lang);
+        if (str_starts_with($kind, 'ready')) { // исследование: буклет исследования (шаблон конструктора) — тема и текст собираются при отправке
+            $subject = PortalLang::t('Исследование', [], $lang);
+            $text = 'буклет исследования с гостевой ссылкой (собирается при отправке)';
+        } else {
+            $subject = EmailSender::cleanLine(self::fill(PortalText::setting('email.subject_video', $lang), $date, $expiresAt, 'video', $lang));
+            $text = self::fill(PortalText::setting('email.text_video', $lang), $date, $expiresAt, 'video', $lang);
+        }
         $portal = PortalServer::current(); // адрес портала по умолчанию (отдельной настройки для письма нет)
-        $url = $portal !== null ? rtrim(trim((string) $portal->url), '/') : '';
+        $url = $portal !== null && !str_starts_with($kind, 'ready') ? rtrim(trim((string) $portal->url), '/') : '';
         if ($subject === '' || $text === '') {
             return false;
         }
