@@ -56,6 +56,7 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
             <span class="ms-auto d-flex gap-2">
                 <?= Html::beginForm(['sync', 'branch' => $current->id], 'post') ?><?= Html::submitButton('Проход автозабора сейчас', ['class' => 'btn btn-sm btn-outline-primary', 'title' => 'Проверить изменения в МИС, не дожидаясь воркера (первый раз — только запоминает место в журнале МИС)']) ?><?= Html::endForm() ?>
                 <?= Html::beginForm(['rename', 'branch' => $current->id], 'post', ['onsubmit' => "return confirm('Переименовать все взятые документы по шаблону имени файла из настроек модуля?')"]) ?><?= Html::submitButton('Переименовать по шаблону', ['class' => 'btn btn-sm btn-outline-secondary', 'title' => 'Имена файлов взятых документов — по настройке «Имя файла документа в карточке»']) ?><?= Html::endForm() ?>
+                <?= Html::a('Индексы МИС', ['indexes', 'branch' => $current->id], ['class' => 'btn btn-sm btn-outline-secondary', 'title' => 'Есть ли в базе МИС индексы, на которые рассчитаны запросы модуля (только проверка)']) ?>
                 <?= Html::beginForm(['refresh', 'branch' => $current->id], 'post') ?><?= Html::submitButton('Обновить из МИС', ['class' => 'btn btn-sm btn-outline-secondary', 'title' => 'Сбросить кеш: шаблоны, колонтитулы, справочники МИС прочитать заново']) ?><?= Html::endForm() ?>
             </span>
         </div>

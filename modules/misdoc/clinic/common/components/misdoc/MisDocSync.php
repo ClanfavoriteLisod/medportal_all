@@ -75,6 +75,7 @@ final class MisDocSync
                 $state->last_change_id = max(array_column($changes, 'id'));
             }
             $n += self::recheckNoPatient($branch);
+            $n += self::recheckNoCabinet($branch);
             $state->last_count = $n;
             $state->last_ok_at = time();
             $state->last_error = null;
@@ -143,6 +144,42 @@ final class MisDocSync
             return;
         }
         MisDocService::take($branch, $patient, (int) $m['doc_id'], null, null, null, null);
+    }
+
+    /** misdoc.publish_on_cabinet: «не опубликован — нет кабинета», а кабинет у пациента теперь есть — правила публикации заново. */
+    private static function recheckNoCabinet(Branch $branch): int
+    {
+        if (!Yii::$app->settings->get('misdoc.publish_on_cabinet')) {
+            return 0;
+        }
+        $items = MisdocItem::find()->alias('i')
+            ->innerJoin(['d' => \common\models\PatientDocument::tableName()], 'd.id = i.document_id AND d.deleted_at IS NULL AND d.published = 0')
+            ->innerJoin(['c' => \common\models\PatientCabinet::tableName()], 'c.patient_id = d.patient_id AND c.status = :act', [':act' => \common\models\PatientCabinet::ACTIVE])
+            ->where(['i.branch_id' => (int) $branch->id, 'i.state' => MisdocItem::TAKEN, 'i.hidden_reason' => 'no_cabinet'])->limit(200)->all();
+        if ($items === []) {
+            return 0;
+        }
+        $src = MisDocSources::for($branch);
+        $info = [];
+        foreach ($items as $i) {
+            $info[(int) $i->mis_doc_id] = ['patient' => $i->mis_patient, 'sent' => $i->sent_seen_at !== null];
+        }
+        $metas = self::enrich($src, $src->meta(array_keys($info), false), $info);
+        $n = 0;
+        foreach ($items as $i) {
+            try {
+                if (!isset($metas[(int) $i->mis_doc_id])) {
+                    MisDocService::removeFromMis($i, 'deleted');
+                } else {
+                    MisDocService::applyPublish($branch, $i, $metas[(int) $i->mis_doc_id]);
+                }
+                $n++;
+            } catch (\Throwable $e) {
+                self::fail($branch, (int) $i->mis_doc_id, $metas[(int) $i->mis_doc_id] ?? null, $e);
+            }
+        }
+
+        return $n;
     }
 
     /** «Нет пациента» не старше misdoc.wait_patient_days: появился пациент — взять. */

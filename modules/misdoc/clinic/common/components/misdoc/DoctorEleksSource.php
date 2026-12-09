@@ -147,6 +147,41 @@ FROM dbo.DocumentHistory AS h WITH (NOLOCK) WHERE h.DocumentHistoryID > ? AND h.
         return in_array(mb_strtolower(trim($action)), ['deleted', 'delete document'], true);
     }
 
+    /** Индексы, нужные запросам модуля (только проверка — база МИС не наша, индексы не ставим): таблица, колонка, зачем. */
+    public const WANTED_INDEXES = [
+        ['DocumentHistory', 'DocumentRef', 'история документа, события по документам (воркер, «История в МИС»)'],
+        ['DocumentHistory', 'PatientRef', 'документы пациента (окно «Документы из МИС»)'],
+        ['DocumentHistory', 'DocumentHistoryID', 'журнал изменений после последнего прочитанного (воркер)'],
+        ['Communication', 'DocumentRef', 'отправлен ли документ на почту (правила публикации «отправлен»)'],
+        ['Document', 'DocumentID', 'данные документа'],
+    ];
+
+    /**
+     * Есть ли в базе МИС индексы, первой колонкой которых идёт нужная колонка (системные каталоги sys.*, только чтение).
+     *
+     * @return array<int, array{table: string, column: string, why: string, indexes: string[]}>
+     */
+    public function indexReport(): array
+    {
+        $tables = array_values(array_unique(array_column(self::WANTED_INDEXES, 0)));
+        $rows = $this->rows('SELECT t.name AS tbl, c.name AS col, i.name AS idx, i.type_desc AS kind
+FROM sys.indexes AS i
+JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.key_ordinal = 1
+JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+JOIN sys.tables AS t ON t.object_id = i.object_id
+WHERE SCHEMA_NAME(t.schema_id) = \'dbo\' AND t.name IN (' . implode(', ', array_fill(0, count($tables), '?')) . ')', $tables);
+        $have = [];
+        foreach ($rows as $r) {
+            $have[mb_strtolower($r['tbl'] . '.' . $r['col'])][] = $r['idx'] . ' (' . mb_strtolower((string) $r['kind']) . ')';
+        }
+        $out = [];
+        foreach (self::WANTED_INDEXES as [$t, $c, $why]) {
+            $out[] = ['table' => $t, 'column' => $c, 'why' => $why, 'indexes' => $have[mb_strtolower($t . '.' . $c)] ?? []];
+        }
+
+        return $out;
+    }
+
     public function sentDocs(array $docIds): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $docIds))));

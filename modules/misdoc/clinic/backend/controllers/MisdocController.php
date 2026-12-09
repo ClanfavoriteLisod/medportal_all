@@ -346,6 +346,22 @@ class MisdocController extends SecuredController
         return $this->redirect(['index', 'branch' => $branch, 'tab' => 'journal']);
     }
 
+    /** Проверить, есть ли в базе МИС индексы, на которые рассчитаны запросы модуля (только чтение, ничего не создаётся). */
+    public function actionIndexes(int $branch)
+    {
+        $b = $this->findBranch($branch);
+        $report = null;
+        $error = null;
+        try {
+            $src = MisDocSources::for($b);
+            $report = method_exists($src, 'indexReport') ? $src->indexReport() : null;
+        } catch (\Throwable $e) {
+            $error = $e->getMessage();
+        }
+
+        return $this->render('indexes', ['branch' => $b, 'report' => $report, 'error' => $error]);
+    }
+
     /** Переименовать взятые документы по текущему шаблону имени файла (настройка misdoc.file_name). */
     public function actionRename(int $branch)
     {
