@@ -1,6 +1,6 @@
 Portal address: **{portal}**
 
-## 1. Signing in and downloading a study
+## Signing in and downloading a study
 
 ### Sign in with a link or QR code
 
@@ -41,7 +41,8 @@ The study report is next to the study: buttons "View" or "Download".
 
 ===
 
-## 2. Sending us a document or a study
+[[upload]]
+## Sending us a document or a study
 
 ### Document (PDF, JPEG, PNG)
 
@@ -67,8 +68,10 @@ The study report is next to the study: buttons "View" or "Download".
 ### What happens next
 
 All your submissions and their status are in "My submissions" below the form. There you can also add the archive password ("Add/change the archive password") or cancel a submission.
+[[/upload]]
 
-## 3. Downloading a procedure video
+[[video]]
+## Downloading a procedure video
 
 1. Open "My videos".
 2. You can watch the video right on the page.
@@ -76,3 +79,4 @@ All your submissions and their status are in "My submissions" below the form. Th
 4. Documents for the procedure are under the video, in "Documents for the video", button "View".
 
 *A video has a storage period ("available until …"). Download it before that date.*
+[[/video]]

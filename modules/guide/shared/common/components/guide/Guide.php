@@ -25,10 +25,53 @@ final class Guide
         return trim((string) Yii::$app->settings->get('guide.title_' . self::suffix($lang)));
     }
 
-    /** Markdown текста с подставленным адресом портала. */
+    /** Markdown текста: блоки по условиям, номера разделов, адрес портала. */
     public static function markdown(string $lang, string $portalUrl): string
     {
-        return str_replace('{portal}', $portalUrl, str_replace("\r\n", "\n", (string) Yii::$app->settings->get('guide.text_' . self::suffix($lang))));
+        $md = str_replace("\r\n", "\n", (string) Yii::$app->settings->get('guide.text_' . self::suffix($lang)));
+
+        return str_replace('{portal}', $portalUrl, self::number(self::conditional($md)));
+    }
+
+    /**
+     * Блоки `[[метка]] … [[/метка]]` (строки целиком): условие не выполнено — блок вырезается, выполнено или метка неизвестна — остаётся
+     * без строк-меток. Условия — точка guide.condition (GuideCondition) модулей.
+     */
+    public static function conditional(string $md): string
+    {
+        return (string) preg_replace_callback('/^[ \t]*\[\[([a-z][a-z0-9_-]*)\]\][ \t]*\n(.*?)^[ \t]*\[\[\/\1\]\][ \t]*$\n?/ms', static function (array $m): string {
+            $c = self::conditions()[$m[1]] ?? null;
+
+            return $c === null || $c->active() ? $m[2] : '';
+        }, $md);
+    }
+
+    /** Разделы `## ` нумеруются по порядку (номер в тексте, если он есть, заменяется): выключенный блок не оставляет дыр в нумерации. */
+    public static function number(string $md): string
+    {
+        $n = 0;
+
+        return (string) preg_replace_callback('/^##[ \t]+(?:\d+[.)][ \t]*)?(?=\S)/m', static function () use (&$n): string {
+            return '## ' . (++$n) . '. ';
+        }, $md);
+    }
+
+    /** @var array<string,GuideCondition>|null */
+    private static ?array $conditions = null;
+
+    /** @return array<string,GuideCondition> метка => условие (модуль-источник может быть выключен — тогда условие само ответит «нет») */
+    public static function conditions(): array
+    {
+        if (self::$conditions === null) {
+            self::$conditions = [];
+            foreach (\common\modules\ModuleRegistry::extensions(GuideCondition::POINT) as $key => $ext) {
+                if (is_subclass_of($ext['class'], GuideCondition::class)) {
+                    self::$conditions[$key] = new $ext['class']();
+                }
+            }
+        }
+
+        return self::$conditions;
     }
 
     /** @return string[] HTML страниц (деление строкой «===»); пустые страницы отбрасываются */

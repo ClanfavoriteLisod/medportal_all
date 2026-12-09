@@ -228,6 +228,9 @@ final class CommandApplier
             }
             Yii::$app->settings->set($key, $value);
         }
+        if (isset($p['modules'])) { // клиника старее — списка нет, портал считает включёнными все свои модули
+            \common\components\sync\ClinicModules::save($p['modules']);
+        }
     }
 
     /** Кабинет: создаётся или меняется клиникой при регистрации (телефон необязателен; active=false закрывает вход). Пароль и ссылка не трогаются. */

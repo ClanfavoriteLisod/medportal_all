@@ -44,12 +44,13 @@ final class VideoModule extends AppModule
         ]]);
     }
 
-    /** Плагин модуля «Документы»: кнопка «К видео» в строке документа. */
+    /** Плагин модуля «Документы»: кнопка «К видео» в строке документа; метка инструкции для пациента `[[video]]` (клиника и портал). */
     public function extensions(): array
     {
-        return self::bySide(['clinic' => [
-            'document.row-tool' => ['video' => \frontend\modules\medadmin\components\VideoDocRowTool::class],
-        ]]);
+        return self::bySide([
+            '*' => ['guide.condition' => ['video' => \common\components\video\VideoGuideCondition::class]],
+            'clinic' => ['document.row-tool' => ['video' => \frontend\modules\medadmin\components\VideoDocRowTool::class]],
+        ]);
     }
 
     public function actions(): array

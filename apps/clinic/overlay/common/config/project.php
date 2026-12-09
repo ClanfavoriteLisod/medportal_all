@@ -14,7 +14,7 @@ if (is_file(__DIR__ . '/storage-local.php')) {
 
 return [
     // компоненты, которым нужно подписаться на события при старте приложения (защита входа и т.п.)
-    'bootstrap' => ['ldapConfig', 'mailConfig', 'loginThrottle', 'appName', 'viewAs', 'clinicLoginRedirect', 'staffContactSync', \common\components\workplace\WorkplaceRoutes::class],
+    'bootstrap' => ['ldapConfig', 'mailConfig', 'loginThrottle', 'appName', 'viewAs', 'clinicLoginRedirect', 'staffContactSync', \common\components\workplace\WorkplaceRoutes::class, \common\components\sync\PortalModuleSync::class],
     'components' => array_merge($storage, [
         'settings' => [
             'class' => \common\components\settings\SettingsService::class,

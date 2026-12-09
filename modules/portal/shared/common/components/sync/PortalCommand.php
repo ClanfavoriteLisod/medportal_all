@@ -12,7 +12,7 @@ namespace common\components\sync;
  *  ping            — проверка подписи и связи, ничего не меняет
  *  patient.upsert  — пациент: ИД клиники, ИД в МИС, ФИО, дата рождения, телефон (+380…), ответственный администратор (имя и телефон для связи, необязательно)
  *  settings.upsert — настройки портала: ВСЕ задаются в клинике (backend → Настройки системы) и передаются сюда; на портале они только читаются.
- *                    Допустимы ключи схемы settings-schema.php, у которых в projects есть «portal» (см. syncedSettings())
+ *                    Допустимы ключи схемы settings-schema.php, у которых в projects есть «portal» (см. syncedSettings()); modules — список включённых модулей клиники (ClinicModules)
  *  branding.upsert — логотип кабинета (PNG/JPEG/WebP до 150 КБ, base64 + sha256); branding.delete — убрать логотип
  *  storage.upsert  — профиль хранилища для портала (бакет, ключ только на чтение); storage.delete — убрать профиль
  *  patient.credentials — доступ пациента к порталу: хеш пароля (сам пароль на портал не передаётся) и признак «сменить при первом входе»
@@ -169,6 +169,10 @@ final class PortalCommand
                 if (!isset($p['values']) || !is_array($p['values']) || $p['values'] === []) {
                     $e[] = 'values: ожидается объект с настройками.';
                     break;
+                }
+                if (isset($p['modules']) && (!is_array($p['modules']) || !array_is_list($p['modules'])
+                    || array_filter($p['modules'], static fn ($m): bool => !is_string($m) || preg_match('/^[a-z][a-z0-9_-]{0,31}$/', $m) !== 1) !== [])) {
+                    $e[] = 'modules: список ИД модулей клиники.';
                 }
                 foreach ($p['values'] as $k => $v) {
                     $def = self::syncedSettings()[$k] ?? null;

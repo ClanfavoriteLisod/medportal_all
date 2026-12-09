@@ -305,6 +305,18 @@ final class ModuleRegistry
         }
         \common\models\AuditLog::log('system_module', $id, \common\models\AuditLog::ACTION_UPDATE, ['enabled' => [$was, $enabled]]);
         self::$states = null;
+        if ($was !== $enabled) { // приложение может подписаться (Event::on(ModuleRegistry::class, EVENT_CHANGED)), напр. сообщить состояние другому приложению
+            \yii\base\Event::trigger(self::class, self::EVENT_CHANGED, new ModuleChangedEvent(['module' => $id, 'enabled' => $enabled]));
+        }
+    }
+
+    /** Модуль включён или выключен (событие класса; ModuleChangedEvent). */
+    public const EVENT_CHANGED = 'moduleChanged';
+
+    /** @return string[] ИД включённых модулей (всех: основы и приложения), по порядку */
+    public static function enabledIds(): array
+    {
+        return array_values(array_filter(array_keys(self::all()), static fn ($id): bool => self::isEnabled((string) $id)));
     }
 
     /** Перечитать состояние (воркеры — в начале каждого прохода, как настройки). */

@@ -23,7 +23,10 @@ use common\models\StudyArchive;
  */
 final class PortalPublisher
 {
-    /** Настройки портала (все ключи схемы с «portal»): полный снимок текущих значений — портал приводит свою копию к ним. */
+    /**
+     * Настройки портала (все ключи схемы с «portal»): полный снимок текущих значений — портал приводит свою копию к ним.
+     * modules — включённые модули клиники: портал следует за ними (ClinicModules), напр. инструкция показывает разделы только включённых модулей.
+     */
     public static function settingsPayload(): array
     {
         $values = [];
@@ -31,7 +34,7 @@ final class PortalPublisher
             $values[$name] = \Yii::$app->settings->get($name);
         }
 
-        return ['values' => $values];
+        return ['values' => $values, 'modules' => \common\modules\ModuleRegistry::enabledIds()];
     }
 
     /** Изменилась настройка: если она относится к порталу, он получит свежий снимок. Сбой очереди не должен мешать сохранению настройки. */
