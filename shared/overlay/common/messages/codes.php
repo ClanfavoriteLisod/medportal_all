@@ -180,6 +180,7 @@ return [
         'path_archive_name' => 'Путь с «..» в архиве: «{name}».',
         'patient_asked_prepare_study_again' => 'пациент попросил подготовить исследование заново',
         'patient_changed_password_portal' => 'пациент сменил пароль на портале',
+        'patient_guide_sent_email' => 'инструкция для пациента отправлена на почту',
         'patient_portal_language_lang' => 'пациент на портале: язык {lang}',
         'patient_portal_sms_number_phone' => 'пациент на портале: номер для SMS {phone}, email {email}',
         'patient_portal_sms_sms_email_email' => 'пациент на портале: SMS {sms}, email {email}',

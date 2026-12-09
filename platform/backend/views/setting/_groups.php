@@ -25,7 +25,7 @@ $renderRow = static function (array $row, string $gid) use ($module): string {
     } elseif ($def['type'] === 'enum') {
         $input = Html::dropDownList('value', (string) $row['value'], $def['options'], ['class' => 'form-select form-select-sm']);
     } elseif ($def['type'] === 'text') {
-        $input = Html::textarea('value', (string) $row['value'], ['class' => 'form-control form-control-sm', 'rows' => 10]);
+        $input = Html::textarea('value', (string) $row['value'], ['class' => 'form-control form-control-sm', 'rows' => (int) ($def['rows'] ?? 10)]);
     } else {
         $input = Html::textInput('value', (string) $row['value'], ['class' => 'form-control form-control-sm']);
     }

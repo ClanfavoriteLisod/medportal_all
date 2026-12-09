@@ -157,6 +157,10 @@ final class VideoModule extends AppModule
   - `document.add-tool` — кнопка в блоке «Добавить документ» карточки пациента (`DocumentAddTool::render`).
   - `document.row-tool` — кнопка в блоке «Действия» строки документа (`DocumentRowTool::render`; право проверяет сама кнопка). «Видео процедур» — «К видео» (`VideoDocRowTool`, действие `video/doc-to`, право `video.add`).
 - «Документы из МИС» (`misdoc`) — плагин «Документов»: `document.source` → `mis` (`MisSource`), `document.add-tool` → «Документы из МИС» (`MisDocAddTool`).
+- Точки модуля «Кабинет пациента» (`cabinet`):
+  - `cabinet.portal-tool` — кнопка в блоке «Вход на портал» карточки рядом с «Печать буклета» (`CabinetPortalTool::render`; право проверяет сама кнопка; `data-booklet` + `data-mail` + `data-title` — окно буклета с печатью и письмом).
+  - `cabinet.booklet-attach` — приложение к буклету входа (`BookletAttachment`: подпись переключателя, стили, листы, файл): переключатель на странице буклета; включён — листы печатаются после буклета, в письме с буклетом файл уходит вложением (`attach[]`).
+- «Инструкция для пациента» (`guide`) — плагин «Кабинета»: `cabinet.portal-tool` → «Инструкция» (`GuidePortalTool`, право `guide.send`), `cabinet.booklet-attach` → инструкция (`GuideAttachment`). Текст — настройки `guide.title_*`, `guide.text_*` (Markdown, «===» — новая страница), `guide.help_*` (внизу каждой страницы), языки uk/ru/en; уходят порталу. Портал: `patient/guide/index` открыт всегда (`PatientAccess::$open`), пункт меню и ссылка на странице входа — если модуль включён и `guide.portal_menu`.
 
 ## 5. Модуль «Рабочее место» (`workplace`)
 

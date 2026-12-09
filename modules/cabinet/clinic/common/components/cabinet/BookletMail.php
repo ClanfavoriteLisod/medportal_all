@@ -60,15 +60,16 @@ final class BookletMail
         $m = BookletSheet::cabinet($d, $lang);
         $file = self::file($m, $lang, (string) ($opt['format'] ?? 'letter'), (string) $m['title']);
         [$to, $saved] = $toMe ? [[self::staffAddress()], ''] : self::recipients($patient, $opt);
+        $more = self::attachmentFiles($patient, $lang, (array) ($opt['attach'] ?? []));
         if ($toMe) {
-            return self::copyToStaff($patient, $to[0], self::subject($m['title']), $m, $lang, $file);
+            return self::copyToStaff($patient, $to[0], self::subject($m['title']), $m, $lang, $file, $more);
         }
         foreach ($to as $address) {
-            self::deliver($patient, 'cabinet', $address, self::subject($m['title']), $m, $lang, 'booklet', $file);
+            self::deliver($patient, 'cabinet', $address, self::subject($m['title']), $m, $lang, 'booklet', $file, $more);
         }
         PatientEvent::cabinet((int) $patient->id, 'booklet_mail', Tr::src('буклет входа отправлен на почту пациента'));
 
-        return self::sentText($to, $file) . $saved;
+        return self::sentText($to, $file) . self::moreText($more) . $saved;
     }
 
     /** Параметры отправки из запроса окна буклета / API: format, recipient, email, save, lang. */
@@ -80,7 +81,32 @@ final class BookletMail
             'email' => (string) $r->getBodyParam('email', ''),
             'save' => in_array($r->getBodyParam('save'), [true, 1, '1', 'true'], true),
             'lang' => $r->getBodyParam('lang') !== null ? (string) $r->getBodyParam('lang') : null,
+            'attach' => array_values(array_filter(array_map('strval', (array) $r->getBodyParam('attach', [])))),
         ];
+    }
+
+    /**
+     * Файлы приложений к буклету входа (BookletAttachment), отмеченных на странице буклета.
+     *
+     * @param string[] $keys
+     * @return list<array{data:string,name:string,mime:string}>
+     */
+    private static function attachmentFiles(Patient $patient, string $lang, array $keys): array
+    {
+        $out = [];
+        foreach (Booklet::attachments() as $key => $a) {
+            if (in_array($key, $keys, true)) {
+                $out[] = $a->file($patient, $lang);
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param list<array{name:string}> $more */
+    private static function moreText(array $more): string
+    {
+        return $more === [] ? '' : ' ' . Yii::t('medadmin', 'Приложено: {files}.', ['files' => implode(', ', array_column($more, 'name'))]);
     }
 
     /** Файл буклета для письма (pdf/jpg) или null — только письмо. @return array{data:string,name:string,mime:string}|null */
@@ -106,7 +132,7 @@ final class BookletMail
      *
      * @return array{0: string[], 1: string} адреса и добавка к сообщению (адрес сохранён)
      */
-    private static function recipients(Patient $patient, array $opt): array
+    public static function recipients(Patient $patient, array $opt): array
     {
         $recipient = trim((string) ($opt['recipient'] ?? 'all'));
         if ($recipient === '' || $recipient === 'all') {
@@ -169,7 +195,7 @@ final class BookletMail
         return self::send($patient, (string) $n->address, (string) $n->subject, BookletSheet::study($d, $lang), $lang);
     }
 
-    private static function subject(string $title): string
+    public static function subject(string $title): string
     {
         $app = trim((string) Yii::$app->settings->get('app.name'));
 
@@ -177,7 +203,7 @@ final class BookletMail
     }
 
     /** Адрес вошедшего сотрудника (для «отправить мне»). @throws CabinetActionException адреса нет или не задан отправитель */
-    private static function staffAddress(): string
+    public static function staffAddress(): string
     {
         $uid = (int) Yii::$app->user->id;
         $to = $uid > 0 ? (string) \common\components\notify\StaffContacts::email($uid) : '';
@@ -192,15 +218,15 @@ final class BookletMail
     }
 
     /** Копия буклета сотруднику: письмо уходит сразу, в историю уведомлений и события пациента не пишется (пациенту ничего не отправлено). */
-    private static function copyToStaff(Patient $patient, string $to, string $subject, array $m, string $lang, ?array $file = null): string
+    private static function copyToStaff(Patient $patient, string $to, string $subject, array $m, string $lang, ?array $file = null, array $more = []): string
     {
-        $r = self::send($patient, $to, $subject, $m, $lang, $file);
+        $r = self::send($patient, $to, $subject, $m, $lang, $file, $more);
         if (!$r['ok']) {
             throw new CabinetActionException((string) Tr::out((string) $r['error']));
         }
 
-        return $file === null ? Yii::t('medadmin', 'Письмо с буклетом отправлено вам: {email}.', ['email' => $to])
-            : Yii::t('medadmin', 'Письмо с буклетом ({format}) отправлено вам: {email}.', ['email' => $to, 'format' => strtoupper(pathinfo($file['name'], PATHINFO_EXTENSION))]);
+        return ($file === null ? Yii::t('medadmin', 'Письмо с буклетом отправлено вам: {email}.', ['email' => $to])
+            : Yii::t('medadmin', 'Письмо с буклетом ({format}) отправлено вам: {email}.', ['email' => $to, 'format' => strtoupper(pathinfo($file['name'], PATHINFO_EXTENSION))])) . self::moreText($more);
     }
 
     /** @return string[] отмеченные адреса кабинета; письмо уходит на каждый */
@@ -221,9 +247,10 @@ final class BookletMail
      * Отправить письмо по листу буклета.
      *
      * @param array<string,mixed> $m модель листа
+     * @param list<array{data:string,name:string,mime:string}> $more ещё файлы (приложения к буклету)
      * @return array{ok:bool,error:?string,fileTransport:bool}
      */
-    private static function send(Patient $patient, string $to, string $subject, array $m, string $lang, ?array $file = null): array
+    private static function send(Patient $patient, string $to, string $subject, array $m, string $lang, ?array $file = null, array $more = []): array
     {
         $sender = \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account');
         if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
@@ -271,8 +298,8 @@ final class BookletMail
             $view->params['mailContacts'] = $m['contacts'];
             $msg = $mailer->compose(['html' => 'booklet-mail-html'], ['m' => $m, 'qr' => $qr])
                 ->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody(implode("\n", $plain));
-            if ($file !== null) { // текст и ссылка — в самом письме, буклет — ещё и файлом
-                $msg->attachContent($file['data'], ['fileName' => $file['name'], 'contentType' => $file['mime']]);
+            foreach (array_merge($file !== null ? [$file] : [], $more) as $f) { // текст и ссылка — в самом письме, буклет — ещё и файлом; приложения — файлами
+                $msg->attachContent($f['data'], ['fileName' => $f['name'], 'contentType' => $f['mime']]);
             }
             $ok = $msg->send();
             $why = $ok ? '' : EmailSender::mailLog($mark);
@@ -288,9 +315,9 @@ final class BookletMail
     }
 
     /** Отправка из окна буклета: сразу, с записью в историю уведомлений (без пароля). */
-    private static function deliver(Patient $patient, string $ref, string $to, string $subject, array $m, string $lang, string $kind, ?array $file = null): void
+    private static function deliver(Patient $patient, string $ref, string $to, string $subject, array $m, string $lang, string $kind, ?array $file = null, array $more = []): void
     {
-        $r = self::send($patient, $to, $subject, $m, $lang, $file);
+        $r = self::send($patient, $to, $subject, $m, $lang, $file, $more);
         if (!$r['ok']) {
             throw new CabinetActionException((string) Tr::out((string) $r['error']));
         }

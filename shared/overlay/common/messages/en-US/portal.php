@@ -405,4 +405,6 @@ return [
     'На портале появилось новое видео процедуры.' => 'A new procedure video is available on the portal.',
     'Новое видео на портале пациента' => 'New video on the patient portal',
     "Уважаемый пациент! На портале появилось видео вашей процедуры {date}. Войдите в свой кабинет, чтобы посмотреть или скачать его.\n\n{retention}" => "Dear patient! A video of your procedure {date} is available on the portal. Sign in to your account to watch or download it.\n\n{retention}",
+    'Инструкция' => 'Guide',
+    'Пошаговая инструкция: как войти, скачать исследование, отправить документ' => 'Step-by-step guide: how to sign in, download a study, send a document',
 ];

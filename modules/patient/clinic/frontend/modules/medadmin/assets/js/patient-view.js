@@ -20,8 +20,10 @@
     e.preventDefault();
     fr.src = a.href + (a.href.indexOf('?') < 0 ? '?' : '&') + 'embed=1';
     bookletMailUrl = a.getAttribute('data-mail') || '';
-    var msg = document.getElementById('booklet-msg');
+    var msg = document.getElementById('booklet-msg'), head = box.querySelector('.modal-title');
     if (msg) { msg.textContent = ''; }
+    if (head) { head.textContent = a.getAttribute('data-title') || mt('Печать буклета'); } // окно общее: буклеты и, напр., «Инструкция для пациента»
+    ['booklet-mail', 'booklet-mail-me'].forEach(function (id) { var b = document.getElementById(id); if (b) { b.classList.toggle('d-none', !bookletMailUrl); } });
     window.bootstrap.Modal.getOrCreateInstance(box).show();
   });
   // «Отправить на почту мне / пациенту»: панель под буклетом — формат (письмо, + PDF, + JPG) и, для пациента, кому (все отмеченные,
@@ -47,6 +49,14 @@
       return sh ? (sh.getAttribute('data-lang') || '') : '';
     } catch (err) { return ''; }
   }
+  // приложения к буклету, отмеченные на его странице (напр. «Приложить инструкцию для пациента»): в письме — файлами
+  function frameAttach() {
+    try {
+      var d = document.getElementById('booklet-frame').contentDocument, out = [];
+      (d ? d.querySelectorAll('.bar .att input:checked') : []).forEach(function (i) { out.push(i.getAttribute('data-att')); });
+      return out;
+    } catch (err) { return []; }
+  }
   ['booklet-mail', 'booklet-mail-me'].forEach(function (id) {
     var btn = document.getElementById(id);
     if (btn) { btn.addEventListener('click', function () { openSend(id === 'booklet-mail-me'); }); }
@@ -62,6 +72,7 @@
       if (sendToMe) { body.set('to', 'me'); body.delete('recipient'); body.delete('email'); body.delete('save'); }
       var lang = frameLang();
       if (lang) { body.set('lang', lang); }
+      frameAttach().forEach(function (k) { body.append('attach[]', k); });
       go.disabled = true;
       fetch(bookletMailUrl, { method: 'POST', credentials: 'same-origin', headers: head, body: body })
         .then(function (r) { return r.json(); })

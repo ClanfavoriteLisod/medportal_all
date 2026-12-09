@@ -1481,4 +1481,12 @@ return [
     'Прикрепить документ к видео' => 'Attach the document to a video',
     'У пациента нет видео.' => 'The patient has no videos.',
     'Уже прикреплён к видео: {list}' => 'Already attached to videos: {list}',
+    'Приложено: {files}.' => 'Attached: {files}.',
+    'Приложить инструкцию для пациента' => 'Attach the patient guide',
+    'Письмо с инструкцией отправлено вам: {email}.' => 'Email with the guide sent to you: {email}.',
+    'Письмо с инструкцией отправлено: {email}.' => 'Email with the guide sent: {email}.',
+    'Инструкция' => 'Guide',
+    'Инструкция для пациента' => 'Patient guide',
+    'Пошаговая инструкция по порталу пациента: печать, письмо, PDF; язык выбирается на странице предпросмотра' => 'Step-by-step patient portal guide: print, email, PDF; the language is chosen on the preview page',
+    'инструкция для пациента отправлена на почту' => 'patient guide sent by email',
 ];

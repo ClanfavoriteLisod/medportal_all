@@ -54,6 +54,7 @@ abstract class SecuredController extends FrontendSecuredController
             'portal-link' => ['post'],
             'portal-booklet-email' => ['post'],
             'booklet-email' => ['post'],
+            'email' => ['post'],
             'share-close' => ['post'],
             'portal-unlock' => ['post'],
             'portal-open' => ['post'],

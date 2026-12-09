@@ -23,6 +23,9 @@ if ($patient !== null && (\common\models\Video::hasVisible((int) $patient->id) |
 if (\frontend\modules\patient\controllers\UploadController::available() || str_starts_with($route, 'patient/upload')) {
     $nav[] = [Yii::t('portal', 'Отправить своё'), '/patient/upload/index', 'patient/upload'];
 }
+if (class_exists(\frontend\modules\patient\controllers\GuideController::class) && \frontend\modules\patient\controllers\GuideController::available()) { // модуль «Инструкция для пациента»
+    $nav[] = [Yii::t('portal', 'Инструкция'), '/patient/guide/index', 'patient/guide'];
+}
 ?>
 <?php $this->beginPage() ?>
 <!DOCTYPE html>

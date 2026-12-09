@@ -89,6 +89,12 @@ final class BookletSheet
         return $out;
     }
 
+    /** Строки контактов шапки (телефоны клиники, личный администратор) на языке листа: [[подпись, значение], …]. */
+    public static function contactRows(\common\models\Patient $patient, string $lang): array
+    {
+        return self::contacts(self::contactsOf($patient), static fn (string $ru, array $p = []): string => PortalLang::t($ru, $p, $lang));
+    }
+
     /** Контакты клиники для всех листов: телефоны и личный администратор пациента. @return array{phones:list<string>,admin:?array{name:string,phone:string}} */
     public static function contactsOf(\common\models\Patient $patient): array
     {

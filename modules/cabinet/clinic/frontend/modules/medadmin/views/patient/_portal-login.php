@@ -52,6 +52,12 @@ $linkUrl = $linkKey !== null && $portal !== null ? AccessKey::url((string) $port
             <?php else: ?>
                 <?= Html::button(Yii::t('medadmin', 'Печать буклета'), ['class' => 'btn btn-outline-primary btn-sm', 'disabled' => true, 'title' => Yii::t('medadmin', 'Сначала выдайте пароль или ссылку')]) ?>
             <?php endif; ?>
+            <?php // кнопки модулей-плагинов (точка cabinet.portal-tool), напр. «Инструкция»
+            foreach (\common\modules\ModuleRegistry::extensions(\common\components\cabinet\CabinetPortalTool::POINT) as $ext) {
+                if ($ext['enabled'] && is_subclass_of($ext['class'], \common\components\cabinet\CabinetPortalTool::class)) {
+                    echo (new $ext['class']())->render($this, $patient);
+                }
+            } ?>
         </div>
         <?php if ($lockedUntil !== null): ?>
             <div class="alert alert-warning py-2 small mb-0 mt-3">

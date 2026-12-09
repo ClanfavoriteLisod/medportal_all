@@ -26,6 +26,9 @@ $this->title = Yii::t('portal', 'Вход в кабинет пациента');
             <?= Html::submitButton(Yii::t('portal', 'Войти'), ['class' => 'btn btn-primary w-100']) ?>
             <?= Html::endForm() ?>
             <p class="text-muted small mt-3 mb-0"><?= Yii::t('portal', 'Если клиника прислала вам ссылку для входа — просто откройте её, вводить ничего не нужно. Пароль выдаёт администратор клиники. Забыли пароль — обратитесь в клинику, вам выдадут новый.') ?></p>
+            <?php if (class_exists(\frontend\modules\patient\controllers\GuideController::class) && \frontend\modules\patient\controllers\GuideController::available()): ?>
+                <p class="small mt-2 mb-0"><?= Html::a(Yii::t('portal', 'Пошаговая инструкция: как войти, скачать исследование, отправить документ'), ['/patient/guide/index']) ?></p>
+            <?php endif; ?>
         </div></div>
     </div>
 </div>
