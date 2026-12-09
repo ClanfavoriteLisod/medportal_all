@@ -47,6 +47,7 @@ final class GuideModule extends AppModule
         return self::bySide(['clinic' => [
             'handout.doc' => ['guide' => \common\components\guide\GuideHandout::class],
             'cabinet.portal-tool' => ['guide' => \common\components\guide\GuidePortalTool::class],
+            'handout.template' => ['guide' => \common\components\guide\GuideTemplate::class],
         ]]);
     }
 

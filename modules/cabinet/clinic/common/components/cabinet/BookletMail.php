@@ -176,6 +176,50 @@ final class BookletMail
         return ['ok' => (bool) $ok, 'error' => $ok ? null : Tr::fmt('Почтовый компонент не принял письмо: {why}', ['why' => $why !== '' ? $why : Tr::src('причину см. в логе приложения (runtime/logs)')]), 'fileTransport' => $toFile];
     }
 
+    /** HTML письма по листу без отправки (предпросмотр в редакторе шаблонов): QR-коды — картинками data:, вёрстка та же, что у письма. */
+    public static function previewHtml(array $m, string $lang): string
+    {
+        $mailer = \common\components\mail\MailAccounts::forEmail();
+        $prevLang = Yii::$app->language;
+        Yii::$app->language = PortalLang::of($lang);
+        $view = $mailer->getView();
+        // вместо письма: embedContent отдаёт картинку data:, как её покажет почтовая программа
+        $message = new class ((string) ($m['title'] ?? '')) {
+            public function __construct(private string $subject)
+            {
+            }
+
+            public function embedContent(string $content, array $options = []): string
+            {
+                return 'data:' . ($options['contentType'] ?? 'image/png') . ';base64,' . base64_encode($content);
+            }
+
+            public function embed(string $path, array $options = []): string
+            {
+                return $this->embedContent((string) file_get_contents($path), $options);
+            }
+
+            public function getSubject(): string
+            {
+                return $this->subject;
+            }
+        };
+        try {
+            EmailSender::useTemplates($mailer);
+            $view->params['mailTitle'] = (string) ($m['title'] ?? '');
+            $view->params['mailFooter'] = '';
+            $view->params['mailWarn'] = $m['warn'];
+            $view->params['mailContacts'] = $m['contacts'];
+            $body = $view->render('booklet-mail-html', ['m' => $m, 'qr' => self::qrPngs($m), 'message' => $message], $mailer);
+            $html = $view->render((string) $mailer->htmlLayout, ['content' => $body, 'message' => $message], $mailer);
+        } finally {
+            unset($view->params['mailTitle'], $view->params['mailFooter'], $view->params['mailWarn'], $view->params['mailContacts']);
+            Yii::$app->language = $prevLang;
+        }
+
+        return $html;
+    }
+
     /** Отправка из окна буклета: сразу, с записью в историю уведомлений (без пароля). */
     private static function deliver(Patient $patient, string $ref, string $to, string $subject, array $m, string $lang, string $kind, ?array $file = null): void
     {

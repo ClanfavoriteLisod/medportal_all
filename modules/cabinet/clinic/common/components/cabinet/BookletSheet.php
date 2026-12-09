@@ -17,6 +17,18 @@ use yii\helpers\Html;
  */
 final class BookletSheet
 {
+    /** Буклеты с шаблоном: вид => подписи подстановок и условий (редактор шаблонов показывает их как подсказку). */
+    public const KINDS = [
+        'login' => [
+            'vars' => ['name' => 'ФИО пациента', 'link' => 'ссылка для входа (для QR)', 'portal' => 'адрес портала', 'login' => 'логин — телефон кабинета', 'password' => 'временный пароль'],
+            'flags' => ['link' => 'ссылка для входа выдана', 'password' => 'есть временный пароль (выдан и пациент его ещё не сменил)'],
+        ],
+        'study' => [
+            'vars' => ['name' => 'ФИО пациента', 'link' => 'ссылка на исследование (для QR)', 'what' => 'вид исследования (КТ, МРТ…)', 'date' => 'дата исследования', 'until' => 'до какого числа действует ссылка'],
+            'flags' => ['what' => 'вид исследования известен', 'date' => 'дата исследования известна', 'until' => 'у ссылки есть срок'],
+        ],
+    ];
+
     /**
      * Данные буклета входа в кабинет. @param array{name:string,contacts:list<array{0:string,1:string}>,cabinet:\common\models\PatientCabinet,base:string,linkUrl:?string,password:?string} $d
      *
@@ -24,30 +36,10 @@ final class BookletSheet
      */
     public static function cabinet(array $d, string $lang): array
     {
-        $t = static fn (string $ru, array $p = []): string => PortalLang::t($ru, $p, $lang);
-        $boxes = [];
-        $link = ['n' => 1, 'title' => $t('Вход по ссылке'), 'notes' => [], 'qr' => null, 'url' => null, 'rows' => [], 'after' => null];
-        if ($d['linkUrl'] !== null) {
-            $link['notes'] = [$t('Наведите камеру телефона на QR-код или откройте ссылку в браузере: вход без пароля.')];
-            $link['qr'] = $d['linkUrl'];
-            $link['url'] = $d['linkUrl'];
-        } else {
-            $link['notes'] = [$t('Ссылка не выдана.')];
-        }
-        $boxes[] = $link;
-        if ($d['password'] !== null || $d['linkUrl'] === null) {
-            $rows = [[$t('Адрес портала'), $d['base'] !== '' ? $d['base'] : '—', false], [$t('Логин (номер телефона)'), (string) ($d['cabinet']->phone ?: '—'), false]];
-            $rows[] = $d['password'] !== null ? [$t('Пароль'), $d['password'], true] : [$t('Пароль'), '—', false];
-            $boxes[] = ['n' => 2, 'title' => $t('Вход по паролю'), 'notes' => [], 'qr' => null, 'url' => null, 'rows' => $rows,
-                'after' => $d['password'] !== null ? $t('Это временный пароль: после первого входа смените его на портале.') : null];
-        }
-
-        return [
-            'title' => $t('Личный кабинет пациента'), 'contacts' => self::contacts($d['contacts'], $t), 'name' => $d['name'],
-            'hello' => $t('Уважаемый(ая) {name}!', ['name' => $d['name']]), 'lead' => $t('Результаты ваших исследований и документы доступны на портале в любое время.'),
-            'single' => count($boxes) === 1, 'boxes' => $boxes,
-            'warn' => $t('Храните буклет в надёжном месте и не передавайте другим людям: по ссылке и паролю открываются ваши медицинские данные.'),
-        ];
+        return self::fromTemplate('login', $lang, $d['name'], $d['contacts'], [
+            'name' => $d['name'], 'link' => (string) $d['linkUrl'], 'portal' => $d['base'] !== '' ? $d['base'] : '—',
+            'login' => (string) ($d['cabinet']->phone ?: '—'), 'password' => (string) $d['password'],
+        ], ['link' => $d['linkUrl'] !== null, 'password' => $d['password'] !== null]);
     }
 
     /**
@@ -57,22 +49,33 @@ final class BookletSheet
      */
     public static function study(array $d, string $lang): array
     {
-        $t = static fn (string $ru, array $p = []): string => PortalLang::t($ru, $p, $lang);
-        $notes = array_values(array_filter([
-            $d['date'] !== null ? $t('Дата исследования') . ': ' . $d['date'] : null,
-            $t('Наведите камеру телефона на QR-код или откройте ссылку в браузере: исследование откроется без регистрации. Пароль от архива покажет страница исследования.'),
-        ]));
+        $until = $d['until'] !== null ? date('d.m.Y', $d['until']) : '';
 
-        return [
-            'title' => null, 'contacts' => self::contacts($d['contacts'], $t), 'name' => $d['name'],
-            'hello' => $t('Уважаемый(ая) {name}!', ['name' => $d['name']]), 'lead' => $d['until'] !== null
-                ? $t('Результат исследования доступен бесплатно по ссылке до {date}. Рекомендуем скачать и сохранить удобным для вас способом.', ['date' => date('d.m.Y', $d['until'])])
-                : $t('Результат исследования доступен бесплатно по ссылке. Рекомендуем скачать и сохранить удобным для вас способом.'),
-            'single' => true,
-            'boxes' => [['n' => null, 'title' => $t('Исследование') . ($d['what'] !== '' ? ': ' . $d['what'] : ''), 'notes' => $notes, 'qr' => $d['url'], 'url' => $d['url'], 'rows' => [],
-                'after' => $d['until'] !== null ? $t('Ссылка действует до {date}.', ['date' => date('d.m.Y', $d['until'])]) : null]],
-            'warn' => $t('Храните буклет в надёжном месте и не передавайте другим людям: по ссылке открываются ваши медицинские данные.'),
-        ];
+        return self::fromTemplate('study', $lang, $d['name'], $d['contacts'], [
+            'name' => $d['name'], 'link' => $d['url'], 'what' => $d['what'], 'date' => (string) $d['date'], 'until' => $until,
+        ], ['what' => $d['what'] !== '', 'date' => $d['date'] !== null, 'until' => $until !== '']);
+    }
+
+    /**
+     * Модель листа по шаблону вида (настройка cabinet.booklet_<вид>_<язык>; $tpl — свой текст, например из редактора). В модели и warnings — замечания к шаблону.
+     *
+     * @param array<string,string> $vars
+     * @param array<string,bool>   $flags
+     * @return array<string,mixed>
+     */
+    public static function fromTemplate(string $kind, string $lang, string $name, array $contacts, array $vars, array $flags, ?string $tpl = null): array
+    {
+        $t = static fn (string $ru, array $p = []): string => PortalLang::t($ru, $p, $lang);
+        $tpl ??= (string) \Yii::$app->settings->get(self::setting($kind, $lang));
+        $m = BookletTemplate::parse($tpl, $vars, $flags);
+
+        return $m + ['contacts' => self::contacts($contacts, $t), 'name' => $name];
+    }
+
+    /** Настройка шаблона: cabinet.booklet_<вид>_<uk|ru|en>. */
+    public static function setting(string $kind, string $lang): string
+    {
+        return 'cabinet.booklet_' . $kind . '_' . (['uk-UA' => 'uk', 'ru-RU' => 'ru', 'en-US' => 'en'][PortalLang::normalize($lang) ?? PortalLang::DEFAULT] ?? 'uk');
     }
 
     /** Контакты клиники и личного администратора: список [подпись, значение]; подписи переводятся на язык листа. @param array<string,mixed> $raw */

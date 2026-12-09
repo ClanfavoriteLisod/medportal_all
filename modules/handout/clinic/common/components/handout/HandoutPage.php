@@ -165,7 +165,7 @@ JS;
     {
         $t = static fn (string $ru, array $p = []): string => \common\components\i18n\PortalLang::t($ru, $p, $lang);
         $phones = array_values(array_filter(array_map('trim', explode(',', (string) Yii::$app->settings->get('portal.phones')))));
-        $head = self::headOf(BookletSheet::contacts(['phones' => $phones, 'admin' => ['name' => '…', 'phone' => '+380 …']], $t));
+        $head = self::headOf(BookletSheet::contacts(['phones' => $phones, 'admin' => ['name' => 'Петренко Олена', 'phone' => '+380 44 000 00 00']], $t));
         $sheets = '';
         foreach ($pages ?: [''] as $i => $body) {
             $sheets .= '<div class="sheet"><div class="ho-page">' . ($i === 0 ? $head : '') . '<div class="ho-body">' . $body . '</div>'

@@ -50,8 +50,8 @@ $head = '<colgroup><col><col style="width:21rem"><col style="width:8rem"></colgr
         <div class="card-body p-0">
             <?php if (!empty($g['editors'])): // настройки со своим редактором (SettingController::groups, ключ схемы 'editor') ?>
                 <div class="px-3 py-2 d-flex flex-wrap gap-2 border-bottom">
-                    <?php foreach ($g['editors'] as $route => $label): ?>
-                        <?= Html::a(Html::encode($label), [$route], ['class' => 'btn btn-sm btn-primary']) ?>
+                    <?php foreach ($g['editors'] as $label => $route): ?>
+                        <?= Html::a(Html::encode($label), $route, ['class' => 'btn btn-sm btn-primary']) ?>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
