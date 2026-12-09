@@ -46,6 +46,52 @@ final class Guide
         }, $md);
     }
 
+    /**
+     * Метки блоков в сохранённом тексте (его правили в backend до появления меток): каждый блок текста по умолчанию `[[метка]] ## Раздел … [[/метка]]`,
+     * которого нет в сохранённом, ищется там по заголовку раздела (без номера, регистр не важен) и обрамляется метками — до следующего `## `, `===` или конца.
+     * Раздел с таким заголовком не найден — блок пропускается. null — менять нечего.
+     */
+    public static function addTags(string $stored, string $default): ?string
+    {
+        $text = str_replace("\r\n", "\n", $stored);
+        $norm = static fn (string $h): string => mb_strtolower(trim((string) preg_replace('/^\d+[.)]\s*/u', '', trim($h))));
+        preg_match_all('/^[ \t]*\[\[([a-z][a-z0-9_-]*)\]\][ \t]*\n(.*?)^[ \t]*\[\[\/\1\]\]/ms', str_replace("\r\n", "\n", $default), $blocks, PREG_SET_ORDER);
+        $changed = false;
+        foreach ($blocks as [, $tag, $body]) {
+            if (str_contains($text, '[[' . $tag . ']]') || preg_match('/^##[ \t]+(.+)$/m', $body, $h) !== 1) {
+                continue;
+            }
+            $want = $norm($h[1]);
+            $lines = explode("\n", $text);
+            $start = null;
+            foreach ($lines as $i => $line) {
+                if (preg_match('/^##[ \t]+(.+)$/', $line, $m) === 1 && $norm($m[1]) === $want) {
+                    $start = $i;
+                    break;
+                }
+            }
+            if ($start === null) {
+                continue;
+            }
+            $end = count($lines);
+            for ($i = $start + 1; $i < count($lines); $i++) {
+                if (preg_match('/^(##[ \t]|===\s*$)/', $lines[$i]) === 1) {
+                    $end = $i;
+                    break;
+                }
+            }
+            while ($end > $start + 1 && trim($lines[$end - 1]) === '') {
+                $end--;
+            }
+            array_splice($lines, $end, 0, ['[[/' . $tag . ']]']);
+            array_splice($lines, $start, 0, ['[[' . $tag . ']]']);
+            $text = implode("\n", $lines);
+            $changed = true;
+        }
+
+        return $changed ? $text : null;
+    }
+
     /** Разделы `## ` нумеруются по порядку (номер в тексте, если он есть, заменяется): выключенный блок не оставляет дыр в нумерации. */
     public static function number(string $md): string
     {
