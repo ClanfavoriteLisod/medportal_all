@@ -58,10 +58,14 @@ class SettingController extends SecuredController
                 $gid = 'other';
                 $groups[$gid] ??= ['title' => 'Прочее', 'rows' => [], 'advanced' => []];
             }
+            if (!empty($def['editor'])) { // настройку правят на своей странице модуля (редактор): в списке — только кнопка на неё
+                $groups[$gid]['editors'][(string) $def['editor']['route']] = (string) ($def['editor']['label'] ?? 'Открыть редактор');
+                continue;
+            }
             $groups[$gid][empty($def['advanced']) ? 'rows' : 'advanced'][] = ['name' => $name, 'def' => $def, 'value' => $settings->get($name), 'customized' => $settings->isCustomized($name)];
         }
 
-        return array_filter($groups, static fn (array $g): bool => $g['rows'] !== [] || $g['advanced'] !== []);
+        return array_filter($groups, static fn (array $g): bool => $g['rows'] !== [] || $g['advanced'] !== [] || !empty($g['editors']));
     }
 
     /** @return string[] ключи настроек модуля */

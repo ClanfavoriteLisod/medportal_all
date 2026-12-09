@@ -155,6 +155,60 @@ JS;
         return (string) ob_get_clean();
     }
 
+    /**
+     * Предпросмотр листов для редактора текста документа (backend): готовые страницы и низ листа, как при печати; шапка — логотип, телефоны клиники
+     * и пример личного администратора (пациента нет). Лист, на который текст не помещается, помечается (печать обрежет низ).
+     *
+     * @param string[] $pages HTML страниц (без шапки)
+     */
+    public static function draft(array $pages, string $foot, string $style, string $lang): string
+    {
+        $t = static fn (string $ru, array $p = []): string => \common\components\i18n\PortalLang::t($ru, $p, $lang);
+        $phones = array_values(array_filter(array_map('trim', explode(',', (string) Yii::$app->settings->get('portal.phones')))));
+        $head = self::headOf(BookletSheet::contacts(['phones' => $phones, 'admin' => ['name' => '…', 'phone' => '+380 …']], $t));
+        $sheets = '';
+        foreach ($pages ?: [''] as $i => $body) {
+            $sheets .= '<div class="sheet"><div class="ho-page">' . ($i === 0 ? $head : '') . '<div class="ho-body">' . $body . '</div>'
+                . ($foot !== '' ? '<div class="ho-foot">' . $foot . '</div>' : '') . '</div><div class="ho-num">' . ($i + 1) . '</div></div>';
+        }
+        $css = self::BASE . "\n" . self::FLEX . "\n" . <<<'CSS'
+html { background: #e7ebea; }
+body { padding: 12px 0; }
+.sheet { position: relative; width: 210mm; margin: 0 auto 14px; padding: 14mm; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.1); }
+.ho-page { overflow: visible; }
+.ho-num { position: absolute; right: 6mm; bottom: 4mm; font: 9pt Arial, sans-serif; color: #9aa7a3; }
+.sheet.over { outline: 3px solid #d9534f; }
+.sheet.over::before { content: attr(data-over); position: absolute; left: 0; right: 0; top: -1px; transform: translateY(-100%); background: #d9534f; color: #fff; font: 600 10pt Arial, sans-serif; padding: 3px 8px; }
+.sheet.over { margin-top: 30px; }
+.gd-cond { border: 2px dashed #0f9d78; border-radius: 6px; padding: 1mm 3mm 1mm; margin: 2mm 0; }
+.gd-cond.gd-off { border-color: #c9a227; background: repeating-linear-gradient(135deg, #fffdf3, #fffdf3 8px, #fbf5dc 8px, #fbf5dc 16px); }
+.gd-cond.gd-off > :not(.gd-cond-label) { opacity: .55; }
+.gd-cond-label { font: 600 8.5pt Arial, sans-serif; color: #0b7a5d; margin: 0 0 1mm; }
+.gd-off > .gd-cond-label { color: #8a6d00; }
+CSS;
+        $js = <<<'JS'
+(function () {
+  var sheets = document.querySelectorAll('.sheet');
+  function fit() {
+    for (var i = 0; i < sheets.length; i++) {
+      var s = sheets[i], p = s.querySelector('.ho-page');
+      s.style.zoom = 1;
+      s.classList.toggle('over', p.scrollHeight > p.clientHeight + 2);
+      var k = Math.min(1, (window.innerWidth - 16) / s.offsetWidth);
+      s.style.zoom = k > 0 ? k : 1;
+    }
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('load', fit);
+  fit();
+})();
+JS;
+        $over = 'Не помещается на лист — при печати низ обрежется: сократите текст или разделите страницу строкой ===';
+
+        return '<!doctype html><html lang="' . Html::encode(substr($lang, 0, 2)) . '"><head><meta charset="utf-8"><style>' . $css . "\n" . $style . '</style></head><body>'
+            . str_replace('<div class="sheet">', '<div class="sheet" data-over="' . Html::encode($over) . '">', $sheets) . '<script>' . $js . '</script></body></html>';
+    }
+
     /** Документ одним HTML для PDF на одном языке: Chromium (flex, как в браузере) или dompdf (низ — fixed в нижнем поле). */
     public static function pdfHtml(HandoutDoc $doc, Patient $patient, array $ctx, string $lang, string $engine): string
     {
@@ -194,12 +248,18 @@ JS;
 
     private static function head(Patient $patient, string $lang): string
     {
+        return self::headOf(BookletSheet::contactRows($patient, $lang));
+    }
+
+    /** Шапка первого листа: логотип и строки контактов [подпись, значение]. */
+    private static function headOf(array $rows): string
+    {
         $h = static fn (?string $s): string => Html::encode((string) $s);
         $logo = Branding::logo();
         $img = $logo !== null && in_array($logo['mime'], ['image/png', 'image/jpeg', 'image/gif'], true)
             ? '<img src="data:' . $h($logo['mime']) . ';base64,' . base64_encode((string) file_get_contents($logo['path'])) . '" alt="">' : '';
         $contacts = '';
-        foreach (BookletSheet::contactRows($patient, $lang) as $i => [$label, $value]) {
+        foreach ($rows as $i => [$label, $value]) {
             $contacts .= ($i > 0 ? '<br>' : '') . '<span class="lbl">' . $h($label) . '</span><br><strong>' . $h($value) . '</strong>';
         }
 

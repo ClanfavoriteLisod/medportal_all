@@ -76,7 +76,7 @@ final class BookletSheet
     }
 
     /** Контакты клиники и личного администратора: список [подпись, значение]; подписи переводятся на язык листа. @param array<string,mixed> $raw */
-    private static function contacts(array $raw, callable $t): array
+    public static function contacts(array $raw, callable $t): array
     {
         $out = [];
         if (($raw['phones'] ?? []) !== []) {

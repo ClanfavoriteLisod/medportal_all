@@ -48,6 +48,13 @@ $head = '<colgroup><col><col style="width:21rem"><col style="width:8rem"></colgr
     <div class="card mb-3" id="g-<?= Html::encode($gid) ?>">
         <div class="card-header fw-semibold"><?= Html::encode($g['title']) ?></div>
         <div class="card-body p-0">
+            <?php if (!empty($g['editors'])): // настройки со своим редактором (SettingController::groups, ключ схемы 'editor') ?>
+                <div class="px-3 py-2 d-flex flex-wrap gap-2 border-bottom">
+                    <?php foreach ($g['editors'] as $route => $label): ?>
+                        <?= Html::a(Html::encode($label), [$route], ['class' => 'btn btn-sm btn-primary']) ?>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
             <?php if ($g['rows'] !== []): ?>
                 <table class="table table-striped table-sm mb-0 align-middle" style="table-layout:fixed"><?= $head ?><tbody>
                     <?php foreach ($g['rows'] as $row): ?><?= $renderRow($row, $gid) ?><?php endforeach; ?>

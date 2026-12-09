@@ -133,10 +133,95 @@ final class Guide
         return $out;
     }
 
+    /**
+     * Предпросмотр редактора (backend): страницы из переданного текста (ещё не сохранённого). $all — показать и блоки выключенных модулей:
+     * каждый блок в рамке `gd-cond` с подписью условия (выключен — `gd-off`); иначе — как увидит пациент сейчас.
+     *
+     * @return array{pages: string[], warnings: string[]}
+     */
+    public static function preview(string $md, string $portalUrl, bool $all): array
+    {
+        $md = str_replace("\r\n", "\n", $md);
+        $warnings = self::checkTags($md);
+        if ($all) {
+            $md = (string) preg_replace_callback('/^[ \t]*\[\[(\/?)([a-z][a-z0-9_-]*)\]\][ \t]*$/m', static fn (array $m): string => "\n\n" . ($m[1] === '/' ? 'GDCONDEND' : 'GDCONDSTART' . $m[2]) . "\n\n", $md);
+        } else {
+            $md = self::conditional($md);
+        }
+        $md = str_replace('{portal}', $portalUrl, self::number($md));
+        $pages = [];
+        $open = [];
+        foreach (preg_split('/^[ \t]*={3,}[ \t]*$/m', $md) ?: [] as $part) {
+            if (trim($part) === '') {
+                continue;
+            }
+            $html = implode('', array_map(static fn (string $t): string => self::condOpen($t), $open)) . self::html($part);
+            $html = (string) preg_replace_callback('#<p>GDCOND(START([a-z0-9_-]+)|END)</p>#', static function (array $m) use (&$open): string {
+                if ($m[1] === 'END') {
+                    if ($open === []) {
+                        return '';
+                    }
+                    array_pop($open);
+
+                    return '</div>';
+                }
+                $open[] = $m[2];
+
+                return self::condOpen($m[2]);
+            }, $html);
+            $pages[] = $html . str_repeat('</div>', count($open));
+        }
+
+        return ['pages' => $pages, 'warnings' => $warnings];
+    }
+
+    /** @return string[] ошибки меток блоков: незакрытая, лишняя закрывающая, неизвестная метка */
+    public static function checkTags(string $md): array
+    {
+        $out = [];
+        $stack = [];
+        $known = self::conditions();
+        preg_match_all('/^[ \t]*\[\[(\/?)([a-z][a-z0-9_-]*)\]\][ \t]*$/m', str_replace("\r\n", "\n", $md), $tags, PREG_SET_ORDER);
+        foreach ($tags as [, $close, $tag]) {
+            if ($close === '') {
+                if (!isset($known[$tag])) {
+                    $out[] = 'Неизвестная метка [[' . $tag . ']] — блок будет виден всегда. Метки: ' . implode(', ', array_map(static fn ($k) => '[[' . $k . ']]', array_keys($known))) . '.';
+                }
+                $stack[] = $tag;
+            } elseif ($stack !== [] && end($stack) === $tag) {
+                array_pop($stack);
+            } else {
+                $out[] = 'Лишняя закрывающая метка [[/' . $tag . ']] — нет открывающей [[' . $tag . ']] перед ней.';
+            }
+        }
+        foreach ($stack as $tag) {
+            $out[] = 'Метка [[' . $tag . ']] не закрыта: в конце блока нужна строка [[/' . $tag . ']] — без неё блок не работает.';
+        }
+        if (preg_match('/\S[ \t]*\[\[\/?[a-z][a-z0-9_-]*\]\]|\[\[\/?[a-z][a-z0-9_-]*\]\][ \t]*\S/', $md) === 1) {
+            $out[] = 'Метка блока должна стоять одна на своей строке — внутри строки она не работает.';
+        }
+
+        return array_values(array_unique($out));
+    }
+
+    private static function condOpen(string $tag): string
+    {
+        $c = self::conditions()[$tag] ?? null;
+        $label = $c === null ? 'неизвестная метка [[' . $tag . ']] — видно всегда' : 'только если ' . $c->label() . ($c->active() ? ' — сейчас да' : ' — сейчас нет: пациент этого не увидит');
+
+        return '<div class="gd-cond' . ($c !== null && !$c->active() ? ' gd-off' : '') . '"><div class="gd-cond-label">' . \yii\helpers\Html::encode($label) . '</div>';
+    }
+
     /** HTML блока «Если что-то не получается» (пусто — блока нет). */
     public static function help(string $lang, string $portalUrl): string
     {
-        $md = trim(str_replace('{portal}', $portalUrl, (string) Yii::$app->settings->get('guide.help_' . self::suffix($lang))));
+        return self::helpHtml((string) Yii::$app->settings->get('guide.help_' . self::suffix($lang)), $portalUrl);
+    }
+
+    /** HTML блока помощи из текста (редактор показывает ещё не сохранённый). */
+    public static function helpHtml(string $md, string $portalUrl): string
+    {
+        $md = trim(str_replace('{portal}', $portalUrl, str_replace("\r\n", "\n", $md)));
 
         return $md === '' ? '' : self::html($md);
     }
