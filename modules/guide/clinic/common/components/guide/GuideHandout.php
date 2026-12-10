@@ -70,10 +70,12 @@ final class GuideHandout implements HandoutDoc, \common\components\handout\Hando
         return true;
     }
 
-    /** Настройка модуля `guide.attach_auto` — «Автоматически вкладывать в письмо» (только письма; печать — по галочке сотрудника). */
-    public function attachAuto(): bool
+    /** Настройки модуля: guide.attach_print (окно печати), guide.attach_send (окно отправки на почту), guide.attach_auto (письма без окна). */
+    public function attachDefault(string $place): bool
     {
-        return (bool) Yii::$app->settings->get('guide.attach_auto');
+        $key = ['print' => 'guide.attach_print', 'send' => 'guide.attach_send', 'auto' => 'guide.attach_auto'][$place] ?? null;
+
+        return $key !== null && (bool) Yii::$app->settings->get($key);
     }
 
     public function logged(Patient $patient, array $ctx, string $what): void

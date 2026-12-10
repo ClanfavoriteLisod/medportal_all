@@ -75,7 +75,7 @@ final class StudyBookletHandout implements HandoutDoc, HandoutOwnLayout
         return false;
     }
 
-    public function attachAuto(): bool
+    public function attachDefault(string $place): bool
     {
         return false;
     }

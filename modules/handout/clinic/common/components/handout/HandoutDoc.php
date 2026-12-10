@@ -18,6 +18,9 @@ use common\models\Patient;
 interface HandoutDoc
 {
     public const POINT = 'handout.doc';
+    public const ATTACH_PRINT = 'print';
+    public const ATTACH_SEND = 'send';
+    public const ATTACH_AUTO = 'auto';
 
     /** Право RBAC на просмотр, печать и отправку (например `cabinet.login`). */
     public function permission(): string;
@@ -65,11 +68,12 @@ interface HandoutDoc
     public function attachable(): bool;
 
     /**
-     * Приложение к письмам включено по умолчанию («автоматически вкладывать в письмо»; настройка модуля-владельца): в панели отправки на почту галочка
-     * отмечена (сотрудник может её снять), а письма без окна (воркер «исследование готово», API) прикладывают документ сами. На печать не влияет:
-     * галочка на странице печати по умолчанию не отмечена. Только для attachable().
+     * Приложение включено по умолчанию («автоматически вкладывать»; настройки модуля-владельца, у каждого места своя). Только для attachable().
+     * Места: ATTACH_PRINT — галочка на странице печати (листы приложения идут после листов документа); ATTACH_SEND — галочка панели отправки на почту
+     * в окне «Печать и отправка» (сотрудник может её снять); ATTACH_AUTO — письма без окна (воркер «исследование готово», автоматический буклет входа,
+     * API): приложение прикладывается само.
      */
-    public function attachAuto(): bool;
+    public function attachDefault(string $place): bool;
 
     /** Записать в журнал пациента: $what — print (страница печати открыта) или mail (отправлено пациенту). */
     public function logged(Patient $patient, array $ctx, string $what): void;

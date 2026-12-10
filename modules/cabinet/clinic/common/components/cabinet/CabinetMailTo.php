@@ -24,7 +24,7 @@ final class CabinetMailTo
             'email' => (string) $r->getBodyParam('email', ''),
             'save' => in_array($r->getBodyParam('save'), [true, 1, '1', 'true'], true),
             'lang' => $r->getBodyParam('lang') !== null ? (string) $r->getBodyParam('lang') : null,
-            // null — выбора не было (API, автоотправка): приложения по умолчанию (HandoutDoc::attachAuto); из окна всегда приходит attach_set — выбор сотрудника
+            // null — выбора не было (API, автоотправка): приложения для автоматических писем (HandoutDoc::attachDefault); из окна всегда приходит attach_set — выбор сотрудника
             'attach' => $r->getBodyParam('attach_set') === null && $r->getBodyParam('attach') === null ? null
                 : array_values(array_filter(array_map('strval', (array) $r->getBodyParam('attach', [])))),
         ];

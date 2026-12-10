@@ -89,7 +89,7 @@ final class CabinetLoginHandout implements HandoutDoc, \common\components\handou
         return false;
     }
 
-    public function attachAuto(): bool
+    public function attachDefault(string $place): bool
     {
         return false;
     }
