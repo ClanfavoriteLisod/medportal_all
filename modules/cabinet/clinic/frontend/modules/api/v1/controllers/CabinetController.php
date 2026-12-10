@@ -14,7 +14,7 @@ use Yii;
 /**
  * Кабинет пациента на портале (только мед.администратор). Действия — общий сервис `CabinetActions`, тот же, что у кнопок кабинета:
  *   GET /patients/{id}/cabinet — кабинет (нет кабинета → data: null);   GET /patients/{id}/cabinet/booklet — буклет для печати {html} (?lang=uk-UA|ru-RU|en-US — язык, открытый на странице по умолчанию; по умолчанию язык пациента);   GET /patients/{id}/cabinet/credentials — пароль и ссылка входа;
- *   POST /patients/{id}/cabinet — зарегистрировать;   PATCH — изменить поля (phone, notify_phone, notify_emails, notify_email, status, sms_enabled, email_enabled);
+ *   POST /patients/{id}/cabinet — зарегистрировать;   PATCH — изменить поля (phone, notify_phone, notify_emails, notify_email, status, sms_enabled);
  *   notify_emails — весь список адресов для писем [{email, enabled}]; notify_email — один адрес: становится основным, у остальных снимается отметка;
  *   DELETE — удалить кабинет;   POST …/cabinet/password — выдать пароль;   POST …/cabinet/link — выдать ссылку входа;
  *   POST …/cabinet/unlock — снять блокировку входа;   POST …/cabinet/open — адрес входа в кабинет глазами пациента.
@@ -113,10 +113,8 @@ class CabinetController extends SecuredController
         if (array_key_exists('status', $body) && !in_array($body['status'], [PatientCabinet::ACTIVE, PatientCabinet::BLOCKED], true)) {
             $fields['status'] = Yii::t('medadmin', 'active или blocked');
         }
-        foreach (['sms_enabled', 'email_enabled'] as $k) {
-            if (array_key_exists($k, $body) && !is_bool($body[$k])) {
-                $fields[$k] = Yii::t('medadmin', 'true или false');
-            }
+        if (array_key_exists('sms_enabled', $body) && !is_bool($body['sms_enabled'])) {
+            $fields['sms_enabled'] = Yii::t('medadmin', 'true или false');
         }
         if ($fields !== []) {
             return $this->fail(422, 'invalid', Yii::t('medadmin', 'Некорректные поля.'), $fields);
@@ -143,9 +141,6 @@ class CabinetController extends SecuredController
             }
             if (array_key_exists('sms_enabled', $body)) {
                 CabinetActions::toggleSms($patient, (bool) $body['sms_enabled']);
-            }
-            if (array_key_exists('email_enabled', $body)) {
-                CabinetActions::toggleEmail($patient, (bool) $body['email_enabled']);
             }
         } catch (ActionException $e) {
             return $this->actionError($e);

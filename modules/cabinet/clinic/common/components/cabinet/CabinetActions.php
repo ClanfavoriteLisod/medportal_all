@@ -265,7 +265,7 @@ final class CabinetActions
     /**
      * Адреса из МИС у пациента с кабинетом идут за МИС (вызывается импортом МИС, когда в карточке поменялся email):
      * адрес, которого в МИС больше нет, убирается (адреса, внесённые вручную или пациентом, не трогаются); новый — добавляется,
-     * отмеченным «отправлять» — только если включено «cabinet.mis_email_auto_on» (по умолчанию нет). Каждое изменение — в журнал пациента.
+     * отмеченным «отправлять» — если включено «cabinet.mis_email_auto_on» (по умолчанию да). Каждое изменение — в журнал пациента.
      */
     public static function syncMisEmails(int $patientId): void
     {
@@ -399,18 +399,6 @@ final class CabinetActions
         self::publishPatient($patient);
 
         return $patient->sms_enabled ? Yii::t('medadmin', 'SMS пациенту включены.') : Yii::t('medadmin', 'SMS пациенту выключены.');
-    }
-
-    /** Индивидуальный выключатель email-уведомлений пациенту. */
-    public static function toggleEmail(Patient $patient, bool $enabled): string
-    {
-        $patient->email_enabled = $enabled ? 1 : 0;
-        $patient->updated_at = time();
-        $patient->save(false);
-        PatientEvent::cabinet((int) $patient->id, 'email_toggle', $patient->email_enabled ? Tr::src('Email-уведомления пациенту включены') : Tr::src('Email-уведомления пациенту выключены'));
-        self::publishPatient($patient);
-
-        return $patient->email_enabled ? Yii::t('medadmin', 'Email-уведомления пациенту включены.') : Yii::t('medadmin', 'Email-уведомления пациенту выключены.');
     }
 
     /** Выдать временный пароль (нужен телефон кабинета); хранится зашифрованным, на портал уходит только хеш. */

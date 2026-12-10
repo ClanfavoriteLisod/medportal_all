@@ -185,6 +185,7 @@ return [
         'patient_portal_language_lang' => 'пациент на портале: язык {lang}',
         'patient_portal_sms_number_phone' => 'пациент на портале: номер для SMS {phone}, email {email}',
         'patient_portal_sms_number_phone_2' => 'пациент на портале: номер для SMS {phone}',
+        'patient_portal_sms_sms' => 'пациент на портале: SMS {sms}',
         'patient_portal_sms_sms_email_email' => 'пациент на портале: SMS {sms}, email {email}',
         'patient_refuses_portal_note' => 'пациент против портала{note}',
         'patient_removed_address_email_portal' => 'пациент на портале убрал адрес {email}',

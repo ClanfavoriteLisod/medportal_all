@@ -133,7 +133,7 @@ Controller / Worker  →  Service (components)  →  Model (ActiveRecord)  →  
 | Группа | Таблицы | Смысл |
 |---|---|---|
 | Подразделения и МИС | `branch`, `mis_import_state`, `mis_user`, `staff_branch_id` | подразделения и подключение к МИС, водяной знак импорта, справочник сотрудников МИС и их сопоставление с учётками |
-| Пациент | `patient`, `patient_mis_card` | `patient` — **персона** (одна на человека; только ИД и служебные поля, флаги `sms_enabled`, `email_enabled`, согласие); `patient_mis_card` — карточка в каждом подразделении, поиск идёт по ней |
+| Пациент | `patient`, `patient_mis_card` | `patient` — **персона** (одна на человека; только ИД и служебные поля, флаг `sms_enabled`, согласие); `patient_mis_card` — карточка в каждом подразделении, поиск идёт по ней |
 | Кабинет | `patient_cabinet`, `portal_share` | доступ пациента к порталу (логин-телефон, `notify_phone`, `notify_email`, ключ ссылки), временные ссылки для мед.админа |
 | Исследования | `patient_study_approval`, `pacs_download_job`, `pacs_receiver`, `pacs_server`, `pacs_study_size`, `study_archive`, `study_event` | решение мед.админа, очередь скачивания, приёмники DICOM, подключение к PACS, архивы (статус сборки и выгрузки, пароль, срок) |
 | Документы | `patient_document`, `patient_document_version`, `patient_document_study` | документ, версии файла, привязка к исследованиям по Study UID |

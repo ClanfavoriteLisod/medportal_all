@@ -70,8 +70,6 @@ use yii\helpers\Url;
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Письма уходят на адреса с «Присылать письма: да» (это не логин). Весь список пациент видит на портале: может добавить свой адрес, выключить или убрать адрес (адрес из МИС — только выключить). Отметка и «Убрать» сохраняются сразу.') ?></div>
             <div class="form-check"><?= Html::checkbox('sms_enabled', (bool) $patient->sms_enabled, ['class' => 'form-check-input', 'id' => 'f-sms']) ?><label class="form-check-label" for="f-sms"><?= Yii::t('medadmin', 'Отправлять пациенту SMS («исследование готово», «новый документ»)') ?></label></div>
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Индивидуальный выключатель; SMS отправляются, если включён и общий (Настройки системы → SMS), и указан номер для SMS.') ?></div>
-            <div class="form-check"><?= Html::checkbox('email_enabled', (bool) $patient->email_enabled, ['class' => 'form-check-input', 'id' => 'f-em']) ?><label class="form-check-label" for="f-em"><?= Yii::t('medadmin', 'Отправлять пациенту email («исследование готово», «новый документ»)') ?></label></div>
-            <div class="form-text"><?= Yii::t('medadmin', 'Индивидуальный выключатель; письма отправляются, если включён и общий (Настройки системы → Email), и в кабинете отмечен хотя бы один адрес.') ?></div>
             <div class="pv-foot"><?= Html::submitButton(Yii::t('medadmin', 'Сохранить'), ['class' => 'btn btn-sm btn-primary']) ?></div>
         <?= Html::endForm() ?>
         <?php endif; ?>

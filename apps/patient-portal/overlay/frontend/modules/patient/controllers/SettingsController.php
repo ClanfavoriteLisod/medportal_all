@@ -17,7 +17,7 @@ class SettingsController extends SecuredController
     }
 
     /**
-     * Пациент включает или выключает SMS / email-уведомления (ответ — JSON, страница не перезагружается). Значения запоминаются на портале и уходят клинике событием
+     * Пациент включает или выключает SMS-уведомления (ответ — JSON, страница не перезагружается). Значения запоминаются на портале и уходят клинике событием
      * notify.prefs: письма и SMS отправляет только клиника, портал сам ничего не шлёт.
      */
     public function actionNotify()
@@ -26,11 +26,10 @@ class SettingsController extends SecuredController
         $patient = PatientAuth::current();
         $post = \Yii::$app->request->post();
         $sms = !empty($post['sms']) ? 1 : 0;
-        $email = !empty($post['email']) ? 1 : 0;
-        $patient->updateAttributes(['sms_enabled' => $sms, 'email_enabled' => $email, 'updated_at' => time()]);
-        \common\models\PortalEvent::action(\common\components\sync\EventApi::TYPE_NOTIFY_PREFS, (int) $patient->id, null, ['sms' => (bool) $sms, 'email' => (bool) $email]);
+        $patient->updateAttributes(['sms_enabled' => $sms, 'updated_at' => time()]);
+        \common\models\PortalEvent::action(\common\components\sync\EventApi::TYPE_NOTIFY_PREFS, (int) $patient->id, null, ['sms' => (bool) $sms]);
 
-        return ['ok' => true, 'sms' => (bool) $sms, 'email' => (bool) $email];
+        return ['ok' => true, 'sms' => (bool) $sms];
     }
 
     /**

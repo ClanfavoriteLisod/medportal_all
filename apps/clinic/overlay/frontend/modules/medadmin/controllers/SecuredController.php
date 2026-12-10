@@ -65,7 +65,6 @@ abstract class SecuredController extends FrontendSecuredController
             'cabinet-refuse' => ['post'],
             'notify-phone-save' => ['post'],
             'notify-resend' => ['post'],
-            'email-toggle' => ['post'],
             'reupload' => ['post'],
             'archive-reupload' => ['post'],
             'archive-rebuild' => ['post'],

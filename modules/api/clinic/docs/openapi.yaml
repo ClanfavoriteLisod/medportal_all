@@ -297,7 +297,6 @@ paths:
                   items: {type: object, required: [email], properties: {email: {type: string}, enabled: {type: boolean, default: true}}}
                 status: {type: string, enum: [active, blocked]}
                 sms_enabled: {type: boolean}
-                email_enabled: {type: boolean}
       responses:
         '200': {description: Кабинет после изменений, content: {application/json: {schema: {type: object, properties: {data: {$ref: '#/components/schemas/Cabinet'}}}}}}
         '404': {$ref: '#/components/responses/Error'}
@@ -811,7 +810,6 @@ components:
           type: array
           items: {type: object, properties: {email: {type: string}, enabled: {type: boolean}, source: {type: string, enum: [mis, manual, portal]}}}
         sms_enabled: {type: boolean}
-        email_enabled: {type: boolean}
         password_issued_at: {type: integer, nullable: true}
         password_changed_at: {type: integer, nullable: true}
         link_issued_at: {type: integer, nullable: true}
