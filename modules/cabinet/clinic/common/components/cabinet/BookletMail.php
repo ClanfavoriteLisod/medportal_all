@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace common\components\cabinet;
 
 use common\components\email\EmailSender;
+use common\components\handout\Handout;
 use common\components\handout\HandoutDoc;
 use common\components\handout\HandoutException;
 use common\components\handout\HandoutPdf;
@@ -19,7 +20,7 @@ use Yii;
 /**
  * Письма в виде буклета — документы конструктора («Буклет входа», «Буклет исследования»; вид и тексты правят в backend → Модули → Печать и отправка →
  * Шаблоны документов): то же, что печатная страница, письмом. Три письма: буклет входа и буклет исследования (кнопка «Отправить на почту» в окне буклета и API —
- * отправляется сразу, причина отказа видна администратору) и письмо пациенту «исследование готово» (отправляет воркер уведомлений). В истории уведомлений пароль — точками.
+ * отправляется сразу, причина отказа видна администратору) и письмо пациенту «исследование готово» (отправляет воркер уведомлений; к нему автоматически прикладывается инструкция для пациента PDF — `cabinet.study_mail_guide`). В истории уведомлений пароль — точками.
  */
 final class BookletMail
 {
@@ -99,12 +100,39 @@ final class BookletMail
         }
         $lang = PortalLang::of($patient->language);
         $subject = CabinetMailTo::subject($tpl->title($lang));
-        $r = self::send((string) $n->address, $subject, $tpl, $lang);
+        $guide = self::guideFile($patient, $lang); // инструкция для пациента PDF-вложением (настройка cabinet.study_mail_guide); нет — письмо без неё
+        $r = self::send((string) $n->address, $subject, $tpl, $lang, null, $guide === null ? [] : [$guide]);
         if ($r['ok']) { // в истории уведомлений — то, что ушло (пароль точками — у буклета исследования его нет)
-            $n->updateAttributes(['subject' => mb_substr($subject, 0, 255), 'text' => $tpl->renderer($lang, ['mask' => true])->text()]);
+            $n->updateAttributes(['subject' => mb_substr($subject, 0, 255), 'text' => trim($tpl->renderer($lang, ['mask' => true])->text() . ($guide === null ? '' : "\n" . $guide['name']))]);
         }
 
         return $r;
+    }
+
+    /**
+     * Инструкция для пациента PDF-файлом к письму «исследование готово» или null — прикладывать не нужно или не получилось. Письмо с буклетом важнее
+     * вложения: выключена настройка `cabinet.study_mail_guide`, выключен модуль «Инструкция для пациента» или «Печать и отправка», не собрался PDF —
+     * письмо уходит без инструкции (причина — в журнал приложения, категория handout), воркер не падает и отправку не откладывает.
+     *
+     * @return array{data:string,name:string,mime:string}|null
+     */
+    private static function guideFile(Patient $patient, string $lang): ?array
+    {
+        if (!(bool) Yii::$app->settings->get('cabinet.study_mail_guide')) {
+            return null;
+        }
+        Handout::reset(); // воркер живёт долго: модули могли включить или выключить после прошлого прохода
+        $doc = Handout::doc('guide');
+        if ($doc === null) {
+            return null;
+        }
+        try {
+            return HandoutPdf::file($doc, $patient, $doc->context($patient, []), $lang, 'pdf');
+        } catch (\Throwable $e) {
+            Yii::warning('Инструкция не приложена к письму «исследование готово» (пациент ' . (int) $patient->id . '): ' . $e->getMessage(), 'handout');
+
+            return null;
+        }
     }
 
     /** Буклет файлом для письма (pdf/jpg) или null — только письмо. @return array{data:string,name:string,mime:string}|null */
@@ -141,10 +169,12 @@ final class BookletMail
 
     /**
      * Отправить письмо-документ: HTML целиком от конструктора (картинки — вложениями), текст письма — от него же.
+     * $file — сам документ файлом (pdf/jpg), $extra — другие приложения (инструкция пациенту).
      *
+     * @param list<array{data:string,name:string,mime:string}> $extra
      * @return array{ok:bool,error:?string,fileTransport:bool}
      */
-    private static function send(string $to, string $subject, TplDoc $tpl, string $lang, ?array $file = null): array
+    private static function send(string $to, string $subject, TplDoc $tpl, string $lang, ?array $file = null, array $extra = []): array
     {
         $sender = \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account');
         if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
@@ -162,6 +192,9 @@ final class BookletMail
             $msg->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($tpl->renderer($lang)->text());
             if ($file !== null) { // текст и ссылка — в самом письме, буклет — ещё и файлом
                 $msg->attachContent($file['data'], ['fileName' => $file['name'], 'contentType' => $file['mime']]);
+            }
+            foreach ($extra as $f) {
+                $msg->attachContent($f['data'], ['fileName' => $f['name'], 'contentType' => $f['mime']]);
             }
             $ok = $msg->send();
             $why = $ok ? '' : EmailSender::mailLog($mark);
