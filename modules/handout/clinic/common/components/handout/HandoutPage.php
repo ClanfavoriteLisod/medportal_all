@@ -113,8 +113,14 @@ JS;
             }
         }
         $styles = [$doc->style()];
-        foreach ($attach as [$a]) {
+        $on = []; // приложения, включённые по умолчанию для печати: галочка отмечена, листы показаны
+        $mailAttach = []; // приложения для панели отправки на почту (галочки рисует handout.js; отмечены — по настройке «окно отправки»)
+        foreach ($attach as $t => [$a]) {
             $styles[] = $a->style();
+            if ($a->attachDefault(HandoutDoc::ATTACH_PRINT)) {
+                $on[] = 'att-' . $t;
+            }
+            $mailAttach[] = ['t' => $t, 'label' => (string) ($a->labels()['attach'] ?? $a->labels()['title']), 'auto' => $a->attachDefault(HandoutDoc::ATTACH_SEND)];
         }
         ob_start();
         ?><!doctype html>
@@ -131,9 +137,10 @@ JS;
 <?= implode("\n", array_unique($styles)) ?>
 </style>
 </head>
-<body data-lang="<?= $h($lang) ?>">
+<body data-lang="<?= $h($lang) ?>"<?= $on !== [] ? ' class="' . $h(implode(' ', $on)) . '"' : '' ?>>
+<?php if ($mailAttach !== []): ?><script type="application/json" id="ho-mail-attach"><?= json_encode($mailAttach, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script><?php endif; ?>
 <div class="bar">
-    <?php foreach ($attach as $t => [$a]): ?><label class="att"><input type="checkbox" data-att="<?= $h($t) ?>"> <?= $h($a->labels()['attach'] ?? $a->labels()['title']) ?></label><?php endforeach; ?>
+    <?php foreach ($attach as $t => [$a]): ?><label class="att"><input type="checkbox" data-att="<?= $h($t) ?>"<?= $a->attachDefault(HandoutDoc::ATTACH_PRINT) ? ' checked' : '' ?>> <?= $h($a->labels()['attach'] ?? $a->labels()['title']) ?></label><?php endforeach; ?>
     <span class="langs"><?php foreach (self::LANGS as $code => $label): ?><button type="button" data-lang="<?= $h($code) ?>"<?= $code === $lang ? ' class="on"' : '' ?>><?= $h($label) ?></button><?php endforeach; ?></span>
     <button type="button" class="print" onclick="window.print()"><?= $h(Yii::t('medadmin', 'Печать')) ?></button>
 </div>

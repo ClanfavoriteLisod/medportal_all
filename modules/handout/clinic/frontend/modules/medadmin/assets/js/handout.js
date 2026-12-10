@@ -2,7 +2,8 @@
 // печать, язык и приложения — кнопками самой страницы. Кнопки — `a[data-handout]` (Handout::button) и прежние `a[data-booklet]` (буклет исследования):
 // data-mail — адрес отправки, data-title / data-to-patient / data-to-me / data-hint — подписи окна (нет — подписи буклета).
 // «Отправить на почту мне / пациенту»: панель под документом — формат (письмо, + PDF, + JPG) и, для пациента, кому (все отмеченные, один адрес,
-// другой адрес с «сохранить в карточке»). Язык — выбранный на странице, приложения — отмеченные там же (attach[]).
+// другой адрес с «сохранить в карточке»). Язык — выбранный на странице. Приложения (инструкция) — отдельные галочки панели отправки (отмечены по
+// настройке «автоматически вкладывать в письмо»; список — из страницы документа, #ho-mail-attach), не связаны с галочкой печати на странице.
 (function () {
   var cfg = (window.pageConfig || {}).handout || {};
   var tx = cfg.i18n || {};
@@ -33,8 +34,25 @@
     window.bootstrap.Modal.getOrCreateInstance(box).show();
   });
 
+  // галочки приложений панели отправки: список и «отмечено по умолчанию» — из страницы документа во фрейме
+  function buildAttach() {
+    var holder = el('handout-send-attach'), d = frameDoc(), s = d ? d.getElementById('ho-mail-attach') : null, list = [];
+    if (!holder) { return; }
+    try { list = s ? JSON.parse(s.textContent) : []; } catch (err) { list = []; }
+    holder.textContent = '';
+    list.forEach(function (a) {
+      var wrap = document.createElement('div'), i = document.createElement('input'), l = document.createElement('label');
+      wrap.className = 'form-check form-check-inline mb-0';
+      i.className = 'form-check-input'; i.type = 'checkbox'; i.id = 'handout-att-' + a.t; i.setAttribute('data-att', a.t); i.checked = !!a.auto;
+      l.className = 'form-check-label'; l.setAttribute('for', i.id); l.textContent = a.label;
+      wrap.appendChild(i); wrap.appendChild(l); holder.appendChild(wrap);
+    });
+    holder.classList.toggle('d-none', list.length === 0);
+  }
+
   function openSend(toMe) {
     if (!sendForm || !mailUrl) { return; }
+    buildAttach();
     sendToMe = toMe;
     el('handout-send-title').textContent = toMe ? texts.toMe : texts.toPatient;
     el('handout-send-to').classList.toggle('d-none', toMe);
@@ -54,8 +72,8 @@
     return d.body.getAttribute('data-lang') || (sh ? sh.getAttribute('data-lang') || '' : '');
   }
   function frameAttach() {
-    var d = frameDoc(), out = [];
-    (d ? d.querySelectorAll('.bar .att input:checked') : []).forEach(function (i) { out.push(i.getAttribute('data-att')); });
+    var out = [];
+    sendForm.querySelectorAll('#handout-send-attach input:checked').forEach(function (i) { out.push(i.getAttribute('data-att')); });
     return out;
   }
   ['handout-mail', 'handout-mail-me'].forEach(function (id) {
@@ -73,6 +91,7 @@
       if (sendToMe) { body.set('to', 'me'); body.delete('recipient'); body.delete('email'); body.delete('save'); }
       var lang = frameLang();
       if (lang) { body.set('lang', lang); }
+      body.set('attach_set', '1'); // выбор приложений сделан в окне (пусто = сотрудник всё снял), а не по умолчанию
       frameAttach().forEach(function (k) { body.append('attach[]', k); });
       go.disabled = true;
       fetch(mailUrl, { method: 'POST', credentials: 'same-origin', headers: head, body: body })

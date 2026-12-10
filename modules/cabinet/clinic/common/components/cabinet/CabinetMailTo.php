@@ -15,7 +15,7 @@ use Yii;
  */
 final class CabinetMailTo
 {
-    /** Параметры отправки из запроса окна печати и отправки / API: format, recipient, email, save, lang, attach (приложения). */
+    /** Параметры отправки из запроса окна печати и отправки / API: format, recipient, email, save, lang, attach (приложения: список; null — по умолчанию). */
     public static function options(\yii\web\Request $r): array
     {
         return [
@@ -24,7 +24,9 @@ final class CabinetMailTo
             'email' => (string) $r->getBodyParam('email', ''),
             'save' => in_array($r->getBodyParam('save'), [true, 1, '1', 'true'], true),
             'lang' => $r->getBodyParam('lang') !== null ? (string) $r->getBodyParam('lang') : null,
-            'attach' => array_values(array_filter(array_map('strval', (array) $r->getBodyParam('attach', [])))),
+            // null — выбора не было (API, автоотправка): приложения для автоматических писем (HandoutDoc::attachDefault); из окна всегда приходит attach_set — выбор сотрудника
+            'attach' => $r->getBodyParam('attach_set') === null && $r->getBodyParam('attach') === null ? null
+                : array_values(array_filter(array_map('strval', (array) $r->getBodyParam('attach', [])))),
         ];
     }
 

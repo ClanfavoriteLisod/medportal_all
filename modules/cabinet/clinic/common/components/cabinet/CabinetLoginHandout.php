@@ -89,6 +89,11 @@ final class CabinetLoginHandout implements HandoutDoc, \common\components\handou
         return false;
     }
 
+    public function attachDefault(string $place): bool
+    {
+        return false;
+    }
+
     public function logged(Patient $patient, array $ctx, string $what): void
     {
         if ($what === 'print') {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace common\components\cabinet;
 
 use common\components\email\EmailSender;
+use common\components\handout\Handout;
 use common\components\handout\HandoutDoc;
 use common\components\handout\HandoutException;
 use common\components\handout\HandoutPdf;
@@ -19,7 +20,7 @@ use Yii;
 /**
  * Письма в виде буклета — документы конструктора («Буклет входа», «Буклет исследования»; вид и тексты правят в backend → Модули → Печать и отправка →
  * Шаблоны документов): то же, что печатная страница, письмом. Три письма: буклет входа и буклет исследования (кнопка «Отправить на почту» в окне буклета и API —
- * отправляется сразу, причина отказа видна администратору) и письмо пациенту «исследование готово» (отправляет воркер уведомлений). В истории уведомлений пароль — точками.
+ * отправляется сразу, причина отказа видна администратору) и письмо пациенту «исследование готово» (отправляет воркер уведомлений). Ко всем трём письмам прикладываются документы с attachable() (инструкция для пациента, PDF): отмеченные в окне, а без выбора (воркер, API) — включённые для автоматических писем (HandoutDoc::attachDefault). В истории уведомлений пароль — точками.
  */
 final class BookletMail
 {
@@ -37,17 +38,18 @@ final class BookletMail
         $lang = PortalLang::normalize($opt['lang'] ?? null) ?? PortalLang::of($patient->language);
         $tpl = BookletDocs::study($d);
         $file = self::file(new StudyBookletHandout(), $patient, ['d' => $d, 'uid' => $studyUid, 'tpl' => $tpl], $lang, (string) ($opt['format'] ?? 'letter'));
+        $extra = self::attachments('study-booklet', $patient, $lang, $opt['attach'] ?? null);
         [$to, $saved] = $toMe ? [[CabinetMailTo::staffAddress()], ''] : CabinetMailTo::recipients($patient, $opt);
         $subject = CabinetMailTo::subject($tpl->title($lang));
         if ($toMe) {
-            return self::copyToStaff($patient, $to[0], $subject, $tpl, $lang, $file);
+            return self::copyToStaff($patient, $to[0], $subject, $tpl, $lang, $file, $extra);
         }
         foreach ($to as $address) {
-            self::deliver($patient, $studyUid, $address, $subject, $tpl, $lang, 'booklet', $file);
+            self::deliver($patient, $studyUid, $address, $subject, $tpl, $lang, 'booklet', $file, $extra);
         }
         PatientEvent::study((int) $patient->id, $studyUid, 'booklet_mail', Tr::src('буклет исследования отправлен на почту пациента'));
 
-        return self::sentText($to, $file) . $saved;
+        return self::sentText($to, $file) . self::attachedText($extra) . $saved;
     }
 
     /**
@@ -61,17 +63,18 @@ final class BookletMail
         $lang = PortalLang::normalize($opt['lang'] ?? null) ?? PortalLang::of($patient->language);
         $tpl = BookletDocs::login($d);
         $file = self::file(new CabinetLoginHandout(), $patient, ['d' => $d, 'tpl' => $tpl], $lang, (string) ($opt['format'] ?? 'letter'));
+        $extra = self::attachments('cabinet-login', $patient, $lang, $opt['attach'] ?? null);
         [$to, $saved] = $toMe ? [[CabinetMailTo::staffAddress()], ''] : CabinetMailTo::recipients($patient, $opt);
         $subject = CabinetMailTo::subject($tpl->title($lang));
         if ($toMe) {
-            return self::copyToStaff($patient, $to[0], $subject, $tpl, $lang, $file);
+            return self::copyToStaff($patient, $to[0], $subject, $tpl, $lang, $file, $extra);
         }
         foreach ($to as $address) {
-            self::deliver($patient, 'cabinet', $address, $subject, $tpl, $lang, 'booklet', $file);
+            self::deliver($patient, 'cabinet', $address, $subject, $tpl, $lang, 'booklet', $file, $extra);
         }
         PatientEvent::cabinet((int) $patient->id, 'booklet_mail', Tr::src('буклет входа отправлен на почту пациента'));
 
-        return self::sentText($to, $file) . $saved;
+        return self::sentText($to, $file) . self::attachedText($extra) . $saved;
     }
 
     /** Параметры отправки из запроса окна буклета / API: format, recipient, email, save, lang (CabinetMailTo::options). */
@@ -99,12 +102,49 @@ final class BookletMail
         }
         $lang = PortalLang::of($patient->language);
         $subject = CabinetMailTo::subject($tpl->title($lang));
-        $r = self::send((string) $n->address, $subject, $tpl, $lang);
+        Handout::reset(); // воркер живёт долго: модули могли включить или выключить после прошлого прохода
+        $extra = self::attachments('study-booklet', $patient, $lang, null); // приложения, включённые для автоматических писем (инструкция: guide.attach_auto)
+        $r = self::send((string) $n->address, $subject, $tpl, $lang, null, $extra);
         if ($r['ok']) { // в истории уведомлений — то, что ушло (пароль точками — у буклета исследования его нет)
-            $n->updateAttributes(['subject' => mb_substr($subject, 0, 255), 'text' => $tpl->renderer($lang, ['mask' => true])->text()]);
+            $n->updateAttributes(['subject' => mb_substr($subject, 0, 255), 'text' => trim($tpl->renderer($lang, ['mask' => true])->text() . "\n" . implode("\n", array_column($extra, 'name')))]);
         }
 
         return $r;
+    }
+
+    /**
+     * Приложения к письму буклета — документы окна «Печать и отправка» с attachable() (инструкция для пациента) PDF-файлами, на языке письма.
+     * $chosen — отмеченные в окне (сотрудник мог снять галочку; нужно право на документ) или null — выбора не было (воркер, API, автоотправка):
+     * приложения, включённые для автоматических писем (HandoutDoc::attachDefault(ATTACH_AUTO)). Приложение не собралось (модуль выключен,
+     * PDF не вышел) — письмо с буклетом уходит без него (причина — в журнал приложения, категория handout): буклет важнее вложения.
+     *
+     * @param string[]|null $chosen
+     * @return list<array{data:string,name:string,mime:string}>
+     */
+    private static function attachments(string $type, Patient $patient, string $lang, ?array $chosen): array
+    {
+        $files = [];
+        foreach (Handout::docs() as $t => $a) {
+            if ($t === $type || !$a->attachable()) {
+                continue;
+            }
+            if ($chosen === null ? !$a->attachDefault(HandoutDoc::ATTACH_AUTO) : (!in_array($t, $chosen, true) || !Handout::can($a))) {
+                continue;
+            }
+            try {
+                $files[] = HandoutPdf::file($a, $patient, $a->context($patient, []), $lang, 'pdf');
+            } catch (\Throwable $e) {
+                Yii::warning('Приложение «' . $t . '» не добавлено к письму (пациент ' . (int) $patient->id . '): ' . $e->getMessage(), 'handout');
+            }
+        }
+
+        return $files;
+    }
+
+    /** Добавка к сообщению сотруднику: какие приложения ушли ('' — никаких). @param list<array{data:string,name:string,mime:string}> $extra */
+    private static function attachedText(array $extra): string
+    {
+        return $extra === [] ? '' : ' ' . Yii::t('medadmin', 'Во вложении: {files}.', ['files' => implode(', ', array_column($extra, 'name'))]);
     }
 
     /** Буклет файлом для письма (pdf/jpg) или null — только письмо. @return array{data:string,name:string,mime:string}|null */
@@ -128,23 +168,27 @@ final class BookletMail
     }
 
     /** Копия буклета сотруднику: письмо уходит сразу, в историю уведомлений и события пациента не пишется (пациенту ничего не отправлено). */
-    private static function copyToStaff(Patient $patient, string $to, string $subject, TplDoc $tpl, string $lang, ?array $file = null): string
+    private static function copyToStaff(Patient $patient, string $to, string $subject, TplDoc $tpl, string $lang, ?array $file = null, array $extra = []): string
     {
-        $r = self::send($to, $subject, $tpl, $lang, $file);
+        $r = self::send($to, $subject, $tpl, $lang, $file, $extra);
         if (!$r['ok']) {
             throw new CabinetActionException((string) Tr::out((string) $r['error']));
         }
 
-        return $file === null ? Yii::t('medadmin', 'Письмо с буклетом отправлено вам: {email}.', ['email' => $to])
+        $text = $file === null ? Yii::t('medadmin', 'Письмо с буклетом отправлено вам: {email}.', ['email' => $to])
             : Yii::t('medadmin', 'Письмо с буклетом ({format}) отправлено вам: {email}.', ['email' => $to, 'format' => strtoupper(pathinfo($file['name'], PATHINFO_EXTENSION))]);
+
+        return $text . self::attachedText($extra);
     }
 
     /**
      * Отправить письмо-документ: HTML целиком от конструктора (картинки — вложениями), текст письма — от него же.
+     * $file — сам документ файлом (pdf/jpg), $extra — другие приложения (инструкция пациенту).
      *
+     * @param list<array{data:string,name:string,mime:string}> $extra
      * @return array{ok:bool,error:?string,fileTransport:bool}
      */
-    private static function send(string $to, string $subject, TplDoc $tpl, string $lang, ?array $file = null): array
+    private static function send(string $to, string $subject, TplDoc $tpl, string $lang, ?array $file = null, array $extra = []): array
     {
         $sender = \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account');
         if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
@@ -163,6 +207,9 @@ final class BookletMail
             if ($file !== null) { // текст и ссылка — в самом письме, буклет — ещё и файлом
                 $msg->attachContent($file['data'], ['fileName' => $file['name'], 'contentType' => $file['mime']]);
             }
+            foreach ($extra as $f) {
+                $msg->attachContent($f['data'], ['fileName' => $f['name'], 'contentType' => $f['mime']]);
+            }
             $ok = $msg->send();
             $why = $ok ? '' : EmailSender::mailLog($mark);
         } catch (\Throwable $e) {
@@ -174,15 +221,15 @@ final class BookletMail
     }
 
     /** Отправка из окна буклета: сразу, с записью в историю уведомлений (пароль — точками). */
-    private static function deliver(Patient $patient, string $ref, string $to, string $subject, TplDoc $tpl, string $lang, string $kind, ?array $file = null): void
+    private static function deliver(Patient $patient, string $ref, string $to, string $subject, TplDoc $tpl, string $lang, string $kind, ?array $file = null, array $extra = []): void
     {
-        $r = self::send($to, $subject, $tpl, $lang, $file);
+        $r = self::send($to, $subject, $tpl, $lang, $file, $extra);
         if (!$r['ok']) {
             throw new CabinetActionException((string) Tr::out((string) $r['error']));
         }
         (new Notification([
             'patient_id' => (int) $patient->id, 'channel' => Notification::EMAIL, 'ref_uid' => $ref, 'kind' => $kind . '-' . (int) (microtime(true) * 1000), 'address' => $to,
-            'subject' => $subject, 'text' => $tpl->renderer($lang, ['mask' => true])->text(), 'status' => Notification::SENT, 'attempts' => 1, 'created_at' => time(), 'sent_at' => time(),
+            'subject' => $subject, 'text' => trim($tpl->renderer($lang, ['mask' => true])->text() . "\n" . implode("\n", array_column($extra, 'name'))), 'status' => Notification::SENT, 'attempts' => 1, 'created_at' => time(), 'sent_at' => time(),
         ]))->save(false);
     }
 }
