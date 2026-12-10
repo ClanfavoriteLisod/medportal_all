@@ -70,6 +70,12 @@ final class GuideHandout implements HandoutDoc, \common\components\handout\Hando
         return true;
     }
 
+    /** Настройка модуля `guide.attach_auto` — «Автоматически вкладывать в письмо». */
+    public function attachAuto(): bool
+    {
+        return (bool) Yii::$app->settings->get('guide.attach_auto');
+    }
+
     public function logged(Patient $patient, array $ctx, string $what): void
     {
         if ($what === 'mail') {

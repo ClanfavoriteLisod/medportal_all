@@ -113,8 +113,12 @@ JS;
             }
         }
         $styles = [$doc->style()];
-        foreach ($attach as [$a]) {
+        $on = []; // приложения, включённые по умолчанию (HandoutDoc::attachAuto): галочка отмечена, листы показаны
+        foreach ($attach as $t => [$a]) {
             $styles[] = $a->style();
+            if ($a->attachAuto()) {
+                $on[] = 'att-' . $t;
+            }
         }
         ob_start();
         ?><!doctype html>
@@ -131,9 +135,9 @@ JS;
 <?= implode("\n", array_unique($styles)) ?>
 </style>
 </head>
-<body data-lang="<?= $h($lang) ?>">
+<body data-lang="<?= $h($lang) ?>"<?= $on !== [] ? ' class="' . $h(implode(' ', $on)) . '"' : '' ?>>
 <div class="bar">
-    <?php foreach ($attach as $t => [$a]): ?><label class="att"><input type="checkbox" data-att="<?= $h($t) ?>"> <?= $h($a->labels()['attach'] ?? $a->labels()['title']) ?></label><?php endforeach; ?>
+    <?php foreach ($attach as $t => [$a]): ?><label class="att"><input type="checkbox" data-att="<?= $h($t) ?>"<?= $a->attachAuto() ? ' checked' : '' ?>> <?= $h($a->labels()['attach'] ?? $a->labels()['title']) ?></label><?php endforeach; ?>
     <span class="langs"><?php foreach (self::LANGS as $code => $label): ?><button type="button" data-lang="<?= $h($code) ?>"<?= $code === $lang ? ' class="on"' : '' ?>><?= $h($label) ?></button><?php endforeach; ?></span>
     <button type="button" class="print" onclick="window.print()"><?= $h(Yii::t('medadmin', 'Печать')) ?></button>
 </div>

@@ -73,6 +73,7 @@
       if (sendToMe) { body.set('to', 'me'); body.delete('recipient'); body.delete('email'); body.delete('save'); }
       var lang = frameLang();
       if (lang) { body.set('lang', lang); }
+      body.set('attach_set', '1'); // выбор приложений сделан в окне (пусто = сотрудник всё снял), а не по умолчанию
       frameAttach().forEach(function (k) { body.append('attach[]', k); });
       go.disabled = true;
       fetch(mailUrl, { method: 'POST', credentials: 'same-origin', headers: head, body: body })
