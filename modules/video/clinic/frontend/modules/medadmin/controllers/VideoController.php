@@ -47,12 +47,12 @@ class VideoController extends PatientBaseController
         Yii::$app->response->format = Response::FORMAT_JSON;
         $patient = $this->findPatient($patientId);
         $s = $this->findSource($source);
-        if (!is_dir($s->mount_path)) {
+        if (!is_dir($s->path())) {
             return ['ok' => false, 'error' => Yii::t('medadmin', 'Папка источника недоступна на сервере: сообщите IT.')];
         }
-        $scan = VideoShare::scan($s, PHP_INT_MAX);
         $fromTs = $from !== '' ? strtotime($from . ' 00:00:00') : false;
         $toTs = $to !== '' ? strtotime($to . ' 23:59:59') : false;
+        $scan = VideoShare::scan($s, PHP_INT_MAX, $fromTs === false ? null : $fromTs, $toTs === false ? null : $toTs, (bool) Yii::$app->request->get('fresh'));
         $needle = mb_strtolower(trim($q));
         $files = array_values(array_filter($scan['files'], static function ($f) use ($fromTs, $toTs, $needle) {
             $t = $f['recorded_at'] ?? $f['mtime'];
@@ -150,6 +150,30 @@ class VideoController extends PatientBaseController
         return $this->doAction($r, static fn () => VideoActions::hide($r));
     }
 
+    /** Прикрепить документы пациента к видео (POST docs[]). */
+    public function actionDocAttach(int $id)
+    {
+        $r = $this->findRecord($id);
+
+        return $this->doAction($r, static fn () => VideoActions::attachDocuments($r, (array) Yii::$app->request->post('docs', []), (int) Yii::$app->user->id));
+    }
+
+    /** Прикрепить документ к видео из строки документа (POST video, doc) — кнопка «К видео» во вкладке «Документы». */
+    public function actionDocTo()
+    {
+        $r = $this->findRecord((int) Yii::$app->request->post('video'));
+
+        return $this->doAction($r, static fn () => VideoActions::attachDocuments($r, [(int) Yii::$app->request->post('doc')], (int) Yii::$app->user->id));
+    }
+
+    /** Открепить документ от видео (POST doc). */
+    public function actionDocDetach(int $id)
+    {
+        $r = $this->findRecord($id);
+
+        return $this->doAction($r, static fn () => VideoActions::detachDocument($r, (int) Yii::$app->request->post('doc')));
+    }
+
     public function actionRetry(int $id)
     {
         $r = $this->findRecord($id);
@@ -157,7 +181,7 @@ class VideoController extends PatientBaseController
         return $this->doAction($r, static fn () => VideoActions::retry($r));
     }
 
-    /** Посмотреть готовое видео (ссылка из хранилища на 1 час); poster=1 — обложка. */
+    /** Посмотреть готовое видео (ссылка из хранилища на 1 час; плеер выключен настройкой video.staff_player — скачать); poster=1 — обложка. */
     public function actionWatch(int $id, int $poster = 0)
     {
         $url = VideoActions::watchUrl($this->findRecord($id), $poster === 1);

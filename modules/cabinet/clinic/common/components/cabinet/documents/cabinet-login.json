@@ -1,0 +1,205 @@
+{
+ "subject": {
+  "uk": "Особистий кабінет пацієнта",
+  "ru": "Личный кабинет пациента",
+  "en": "Patient personal account"
+ },
+ "blocks": [
+  {
+   "type": "header",
+   "if": "",
+   "set": {}
+  },
+  {
+   "type": "heading",
+   "if": "",
+   "set": {
+    "text": {
+     "uk": "Особистий кабінет пацієнта",
+     "ru": "Личный кабинет пациента",
+     "en": "Patient personal account"
+    }
+   }
+  },
+  {
+   "type": "text",
+   "if": "",
+   "set": {
+    "text": {
+     "uk": "Шановний(а) **{name}**!",
+     "ru": "Уважаемый(ая) **{name}**!",
+     "en": "Dear **{name}**,"
+    },
+    "style": "hello"
+   }
+  },
+  {
+   "type": "text",
+   "if": "",
+   "set": {
+    "text": {
+     "uk": "Результати ваших досліджень і документи доступні на порталі в будь-який час.",
+     "ru": "Результаты ваших исследований и документы доступны на портале в любое время.",
+     "en": "Your study results and documents are available on the portal at any time."
+    },
+    "style": "lead"
+   }
+  },
+  {
+   "type": "columns",
+   "if": "",
+   "set": {},
+   "children": [
+    {
+     "type": "box",
+     "if": "",
+     "set": {
+      "title": {
+       "uk": "Вхід за посиланням",
+       "ru": "Вход по ссылке",
+       "en": "Sign in with a link"
+      }
+     },
+     "children": [
+      {
+       "type": "text",
+       "if": "link",
+       "set": {
+        "text": {
+         "uk": "Наведіть камеру телефона на QR-код або відкрийте посилання в браузері: вхід без пароля.",
+         "ru": "Наведите камеру телефона на QR-код или откройте ссылку в браузере: вход без пароля.",
+         "en": "Point your phone camera at the QR code or open the link in a browser: no password needed."
+        },
+        "style": "note"
+       }
+      },
+      {
+       "type": "qr",
+       "if": "link",
+       "set": {
+        "value": "{link}"
+       }
+      },
+      {
+       "type": "text",
+       "if": "!link",
+       "set": {
+        "text": {
+         "uk": "Посилання не видано.",
+         "ru": "Ссылка не выдана.",
+         "en": "No link has been issued."
+        },
+        "style": "note"
+       }
+      }
+     ]
+    },
+    {
+     "type": "box",
+     "if": "password | !link",
+     "set": {
+      "title": {
+       "uk": "Вхід за паролем",
+       "ru": "Вход по паролю",
+       "en": "Sign in with a password"
+      }
+     },
+     "children": [
+      {
+       "type": "field",
+       "if": "",
+       "set": {
+        "label": {
+         "uk": "Адреса порталу",
+         "ru": "Адрес портала",
+         "en": "Portal address"
+        },
+        "value": "{portal}"
+       }
+      },
+      {
+       "type": "field",
+       "if": "",
+       "set": {
+        "label": {
+         "uk": "Логін (номер телефону)",
+         "ru": "Логин (номер телефона)",
+         "en": "Login (phone number)"
+        },
+        "value": "{login}"
+       }
+      },
+      {
+       "type": "field",
+       "if": "password",
+       "set": {
+        "label": {
+         "uk": "Пароль",
+         "ru": "Пароль",
+         "en": "Password"
+        },
+        "value": "{password}",
+        "style": "secret"
+       }
+      },
+      {
+       "type": "field",
+       "if": "!password",
+       "set": {
+        "label": {
+         "uk": "Пароль",
+         "ru": "Пароль",
+         "en": "Password"
+        },
+        "value": "—"
+       }
+      },
+      {
+       "type": "text",
+       "if": "password",
+       "set": {
+        "text": {
+         "uk": "Це тимчасовий пароль: після першого входу змініть його на порталі.",
+         "ru": "Это временный пароль: после первого входа смените его на портале.",
+         "en": "This is a temporary password: change it on the portal after your first sign-in."
+        },
+        "style": "note"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "warn",
+   "if": "",
+   "set": {
+    "text": {
+     "uk": "Зберігайте буклет у надійному місці й не передавайте іншим людям: за посиланням і паролем відкриваються ваші медичні дані.",
+     "ru": "Храните буклет в надёжном месте и не передавайте другим людям: по ссылке и паролю открываются ваши медицинские данные.",
+     "en": "Keep this booklet in a safe place and do not share it: the link and password open your medical data."
+    }
+   }
+  },
+  {
+   "type": "page-footer",
+   "if": "",
+   "set": {},
+   "children": [
+    {
+     "type": "text",
+     "if": "",
+     "set": {
+      "text": {
+       "uk": "Надруковано {today}",
+       "ru": "Распечатано {today}",
+       "en": "Printed {today}"
+      },
+      "style": "small",
+      "align": "right"
+     }
+    }
+   ]
+  }
+ ]
+}

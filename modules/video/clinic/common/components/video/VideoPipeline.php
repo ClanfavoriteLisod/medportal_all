@@ -212,6 +212,9 @@ final class VideoPipeline
             'published_by' => $publish ? ($r->doctor_id ?? $r->created_by) : null, 'published_at' => $publish ? $now : null,
         ]);
         self::removeDir($r->workDir());
+        if ($publish) {
+            VideoRetention::start($r, $now);
+        }
         if ($publish && $r->patient !== null) {
             $note = \common\components\cabinet\CabinetAuto::onPublish($r->patient, (int) ($r->published_by ?? 0)); // кабинет создаётся сам при публикации
             if ($note !== null) {
@@ -220,6 +223,7 @@ final class VideoPipeline
         }
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, $publish ? 'publish' : 'ready',
             $publish ? Tr::fmt('видео готово и опубликовано: {title}', ['title' => $r->title]) : Tr::fmt('видео готово, ждёт проверки: {title}', ['title' => $r->title]));
+        VideoPortal::sync($r); // опубликовано — на портал и уведомление пациенту (кабинет создан выше)
     }
 
     /** Удалённая запись: рабочая папка на сервере и объекты в облаке убираются (исходник в общей папке — нет). */

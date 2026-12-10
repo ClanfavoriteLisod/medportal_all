@@ -12,7 +12,7 @@ namespace common\components\sync;
  *  ping            — проверка подписи и связи, ничего не меняет
  *  patient.upsert  — пациент: ИД клиники, ИД в МИС, ФИО, дата рождения, телефон (+380…), ответственный администратор (имя и телефон для связи, необязательно)
  *  settings.upsert — настройки портала: ВСЕ задаются в клинике (backend → Настройки системы) и передаются сюда; на портале они только читаются.
- *                    Допустимы ключи схемы settings-schema.php, у которых в projects есть «portal» (см. syncedSettings())
+ *                    Допустимы ключи схемы settings-schema.php, у которых в projects есть «portal» (см. syncedSettings()); modules — список включённых модулей клиники (ClinicModules)
  *  branding.upsert — логотип кабинета (PNG/JPEG/WebP до 150 КБ, base64 + sha256); branding.delete — убрать логотип
  *  storage.upsert  — профиль хранилища для портала (бакет, ключ только на чтение); storage.delete — убрать профиль
  *  patient.credentials — доступ пациента к порталу: хеш пароля (сам пароль на портал не передаётся) и признак «сменить при первом входе»
@@ -56,6 +56,7 @@ final class PortalCommand
     /**
      * Настройки, которые клиника задаёт и передаёт порталу: ключ => описание из settings-schema.php (у которых в projects есть «portal»).
      * Единственный источник — схема, поэтому новая настройка портала автоматически попадает в передачу.
+     * `'local' => true` — настройка есть и в клинике, и на портале, но у каждого своя (каталог копий, обновление, пароль перед действиями…): не передаётся.
      *
      * @return array<string,array>
      */
@@ -64,7 +65,7 @@ final class PortalCommand
         if (self::$synced === null) {
             self::$synced = [];
             foreach ((array) require dirname(__DIR__, 2) . '/config/settings-schema.php' as $name => $def) {
-                if (in_array('portal', $def['projects'] ?? [], true)) {
+                if (in_array('portal', $def['projects'] ?? [], true) && empty($def['local'])) {
                     self::$synced[$name] = $def;
                 }
             }
@@ -75,6 +76,9 @@ final class PortalCommand
     public const STUDY_UPSERT = 'study.upsert';
     public const DOCUMENT_UPSERT = 'document.upsert';
     public const DOCUMENT_DELETE = 'document.delete';
+    public const VIDEO_UPSERT = 'video.upsert';
+    public const VIDEO_DELETE = 'video.delete';
+    public const VIDEO_MAX_DOCS = 50;
     public const SHARE_REVOKE = 'share.revoke';
     public const SHARE_ISSUE = 'share.issue';
 
@@ -91,7 +95,7 @@ final class PortalCommand
 
     public static function types(): array
     {
-        return [self::PING, self::PATIENT_UPSERT, self::PATIENT_CREDENTIALS, self::CABINET_UPSERT, self::CABINET_DELETE, self::PATIENT_ACCESS_LINK, self::PATIENT_ACCESS_REVOKE, self::PATIENT_UNLOCK, self::SETTINGS_UPSERT, self::STUDY_UPSERT, self::DOCUMENT_UPSERT, self::DOCUMENT_DELETE, self::SHARE_REVOKE, self::SHARE_ISSUE, self::BRANDING_UPSERT, self::BRANDING_DELETE, self::STORAGE_UPSERT, self::STORAGE_DELETE];
+        return [self::PING, self::PATIENT_UPSERT, self::PATIENT_CREDENTIALS, self::CABINET_UPSERT, self::CABINET_DELETE, self::PATIENT_ACCESS_LINK, self::PATIENT_ACCESS_REVOKE, self::PATIENT_UNLOCK, self::SETTINGS_UPSERT, self::STUDY_UPSERT, self::DOCUMENT_UPSERT, self::DOCUMENT_DELETE, self::VIDEO_UPSERT, self::VIDEO_DELETE, self::SHARE_REVOKE, self::SHARE_ISSUE, self::BRANDING_UPSERT, self::BRANDING_DELETE, self::STORAGE_UPSERT, self::STORAGE_DELETE];
     }
 
     public static function studyStatuses(): array
@@ -156,6 +160,11 @@ final class PortalCommand
                 if (isset($p['notify_email']) && $p['notify_email'] !== null && (!is_string($p['notify_email']) || strlen($p['notify_email']) > 254 || filter_var($p['notify_email'], FILTER_VALIDATE_EMAIL) === false)) {
                     $e[] = 'notify_email: адрес электронной почты.';
                 }
+                if (array_key_exists('notify_emails', $p) && (!is_array($p['notify_emails']) || !array_is_list($p['notify_emails']) || count($p['notify_emails']) > 50
+                    || array_filter($p['notify_emails'], static fn ($r): bool => !is_array($r) || !is_string($r['email'] ?? null) || strlen($r['email']) > 254 || filter_var($r['email'], FILTER_VALIDATE_EMAIL) === false
+                        || !is_bool($r['on'] ?? null) || (isset($r['mis']) && !is_bool($r['mis']))) !== [])) {
+                    $e[] = 'notify_emails: список [{email, on, mis}], не больше 50 адресов.';
+                }
                 self::str($p, 'admin_name', 255, false, $e);
                 if (isset($p['admin_phone']) && $p['admin_phone'] !== null && (!is_string($p['admin_phone']) || preg_match('/^\+\d{9,15}$/', $p['admin_phone']) !== 1)) {
                     $e[] = 'admin_phone: формат +380501234567.';
@@ -166,10 +175,14 @@ final class PortalCommand
                     $e[] = 'values: ожидается объект с настройками.';
                     break;
                 }
+                if (isset($p['modules']) && (!is_array($p['modules']) || !array_is_list($p['modules'])
+                    || array_filter($p['modules'], static fn ($m): bool => !is_string($m) || preg_match('/^[a-z][a-z0-9_-]{0,31}$/', $m) !== 1) !== [])) {
+                    $e[] = 'modules: список ИД модулей клиники.';
+                }
                 foreach ($p['values'] as $k => $v) {
                     $def = self::syncedSettings()[$k] ?? null;
                     if ($def === null) {
-                        $e[] = "values.$k: эту настройку клиника не передаёт.";
+                        // настройка новее портала (клиника обновлена раньше) или своя у портала: пропускается при применении, остальные применяются
                         continue;
                     }
                     switch ($def['type']) {
@@ -335,8 +348,21 @@ final class PortalCommand
             case self::DOCUMENT_UPSERT:
                 self::docUid($p, $e);
                 self::posInt($p, 'patient_id', $e);
-                if (!isset($p['doc_type']) || !in_array($p['doc_type'], self::DOC_TYPES, true)) {
-                    $e[] = 'doc_type: одно из ' . implode(', ', self::DOC_TYPES) . '.';
+                // код типа: встроенные (DOC_TYPES) или из списка «Типы документов» клиники — тогда с подписями doc_type_labels
+                if (!isset($p['doc_type']) || !is_string($p['doc_type']) || preg_match('/^[a-z][a-z0-9_-]{0,31}$/', $p['doc_type']) !== 1) {
+                    $e[] = 'doc_type: код типа (латиница, цифры, «_», «-»).';
+                }
+                if (isset($p['doc_type_labels'])) {
+                    if (!is_array($p['doc_type_labels']) || count($p['doc_type_labels']) > 10) {
+                        $e[] = 'doc_type_labels: объект язык => подпись.';
+                    } else {
+                        foreach ($p['doc_type_labels'] as $lang => $label) {
+                            if (!is_string($lang) || preg_match('/^[a-z]{2}(-[A-Z]{2})?$/', $lang) !== 1 || !is_string($label) || mb_strlen($label) > 255) {
+                                $e[] = 'doc_type_labels: язык (uk-UA) => подпись до 255 знаков.';
+                                break;
+                            }
+                        }
+                    }
                 }
                 self::date($p, 'doc_date', true, $e);
                 self::str($p, 'comment', 500, false, $e);
@@ -371,6 +397,45 @@ final class PortalCommand
                     }
                 }
                 break;
+            case self::VIDEO_UPSERT:
+                self::hexUid($p, 'video_uid', $e);
+                self::posInt($p, 'patient_id', $e);
+                self::str($p, 'title', 255, true, $e);
+                foreach (['recorded_at', 'duration', 'width', 'height', 'expires_at'] as $k) {
+                    if (isset($p[$k]) && $p[$k] !== null && (!is_int($p[$k]) || $p[$k] < 0)) {
+                        $e[] = "$k: целое число ≥ 0 или null.";
+                    }
+                }
+                if (!isset($p['size']) || !is_int($p['size']) || $p['size'] < 0) {
+                    $e[] = 'size: целое число байт.';
+                }
+                foreach (['storage_key' => true, 'poster_key' => false] as $k => $req) {
+                    if (!isset($p[$k]) || $p[$k] === null) {
+                        if ($req) {
+                            $e[] = "$k: обязательное поле.";
+                        }
+                    } elseif (!is_string($p[$k]) || preg_match('#^[A-Za-z0-9_\-./]{1,255}$#', $p[$k]) !== 1 || str_contains($p[$k], '..')) {
+                        $e[] = "$k: недопустимый ключ объекта.";
+                    }
+                }
+                if (!isset($p['published']) || !is_bool($p['published'])) {
+                    $e[] = 'published: true или false.';
+                }
+                self::storageCode($p, $e);
+                if (!isset($p['document_uids']) || !is_array($p['document_uids']) || !array_is_list($p['document_uids']) || count($p['document_uids']) > self::VIDEO_MAX_DOCS) {
+                    $e[] = 'document_uids: список (до ' . self::VIDEO_MAX_DOCS . ') UID документов.';
+                } else {
+                    foreach ($p['document_uids'] as $uid) {
+                        if (!is_string($uid) || preg_match('/^[0-9a-f]{32}$/', $uid) !== 1) {
+                            $e[] = 'document_uids: UID документа — 32 символа (hex).';
+                            break;
+                        }
+                    }
+                }
+                break;
+            case self::VIDEO_DELETE:
+                self::hexUid($p, 'video_uid', $e);
+                break;
             case self::DOCUMENT_DELETE:
                 self::docUid($p, $e);
                 break;
@@ -393,6 +458,13 @@ final class PortalCommand
     {
         if (!isset($p['code']) || !is_string($p['code']) || preg_match('/^[a-z0-9][a-z0-9_\-]{1,31}$/', $p['code']) !== 1) {
             $e[] = 'code: код профиля хранилища (латиница, цифры, «-», «_»).';
+        }
+    }
+
+    private static function hexUid(array $p, string $k, array &$e): void
+    {
+        if (!isset($p[$k]) || !is_string($p[$k]) || preg_match('/^[0-9a-f]{32}$/', $p[$k]) !== 1) {
+            $e[] = "$k: 32 символа (hex).";
         }
     }
 

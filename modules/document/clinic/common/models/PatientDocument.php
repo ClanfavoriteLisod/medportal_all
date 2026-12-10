@@ -31,7 +31,8 @@ use yii\db\ActiveRecord;
  * @property int|null $deleted_at
  * @property int|null $deleted_by
  * @property int|null $files_purged_at
- * @property string $source clinic — загружено клиникой; patient — прислано самим пациентом и принято мед.администратором
+ * @property string $source clinic — загружено клиникой; patient — прислано самим пациентом и принято мед.администратором; иное — внешний источник (модуль-плагин, DocumentSources), напр. mis — «Документы из МИС»
+ * @property string|null $source_ref документ во внешнем источнике (у mis — «<подразделение>:<DocumentID>»)
  * @property int|null $upload_id отправка пациента (patient_upload.id), из которой создан документ
  * @property string|null $retention_state NULL — хранится; hidden — скрыто от пациента по сроку; deleted — удалено из хранилища по сроку; pinned — бессрочно (администратор)
  * @property int|null $retention_at когда перешло в retention_state
@@ -47,14 +48,35 @@ class PatientDocument extends ActiveRecord
         return '{{%patient_document}}';
     }
 
+    /**
+     * Типы, которые можно выбрать: список `document.types` (модуль «Списки», вид «Значения»: код => подпись на языке сотрудника),
+     * не выбран — встроенные. Код хранится в doc_type и уходит порталу.
+     *
+     * @return array<string,string>
+     */
     public static function typeLabels(): array
+    {
+        return \common\components\lists\Lists::values('document.types') ?? self::builtinTypeLabels();
+    }
+
+    /** Подписи типа на всех языках для портала (из списка; встроенные портал переводит сам — null). @return array<string,string>|null */
+    public static function typeTexts(string $code): ?array
+    {
+        $t = \common\components\lists\Lists::valueTexts('document.types');
+
+        return $t !== null && isset($t[$code]) && $t[$code] !== [] ? $t[$code] : null;
+    }
+
+    /** Встроенные типы (до списков и когда список не выбран). @return array<string,string> */
+    public static function builtinTypeLabels(): array
     {
         return ['description' => \Yii::t('medadmin', 'Описание исследования'), 'conclusion' => \Yii::t('medadmin', 'Заключение'), 'discharge' => \Yii::t('medadmin', 'Выписка'), 'prescription' => \Yii::t('medadmin', 'Назначения'), 'other' => \Yii::t('medadmin', 'Другое')];
     }
 
     public function getTypeLabel(): string
     {
-        return self::typeLabels()[$this->doc_type] ?? $this->doc_type;
+        // тип, убранный из списка, у старых документов — встроенная подпись или код
+        return self::typeLabels()[$this->doc_type] ?? self::builtinTypeLabels()[$this->doc_type] ?? $this->doc_type;
     }
 
     public function getVersions()

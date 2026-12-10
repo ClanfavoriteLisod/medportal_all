@@ -29,6 +29,12 @@ final class SmsQueue
         return $p !== null && !\common\components\notify\PatientOrigin::document($documentUid) && self::enqueue($p, $documentUid, 'document' . ($variant !== null ? '-' . $variant : ''));
     }
 
+    /** Опубликовано видео процедуры (одна SMS на видео: повторная публикация после «скрыть» не дублирует). */
+    public static function newVideo(?Patient $p, string $videoUid): bool
+    {
+        return $p !== null && self::enqueue($p, $videoUid, 'video');
+    }
+
     private static function enqueue(Patient $p, string $refUid, string $kind): bool
     {
         $settings = Yii::$app->settings;
@@ -36,7 +42,7 @@ final class SmsQueue
         if (!(bool) $settings->get('sms.enabled') || !(int) $p->sms_enabled || $cabinet === null || !$cabinet->isActive() || (string) $cabinet->notify_phone === '') {
             return false;
         }
-        $text = SmsAddress::cleanText(PortalText::setting(str_starts_with($kind, 'document') ? 'sms.text_document' : 'sms.text_study', PortalLang::of($p->language)));
+        $text = SmsAddress::cleanText(PortalText::setting(match (true) { str_starts_with($kind, 'document') => 'sms.text_document', str_starts_with($kind, 'video') => 'sms.text_video', default => 'sms.text_study' }, PortalLang::of($p->language)));
         if ($text === '') {
             return false;
         }

@@ -107,6 +107,10 @@ final class DocumentActions
     public static function publish(PatientDocument $doc): string
     {
         $patient = Patient::findOne($doc->patient_id);
+        $handler = DocumentSources::for($doc);
+        if (!(bool) $doc->published && $handler !== null && ($why = $handler->publishDenied($doc)) !== null) {
+            throw new ActionException($why, 409);
+        }
         if (!(bool) $doc->published && $patient !== null && ($stop = \common\components\cabinet\CabinetAuto::gate($patient)) !== null) {
             throw new ActionException($stop, 409);
         }
@@ -117,6 +121,7 @@ final class DocumentActions
             $svc->setPublished($doc, true);
             $err = null;
             $doc->refresh();
+            $handler?->afterManualPublish($doc, true);
         }
         if (PortalServer::current() === null) {
             throw new ActionException(Yii::t('medadmin', 'Портал не настроен: backend → Система → Портал пациента. Документ сохранён, но пациенту он не виден.'));
@@ -148,7 +153,11 @@ final class DocumentActions
     /** Скрыть документ от пациента. */
     public static function hide(PatientDocument $doc): string
     {
+        $was = (bool) $doc->published;
         (new DocumentService())->setPublished($doc, false);
+        if ($was) {
+            DocumentSources::for($doc)?->afterManualPublish($doc, false);
+        }
 
         return Yii::t('medadmin', 'Документ скрыт от пациента.');
     }
@@ -159,6 +168,42 @@ final class DocumentActions
         (new DocumentService())->delete($doc, $userId);
 
         return Yii::t('medadmin', 'Документ удалён. Пациент его больше не видит; файлы на сервере клиники будут убраны через {days} дн.', ['days' => (int) Yii::$app->settings->get('document.keep_deleted_days')]);
+    }
+
+    /**
+     * Содержимое файла документа (текущая или прежняя версия): оригинал на сервере клиники, внешний источник (собирается сейчас) или облачная копия.
+     *
+     * @return array{0: string|null, 1: string|null, 2: string, 3: string} [путь, содержимое, имя, mime] — одно из первых двух
+     * @throws ActionException 404 / 503
+     */
+    public static function file(PatientDocument $doc, PatientDocument|\common\models\PatientDocumentVersion $item): array
+    {
+        if (($h = DocumentSources::for($doc)) !== null) {
+            if ($item !== $doc) {
+                throw new ActionException(Yii::t('medadmin', 'Прежние версии этого документа не хранятся — открывается текущая из источника.'), 404);
+            }
+            try {
+                [$bytes, $name] = $h->content($doc);
+
+                return [null, $bytes, $name, 'application/pdf'];
+            } catch (DocumentException $e) {
+                $cloud = DocumentFiles::cloudContent($doc); // источник недоступен — опубликованный есть в облаке
+                if ($cloud !== null) {
+                    return [null, $cloud, (string) $doc->filename, (string) $doc->mime];
+                }
+                throw new ActionException($e->getMessage(), 503);
+            }
+        }
+        $path = DocumentFiles::localPath($item, $doc);
+        if (is_file($path)) {
+            return [$path, null, (string) $item->filename, (string) $item->mime];
+        }
+        $content = $item === $doc ? DocumentFiles::cloudContent($doc) : null; // локальный оригинал удалён настройкой: берём из хранилища
+        if ($content === null) {
+            throw new ActionException(Yii::t('medadmin', 'Файл документа не найден на сервере клиники.'), 404);
+        }
+
+        return [null, $content, (string) $item->filename, (string) $item->mime];
     }
 
     /** Прикрепить документ к исследованию из PACS этого пациента (А-16). */

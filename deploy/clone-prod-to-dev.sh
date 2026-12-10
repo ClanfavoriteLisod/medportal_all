@@ -34,6 +34,7 @@ set -euo pipefail
 PROD=${PROD:-medportal}
 DEV=${DEV:-medportal-dev}
 WEB_USER=${WEB_USER:-www-data}
+DEV_LIVE_PORT=${DEV_LIVE_PORT:-8766}   # хаб живых обновлений dev: свой порт (8765 занят хабом prod на этом же сервере)
 FILES=0 KEEP_KEYS=0 YES=0 ONLY=0
 for a in "$@"; do
     case "$a" in
@@ -120,7 +121,8 @@ for t in portal_outbox portal_command; do has_table $t && has_col $t status && s
 if has_table setting; then
     sql "INSERT INTO setting (name, value, updated_at) VALUES ('email.enabled', '0', NOW()), ('sms.enabled', '0', NOW()) ON DUPLICATE KEY UPDATE value = '0', updated_at = NOW()"
     sql "UPDATE setting SET value = REPLACE(value, '/var/www/$PROD/', '/var/www/$DEV/') WHERE value LIKE '%/var/www/$PROD/%'"
-    echo "   email и SMS выключены; пути prod в настройках заменены"
+    sql "INSERT INTO setting (name, value, updated_at) VALUES ('live.port', '$DEV_LIVE_PORT', NOW()) ON DUPLICATE KEY UPDATE value = '$DEV_LIVE_PORT', updated_at = NOW()"
+    echo "   email и SMS выключены; пути prod в настройках заменены; порт хаба живых обновлений — $DEV_LIVE_PORT (ProxyPass /live/ хоста dev — на него)"
 fi
 
 if ((!ONLY)); then

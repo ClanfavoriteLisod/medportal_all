@@ -27,6 +27,12 @@ use yii\helpers\Html;
             </div>
         <?= Html::endForm() ?>
         <?php endif; ?>
+        <?php // кнопки модулей-плагинов (точка document.add-tool), напр. «Документы из МИС»
+        foreach (\common\modules\ModuleRegistry::extensions(\common\components\document\DocumentAddTool::POINT) as $ext) {
+            if ($ext['enabled'] && is_subclass_of($ext['class'], \common\components\document\DocumentAddTool::class)) {
+                echo (new $ext['class']())->render($this, $patient);
+            }
+        } ?>
     </div></div>
 
     <?php if ($docs['total'] > 0): ?>

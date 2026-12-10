@@ -64,7 +64,8 @@ if ($logo !== null && in_array($logo['mime'], ['image/png', 'image/jpeg'], true)
             <?php endif; ?>
             <?= $content ?>
             <?php if ($warn !== ''): ?>
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff7e0" style="margin:16px 0 0;background-color:#fff7e0;border:1px solid #f0d78a;border-radius:10px;border-collapse:separate;"><tr>
+                <div style="height:16px;line-height:16px;font-size:0;">&nbsp;</div><?php // отступ отдельным блоком: margin у таблицы с фоном Outlook закрашивает внутри ?>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fff7e0" style="background-color:#fff7e0;border:1px solid #f0d78a;border-radius:10px;border-collapse:separate;"><tr>
                     <td style="padding:10px 14px;font-size:13px;line-height:19px;color:#1b2a26;<?= $font ?>"><?= Html::encode($warn) ?></td>
                 </tr></table>
             <?php endif; ?>

@@ -1,0 +1,4 @@
+body { font-family: {{ theme.font }}; font-size: {{ theme.font_size }}; color: {{ theme.text }}; line-height: 1.35; }
+.tpl-hidden { border: 2px dashed #c9a227; background: #fffdf3; padding: 1mm 2mm; margin: 1mm 0; }
+.tpl-hidden > :not(.tpl-hidden-label) { opacity: .55; }
+.tpl-hidden-label { font: 600 8pt Arial, sans-serif; color: #8a6d00; }

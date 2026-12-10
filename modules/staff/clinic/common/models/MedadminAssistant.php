@@ -6,8 +6,9 @@ use Yii;
 use yii\db\ActiveRecord;
 
 /**
- * Помощник администратора: обычная учётка группы medadmin (в каталоге отдельной группы нет), отмеченная вручную помощником (medadmin_helper) и закреплённая
- * за одним или несколькими личными мед.администраторами (эта таблица).
+ * Помощник администратора: учётка из списка «Помощники мед.администраторов» (модуль «Списки», слот staff.helpers), закреплённая
+ * за одним или несколькими личными мед.администраторами (эта таблица — только пары; кто помощник и кто личный — списки).
+ * Пара действует, пока помощник в списке помощников, а администратор — в списке личных.
  * Помощник видит пациентов своих администраторов в «Мои»; уведомления по пациентам приходят и администратору, и его помощникам
  * (если действие сделал помощник — и его администраторам).
  *
@@ -25,8 +26,11 @@ class MedadminAssistant extends ActiveRecord
     /** Администраторы, за которыми закреплён помощник. @return int[] */
     public static function adminsOf(int $userId): array
     {
+        if (!in_array($userId, self::markedIds(), true)) {
+            return [];
+        }
         try {
-            return array_map('intval', static::find()->select('admin_user_id')->where(['user_id' => $userId])->column());
+            return array_values(array_intersect(array_map('intval', static::find()->select('admin_user_id')->where(['user_id' => $userId])->column()), MedadminPersonal::userIds()));
         } catch (\Throwable) {
             return []; // таблицы ещё нет (до миграции)
         }
@@ -35,13 +39,13 @@ class MedadminAssistant extends ActiveRecord
     /** Помощники этих администраторов (активные). @param int[] $adminIds @return int[] */
     public static function assistantsOf(array $adminIds): array
     {
-        return self::active(static::find()->select('user_id')->where(['admin_user_id' => $adminIds]), $adminIds);
+        return self::active(static::find()->select('user_id')->where(['admin_user_id' => array_intersect($adminIds, MedadminPersonal::userIds()), 'user_id' => self::markedIds()]), $adminIds);
     }
 
     /** Администраторы этих помощников (активные). @param int[] $userIds @return int[] */
     public static function adminsOfMany(array $userIds): array
     {
-        return self::active(static::find()->select('admin_user_id')->where(['user_id' => $userIds]), $userIds);
+        return self::active(static::find()->select('admin_user_id')->where(['user_id' => array_intersect($userIds, self::markedIds()), 'admin_user_id' => MedadminPersonal::userIds()]), $userIds);
     }
 
     /** @param int[] $guard пусто — ничего не искать */
@@ -80,14 +84,10 @@ class MedadminAssistant extends ActiveRecord
         return $out;
     }
 
-    /** id учёток, отмеченных помощниками. @return int[] */
+    /** id помощников: список `staff.helpers` (модуль «Списки») без личных администраторов. @return int[] */
     public static function markedIds(): array
     {
-        try {
-            return array_map('intval', (new \yii\db\Query())->select('user_id')->from('{{%medadmin_helper}}')->column());
-        } catch (\Throwable) {
-            return [];
-        }
+        return array_values(array_diff(\common\components\lists\Lists::ids('staff.helpers') ?? [], MedadminPersonal::userIds()));
     }
 
     /** Отмеченные помощники (среди кандидатов): [id => «ФИО (логин)»]. */
@@ -96,25 +96,13 @@ class MedadminAssistant extends ActiveRecord
         return array_intersect_key(self::candidates(), array_flip(self::markedIds()));
     }
 
-    /** Сохранить набор помощников среди кандидатов (остальные записи не трогает); у снятых закрепления убираются. @param int[] $ids */
-    public static function replaceHelpers(array $ids): void
-    {
-        $valid = array_keys(self::candidates());
-        $ids = array_values(array_intersect(array_map('intval', $ids), $valid));
-        if ($valid !== []) {
-            Yii::$app->db->createCommand()->delete('{{%medadmin_helper}}', ['user_id' => $valid])->execute();
-        }
-        foreach ($ids as $id) {
-            Yii::$app->db->createCommand()->insert('{{%medadmin_helper}}', ['user_id' => $id, 'created_at' => time()])->execute();
-        }
-        self::prune();
-    }
-
-    /** Убрать отметки и закрепления, потерявшие смысл: помощник стал личным администратором или снята отметка, администратор перестал быть личным. */
+    /** Убрать закрепления, потерявшие смысл: помощника нет в списке помощников, администратора — в списке личных. */
     public static function prune(): void
     {
-        $db = Yii::$app->db;
-        $db->createCommand()->delete('{{%medadmin_helper}}', ['user_id' => MedadminPersonal::userIds()])->execute();
+        // списки не выбраны или модуль выключен — пусто не значит «никого»: закрепления не трогаем
+        if (!\common\components\lists\Lists::enabled() || \common\components\lists\Lists::boundId('staff.helpers') === null || \common\components\lists\Lists::boundId('staff.personal_admins') === null) {
+            return;
+        }
         $marked = self::markedIds();
         static::deleteAll($marked === [] ? '1=1' : ['not in', 'user_id', $marked]);
         $personal = MedadminPersonal::userIds();

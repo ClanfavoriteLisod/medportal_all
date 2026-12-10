@@ -17,6 +17,12 @@ $params = [
     ],
     'tr.category' => 'app',
     'app.side' => '',
+    // откуда модуль «Обновление» берёт версии (spec/BACKUP-UPDATE.md, 3.1). Задаётся в коде приложения (файлы принадлежат root),
+    // а не в базе: служба от root скачивает и ставит набор только отсюда. Ключ на чтение — в backend (секрет update.token).
+    'update.provider' => 'github',               // github | gitea
+    'update.api' => 'https://api.github.com',    // gitea: https://gitea.local/api/v1
+    'update.repo' => '',                         // владелец/репозиторий
+    'update.set' => '',                          // имя набора в релизе (без .zip)
 ];
 
 return is_file(__DIR__ . '/app-params.php') ? array_replace($params, (array) require __DIR__ . '/app-params.php') : $params;

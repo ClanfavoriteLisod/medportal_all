@@ -99,6 +99,25 @@ if ($mode === 'live') {
             'backend/views/setting', 'backend/views/storage', 'backend/views/branding']);
     }
     $remove[] = 'common/config/project-components.php'; // заменён project.php (давние версии надстройки)
+    $remove[] = 'common/components/mis/DoctorElexSource.php'; // переименован в DoctorEleksSource (2026-12-08)
+    $remove[] = 'docs/site/classes/DoctorElexSource.html';
+    $remove[] = 'common/components/document/source/MisSource.php'; // перенесён в common/components/misdoc (расширение модуля, 2026-12-08)
+    // буклеты — документы конструктора (модуль handout, 2026-12-09): прежняя сборка листа, PDF буклета и текстовые шаблоны буклетов
+    foreach (['common/components/cabinet/BookletFile.php', 'common/components/cabinet/BookletTemplate.php', 'common/components/cabinet/BookletHandoutTemplate.php',
+        'common/components/cabinet/LoginBookletTemplate.php', 'common/components/cabinet/StudyBookletTemplate.php', 'backend/views/handout-template',
+        'backend/controllers/HandoutTemplateController.php', 'backend/assets/js/handout-template.js', 'common/components/handout/HandoutTemplate.php',
+        'common/components/handout/HandoutTemplates.php', 'common/components/guide/GuideTemplate.php', 'common/mail/guide-mail-html.php'] as $rel) {
+        $remove[] = $rel;
+    }
+    // редактор инструкции стал общим редактором шаблонов модуля handout (handout-template, 2026-12-09)
+    $remove[] = 'backend/controllers/GuideEditorController.php';
+    $remove[] = 'backend/views/guide-editor';
+    $remove[] = 'backend/assets/js/guide-editor.js';
+    // инструкция и буклет входа переехали в окно «Печать и отправка» (модуль handout, 2026-12-09)
+    foreach (['common/components/guide/GuideSheets.php', 'common/components/guide/GuidePdf.php', 'common/components/guide/GuideMail.php', 'common/components/guide/GuideAttachment.php',
+        'frontend/modules/medadmin/controllers/GuideController.php', 'common/components/cabinet/BookletAttachment.php'] as $rel) {
+        $remove[] = $rel;
+    }
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }

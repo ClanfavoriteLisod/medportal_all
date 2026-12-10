@@ -1,0 +1,2 @@
+.t-qr { text-align: center; margin: 6px 0; }
+.t-url { word-wrap: break-word; word-break: break-all; font-family: {{ theme.mono }}; font-size: 8pt; color: #33423d; margin-top: 4px; }

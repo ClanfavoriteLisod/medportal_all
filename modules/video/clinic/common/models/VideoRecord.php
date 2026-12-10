@@ -37,7 +37,13 @@ use yii\db\ActiveRecord;
  * @property int|null $height
  * @property int|null $published_by
  * @property int|null $published_at
- * @property int|null $expires_at
+ * @property int|null $expires_at срок хранения копии в облаке (null — бессрочно или ещё не опубликовано)
+ * @property string|null $retention_state null | hidden (скрыто по сроку) | deleted (удалено по сроку) | pinned (бессрочно)
+ * @property int|null $retention_at
+ * @property int $extended_count
+ * @property int $open_count сколько раз пациент смотрел или скачивал
+ * @property int|null $first_open_at
+ * @property int|null $last_open_at
  * @property string|null $error
  * @property int $attempts попыток текущего шага
  * @property int|null $retry_after повтор не раньше
@@ -68,6 +74,8 @@ class VideoRecord extends ActiveRecord
     public const HIDDEN = 'hidden';
     public const FAILED = 'failed';
     public const DELETED = 'deleted';
+    /** Срок хранения истёк: копия в облаке удалена (исходник в общей папке не трогается). */
+    public const EXPIRED = 'expired';
 
     /** Ещё в работе у воркеров. */
     public const ACTIVE = [self::QUEUED, self::COPYING, self::COPIED, self::PREPARING, self::PREPARED, self::UPLOADING];
@@ -122,6 +130,7 @@ class VideoRecord extends ActiveRecord
             self::HIDDEN => Yii::t('medadmin', 'скрыто'),
             self::FAILED => Yii::t('medadmin', 'ошибка'),
             self::DELETED => Yii::t('medadmin', 'удалено'),
+            self::EXPIRED => Yii::t('medadmin', 'удалено по сроку хранения'),
         ];
     }
 
@@ -132,7 +141,7 @@ class VideoRecord extends ActiveRecord
             self::PUBLISHED => 'success',
             self::REVIEW => 'warning',
             self::FAILED => 'danger',
-            self::HIDDEN, self::DELETED => 'secondary',
+            self::HIDDEN, self::DELETED, self::EXPIRED => 'secondary',
             default => 'info',
         };
     }

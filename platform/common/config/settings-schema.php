@@ -17,6 +17,7 @@ declare(strict_types=1);
  *   options  для enum: значение => подпись
  *   ref      требование ТЗ
  *   group    группа на странице настроек (список групп — settings-groups.php основы и app-settings-groups.php приложения); обязательна
+ *   rows     для text: высота поля в строках (по умолчанию 10)
  *   advanced true — показывается свёрнутым в блоке «Дополнительно» своей группы
  *   module   модуль-владелец (добавляет ModuleRegistry)
  */

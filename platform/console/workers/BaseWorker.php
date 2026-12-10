@@ -42,6 +42,8 @@ abstract class BaseWorker
     /** @var bool */
     private $stop = false;
 
+    private bool $maintenanceWarned = false;
+
     /** @var string|null сообщение о возобновлении после паузы по причине приложения (WorkerHooks::pauseReason); null — паузы нет */
     private $pausedResume;
 
@@ -50,6 +52,9 @@ abstract class BaseWorker
 
     /** @var resource|null */
     private $lockHandle;
+
+    /** @var string|null последняя ошибка, выведенная в STDERR (повтор не печатается) */
+    private $lastStderr;
 
     /** Один проход: взять работу, сделать, записать результат. Исключения ловит run(). */
     abstract public function tick(): void;
@@ -90,6 +95,7 @@ abstract class BaseWorker
         do {
             $failed = false;
             $error = null;
+            $ticked = false;
             $hooks->tickBegin($this);
             $this->refreshDb(); // после рестарта MariaDB старое соединение мертво: Yii само его не восстанавливает
             try {
@@ -97,11 +103,18 @@ abstract class BaseWorker
                     Yii::$app->settings->reload(); // подхватываем правки настроек без перезапуска
                 }
                 \common\modules\ModuleRegistry::refresh(); // включение/выключение модуля — без перезапуска, как настройки
-                if (!\common\modules\ModuleRegistry::workerEnabled((string) $this->name)) {
+                if (\common\components\ops\Maintenance::active()) { // режим обслуживания (резервная копия, восстановление, обновление): проходы пропускаются
+                    if (!$this->maintenanceWarned) {
+                        $this->maintenanceWarned = true;
+                        Yii::info("Воркер «{$this->name}»: режим обслуживания, проходы приостановлены.", 'worker');
+                        fwrite(STDERR, sprintf("[%s] режим обслуживания: проходы приостановлены\n", date('c')));
+                    }
+                } elseif (!\common\modules\ModuleRegistry::workerEnabled((string) $this->name)) {
                     if (!$this->moduleWarned) {
                         $this->moduleWarned = true;
                         $module = \common\modules\ModuleRegistry::moduleOfWorker((string) $this->name);
                         Yii::info("Воркер «{$this->name}»: модуль «{$module}» выключен, проходы приостановлены.", 'worker');
+                        fwrite(STDERR, sprintf("[%s] модуль «%s» выключен: проходы приостановлены\n", date('c'), $module));
                     }
                 } elseif (($pause = $hooks->pauseReason($this)) !== null) {
                     if ($this->pausedResume === null) {
@@ -112,6 +125,10 @@ abstract class BaseWorker
                         }
                     }
                 } else {
+                    if ($this->maintenanceWarned) {
+                        $this->maintenanceWarned = false;
+                        Yii::info("Воркер «{$this->name}»: режим обслуживания снят, проходы возобновлены.", 'worker');
+                    }
                     if ($this->moduleWarned) {
                         $this->moduleWarned = false;
                         Yii::info("Воркер «{$this->name}»: модуль снова включён.", 'worker');
@@ -120,6 +137,7 @@ abstract class BaseWorker
                         Yii::info($this->pausedResume, 'worker');
                         $this->pausedResume = null;
                     }
+                    $ticked = true;
                     $this->tick();
                 }
             } catch (Throwable $e) {
@@ -127,12 +145,20 @@ abstract class BaseWorker
                 $failed = true;
                 $error = get_class($e) . ': ' . $e->getMessage();
                 Yii::error("Воркер «{$this->name}»: " . $error, 'worker');
+                if ($error !== $this->lastStderr) { // и в журнал службы (journalctl), без повторов одной и той же ошибки
+                    $this->lastStderr = $error;
+                    fwrite(STDERR, sprintf("[%s] ошибка прохода: %s\n", date('c'), $error));
+                }
+            }
+            if (!$failed) {
+                $this->lastStderr = null;
             }
             $hooks->tickEnd($this, $error);
             if ($once) {
                 return $failed ? 1 : 0;
             }
-            if ($failed || !$this->continuous) {
+            // непрерывный воркер (live-hub) без прохода — обслуживание, модуль выключен, пауза — тоже ждёт: иначе цикл крутится вхолостую (100% CPU)
+            if ($failed || !$ticked || !$this->continuous) {
                 $this->sleep($failed ? $this->errorBackoff : $this->interval());
             }
         } while (!$this->stop);

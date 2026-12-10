@@ -30,6 +30,12 @@ final class UploadModule extends AppModule
         return ['patient', 'storage', 'portal'];
     }
 
+    /** Метка инструкции для пациента `[[upload]]` (клиника и портал). */
+    public function extensions(): array
+    {
+        return self::bySide(['*' => ['guide.condition' => ['upload' => \common\components\upload\UploadGuideCondition::class]]]);
+    }
+
     public function permissions(): array
     {
         return self::bySide(['clinic' => [

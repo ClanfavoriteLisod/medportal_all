@@ -16,6 +16,9 @@ class PatientAccess extends ActionFilter
     /** @var string[] маршруты без входа (контроллер/действие) */
     public $public = ['auth/login'];
 
+    /** @var string[] маршруты, открытые всегда (страница ошибки, инструкция для пациента — модуль guide) */
+    public $open = ['error/index', 'guide/index'];
+
     /** @var string[] маршруты входа по ссылке: открыты всегда, в том числе при уже открытом сеансе (ссылка входит под своим пациентом) */
     public $linkRoutes = ['auth/link', 'auth/link-login'];
 
@@ -30,8 +33,8 @@ class PatientAccess extends ActionFilter
         $route = $action->controller->id . '/' . $action->id;
         $patient = PatientAuth::current();
         $response = Yii::$app->response;
-        if ($route === 'error/index') {
-            return true; // страница ошибки открыта всегда: и без входа, и при временном пароле
+        if (in_array($route, $this->open, true)) {
+            return true; // открыты всегда: и без входа, и при временном пароле, и до согласий
         }
         if (in_array($route, $this->linkRoutes, true)) {
             return true;

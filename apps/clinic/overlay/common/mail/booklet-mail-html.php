@@ -21,14 +21,14 @@ $align = $center ? 'center' : 'left';
 $content = static function (array $b) use ($message, $qr, $font, $mono, $align): string {
     $h = static fn (?string $s): string => Html::encode((string) $s);
     $o = '';
-    if ($b['n'] !== null || $b['title'] !== '') {
-        $o .= '<div style="margin:0 0 8px;font-size:16px;line-height:24px;font-weight:bold;color:#0b7a5d;' . $font . '">';
-    }
-    if ($b['n'] !== null) {
-        $o .= '<span style="display:inline-block;width:24px;height:24px;line-height:24px;border-radius:12px;background-color:#0f9d78;color:#ffffff;text-align:center;font-size:14px;margin-right:6px;">' . $h((string) $b['n']) . '</span>';
-    }
-    if ($b['n'] !== null || $b['title'] !== '') {
-        $o .= $h($b['title']) . '</div>';
+    if ($b['n'] !== null || $b['title'] !== '') { // номер и заголовок — таблицей: Outlook (Word) не знает inline-block, номер-кружок «слипался» с текстом
+        $o .= '<table role="presentation" cellpadding="0" cellspacing="0" border="0"' . ($align === 'center' ? ' align="center"' : '') . '><tr>';
+        if ($b['n'] !== null) {
+            $o .= '<td width="24" height="24" align="center" valign="middle" bgcolor="#0f9d78" style="width:24px;height:24px;border-radius:12px;background-color:#0f9d78;color:#ffffff;font-size:14px;line-height:24px;font-weight:bold;text-align:center;' . $font . '">' . $h((string) $b['n']) . '</td>'
+                . '<td width="8" style="width:8px;font-size:0;line-height:0;">&nbsp;</td>';
+        }
+        $o .= '<td valign="middle" style="font-size:16px;line-height:24px;font-weight:bold;color:#0b7a5d;text-align:left;' . $font . '">' . $h($b['title']) . '</td></tr></table>'
+            . '<div style="height:8px;line-height:8px;font-size:0;">&nbsp;</div>';
     }
     foreach ($b['notes'] as $note) {
         $o .= '<div style="font-size:13px;line-height:19px;color:#55645f;' . $font . '">' . $h($note) . '</div>';
@@ -46,8 +46,8 @@ $content = static function (array $b) use ($message, $qr, $font, $mono, $align):
     }
     foreach ($b['rows'] as [$label, $value, $big]) {
         $o .= '<div style="margin-top:10px;font-size:12px;line-height:17px;letter-spacing:.04em;text-transform:uppercase;color:#6a7a74;text-align:left;' . $font . '">' . $h($label) . '</div>';
-        $o .= $big
-            ? '<div style="margin-top:2px;padding:6px 10px;font-size:22px;line-height:28px;font-weight:bold;letter-spacing:.06em;color:#1b2a26;background-color:#eaf7f2;border:1.5px dashed #0f9d78;border-radius:8px;text-align:left;' . $mono . '">' . $h($value) . '</div>'
+        $o .= $big // пароль — ячейкой таблицы: у div Outlook не тянет фон и отступы на всю рамку
+            ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="#eaf7f2" style="padding:6px 10px;font-size:22px;line-height:28px;font-weight:bold;letter-spacing:.06em;color:#1b2a26;background-color:#eaf7f2;border:2px dashed #0f9d78;border-radius:8px;text-align:left;' . $mono . '">' . $h($value) . '</td></tr></table>'
             : '<div style="margin-top:2px;font-size:16px;line-height:24px;color:#1b2a26;word-break:break-all;text-align:left;' . $font . '">' . $h($value) . '</div>';
     }
     if ($b['after'] !== null) {

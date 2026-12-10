@@ -35,7 +35,7 @@ final class VideoBlock extends PatientBlock
     /** @param PatientCard $ctx */
     public function render(View $view, object $ctx): string
     {
-        return self::part($view, '_videos', ['patient' => $ctx->patient, 'records' => $this->records($ctx)]);
+        return self::part($view, '_videos', ['patient' => $ctx->patient, 'records' => $this->records($ctx), 'docs' => $ctx->docs(), 'ui' => $ctx->ui()]);
     }
 
     /** @return VideoRecord[] */
@@ -43,7 +43,7 @@ final class VideoBlock extends PatientBlock
     {
         $id = (int) $ctx->patient->id;
 
-        return $this->records[$id] ??= VideoRecord::alive()->andWhere(['patient_id' => $id])->with(['doctor', 'source', 'workplace'])
+        return $this->records[$id] ??= VideoRecord::alive()->andWhere(['patient_id' => $id])->with(['doctor', 'source', 'workplace', 'creator'])
             ->orderBy(['recorded_at' => SORT_DESC, 'id' => SORT_DESC])->all();
     }
 }

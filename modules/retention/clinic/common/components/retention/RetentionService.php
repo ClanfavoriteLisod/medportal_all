@@ -13,6 +13,7 @@ use common\models\PacsDownloadJob;
 use common\models\PatientDocument;
 use common\models\PatientStudyApproval;
 use common\models\StudyArchive;
+use common\models\VideoRecord;
 use Yii;
 
 /**
@@ -26,7 +27,7 @@ class RetentionService
     public static function config(string $kind, ?int $leadSeconds = null): array
     {
         $s = Yii::$app->settings;
-        $policy = (string) $s->get($kind === 'document' ? 'document.expiry_policy' : 'storage.expiry_policy');
+        $policy = (string) $s->get(match ($kind) { 'document' => 'document.expiry_policy', 'video' => 'video.expiry_policy', default => 'storage.expiry_policy' });
 
         return [
             'policy' => $policy, 'hide_days' => (int) $s->get('storage.hide_days'), 'extend_days' => (int) $s->get('storage.extend_days'), 'extend_max' => (int) $s->get('storage.extend_max'),
@@ -35,11 +36,11 @@ class RetentionService
         ];
     }
 
-    /** Один проход по просроченному и скрытому. @return array{archives:int,documents:int,errors:int} сколько объектов обработано */
+    /** Один проход по просроченному и скрытому. @return array{archives:int,documents:int,videos:int,errors:int} сколько объектов обработано */
     public function run(?int $now = null): array
     {
         $now ??= time();
-        $res = ['archives' => 0, 'documents' => 0, 'errors' => 0];
+        $res = ['archives' => 0, 'documents' => 0, 'videos' => 0, 'errors' => 0];
         $cfg = self::config('archive');
         foreach (StudyArchive::find()->where(['upload_status' => StudyArchive::UP_DONE])->andWhere(['not', ['storage_key' => null]])
             ->andWhere(['or', ['and', ['retention_state' => null], ['not', ['expires_at' => null]], ['<=', 'expires_at', $now + $cfg['lead']]], ['retention_state' => RetentionPolicy::STATE_HIDDEN]])->each(50) as $a) {
@@ -60,8 +61,64 @@ class RetentionService
                 Yii::error('Срок хранения документа ' . $d->id . ': ' . $e->getMessage(), 'retention');
             }
         }
+        if (Yii::$app->db->getTableSchema('{{%video_record}}') !== null && isset(Yii::$app->db->getTableSchema('{{%video_record}}')->columns['retention_state'])) {
+            $vcfg = self::config('video');
+            foreach (VideoRecord::find()->where(['status' => [VideoRecord::PUBLISHED, VideoRecord::HIDDEN]])->andWhere(['not', ['storage_key' => null]])
+                ->andWhere(['or', ['and', ['retention_state' => null], ['not', ['expires_at' => null]], ['<=', 'expires_at', $now + $vcfg['lead']]], ['retention_state' => RetentionPolicy::STATE_HIDDEN]])->each(50) as $v) {
+                try {
+                    $res['videos'] += $this->processVideo($v, $now, $vcfg) ? 1 : 0;
+                } catch (\Throwable $e) {
+                    $res['errors']++;
+                    Yii::error('Срок хранения видео ' . $v->id . ': ' . $e->getMessage(), 'retention');
+                }
+            }
+        }
 
         return $res;
+    }
+
+    /** Видео процедуры (video.expiry_policy: 1 — удалить из облака, 2 — скрыть и позже удалить, 3 — продлить, если пациент не смотрел). */
+    public function processVideo(VideoRecord $v, int $now, ?array $cfg = null): bool
+    {
+        $cfg ??= self::config('video');
+        $cfg['policy'] = in_array($cfg['policy'], ['1', '2', '3'], true) ? $cfg['policy'] : '1';
+        $d = RetentionPolicy::decide(self::item($v), $now, $cfg);
+        $log = static fn (string $what, string $text) => \common\models\PatientEvent::log((int) $v->patient_id, 'video', (string) $v->uid, $what, $text);
+        switch ($d['action']) {
+            case RetentionPolicy::EXTEND:
+                $v->updateAttributes(['expires_at' => $d['expires_at'], 'extended_count' => (int) $v->extended_count + 1]);
+                $log('retention_auto', Tr::fmt('срок хранения видео «{title}» продлён автоматически до {date}', ['title' => $v->title, 'date' => self::date($v->expires_at)]));
+                \common\components\video\VideoPortal::sync($v); // новый срок — пациенту
+
+                return true;
+            case RetentionPolicy::HIDE:
+                $v->updateAttributes(['retention_state' => RetentionPolicy::STATE_HIDDEN, 'retention_at' => $now]);
+                $log('retention_hide', Tr::fmt('срок истёк: видео «{title}» скрыто от пациента', ['title' => $v->title]));
+                \common\components\video\VideoPortal::sync($v); // published = false
+
+                return true;
+            case RetentionPolicy::DELETE:
+            case RetentionPolicy::PURGE_HIDDEN:
+                $this->removeVideo($v, $d['action'] === RetentionPolicy::DELETE ? Tr::fmt('видео «{title}» удалено из облака по сроку хранения', ['title' => $v->title]) : Tr::fmt('скрытое видео «{title}» удалено из облака по сроку', ['title' => $v->title]), $now);
+
+                return true;
+        }
+
+        return false;
+    }
+
+    /** Убрать видео из облака (файл и обложка) и у пациента; запись остаётся «удалено по сроку хранения», исходник в общей папке не трогается. */
+    public function removeVideo(VideoRecord $v, string $why, ?int $now = null): void
+    {
+        StorageCheck::dropQuietly($v->storage_key, $v->storage_code);
+        StorageCheck::dropQuietly($v->poster_key, $v->storage_code);
+        $v->updateAttributes(['status' => VideoRecord::EXPIRED, 'storage_key' => null, 'poster_key' => null, 'retention_state' => RetentionPolicy::STATE_DELETED, 'retention_at' => $now ?? time(), 'updated_at' => time()]);
+        \common\models\PatientEvent::log((int) $v->patient_id, 'video', (string) $v->uid, 'retention_delete', $why);
+        try {
+            PortalPublisher::videoDeleted($v);
+        } catch (\Throwable $e) {
+            Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
+        }
     }
 
     public function processArchive(StudyArchive $a, int $now, ?array $cfg = null): bool
@@ -202,16 +259,16 @@ class RetentionService
      *   unlimited — бессрочно (политика не применяется);
      *   restore — вернуть скрытое пациенту, срок — на storage.extend_days от сегодня.
      *
-     * @param StudyArchive|PatientDocument $item
+     * @param StudyArchive|PatientDocument|VideoRecord $item
      * @return string сообщение для администратора
      */
     public function setExpiry($item, string $mode, ?string $value, ?int $now = null): string
     {
         $now ??= time();
         $isDoc = $item instanceof PatientDocument;
-        $entity = $isDoc ? 'patient_document' : 'study_archive';
+        $isVideo = $item instanceof VideoRecord;
         if ($item->storage_key === null || $item->storage_key === '') {
-            return $isDoc ? Yii::t('medadmin', 'Копии в облаке нет: сначала «Выгрузить заново».') : Yii::t('medadmin', 'Архива в хранилище нет.');
+            return $isVideo ? Yii::t('medadmin', 'Видео в облаке нет.') : ($isDoc ? Yii::t('medadmin', 'Копии в облаке нет: сначала «Выгрузить заново».') : Yii::t('medadmin', 'Архива в хранилище нет.'));
         }
         $state = $item->retention_state;
         $old = self::date($item->expires_at) . ($state !== null ? ' (' . $state . ')' : '');
@@ -267,6 +324,12 @@ class RetentionService
             $item->extended_count = 0; // ручное решение начинает отсчёт автоматических продлений заново
         }
         $item->save(false);
+        if ($isVideo) {
+            \common\models\PatientEvent::log((int) $item->patient_id, 'video', (string) $item->uid, 'retention_manual', Tr::fmt('{note}: {date}', ['note' => $note, 'date' => self::date($item->expires_at)]));
+            \common\components\video\VideoPortal::sync($item); // новый срок; вернули скрытое — пациент снова видит
+
+            return Yii::t('medadmin', 'Готово: {note}.', ['note' => Tr::out($note)]);
+        }
         if ($isDoc) {
             \common\models\PatientEvent::document((int) $item->patient_id, (int) $item->id, 'retention_manual', Tr::fmt('{note}: {date}', ['note' => $note, 'date' => self::date($item->expires_at)]));
         } else {
@@ -300,7 +363,7 @@ class RetentionService
         }
     }
 
-    /** @param StudyArchive|PatientDocument $m @return array{expires_at:?int,retention_state:?string,retention_at:?int,extended_count:int,open_count:int} */
+    /** @param StudyArchive|PatientDocument|VideoRecord $m @return array{expires_at:?int,retention_state:?string,retention_at:?int,extended_count:int,open_count:int} */
     public static function item($m): array
     {
         return [

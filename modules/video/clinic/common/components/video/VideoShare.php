@@ -5,11 +5,13 @@ declare(strict_types=1);
 
 namespace common\components\video;
 
+use common\components\netshare\NetShareCheck;
 use common\models\VideoSource;
+use Yii;
 
 /**
  * Общая папка с записями (источник видео) на сервере клиники: подключена ли, читается ли, какие записи в ней есть.
- * Папку подключает `setup-video-share.sh` (CIFS, только чтение); здесь — только чтение каталогов.
+ * Папку подключает модуль «Сетевые диски» (или она уже есть на сервере); здесь — только чтение каталогов.
  */
 final class VideoShare
 {
@@ -20,6 +22,9 @@ final class VideoShare
     /** Ограничение по времени просмотра, секунд. */
     public const SCAN_SECONDS = 8.0;
 
+    /** Сколько секунд помнить список файлов за период (повторное открытие окна, поиск, смена источника туда-обратно). */
+    public const SCAN_CACHE = 60;
+
     /**
      * «Проверить доступ»: папка есть, подключена, читается; последние записи.
      *
@@ -28,18 +33,34 @@ final class VideoShare
     public static function check(VideoSource $s, int $limit = 15): array
     {
         $lines = [];
-        $path = $s->mount_path;
+        $path = $s->path();
+        $disk = $s->netshare_id !== null ? $s->netshare : null;
+        if ($s->netshare_id !== null && $disk === null) {
+            return self::result(false, 'Сетевой диск источника удалён — выберите другой.', [['fail', 'Нет сетевого диска #' . $s->netshare_id]]);
+        }
+        if ($disk !== null && !$disk->enabled) {
+            return self::result(false, 'Сетевой диск «' . $disk->title . '» выключен (Система → Сетевые диски).', [['fail', 'Диск выключен']]);
+        }
+        @scandir($path); // обращение подключает сетевой диск (automount)
         if (!is_dir($path)) {
-            return self::result(false, 'Папка ' . $path . ' не найдена на сервере — подключите общую папку (setup-video-share.sh).', [['fail', 'Нет папки ' . $path]]);
+            $why = $disk !== null
+                ? ($s->subdir !== '' && is_dir($disk->mountPoint()) ? 'на диске «' . $disk->title . '» нет подпапки ' . $s->subdir : 'сетевой диск «' . $disk->title . '» не подключён — Система → Сетевые диски, «Проверить»')
+                : 'папка ' . $path . ' не найдена на сервере';
+
+            return self::result(false, 'Нет доступа: ' . $why . '.', [['fail', 'Нет папки ' . $path]]);
         }
         $mount = self::mountOf($path);
         if ($mount === null) {
             $lines[] = ['warn', 'Не удалось прочитать список подключений (/proc/self/mountinfo).'];
-        } elseif ($mount['point'] !== (realpath($path) ?: $path)) {
-            $lines[] = ['warn', 'Папка не подключена отдельно: это часть ' . $mount['point'] . ' (' . $mount['type'] . '). Если общая папка должна быть здесь — она не смонтирована.'];
+        } elseif ($disk !== null && $mount['point'] !== $disk->mountPoint()) {
+            $lines[] = ['fail', 'Сетевой диск «' . $disk->title . '» не подключён (на месте — ' . $mount['point'] . ', ' . $mount['type'] . ').'];
+
+            return self::result(false, 'Нет доступа: сетевой диск «' . $disk->title . '» не подключён — Система → Сетевые диски, «Проверить».', $lines);
+        } elseif ($disk === null && $mount['point'] !== (realpath($path) ?: $path)) {
+            $lines[] = ['ok', 'Папка на сервере (раздел ' . $mount['point'] . ', ' . $mount['type'] . ')'];
         } else {
             $lines[] = [in_array($mount['type'], ['cifs', 'smb3', 'nfs', 'nfs4'], true) ? 'ok' : 'warn', 'Подключена: ' . $mount['source'] . ' (' . $mount['type'] . ')'];
-            $lines[] = $mount['ro'] ? ['ok', 'Только чтение'] : ['warn', 'Подключена с записью — лучше только чтение (ro): исходники записей не должны меняться.'];
+            $lines[] = $mount['ro'] ? ['ok', 'Только чтение'] : ['warn', 'Подключена с записью — для записей видео лучше только чтение: исходники не должны меняться.'];
         }
         if (!is_readable($path) || ($dh = @opendir($path)) === false) {
             $lines[] = ['fail', 'Нет прав на чтение папки для пользователя ' . self::processUser() . '.'];
@@ -66,17 +87,52 @@ final class VideoShare
         return self::result(!$fail, $fail ? 'Ошибка доступа.' : ($warn ? 'Доступ есть, есть замечания.' : 'Доступ есть.') . ' Файлов: ' . $scan['total'] . ($scan['partial'] ? '+' : ''), $lines, $scan['files'], $scan['total'], $scan['partial']);
     }
 
+    /** Файлы рядом с записями, которые точно не папки и не видео: их не проверяем (каждая проверка по сети — запрос к файловому серверу). */
+    private const SKIP_EXT = ['xml', 'txt', 'jpg', 'jpeg', 'png', 'bmp', 'json', 'log', 'ini', 'db', 'nfo', 'srt', 'idx', 'md5', 'sha1'];
+
+    /** Запас по дате записи из имени папки или файла, сек. (часовой пояс, запись через полночь). */
+    private const DATE_MARGIN = 86400;
+
     /**
      * Файлы записей источника, новые сверху.
      *
+     * С периодом (`$fromTs`/`$toTs`) не заходит в папки и не проверяет файлы, у которых дата записи в имени (SDI20261204_…, REC-SDI-…)
+     * вне периода — по сети это главное время. Папки без даты в имени (фамилия, месяц) просматриваются всегда.
+     * Каждый элемент проверяется одним lstat (папка, ссылка, размер и время — разом). Итог с периодом кэшируется на SCAN_CACHE секунд.
+     *
      * @return array{files: list<array{path: string, size: int, mtime: int, recorded_at: ?int, writing: bool}>, total: int, partial: bool}
      */
-    public static function scan(VideoSource $s, int $limit): array
+    public static function scan(VideoSource $s, int $limit, ?int $fromTs = null, ?int $toTs = null, bool $fresh = false): array
     {
-        $root = $s->mount_path;
-        $exts = array_flip($s->extensionList());
+        $root = $s->path();
+        if ($root === '') {
+            return ['files' => [], 'total' => 0, 'partial' => false];
+        }
+        $cache = Yii::$app->has('cache') && ($fromTs !== null || $toTs !== null) ? Yii::$app->cache : null;
+        $key = ['video-scan', $s->id, $root, $s->updated_at ?? 0, $fromTs, $toTs];
+        $raw = !$fresh && $cache !== null ? $cache->get($key) : false;
+        if (!is_array($raw)) {
+            $raw = self::walk($s, $root, $fromTs, $toTs);
+            $cache?->set($key, $raw, self::SCAN_CACHE);
+        }
         $minAge = max(0, (int) $s->min_age_minutes) * 60;
         $now = time();
+        $found = [];
+        foreach ($raw['files'] as $f) {
+            $f['writing'] = $now - $f['mtime'] < $minAge; // «ещё пишется» — на сейчас, не на время просмотра папки
+            $found[] = $f;
+        }
+
+        return ['files' => array_slice($found, 0, $limit), 'total' => count($found), 'partial' => $raw['partial']];
+    }
+
+    private static function walk(VideoSource $s, string $root, ?int $fromTs, ?int $toTs): array
+    {
+        $exts = array_flip($s->extensionList());
+        $skip = array_flip(self::SKIP_EXT);
+        $lo = $fromTs !== null ? $fromTs - self::DATE_MARGIN : null;
+        $hi = $toTs !== null ? $toTs + self::DATE_MARGIN : null;
+        $outside = static fn (?int $t): bool => $t !== null && (($lo !== null && $t < $lo) || ($hi !== null && $t > $hi));
         $deadline = microtime(true) + self::SCAN_SECONDS;
         $seen = 0;
         $partial = false;
@@ -84,11 +140,11 @@ final class VideoShare
         $stack = [['', 0]];
         while ($stack !== []) {
             [$rel, $depth] = array_pop($stack);
-            $dh = @opendir($root . ($rel === '' ? '' : '/' . $rel));
-            if ($dh === false) {
+            $names = @scandir($root . ($rel === '' ? '' : '/' . $rel), SCANDIR_SORT_NONE);
+            if ($names === false) {
                 continue;
             }
-            while (($name = readdir($dh)) !== false) {
+            foreach ($names as $name) {
                 if ($name === '.' || $name === '..' || $name[0] === '.') {
                     continue;
                 }
@@ -97,76 +153,47 @@ final class VideoShare
                     break 2;
                 }
                 $r = $rel === '' ? $name : $rel . '/' . $name;
-                $full = $root . '/' . $r;
-                if (is_link($full)) {
-                    continue; // ссылки не идём: только сама общая папка
+                $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+                if (isset($skip[$ext])) {
+                    continue;
                 }
-                if (is_dir($full)) {
+                $isVideo = isset($exts[$ext]);
+                // дата в имени вне периода: папку не открываем, файл не проверяем
+                if ($outside($s->recordedAt($isVideo ? $r : $name))) {
+                    continue;
+                }
+                $st = @lstat($root . '/' . $r);
+                if ($st === false) {
+                    continue;
+                }
+                $type = $st['mode'] & 0170000;
+                if ($type === 0040000) {
                     if ($depth + 1 < self::SCAN_DEPTH) {
                         $stack[] = [$r, $depth + 1];
                     }
-                } elseif (isset($exts[strtolower(pathinfo($name, PATHINFO_EXTENSION))])) {
-                    $st = @stat($full);
-                    if ($st !== false) {
-                        $found[] = ['path' => $r, 'size' => (int) $st['size'], 'mtime' => (int) $st['mtime'], 'recorded_at' => $s->recordedAt($r), 'writing' => $now - (int) $st['mtime'] < $minAge];
+                } elseif ($type === 0100000 && $isVideo) { // ссылки (0120000) не берём: только сама общая папка
+                    $recorded = $s->recordedAt($r);
+                    if ($recorded === null && $outside((int) $st['mtime'])) {
+                        continue;
                     }
+                    $found[] = ['path' => $r, 'size' => (int) $st['size'], 'mtime' => (int) $st['mtime'], 'recorded_at' => $recorded];
                 }
-            }
-            if (is_resource($dh)) {
-                closedir($dh);
             }
         }
         usort($found, static fn ($a, $b) => ($b['recorded_at'] ?? $b['mtime']) <=> ($a['recorded_at'] ?? $a['mtime']));
 
-        return ['files' => array_slice($found, 0, $limit), 'total' => count($found), 'partial' => $partial];
+        return ['files' => $found, 'partial' => $partial];
     }
 
-    /**
-     * Подключение, в котором лежит путь: точка, тип ФС, источник, только чтение. Из /proc/self/mountinfo (самое длинное совпадение).
-     *
-     * @return array{point: string, type: string, source: string, ro: bool}|null
-     */
+    /** Подключение, в котором лежит путь (точка, тип ФС, источник, только чтение) — см. NetShareCheck::mountOf. */
     public static function mountOf(string $path, string $mountinfo = '/proc/self/mountinfo'): ?array
     {
-        $text = @file_get_contents($mountinfo);
-        if ($text === false) {
-            return null;
-        }
-        $real = realpath($path) ?: $path;
-        $best = null;
-        foreach (explode("\n", $text) as $line) {
-            // 36 35 98:0 /mnt1 /mnt2 rw,noatime master:1 - ext3 /dev/root rw,errors=continue
-            $parts = explode(' - ', $line, 2);
-            if (count($parts) !== 2) {
-                continue;
-            }
-            $a = explode(' ', $parts[0]);
-            $b = explode(' ', $parts[1]);
-            if (count($a) < 6 || count($b) < 3) {
-                continue;
-            }
-            $point = stripcslashes($a[4]); // пробелы в путях записаны как \040
-            if ($real === $point || str_starts_with($real, rtrim($point, '/') . '/') || $point === '/') {
-                if ($best === null || strlen($point) >= strlen($best['point'])) {
-                    $opts = explode(',', $a[5] . ',' . $b[2]);
-                    $best = ['point' => $point, 'type' => $b[0], 'source' => stripcslashes($b[1]), 'ro' => in_array('ro', $opts, true)];
-                }
-            }
-        }
-
-        return $best;
+        return NetShareCheck::mountOf($path, $mountinfo);
     }
 
     private static function processUser(): string
     {
-        if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
-            $u = posix_getpwuid(posix_geteuid());
-            if (is_array($u)) {
-                return (string) $u['name'];
-            }
-        }
-
-        return (string) get_current_user();
+        return NetShareCheck::processUser();
     }
 
     private static function result(bool $ok, string $message, array $lines, array $files = [], int $total = 0, bool $partial = false): array

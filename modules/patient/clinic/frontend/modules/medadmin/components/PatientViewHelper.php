@@ -57,7 +57,7 @@ class PatientViewHelper
         foreach ($evs as $ev) {
             $uid = $ev->user_id ? (int) $ev->user_id : 0;
             if ($uid && !array_key_exists($uid, $this->evUsers)) {
-                $this->evUsers[$uid] = User::findOne($uid);
+                $this->evUsers[$uid] = User::find()->with('profile')->where(['id' => $uid])->one();
             }
             $who = $uid ? ($this->evUsers[$uid] !== null ? $this->evUsers[$uid]->displayName : '#' . $uid) : Yii::t('medadmin', 'система / пациент');
             $sec = $id === 'hist-all' ? \common\components\patient\EventText::section((string) $ev->entity) : ($section((string) $ev->action) ?: (strpos($id, 'hist-doc-') === 0 ? Yii::t('medadmin', 'Документы') : ''));
@@ -81,11 +81,14 @@ class PatientViewHelper
             . '<div class="pv-dialog-form">' . $body . '</div></dialog>';
     }
 
+    /** @var array<int, \common\models\Patient|null> */
+    private array $patients = [];
+
     /** Форма загрузки документов; `$iuid` задан — файлы сразу прикрепляются к этому исследованию. */
     public function uploadForm(int $patientId, string $iuid, string $defType, string $defDate): string
     {
         $accept = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
-        $patient = \common\models\Patient::findOne($patientId);
+        $patient = $this->patients[$patientId] ??= \common\models\Patient::findOne($patientId); // форма — у каждого исследования
         $gate = $patient !== null && class_exists(\common\components\cabinet\CabinetAuto::class) ? \common\components\cabinet\CabinetAuto::formAttrs(Yii::$app->view, $patient, true) : [];
 
         return Html::beginForm(['document/upload', 'patientId' => $patientId], 'post', ['enctype' => 'multipart/form-data'] + $gate)

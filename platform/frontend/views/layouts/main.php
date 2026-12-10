@@ -19,11 +19,12 @@ $theme = \common\models\User::currentTheme();
 $isDark = $theme === \common\models\UserProfile::THEME_DARK;
 
 /** Пункт бокового меню; активный подсвечивается по точному маршруту. */
-$navLink = static function (string $label, string $url, string $exactRoute) use ($route): string {
+$navLink = static function (string $label, $url, string $exactRoute, bool $external = false) use ($route): string {
+    // $url: маршрут '/контроллер/действие', массив маршрута с параметрами или внешний адрес (свои ссылки редактора меню)
     return Html::a(
         Html::encode($label),
-        Url::to([$url]),
-        ['class' => 'fe-side-link' . ($route === $exactRoute ? ' active' : '')]
+        $external ? $url : Url::to(is_array($url) ? $url : [$url]),
+        ['class' => 'fe-side-link' . ($exactRoute !== '' && $exactRoute === $route ? ' active' : '')] + ($external ? ['target' => '_blank', 'rel' => 'noopener'] : [])
     );
 };
 
@@ -93,7 +94,7 @@ $this->beginPage();
     <?php foreach (\common\components\web\NavMenu::sections('@frontend/config') as $menuSection): ?>
     <div class="fe-side-title"><?= Html::encode($menuSection['title']) ?></div>
     <?php foreach ($menuSection['items'] as $menuItem): ?>
-    <?= $navLink($menuItem['label'], '/' . $menuItem['route'], $menuItem['route']) ?>
+    <?= $navLink($menuItem['label'], $menuItem['url'] ?? '/' . $menuItem['route'], $menuItem['route'], $menuItem['external'] ?? false) ?>
     <?php endforeach; ?>
     <?php endforeach; ?>
 </nav>

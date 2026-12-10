@@ -48,10 +48,17 @@ $linkUrl = $linkKey !== null && $portal !== null ? AccessKey::url((string) $port
         </div>
         <div class="pv-foot pv-foot-line">
             <?php if ($linkUrl !== null || $tempPassword !== null): ?>
-                <?php if (\frontend\modules\medadmin\Module::can('cabinet/portal-booklet')): ?><?= Html::a(Yii::t('medadmin', 'Печать буклета'), ['cabinet/portal-booklet', 'id' => $patient->id], ['class' => 'btn btn-outline-primary btn-sm', 'data-booklet' => '1', 'data-mail' => \yii\helpers\Url::to(['cabinet/portal-booklet-email', 'id' => $patient->id]), 'title' => Yii::t('medadmin', 'Листок для пациента: логотип, QR-код и ссылка входа, логин и пароль; язык выбирается на странице предпросмотра')]) ?><?php endif; ?>
+                <?php // окно «Печать и отправка» (модуль handout; выключен — кнопки нет) ?>
+                <?= class_exists(\common\components\handout\Handout::class) ? \common\components\handout\Handout::button('cabinet-login', $patient, [], Yii::t('medadmin', 'Печать буклета'), ['title' => Yii::t('medadmin', 'Листок для пациента: логотип, QR-код и ссылка входа, логин и пароль; язык выбирается на странице предпросмотра')]) : '' ?>
             <?php else: ?>
                 <?= Html::button(Yii::t('medadmin', 'Печать буклета'), ['class' => 'btn btn-outline-primary btn-sm', 'disabled' => true, 'title' => Yii::t('medadmin', 'Сначала выдайте пароль или ссылку')]) ?>
             <?php endif; ?>
+            <?php // кнопки модулей-плагинов (точка cabinet.portal-tool), напр. «Инструкция»
+            foreach (\common\modules\ModuleRegistry::extensions(\common\components\cabinet\CabinetPortalTool::POINT) as $ext) {
+                if ($ext['enabled'] && is_subclass_of($ext['class'], \common\components\cabinet\CabinetPortalTool::class)) {
+                    echo (new $ext['class']())->render($this, $patient);
+                }
+            } ?>
         </div>
         <?php if ($lockedUntil !== null): ?>
             <div class="alert alert-warning py-2 small mb-0 mt-3">

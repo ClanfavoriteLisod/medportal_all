@@ -23,7 +23,10 @@ use common\models\StudyArchive;
  */
 final class PortalPublisher
 {
-    /** Настройки портала (все ключи схемы с «portal»): полный снимок текущих значений — портал приводит свою копию к ним. */
+    /**
+     * Настройки портала (все ключи схемы с «portal»): полный снимок текущих значений — портал приводит свою копию к ним.
+     * modules — включённые модули клиники: портал следует за ними (ClinicModules), напр. инструкция показывает разделы только включённых модулей.
+     */
     public static function settingsPayload(): array
     {
         $values = [];
@@ -31,7 +34,7 @@ final class PortalPublisher
             $values[$name] = \Yii::$app->settings->get($name);
         }
 
-        return ['values' => $values];
+        return ['values' => $values, 'modules' => \common\modules\ModuleRegistry::enabledIds()];
     }
 
     /** Изменилась настройка: если она относится к порталу, он получит свежий снимок. Сбой очереди не должен мешать сохранению настройки. */
@@ -168,6 +171,7 @@ final class PortalPublisher
             'email_enabled' => (bool) ($p->email_enabled ?? false),
             'notify_phone' => $p->cabinet !== null && (string) $p->cabinet->notify_phone !== '' ? (string) $p->cabinet->notify_phone : null,
             'notify_email' => $p->cabinet !== null && (string) $p->cabinet->notify_email !== '' ? (string) $p->cabinet->notify_email : null,
+            'notify_emails' => $p->cabinet !== null ? array_map(static fn ($r) => ['email' => $r['email'], 'on' => $r['on'], 'mis' => $r['src'] === PatientCabinet::EMAIL_MIS], $p->cabinet->emails()) : [],
         ] + self::adminContact($p);
     }
 
@@ -350,6 +354,8 @@ final class PortalPublisher
             'document_uid' => (string) $d['uid'],
             'patient_id' => (int) $d['patient_id'],
             'doc_type' => (string) $d['doc_type'],
+            // подпись типа из списка «Типы документов» на всех языках (встроенные типы портал переводит сам)
+            'doc_type_labels' => PatientDocument::typeTexts((string) $d['doc_type']),
             'doc_date' => substr((string) $d['doc_date'], 0, 10),
             'comment' => isset($d['comment']) && trim((string) $d['comment']) !== '' ? mb_substr((string) $d['comment'], 0, 500) : null,
             'filename' => (string) $d['filename'],
@@ -388,5 +394,53 @@ final class PortalPublisher
     public static function documentDeleted(PatientDocument $d): bool
     {
         return PortalOutbox::enqueue(PortalCommand::DOCUMENT_DELETE, ['document_uid' => (string) $d->uid], 'docdel:' . $d->uid) !== null;
+    }
+
+    /**
+     * Видео процедуры (video.upsert): только когда готово в облаке и решено, видит ли его пациент — «опубликовано» (published = true)
+     * или «скрыто» (false); «на проверке» порталу не передаётся. Документы под видео — UID прикреплённых документов (портал покажет
+     * только видимые пациенту по их собственной публикации). Возвращает false, если команда не поставлена.
+     */
+    public static function video(\common\models\VideoRecord $r): bool
+    {
+        if ((string) $r->storage_key === '' || !in_array($r->status, [\common\models\VideoRecord::PUBLISHED, \common\models\VideoRecord::HIDDEN], true)) {
+            return false;
+        }
+        $patient = Patient::findOne((int) $r->patient_id);
+        if ($patient === null || PortalOutbox::enqueue(PortalCommand::PATIENT_UPSERT, self::patientPayload($patient), 'patient:' . $patient->id) === null) {
+            return false;
+        }
+
+        return PortalOutbox::enqueue(PortalCommand::VIDEO_UPSERT, self::videoPayload($r), 'video:' . $r->uid) !== null;
+    }
+
+    /** @return array<string,mixed> */
+    public static function videoPayload(\common\models\VideoRecord $r): array
+    {
+        $ids = $r->documentIds();
+        $docs = $ids === [] ? [] : PatientDocument::find()->select('uid')->where(['id' => $ids, 'patient_id' => $r->patient_id, 'deleted_at' => null])->column();
+
+        return [
+            'video_uid' => (string) $r->uid,
+            'patient_id' => (int) $r->patient_id,
+            'title' => mb_substr((string) $r->title, 0, 255),
+            'recorded_at' => $r->recorded_at !== null ? (int) $r->recorded_at : null,
+            'duration' => $r->duration !== null ? (int) $r->duration : null,
+            'width' => $r->width !== null ? (int) $r->width : null,
+            'height' => $r->height !== null ? (int) $r->height : null,
+            'size' => (int) $r->size,
+            'storage_key' => (string) $r->storage_key,
+            'poster_key' => $r->poster_key !== null && $r->poster_key !== '' ? (string) $r->poster_key : null,
+            'storage' => $r->storage_code !== null && $r->storage_code !== '' ? (string) $r->storage_code : null,
+            'published' => $r->status === \common\models\VideoRecord::PUBLISHED && $r->retention_state !== 'hidden', // скрыто по сроку — как «Скрыть»
+            'expires_at' => $r->expires_at !== null ? (int) $r->expires_at : null,
+            'document_uids' => array_slice(array_values(array_unique(array_map('strval', $docs))), 0, PortalCommand::VIDEO_MAX_DOCS),
+        ];
+    }
+
+    /** Видео удалено: портал убирает его у пациента (неизвестное порталу — не ошибка). */
+    public static function videoDeleted(\common\models\VideoRecord $r): bool
+    {
+        return PortalOutbox::enqueue(PortalCommand::VIDEO_DELETE, ['video_uid' => (string) $r->uid], 'videodel:' . $r->uid) !== null;
     }
 }

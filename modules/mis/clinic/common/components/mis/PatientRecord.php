@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\mis;
 
 /**
- * Карточка пациента из МИС в едином виде (А-19). Источники (ДокторЕлекс, ARIA) приводят свои поля к этому формату,
+ * Карточка пациента из МИС в едином виде (А-19). Источники (Doctor Eleks, ARIA) приводят свои поля к этому формату,
  * дальше работает только PatientImporter — он про конкретные МИС ничего не знает.
  */
 final class PatientRecord
@@ -30,9 +30,9 @@ final class PatientRecord
     public $email;
     /** @var bool */
     public $alive = true;
-    /** @var bool тестовый пациент (категории 101/102 в ДокторЕлекс, test_pt_ind в ARIA) */
+    /** @var bool тестовый пациент (категории 101/102 в Doctor Eleks, test_pt_ind в ARIA) */
     public $isTest = false;
-    /** @var bool|null были ли платежи (только ДокторЕлекс) */
+    /** @var bool|null были ли платежи (только Doctor Eleks) */
     public $profit;
     /** @var string|null логин/идентификатор ответственного администратора в МИС этого подразделения */
     public $adminMisId;

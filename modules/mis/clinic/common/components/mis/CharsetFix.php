@@ -7,7 +7,7 @@ namespace common\components\mis;
 /**
  * Кодировки МИС. Внутри системы всё в UTF-8.
  *
- *  none              источник уже отдаёт UTF-8 (ДокторЕлекс, nvarchar; для FreeTDS: client charset = UTF-8)
+ *  none              источник уже отдаёт UTF-8 (Doctor Eleks, nvarchar; для FreeTDS: client charset = UTF-8)
  *  cp1251            источник отдаёт текст в cp1251 байтами как есть (ARIA через pdo_dblib без перекодировки на стороне FreeTDS)
  *  cp1252_as_cp1251  ARIA: в базе байты cp1251, а сервер считает их cp1252 и отдаёт драйверу как латиницу с диакритикой
  *                    («Ïðèâåò»). Старый код чинил это iconv(…, 'cp1252'), получая байты cp1251; мы доводим до UTF-8.

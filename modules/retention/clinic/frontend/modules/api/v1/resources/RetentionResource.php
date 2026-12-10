@@ -13,7 +13,7 @@ use common\models\StudyArchive;
 /** Строки страницы «Сроки хранения»: архив исследования или документ со сроком, и заявка пациента «Підготувати образ». */
 final class RetentionResource
 {
-    /** @param array{kind:string,item:StudyArchive|PatientDocument,patient_id:int,title:string,expires:?int} $r */
+    /** @param array{kind:string,item:StudyArchive|PatientDocument|\common\models\VideoRecord,patient_id:int,title:string,expires:?int} $r kind: archive | document | video */
     public static function item(array $r, ?string $patientName): array
     {
         $i = $r['item'];

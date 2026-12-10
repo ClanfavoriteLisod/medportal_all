@@ -1,0 +1,3 @@
+{% set src = qr(b.value) %}
+{% if src %}<div class="t-qr"><img src="{{ src }}" alt="QR" style="width:{{ b.size }}mm;height:{{ b.size }}mm"></div>{% endif %}
+{% if b.show_url and b.value|trim %}<div class="t-url">{{ b.value }}</div>{% endif %}

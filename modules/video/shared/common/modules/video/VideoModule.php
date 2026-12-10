@@ -44,6 +44,15 @@ final class VideoModule extends AppModule
         ]]);
     }
 
+    /** Плагин модуля «Документы»: кнопка «К видео» в строке документа; метка инструкции для пациента `[[video]]` (клиника и портал). */
+    public function extensions(): array
+    {
+        return self::bySide([
+            '*' => ['guide.condition' => ['video' => \common\components\video\VideoGuideCondition::class]],
+            'clinic' => ['document.row-tool' => ['video' => \frontend\modules\medadmin\components\VideoDocRowTool::class]],
+        ]);
+    }
+
     public function actions(): array
     {
         return self::bySide(['clinic' => [
@@ -56,6 +65,9 @@ final class VideoModule extends AppModule
                 'video/publish' => 'video.publish',
                 'video/hide' => 'video.publish',
                 'video/retry' => 'video.add',
+                'video/doc-attach' => 'video.add',
+                'video/doc-detach' => 'video.add',
+                'video/doc-to' => 'video.add',
                 'video/watch' => 'video.view',
             ],
         ]]);
@@ -91,9 +103,19 @@ final class VideoModule extends AppModule
                 'type' => 'enum', 'default' => 'own', 'label' => 'Какие записи видны в разделе «Записи»',
                 'options' => ['own' => 'только этого рабочего места', 'all' => 'все'],
             ],
-            'video.title_presets' => [
-                'type' => 'text', 'default' => '', 'label' => 'Частые названия процедур',
-                'help' => 'По одному в строке — подсказки в поле «Название» окна «Додати відео».',
+        ]]);
+    }
+
+    public function lists(): array
+    {
+        return self::bySide(['clinic' => [
+            'video.doctors' => [
+                'kind' => 'users', 'scope' => 'workplace', 'label' => 'Врачи в «Додати відео»',
+                'help' => 'Кого можно выбрать в поле «Врач». Не задан — все, у кого есть право «Додати відео» и доступ к месту.',
+            ],
+            'video.titles' => [
+                'kind' => 'strings', 'scope' => 'workplace', 'label' => 'Частые названия процедур',
+                'help' => 'Подсказки в поле «Название» окна «Додати відео» (на языке сотрудника).',
             ],
         ]]);
     }
@@ -110,6 +132,12 @@ final class VideoModule extends AppModule
 
     public function tables(): array
     {
-        return self::bySide(['clinic' => ['video_source', 'video_source_workplace', 'video_record', 'video_document']]);
+        return self::bySide(['clinic' => ['video_source', 'video_source_workplace', 'video_record', 'video_document'], 'portal' => ['video_record', 'video_document']]);
+    }
+
+    /** Раздел «Відео» на портале пациента (виден, когда у пациента есть опубликованные видео). */
+    public function portal(): bool
+    {
+        return true;
     }
 }

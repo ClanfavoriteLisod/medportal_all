@@ -59,8 +59,6 @@ final class CabinetModule extends AppModule
                 'cabinet/portal-link' => 'cabinet.login',
                 'cabinet/portal-unlock' => 'cabinet.login',
                 'cabinet/portal-open' => 'cabinet.login',
-                'cabinet/portal-booklet' => 'cabinet.login',
-                'cabinet/portal-booklet-email' => 'cabinet.login',
             ],
             'api' => [
                 'cabinet/view' => 'patient.view',
@@ -77,6 +75,16 @@ final class CabinetModule extends AppModule
                 'cabinet/unlock' => 'cabinet.login',
                 'cabinet/open' => 'cabinet.login',
             ],
+        ]]);
+    }
+
+    /** Плагин модуля «Печать и отправка» (мягкий: без него кнопки «Печать буклета» нет): буклет входа. */
+    public function extensions(): array
+    {
+        return self::bySide(['clinic' => [
+            'handout.doc' => ['cabinet-login' => \common\components\cabinet\CabinetLoginHandout::class],
+            // буклеты — документы конструктора модуля «Печать и отправка» (по умолчанию — documents/*.json; правят в backend)
+            'handout.document' => ['cabinet-login' => \common\components\cabinet\LoginBookletDoc::class, 'study' => \common\components\cabinet\StudyBookletDoc::class],
         ]]);
     }
 

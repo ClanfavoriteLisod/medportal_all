@@ -13,11 +13,12 @@ use yii\widgets\Breadcrumbs;
 $route = Yii::$app->controller->id . '/' . Yii::$app->controller->action->id;
 
 /** Пункт бокового меню: активен только при точном совпадении маршрута. */
-$navLink = static function (string $label, string $url, string $exactRoute) use ($route) {
+$navLink = static function (string $label, $url, string $exactRoute, bool $external = false) use ($route) {
+    // $url: маршрут '/контроллер/действие', массив маршрута с параметрами или внешний адрес (свои ссылки редактора меню)
     return Html::a(
         Html::encode($label),
-        Url::to([$url]),
-        ['class' => 'adm-sidebar-link' . ($exactRoute === $route ? ' active' : '')]
+        $external ? $url : Url::to(is_array($url) ? $url : [$url]),
+        ['class' => 'adm-sidebar-link' . ($exactRoute !== '' && $exactRoute === $route ? ' active' : '')] + ($external ? ['target' => '_blank', 'rel' => 'noopener'] : [])
     );
 };
 
@@ -73,7 +74,7 @@ $this->beginPage();
     <div class="adm-sidebar-section">
         <div class="adm-sidebar-title"><?= Html::encode($menuSection['title']) ?></div>
         <?php foreach ($menuSection['items'] as $menuItem): ?>
-        <?= $navLink($menuItem['label'], '/' . $menuItem['route'], $menuItem['route']) ?>
+        <?= $navLink($menuItem['label'], $menuItem['url'] ?? '/' . $menuItem['route'], $menuItem['route'], $menuItem['external'] ?? false) ?>
         <?php endforeach; ?>
     </div>
     <?php endforeach; ?>

@@ -5,18 +5,21 @@ declare(strict_types=1);
 
 namespace common\models;
 
+use common\modules\ModuleRegistry;
 use Yii;
 use yii\db\ActiveRecord;
 use yii\db\Query;
 
 /**
- * Источник видео процедур (spec/MODULES.md, 7.1): общая папка кабинета (`\\server\205\RECORD`), подключённая к серверу клиники
- * только на чтение (`/mnt/video/205`, скрипт `setup-video-share.sh`). Ведёт IT: backend → Модули → Видео процедур.
+ * Источник видео процедур (spec/MODULES.md, 7.1): общая папка кабинета (`\\server\205\RECORD`) — сетевой диск модуля основы
+ * «Сетевые диски» (+ подпапка) или любая папка на сервере клиники. Ведёт IT: backend → Модули → Видео процедур. Путь к файлам — path().
  *
  * @property int $id
  * @property string $title
- * @property string $share_path путь на файловом сервере — для людей (подсказка, что подключено)
- * @property string $mount_path где папка подключена на сервере клиники
+ * @property int|null $netshare_id сетевой диск; null — папка на сервере (mount_path)
+ * @property string $subdir подпапка на сетевом диске ('' — корень диска)
+ * @property string $share_path путь на файловом сервере — для людей (только у «папки на сервере»)
+ * @property string|null $mount_path папка на сервере (если не сетевой диск)
  * @property string $extensions расширения файлов записей через запятую
  * @property int $min_age_minutes файл моложе — ещё пишется, выбрать нельзя
  * @property string|null $name_patterns регулярные выражения (по одному в строке): время записи из пути файла
@@ -35,8 +38,14 @@ class VideoSource extends ActiveRecord
     /** Время записи из имени у плат захвата: папка `SDI20261201_125041_…`, файл `REC-SDI-20261201125041…`. */
     public const DEFAULT_PATTERNS = "SDI(\\d{8})_(\\d{6})\nREC-SDI-(\\d{14})";
 
+    public const LOCATION_DISK = 'disk';
+    public const LOCATION_FOLDER = 'folder';
+
     /** @var int[]|null рабочие места для формы (пусто — все) */
     public $workplaceIdsInput;
+
+    /** @var string|null где файлы (форма): disk | folder */
+    public $location;
 
     public static function tableName(): string
     {
@@ -51,13 +60,25 @@ class VideoSource extends ActiveRecord
     public function rules(): array
     {
         return [
-            [['title', 'mount_path'], 'trim'],
-            [['title', 'mount_path'], 'required'],
+            [['title', 'mount_path', 'share_path', 'subdir'], 'trim'],
+            ['title', 'required'],
             ['title', 'string', 'max' => 128],
+            ['location', 'default', 'value' => fn () => $this->locationNow()],
+            ['location', 'in', 'range' => [self::LOCATION_DISK, self::LOCATION_FOLDER]],
+            // сетевой диск + подпапка
+            ['netshare_id', 'required', 'when' => fn () => $this->location === self::LOCATION_DISK, 'whenClient' => self::whenClient(self::LOCATION_DISK), 'message' => 'Выберите сетевой диск.'],
+            ['netshare_id', 'exist', 'targetClass' => NetShare::class, 'targetAttribute' => 'id', 'when' => fn () => $this->location === self::LOCATION_DISK],
+            ['subdir', 'filter', 'filter' => static fn ($v) => trim(str_replace('\\', '/', (string) $v), '/')],
+            ['subdir', 'string', 'max' => 255],
+            ['subdir', 'match', 'enableClientValidation' => false, 'pattern' => '#^([^/\0]+(/[^/\0]+)*)?$#u', 'message' => 'Подпапка: путь внутри диска, например RECORD или 2026/RECORD.'],
+            ['subdir', 'validateSubdir'],
+            // папка на сервере
+            // в браузере — только для выбранного варианта: поле другого варианта скрыто и пустое (иначе форма не отправляется)
+            ['mount_path', 'required', 'when' => fn () => $this->location === self::LOCATION_FOLDER, 'whenClient' => self::whenClient(self::LOCATION_FOLDER)],
             ['share_path', 'string', 'max' => 255],
             ['mount_path', 'string', 'max' => 255],
             ['mount_path', 'filter', 'filter' => static fn ($v) => rtrim((string) $v, '/')],
-            ['mount_path', 'validateMountPath'],
+            ['mount_path', 'validateMountPath', 'when' => fn () => $this->location === self::LOCATION_FOLDER],
             ['extensions', 'filter', 'filter' => static fn ($v) => implode(',', self::splitExtensions((string) $v))],
             ['extensions', 'required', 'message' => 'Укажите расширения файлов записей.'],
             ['min_age_minutes', 'integer', 'min' => 0, 'max' => 1440],
@@ -72,8 +93,11 @@ class VideoSource extends ActiveRecord
     {
         return [
             'title' => 'Название',
+            'location' => 'Где файлы',
+            'netshare_id' => 'Сетевой диск',
+            'subdir' => 'Подпапка на диске',
             'share_path' => 'Общая папка на файловом сервере',
-            'mount_path' => 'Где подключена на сервере клиники',
+            'mount_path' => 'Папка на сервере клиники',
             'extensions' => 'Расширения файлов',
             'min_age_minutes' => 'Не брать файлы моложе, минут',
             'name_patterns' => 'Время записи из имени (регулярные выражения)',
@@ -90,6 +114,78 @@ class VideoSource extends ActiveRecord
         } elseif (!array_filter(self::MOUNT_ROOTS, static fn ($root) => str_starts_with($p . '/', $root) && strlen($p) > strlen($root))) {
             $this->addError($attribute, 'Папка должна быть внутри ' . implode(', ', self::MOUNT_ROOTS) . ' (например, /mnt/video/205).');
         }
+    }
+
+    /** Условие для проверки в браузере: выбран вариант «Где файлы» (форма video-source/form). */
+    private static function whenClient(string $location): string
+    {
+        return "function () { var c = document.querySelector('#vs-location input:checked'); return !!c && c.value === '" . $location . "'; }";
+    }
+
+    public function validateSubdir(string $attribute): void
+    {
+        if (in_array('..', explode('/', (string) $this->$attribute), true)) {
+            $this->addError($attribute, 'Подпапка без «..».');
+        }
+    }
+
+    public function beforeSave($insert): bool
+    {
+        if (!parent::beforeSave($insert)) {
+            return false;
+        }
+        // одно из двух: сетевой диск (+ подпапка) или папка на сервере
+        if ($this->location === self::LOCATION_DISK) {
+            $this->mount_path = null;
+            $this->share_path = '';
+        } elseif ($this->location === self::LOCATION_FOLDER) {
+            $this->netshare_id = null;
+            $this->subdir = '';
+        }
+
+        return true;
+    }
+
+    /** disk | folder — как источник устроен сейчас. */
+    public function locationNow(): string
+    {
+        return $this->netshare_id !== null || ($this->isNewRecord && (string) $this->mount_path === '' && self::disksAvailable())
+            ? self::LOCATION_DISK : self::LOCATION_FOLDER;
+    }
+
+    /** Модуль «Сетевые диски» включён (у источника можно выбрать диск). */
+    public static function disksAvailable(): bool
+    {
+        return ModuleRegistry::isEnabled('netshare');
+    }
+
+    public function getNetshare(): \yii\db\ActiveQuery
+    {
+        return $this->hasOne(NetShare::class, ['id' => 'netshare_id']);
+    }
+
+    /** Папка с записями на сервере клиники: диск + подпапка или папка на сервере. */
+    public function path(): string
+    {
+        if ($this->netshare_id !== null) {
+            $d = $this->netshare;
+
+            return $d === null ? '' : $d->mountPoint() . ($this->subdir !== '' ? '/' . $this->subdir : '');
+        }
+
+        return (string) $this->mount_path;
+    }
+
+    /** Откуда записи — для людей: `\\fs2\205\RECORD` (диск + подпапка) или share_path. */
+    public function sourceLabel(): string
+    {
+        if ($this->netshare_id !== null) {
+            $d = $this->netshare;
+
+            return $d === null ? '' : $d->windowsPath() . ($this->subdir !== '' ? '\\' . str_replace('/', '\\', $this->subdir) : '');
+        }
+
+        return (string) $this->share_path;
     }
 
     public function validatePatterns(string $attribute): void

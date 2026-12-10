@@ -13,7 +13,7 @@
 
 | Функция | Вход | Что делает | Связи |
 |---|---|---|---|
-| Импорт карточек | `[worker] mis-import`, `[cli] mis/import` | читает изменения страницами от «водяного знака», объединяет карточки разных подразделений в одну персону | `MisImportService` → `AriaSource`/`DoctorElexSource` (через `MisTypes`) → `PatientImporter::import()` → `DbPatientRepository` ⇒ `patient`, `patient_mis_card`, `mis_import_state` |
+| Импорт карточек | `[worker] mis-import`, `[cli] mis/import` | читает изменения страницами от «водяного знака», объединяет карточки разных подразделений в одну персону | `MisImportService` → `AriaSource`/`DoctorEleksSource` (через `MisTypes`) → `PatientImporter::import()` → `DbPatientRepository` ⇒ `patient`, `patient_mis_card`, `mis_import_state` |
 | Справочник сотрудников МИС | `mis-import` (раз в сутки), `[cli] mis/users` | обновляет `mis_user`, исчезнувших помечает `active = 0` | `MisUserSyncService` ⇒ `mis_user` |
 | Ответственный администратор | чтение карточки | находит учётку системы по `staff_branch_id` при каждом чтении | `PatientAdmins` ← `PatientController::actionIndex/actionView`; `[web] actionView` позволяет взять себе/передать/вернуть на данные МИС |
 | Список и поиск пациентов | `[web] patient/index`, `patient/suggest` | поиск с подсказкой от 2 знаков, фильтры | `PatientController` → `patient_mis_card` |
@@ -38,7 +38,7 @@
 | Разблокировка входа | `[web] cabinet/portal-unlock` | снимает блокировку после неудачных попыток | `PortalPublisher::unlock` |
 | Номер для SMS и адрес для писем | `[web] cabinet/notify-phone-save`, `email-save` | **отдельные** от логина поля `notify_phone`, `notify_email` | ⇒ `patient_cabinet` → `CabinetController::publishPatient()` → `PortalPublisher` |
 | Включить/выключить SMS и email | `[web] cabinet/sms-toggle`, `email-toggle` (AJAX, JSON) | `patient.sms_enabled`, `patient.email_enabled`; по умолчанию выключены | ⇒ `patient`; `publishPatient()` → портал |
-| Что пациент поменял сам | `[worker] portal-fetch` | события `notify.prefs`, `notify.contacts` применяются к клинике, мед.админ видит синюю плашку «Пациент сам змінив…» | `PortalEvents::notifyPrefs/notifyContacts` ⇒ `patient`, `patient_cabinet`, `patient_event` |
+| Что пациент поменял сам | `[worker] portal-fetch` | события `notify.prefs`, `notify.contacts` (номер для SMS), `notify.email` (добавил / выключил / убрал адрес) применяются к клинике, мед.админ видит синюю плашку «Пациент сам змінив…» | `PortalEvents::notifyPrefs/notifyContacts`, `CabinetActions::portalEmail` ⇒ `patient`, `patient_cabinet`, `patient_event` |
 
 Правило: **всё, что пациент или мед.админ меняют в уведомлениях, зеркально идёт в обе стороны** — мед.админ → команда порталу, пациент → событие клинике. Портал клинику не вызывает.
 
@@ -140,9 +140,9 @@
 
 Две параллельные очереди с одинаковой логикой; события — «исследование готово» и «новый документ».
 
-1. Вызов `SmsQueue::studyReady/newDocument` и `EmailQueue::studyReady/newDocument` (из выгрузки архива, публикации документа, `notify-resend`).
+1. Вызов `SmsQueue::studyReady/newDocument` и `EmailQueue::studyReady` (письма о новом документе нет — будет буклет документа) (из выгрузки архива, публикации документа, `notify-resend`).
 2. Проверки: глобальный выключатель, индивидуальный выключатель пациента, кабинет открыт, есть `notify_phone`/`notify_email`.
-3. Текст по виду события: `sms.text_study` / `sms.text_document`; для писем — шаблон `common/mail/patient-notice-*` и `EmailQueue::fill()`. Без ФИО и медицинских подробностей.
+3. Текст по виду события: `sms.text_study` / `sms.text_document`; письмо об исследовании — буклет исследования с гостевой ссылкой (документ конструктора, вариант — `cabinet.study_booklet`; собирается при отправке `BookletMail::studyNotice`, нет ссылки — повтор), письмо о видео — `email.*_video` и `EmailQueue::fill()`. Без ФИО и медицинских подробностей.
 4. ⇒ `notification` (канал `sms` / `email`), уникально (пациент, канал, ref_uid, вид); повторный вызов не дублирует; вид `document…` с суффиксом допускает повторную отправку.
 5. `[worker] notification-sender` (один воркер на оба канала): SMS → `SmsSender` → письмо на `<телефон>@<шлюз>` (формат номера — `sms.phone_format`, адрес — `SmsAddress`, почта — ящик `sms.mail_account`, `MailAccounts`); email → `EmailSender` (ящик `notify.mail_account`). До 5 попыток с нарастающей паузой. Проверка: `[cli] sms/test`, `email/test`, `…/status`.
 

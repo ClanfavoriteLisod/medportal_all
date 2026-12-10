@@ -1,0 +1,32 @@
+{
+  "title": "Колонки",
+  "order": 45,
+  "container": true,
+  "description": "Вложенные блоки рядом, поровну по ширине. Один видимый блок — по центру, уже. Обычно внутри — «Блоки в рамке».",
+  "fields": [
+    {
+      "key": "single_width",
+      "label": "Ширина одного блока в печати, %",
+      "type": "number",
+      "default": 62
+    },
+    {
+      "key": "gap",
+      "label": "Промежуток в печати, %",
+      "type": "number",
+      "default": 4
+    },
+    {
+      "key": "mail_single_width",
+      "label": "Ширина одного блока в письме, px",
+      "type": "number",
+      "default": 378
+    },
+    {
+      "key": "mail_gap",
+      "label": "Промежуток в письме, px",
+      "type": "number",
+      "default": 14
+    }
+  ]
+}

@@ -11,7 +11,7 @@ return [
     'id' => 'app-backend',
     'basePath' => dirname(__DIR__),
     'controllerNamespace' => 'backend\controllers',
-    'bootstrap' => ['log'],
+    'bootstrap' => ['log', \common\components\ops\MaintenanceGate::class], // режим обслуживания — 503 (spec/BACKUP-UPDATE.md, 1.3)
     // Стартовая страница после входа (SiteController::goHome()/goBack()).
     'defaultRoute' => 'dashboard',
     'modules' => [],

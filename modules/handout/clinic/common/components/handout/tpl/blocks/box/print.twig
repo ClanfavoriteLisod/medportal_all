@@ -1,0 +1,6 @@
+{% set center = b.align == 'center' or (b.align == 'auto' and count == 1) %}
+{% set num = b.numbered == 'auto' and count > 1 %}
+<div class="t-box" style="text-align:{{ center ? 'center' : 'left' }};{% if b.border %}border-color:{{ b.border }};{% endif %}{% if b.bg %}background:{{ b.bg }};{% endif %}">
+  {% if b.title or num %}<div class="t-box-title">{% if num %}<span class="t-n">{{ pos }}</span>{% endif %}{{ b.title }}</div>{% endif %}
+  {{ children }}
+</div>

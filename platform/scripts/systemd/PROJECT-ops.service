@@ -1,0 +1,20 @@
+# Исполнитель системных заявок (резервные копии, восстановление, обновление) — scripts/ops-runner.sh, от root.
+# Ставит и включает установщик: systemctl enable --now @PROJECT@-ops
+[Unit]
+Description=@PROJECT@ ops runner (backup, restore, update)
+After=network-online.target mysql.service mariadb.service apache2.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Environment=WEB_USER=@WEB_USER@
+WorkingDirectory=@SITE_DIR@
+ExecStart=/bin/bash @SITE_DIR@/scripts/ops-runner.sh
+Restart=always
+RestartSec=10
+KillMode=process
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

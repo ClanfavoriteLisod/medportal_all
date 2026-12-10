@@ -15,7 +15,7 @@ if (is_file(__DIR__ . '/storage-local.php')) {
 return [
     // компоненты, которым нужно подписаться на события при старте приложения (защита входа и т.п.)
     // ldapConfig, mailConfig — первыми (модули основы «AD / LDAP» и «Почта»; на портале выключены по умолчанию — modules-off.php)
-    'bootstrap' => ['ldapConfig', 'mailConfig', 'loginThrottle', 'appName', 'viewAs', 'portalErrorPage', 'portalLanguage'],
+    'bootstrap' => ['ldapConfig', 'mailConfig', 'loginThrottle', 'appName', 'viewAs', 'portalErrorPage', 'portalLanguage', 'noIndex'],
     'components' => array_merge($storage, [
         'settings' => [
             'class' => \common\components\settings\SettingsService::class,
@@ -24,6 +24,7 @@ return [
         'ldapConfig' => ['class' => \common\components\ldap\LdapConfig::class],
         'mailConfig' => ['class' => \common\components\mail\MailConfig::class],
         'loginThrottle' => ['class' => \common\components\security\LoginThrottle::class],
+        'noIndex' => ['class' => \common\components\web\NoIndex::class], // поисковикам: не индексировать (X-Robots-Tag)
         'appName' => ['class' => \common\components\settings\AppName::class],
         'viewAs' => ['class' => \common\components\rbac\ViewAs::class],
         // переводы: общий словарь ядра 'app', словарь кабинета 'medadmin' (ключ — русский текст, значение — перевод; тот же файл отдаёт SPA через API)

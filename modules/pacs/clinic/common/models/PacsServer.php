@@ -194,8 +194,16 @@ class PacsServer extends ActiveRecord
     /** Включённые серверы по порядку; пусто — PACS не настроен. @return self[] */
     public static function actives(): array
     {
-        return static::find()->where(['active' => 1])->orderBy(['priority' => SORT_ASC, 'id' => SORT_ASC])->all();
+        // в веб-запросе — один раз (поиск исследований спрашивает несколько раз); воркеры читают заново
+        if (!\Yii::$app instanceof \yii\web\Application) {
+            return static::find()->where(['active' => 1])->orderBy(['priority' => SORT_ASC, 'id' => SORT_ASC])->all();
+        }
+
+        return self::$actives ??= static::find()->where(['active' => 1])->orderBy(['priority' => SORT_ASC, 'id' => SORT_ASC])->all();
     }
+
+    /** @var self[]|null */
+    private static ?array $actives = null;
 
     /** Включённый сервер по id; null — нет такого или выключен. */
     public static function activeById(?int $id): ?self

@@ -137,18 +137,25 @@ class PatientController extends PatientBaseController
     }
 
     /** Одна порция журнала: готовые строки таблицы, есть ли ещё и курсор следующей порции. */
-    private function feedPage(Patient $patient, string $feed, int $before): array
+    /** @param array|null $loaded первая порция уже прочитана карточкой (записи по убыванию id, не меньше FEED_PAGE + 1 или все) */
+    private function feedPage(Patient $patient, string $feed, int $before, ?array $loaded = null): array
     {
-        if ($feed === 'events') {
+        if ($loaded !== null && $before === 0) {
+            $q = null;
+        } elseif ($feed === 'events') {
             $q = \common\models\PatientEvent::find()->where(['patient_id' => $patient->id]);
         } else {
             $q = \common\models\PortalActivity::find()->where(['patient_id' => $patient->id])->andWhere(['<>', 'type', 'page.view']);
         }
-        $q->orderBy(['id' => SORT_DESC])->limit(self::FEED_PAGE + 1);
-        if ($before > 0) {
-            $q->andWhere(['<', 'id', $before]);
+        if ($q !== null) {
+            $q->orderBy(['id' => SORT_DESC])->limit(self::FEED_PAGE + 1);
+            if ($before > 0) {
+                $q->andWhere(['<', 'id', $before]);
+            }
+            $rows = $q->all();
+        } else {
+            $rows = array_slice($loaded, 0, self::FEED_PAGE + 1);
         }
-        $rows = $q->all();
         $more = count($rows) > self::FEED_PAGE;
         $rows = array_slice($rows, 0, self::FEED_PAGE);
         $who = [];
@@ -156,7 +163,7 @@ class PatientController extends PatientBaseController
         $names = [];
         if ($feed === 'events') {
             $ids = array_values(array_unique(array_filter(array_map(static fn ($e) => $e->user_id, $rows))));
-            foreach ($ids === [] ? [] : \common\models\User::find()->where(['id' => $ids])->all() as $u) {
+            foreach ($ids === [] ? [] : \common\models\User::find()->with('profile')->where(['id' => $ids])->all() as $u) {
                 $who[(int) $u->id] = (string) $u->displayName;
             }
             $labels = \common\components\patient\EventText::labels((int) $patient->id, array_map(static fn ($e) => (string) $e->detail, $rows));
@@ -193,7 +200,7 @@ class PatientController extends PatientBaseController
         }
 
         // вкладки карточки — блоки модулей; данные каждый блок берёт из PatientCard по первому обращению
-        return $this->render('view', ['card' => new PatientCard($patient, fn (Patient $p, string $feed, int $before): array => $this->feedPage($p, $feed, $before))]);
+        return $this->render('view', ['card' => new PatientCard($patient, fn (Patient $p, string $feed, int $before, ?array $loaded = null): array => $this->feedPage($p, $feed, $before, $loaded))]);
     }
 
     /** Фильтры списка из строки запроса (общие для списка и подсказок). */

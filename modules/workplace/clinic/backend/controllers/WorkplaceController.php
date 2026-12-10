@@ -88,6 +88,7 @@ class WorkplaceController extends SecuredController
                     'bool' => (bool) $value,
                     'int' => (int) $value,
                     'enum' => array_key_exists((string) $value, (array) ($def['options'] ?? [])) ? (string) $value : ($def['default'] ?? null),
+                    'groups' => array_values(array_intersect((array) $value, array_map(static fn ($g) => $g->name, $groups))),
                     default => trim((string) $value),
                 };
             }
@@ -119,6 +120,9 @@ class WorkplaceController extends SecuredController
                         }
                     }
                     AuditLog::log('workplace', (string) $w->code, $isNew ? AuditLog::ACTION_CREATE : AuditLog::ACTION_UPDATE, ['title' => $w->title, 'groups' => implode(', ', $want)]);
+                    if (!$isNew && \common\components\lists\Lists::enabled()) {
+                        \backend\controllers\ListsController::saveBindings((array) $request->post('lists', []), $w->listScope());
+                    }
                     $tx->commit();
                 } catch (\Throwable $e) {
                     $tx->rollBack();

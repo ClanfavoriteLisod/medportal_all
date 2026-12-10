@@ -41,7 +41,8 @@ final class WorkersTopic implements LiveTopic
         foreach (WorkerOverview::catalog() as $name => $_) {
             $row = $states[$name] ?? null;
             $health = WorkerState::health($row, $now);
-            $busy = $busy || $health === WorkerState::BUSY;
+            // сам хаб всегда «выполняет задание» (работает непрерывно): по нему доска не считается активной, иначе опрос базы шёл бы раз в 0,7 с постоянно
+            $busy = $busy || ($health === WorkerState::BUSY && $name !== 'live-hub');
             if ($row !== null) {
                 $ticks[$name] = [$row['last_tick_at'] !== null ? (int) $row['last_tick_at'] : null, (int) $row['ticks'], (int) $row['errors']];
             }

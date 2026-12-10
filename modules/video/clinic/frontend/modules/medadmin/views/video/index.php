@@ -54,7 +54,7 @@ $filters = ['' => Yii::t('medadmin', 'Все'), 'work' => Yii::t('medadmin', 'В
                     <?= $own ? '' : '<td class="small">' . Html::encode($r->workplace?->title ?? Yii::t('medadmin', 'Мед.администраторы')) . '</td>' ?>
                     <td class="small text-nowrap"><?= $fmt->asDatetime($r->created_at, 'php:d.m.Y H:i') ?></td>
                     <td class="text-end text-nowrap">
-                        <?php if ($r->storage_key !== null): ?><?= Html::a(Yii::t('medadmin', 'Смотреть'), ['watch', 'id' => $r->id], ['class' => 'btn btn-outline-secondary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?><?php endif; ?>
+                        <?php if ($r->storage_key !== null): ?><?= Html::a(VideoActions::staffPlayer() ? Yii::t('medadmin', 'Смотреть') : Yii::t('medadmin', 'Скачать'), ['watch', 'id' => $r->id], ['class' => 'btn btn-outline-secondary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?><?php endif; ?>
                         <?php if ($canPublish && VideoActions::canPublish($r, $w, $userId)): ?>
                             <?= Html::beginForm(['publish', 'id' => $r->id], 'post', ['class' => 'd-inline'] + ($r->patient !== null ? \common\components\cabinet\CabinetAuto::formAttrs($this, $r->patient) : [])) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
                         <?php endif; ?>

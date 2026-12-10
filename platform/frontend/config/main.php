@@ -16,7 +16,7 @@ $urlRules = is_file(__DIR__ . '/url-rules.php') ? require __DIR__ . '/url-rules.
 return [
     'id' => 'app-frontend',
     'basePath' => dirname(__DIR__),
-    'bootstrap' => ['log'],
+    'bootstrap' => ['log', \common\components\ops\MaintenanceGate::class], // режим обслуживания — 503 (spec/BACKUP-UPDATE.md, 1.3)
     'controllerNamespace' => 'frontend\controllers',
     'modules' => $modules,
     'components' => [

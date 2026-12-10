@@ -4,6 +4,7 @@ namespace common\components\storage;
 
 use Aws\Exception\AwsException;
 use Aws\S3\S3Client;
+use Yii;
 use yii\base\Component;
 
 /**
@@ -91,7 +92,7 @@ class S3Storage extends Component implements StorageInterface, MultipartStorageI
         }
         // Загрузчик SDK сам режет большие файлы на части (multipart) и повторяет сбойные части.
         $this->call(function () use ($key, $path, $hash, $options) {
-            $partSize = 8 * 1048576;
+            $partSize = self::partSize();
             $total = max(1, (int) filesize($path));
             $onProgress = isset($options['onProgress']) && is_callable($options['onProgress']) ? $options['onProgress'] : null;
             $uploader = new \Aws\S3\ObjectUploader(
@@ -103,6 +104,7 @@ class S3Storage extends Component implements StorageInterface, MultipartStorageI
                 [
                     'params' => ['Metadata' => ['sha256' => $hash]] + $this->putOptions($options),
                     'part_size' => $partSize,
+                    'mup_threshold' => $partSize, // файл не больше одной части — одним запросом (по умолчанию SDK режет уже от 16 МБ)
                     // перед каждой частью сообщаем, сколько уже ушло (для больших файлов; маленькие уходят одним запросом)
                     'before_upload' => static function ($command) use ($onProgress, $partSize, $total): void {
                         $n = (int) ($command['PartNumber'] ?? 0);
@@ -156,6 +158,24 @@ class S3Storage extends Component implements StorageInterface, MultipartStorageI
         $command = $this->client()->getCommand('GetObject', $args);
 
         return (string) $this->client()->createPresignedRequest($command, '+' . max(1, $ttlSeconds) . ' seconds')->getUri();
+    }
+
+    /**
+     * Размер части при выгрузке частями (multipart), байт: настройка storage.part_size_mb (5–512 МБ), без неё — 64 МБ.
+     * Каждая часть — отдельная операция записи хранилища (у Cloudflare R2 — платная «Class A»).
+     */
+    public static function partSize(): int
+    {
+        $mb = 64;
+        try {
+            if (Yii::$app !== null && Yii::$app->has('settings')) {
+                $mb = (int) (Yii::$app->settings->get('storage.part_size_mb') ?? 64);
+            }
+        } catch (\Throwable $e) {
+            // настройки нет в схеме приложения — умолчание
+        }
+
+        return max(5, min(512, $mb)) * 1048576;
     }
 
     public function listKeys(string $prefix): array

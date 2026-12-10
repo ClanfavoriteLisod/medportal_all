@@ -43,7 +43,7 @@ final class VideoActions
         if ($full === null) {
             throw new ActionException(Yii::t('medadmin', 'Файл не найден в источнике: выберите заново.'), 404);
         }
-        $rel = substr($full, strlen(rtrim((string) realpath($source->mount_path), '/')) + 1);
+        $rel = substr($full, strlen(rtrim((string) realpath($source->path()), '/')) + 1);
         $mtime = (int) @filemtime($full);
         if (time() - $mtime < (int) $source->min_age_minutes * 60) {
             throw new ActionException(Yii::t('medadmin', 'Файл ещё пишется (изменён {min} мин. назад): выберите его позже.', ['min' => max(0, intdiv(time() - $mtime, 60))]), 409);
@@ -51,6 +51,10 @@ final class VideoActions
         $title = trim((string) $in['title']);
         if ($title === '' || mb_strlen($title) > 255) {
             throw new ActionException(Yii::t('medadmin', 'Укажите название (до 255 знаков).'), 422);
+        }
+        $doctor = (int) ($in['doctor_id'] ?? 0);
+        if (!isset(self::doctors($workplace, $userId)[$doctor])) {
+            throw new ActionException(Yii::t('medadmin', 'Выберите врача из списка.'), 422);
         }
         $fp = VideoFiles::fingerprint($full);
         if ($fp === null) {
@@ -69,11 +73,6 @@ final class VideoActions
         $docs = array_values(array_unique(array_map('intval', (array) $in['documents'])));
         if ($docs !== []) {
             $docs = array_map('intval', PatientDocument::find()->select('id')->where(['id' => $docs, 'patient_id' => $patient->id, 'deleted_at' => null])->column());
-        }
-        $doctor = (int) ($in['doctor_id'] ?? 0);
-        $doctors = self::doctors($workplace, $userId);
-        if (!isset($doctors[$doctor])) {
-            $doctor = $userId;
         }
         $r = new VideoRecord([
             'uid' => bin2hex(random_bytes(16)),
@@ -115,6 +114,7 @@ final class VideoActions
         }
         $r->updateAttributes(['status' => VideoRecord::DELETED, 'deleted_at' => time(), 'deleted_by' => $userId, 'updated_at' => time()]);
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'delete', Tr::fmt('видео удалено: {title}', ['title' => $r->title]));
+        VideoPortal::sync($r); // у пациента пропадает сразу
 
         return Yii::t('medadmin', 'Видео «{title}» удалено.', ['title' => $r->title]);
     }
@@ -136,7 +136,7 @@ final class VideoActions
         };
     }
 
-    /** Опубликовать (пациент увидит видео на портале — передача на портал и уведомление появятся вместе с разделом портала). */
+    /** Опубликовать: пациент увидит видео на портале (раздел «Відео»); при первой публикации — SMS и письмо. */
     public static function publish(VideoRecord $r, ?Workplace $current, int $userId): string
     {
         if (!self::canPublish($r, $current, $userId)) {
@@ -150,9 +150,62 @@ final class VideoActions
             throw new ActionException($stop, 409);
         }
         $r->updateAttributes(['status' => VideoRecord::PUBLISHED, 'published_by' => $userId, 'published_at' => time(), 'updated_at' => time()]);
+        VideoRetention::start($r);
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'publish', Tr::fmt('видео опубликовано: {title}', ['title' => $r->title]));
+        $msg = \common\components\cabinet\CabinetAuto::append(Yii::t('medadmin', 'Видео «{title}» опубликовано.', ['title' => $r->title]), $r->patient, $userId); // кабинет — до передачи на портал
+        VideoPortal::sync($r);
 
-        return \common\components\cabinet\CabinetAuto::append(Yii::t('medadmin', 'Видео «{title}» опубликовано.', ['title' => $r->title]), $r->patient, $userId);
+        return $msg;
+    }
+
+    /**
+     * Прикрепить документы пациента к видео (протокол, заключение). Чужие и удалённые отбрасываются; опубликованное видео — порталу заново
+     * (документы под видео видны пациенту по их собственной публикации).
+     *
+     * @param int[] $docIds
+     */
+    public static function attachDocuments(VideoRecord $r, array $docIds, int $userId): string
+    {
+        $have = $r->documentIds();
+        $ids = array_diff(array_map('intval', PatientDocument::find()->select('id')
+            ->where(['id' => array_map('intval', $docIds), 'patient_id' => (int) $r->patient_id, 'deleted_at' => null])->column()), $have);
+        if ($ids === []) {
+            throw new ActionException(Yii::t('medadmin', 'Выберите документ.'), 422);
+        }
+        if (count($have) + count($ids) > \common\components\sync\PortalCommand::VIDEO_MAX_DOCS) {
+            throw new ActionException(Yii::t('medadmin', 'К видео можно прикрепить не больше {n} документов.', ['n' => \common\components\sync\PortalCommand::VIDEO_MAX_DOCS]), 422);
+        }
+        foreach ($ids as $d) {
+            Yii::$app->db->createCommand()->insert('{{%video_document}}', ['video_id' => $r->id, 'document_id' => $d, 'attached_by' => $userId, 'attached_at' => time()])->execute();
+        }
+        PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'attach', Tr::fmt('к видео «{title}» прикреплено документов: {n}', ['title' => $r->title, 'n' => count($ids)]));
+        self::resync($r);
+
+        return Yii::t('medadmin', 'Документы прикреплены к видео «{title}».', ['title' => $r->title]);
+    }
+
+    public static function detachDocument(VideoRecord $r, int $docId): string
+    {
+        $n = Yii::$app->db->createCommand()->delete('{{%video_document}}', ['video_id' => $r->id, 'document_id' => $docId])->execute();
+        if ($n === 0) {
+            throw new ActionException(Yii::t('medadmin', 'Документ не прикреплён к этому видео.'), 404);
+        }
+        PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'detach', Tr::fmt('от видео «{title}» откреплён документ', ['title' => $r->title]));
+        self::resync($r);
+
+        return Yii::t('medadmin', 'Документ откреплён от видео. Из списка документов он не удаляется.');
+    }
+
+    /** Видео уже на портале — передать новый состав документов (без повторных уведомлений). */
+    private static function resync(VideoRecord $r): void
+    {
+        if (in_array($r->status, [VideoRecord::PUBLISHED, VideoRecord::HIDDEN], true)) {
+            try {
+                \common\components\sync\PortalPublisher::video($r);
+            } catch (\Throwable $e) {
+                Yii::warning('Видео ' . $r->uid . ' → портал: ' . $e->getMessage(), 'video');
+            }
+        }
     }
 
     /** Скрыть опубликованное видео от пациента (файл в облаке остаётся). */
@@ -163,6 +216,7 @@ final class VideoActions
         }
         $r->updateAttributes(['status' => VideoRecord::HIDDEN, 'updated_at' => time()]);
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'hide', Tr::fmt('видео скрыто от пациента: {title}', ['title' => $r->title]));
+        VideoPortal::sync($r);
 
         return Yii::t('medadmin', 'Видео «{title}» скрыто от пациента.', ['title' => $r->title]);
     }
@@ -188,8 +242,16 @@ final class VideoActions
         if ($key === null || $key === '' || $r->status === VideoRecord::DELETED) {
             return null;
         }
+        // плеер выключен (video.staff_player) — файл отдаётся на скачивание, а не в браузерный плеер
+        $inline = $poster || self::staffPlayer();
 
-        return \common\components\storage\StorageRegistry::forCode($r->storage_code)->presignDownload($key, 3600, $poster ? null : self::fileName($r), true);
+        return \common\components\storage\StorageRegistry::forCode($r->storage_code)->presignDownload($key, 3600, $poster ? null : self::fileName($r), $inline);
+    }
+
+    /** Смотреть видео в браузере в кабинете сотрудников (настройка video.staff_player); выключено — только «Скачать». */
+    public static function staffPlayer(): bool
+    {
+        return (bool) (Yii::$app->settings->get('video.staff_player') ?? true);
     }
 
     /** Имя файла для скачивания: дата и название. */
@@ -201,19 +263,25 @@ final class VideoActions
     }
 
     /**
-     * Врачи для поля «Врач»: сотрудники с правом video.add (у рабочего места — ещё и с доступом к нему); текущий — всегда.
+     * Врачи для поля «Врач»: список `video.doctors` (модуль «Списки»: у рабочего места или по умолчанию);
+     * не задан — сотрудники с правом video.add (у рабочего места — ещё и с доступом к нему). Текущий — только если сам в списке.
      *
      * @return array<int,string> id => имя
      */
     public static function doctors(?Workplace $workplace, int $userId): array
     {
-        $ids = \common\components\rbac\AccessGroups::roleUserIds('video.add');
-        if ($workplace !== null) {
-            $ids = array_intersect($ids, \common\components\rbac\AccessGroups::roleUserIds($workplace->permission()));
+        $ids = \common\components\lists\Lists::ids('video.doctors', $workplace?->listScope() ?? '');
+        if ($ids === null) {
+            $ids = \common\components\rbac\AccessGroups::roleUserIds('video.add');
+            if ($workplace !== null) {
+                $ids = array_intersect($ids, \common\components\rbac\AccessGroups::roleUserIds($workplace->permission()));
+            }
         }
-        $ids[] = $userId;
+        if ($ids === []) {
+            return [];
+        }
         $out = [];
-        foreach (\common\models\User::find()->where(['id' => array_values(array_unique($ids))])->all() as $u) {
+        foreach (\common\models\User::find()->with('profile')->where(['id' => array_values(array_unique($ids)), 'status' => \common\models\User::STATUS_ACTIVE])->all() as $u) {
             $out[(int) $u->id] = $u->getDisplayName();
         }
         asort($out, SORT_NATURAL | SORT_FLAG_CASE);

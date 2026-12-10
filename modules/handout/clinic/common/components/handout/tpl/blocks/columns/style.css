@@ -1,0 +1,2 @@
+.t-cols { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; margin: 0 0 2mm; }
+.t-cols > tbody > tr > td, .t-cols > tr > td { vertical-align: top; padding: 0; }

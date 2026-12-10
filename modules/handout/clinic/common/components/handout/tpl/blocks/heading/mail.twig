@@ -1,0 +1,2 @@
+{% set size = {'1': 'margin:18px 0 4px;font-size:26px;line-height:32px;', '2': 'margin:16px 0 6px;font-size:20px;line-height:26px;', '3': 'margin:12px 0 4px;font-size:16px;line-height:22px;'} %}
+{% if b.text|trim %}<div style="{{ size[b.level] }}font-weight:bold;text-align:{{ b.align }};color:{{ b.color ?: (b.level == '2' ? theme.primary_dark : theme.text) }};font-family:{{ theme.mail_font }};">{{ b.text }}</div>{% endif %}

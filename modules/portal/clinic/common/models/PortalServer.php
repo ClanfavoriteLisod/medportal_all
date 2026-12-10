@@ -138,8 +138,26 @@ class PortalServer extends ActiveRecord
     /** Включённое и полностью настроенное подключение или null: пока портала нет, клиника работает без него, очередь не копится. */
     public static function current(): ?self
     {
+        // в веб-запросе — один раз (карточка спрашивает на каждое исследование); воркеры читают заново
+        $memo = \Yii::$app instanceof \yii\web\Application;
+        if ($memo && self::$current !== false) {
+            return self::$current;
+        }
         $s = static::find()->where(['active' => 1])->orderBy('id')->one();
+        $s = $s !== null && $s->secret !== null && $s->secret !== '' ? $s : null;
+        if ($memo) {
+            self::$current = $s;
+        }
 
-        return $s !== null && $s->secret !== null && $s->secret !== '' ? $s : null;
+        return $s;
+    }
+
+    /** @var self|null|false false — ещё не читали */
+    private static self|null|false $current = false;
+
+    public function afterSave($insert, $changedAttributes)
+    {
+        parent::afterSave($insert, $changedAttributes);
+        self::$current = false;
     }
 }

@@ -4,6 +4,7 @@ namespace backend\controllers;
 
 use common\components\video\VideoShare;
 use common\models\AuditLog;
+use common\models\NetShare;
 use common\models\VideoSource;
 use common\models\Workplace;
 use Yii;
@@ -31,8 +32,8 @@ class VideoSourceController extends SecuredController
         $this->requirePost();
         $s = $this->find($id);
         $s->delete();
-        AuditLog::log('video_source', (string) $s->id, AuditLog::ACTION_DELETE, ['title' => $s->title, 'mount_path' => $s->mount_path]);
-        Yii::$app->session->setFlash('success', 'Источник удалён: ' . $s->title . '. Общая папка на сервере остаётся подключённой (отключить — setup-video-share.sh --remove).');
+        AuditLog::log('video_source', (string) $s->id, AuditLog::ACTION_DELETE, ['title' => $s->title, 'path' => $s->path()]);
+        Yii::$app->session->setFlash('success', 'Источник удалён: ' . $s->title . '. Сетевой диск остаётся подключённым (Система → Сетевые диски).');
 
         return $this->back();
     }
@@ -53,6 +54,7 @@ class VideoSourceController extends SecuredController
     {
         $isNew = $s->isNewRecord;
         $s->workplaceIdsInput = $s->workplaceIds();
+        $s->location = $s->locationNow();
         $request = Yii::$app->request;
         if ($s->load($request->post())) {
             $s->workplaceIdsInput = array_values(array_filter((array) ($request->post('VideoSource')['workplaceIdsInput'] ?? [])));
@@ -61,7 +63,7 @@ class VideoSourceController extends SecuredController
                 try {
                     $s->save(false);
                     $s->saveWorkplaces($s->workplaceIdsInput);
-                    AuditLog::log('video_source', (string) $s->id, $isNew ? AuditLog::ACTION_CREATE : AuditLog::ACTION_UPDATE, ['title' => $s->title, 'mount_path' => $s->mount_path]);
+                    AuditLog::log('video_source', (string) $s->id, $isNew ? AuditLog::ACTION_CREATE : AuditLog::ACTION_UPDATE, ['title' => $s->title, 'path' => $s->path()]);
                     $tx->commit();
                 } catch (\Throwable $e) {
                     $tx->rollBack();
@@ -73,7 +75,11 @@ class VideoSourceController extends SecuredController
             }
         }
 
-        return $this->render('form', ['model' => $s, 'workplaces' => Workplace::find()->orderBy(['title' => SORT_ASC])->all()]);
+        return $this->render('form', [
+            'model' => $s,
+            'workplaces' => Workplace::find()->orderBy(['title' => SORT_ASC])->all(),
+            'disks' => VideoSource::disksAvailable() ? NetShare::options(false) : [],
+        ]);
     }
 
     private function find(int $id): VideoSource

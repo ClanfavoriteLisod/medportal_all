@@ -39,7 +39,7 @@ final class StudyActions
         if (ArchiveUploadService::isExpired($a->expires_at !== null ? (int) $a->expires_at : null, time())) {
             throw new ActionException(Yii::t('medadmin', 'Срок хранения архива в хранилище истёк.'));
         }
-        if (StorageCheck::check((string) $a->storage_key, $a->storage_code)[0] === StorageCheck::MISSING) {
+        if (StorageCheck::check((string) $a->storage_key, $a->storage_code, true)[0] === StorageCheck::MISSING) { // перед выдачей ссылки — без кэша
             throw new ActionException(Yii::t('medadmin', 'Файл архива не найден в его хранилище («{storage}»; его могли удалить или хранилище недоступно): {key}. Воспользуйтесь «Выгрузить заново» (если локальный файл архива ещё есть на сервере) или «Создать заново».', ['storage' => StorageRegistry::label($a->storage_code), 'key' => $a->storage_key]));
         }
         try {

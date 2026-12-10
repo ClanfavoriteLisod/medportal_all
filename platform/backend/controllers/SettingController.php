@@ -58,10 +58,15 @@ class SettingController extends SecuredController
                 $gid = 'other';
                 $groups[$gid] ??= ['title' => 'Прочее', 'rows' => [], 'advanced' => []];
             }
+            if (!empty($def['editor'])) { // настройку правят на своей странице модуля (редактор): в списке — только кнопка на неё
+                $label = (string) ($def['editor']['label'] ?? 'Открыть редактор');
+                $groups[$gid]['editors'][$label] = (array) $def['editor']['route']; // маршрут: '/x/y' или ['/x/y', 'param' => …]
+                continue;
+            }
             $groups[$gid][empty($def['advanced']) ? 'rows' : 'advanced'][] = ['name' => $name, 'def' => $def, 'value' => $settings->get($name), 'customized' => $settings->isCustomized($name)];
         }
 
-        return array_filter($groups, static fn (array $g): bool => $g['rows'] !== [] || $g['advanced'] !== []);
+        return array_filter($groups, static fn (array $g): bool => $g['rows'] !== [] || $g['advanced'] !== [] || !empty($g['editors']));
     }
 
     /** @return string[] ключи настроек модуля */
@@ -85,6 +90,17 @@ class SettingController extends SecuredController
         }
         if (($def['options_from'] ?? null) === 'mail_account' && !array_key_exists((string) $value, \common\components\mail\MailAccounts::options())) {
             Yii::$app->session->setFlash('danger', "{$name}: нет такого почтового ящика.");
+
+            return $this->back();
+        }
+        if (($def['options_from'] ?? null) === 'netshare' && (string) $value !== '' && !array_key_exists((int) $value, \common\models\NetShare::options())) {
+            Yii::$app->session->setFlash('danger', "{$name}: нет такого сетевого диска (или он выключен).");
+
+            return $this->back();
+        }
+        if (is_string($def['options_from'] ?? null) && str_contains($def['options_from'], '::') && is_callable($def['options_from'])
+            && !array_key_exists((string) $value, (array) call_user_func($def['options_from'], $def['options_arg'] ?? null))) {
+            Yii::$app->session->setFlash('danger', "{$name}: нет такого варианта.");
 
             return $this->back();
         }

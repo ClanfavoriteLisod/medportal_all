@@ -52,8 +52,8 @@ abstract class SecuredController extends FrontendSecuredController
             'upload-retry' => ['post'],
             'portal-password' => ['post'],
             'portal-link' => ['post'],
-            'portal-booklet-email' => ['post'],
             'booklet-email' => ['post'],
+            'send' => ['post'],
             'share-close' => ['post'],
             'portal-unlock' => ['post'],
             'portal-open' => ['post'],
@@ -83,6 +83,9 @@ abstract class SecuredController extends FrontendSecuredController
             'restore' => ['post'],
             'set-expiry' => ['post'],
             'add' => ['post'],
+            'doc-attach' => ['post'],
+            'doc-detach' => ['post'],
+            'take' => ['post'],
         ]);
 
         return $behaviors;

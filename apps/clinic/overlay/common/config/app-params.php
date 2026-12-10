@@ -14,4 +14,7 @@ return [
     'tr.category' => 'medadmin',
     // приложение для модулей (таблицы, права, экраны — AppModule::bySide)
     'app.side' => 'clinic',
+    // модуль «Обновление»: релизы GitHub Actions этого репозитория, набор клиники
+    'update.repo' => 'ClanfavoriteLisod/medportal_all',
+    'update.set' => 'medportal-install',
 ];

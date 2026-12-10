@@ -329,7 +329,7 @@ finish_app_setup() {
 # END app_setup
 
 # BEGIN mis_ext
-# ДокторЕлекс читается через pdo_dblib (FreeTDS), ARIA — через pdo_dblib (dblib:) либо pdo_odbc + unixODBC + tdsodbc; freetds-bin — утилиты диагностики (tsql).
+# Doctor Eleks читается через pdo_dblib (FreeTDS), ARIA — через pdo_dblib (dblib:) либо pdo_odbc + unixODBC + tdsodbc; freetds-bin — утилиты диагностики (tsql).
 # Пакеты PHP берутся под установленную версию (php8.4-sybase …), иначе общие php-sybase / php-odbc.
 setup_mis_extensions() {
     local miss=() ver ext v pkgs=(unixodbc tdsodbc freetds-common freetds-bin)
@@ -613,6 +613,52 @@ PYEOF
 }
 if [[ "$PROJECT" == "clinic" ]]; then allow_json_over_http; else info "только для клиники"; fi
 
+step "Живые обновления: Apache /live/ → хаб"
+# Хаб (воркер live-hub) слушает 127.0.0.1:<live.port>; страницы и SPA берут поток через /live/ своего же сайта. Блок ставится в каждый
+# <VirtualHost> проекта (по DocumentRoot), между метками medportal-live; при смене live.port — порт обновляется. Идемпотентно.
+setup_live_proxy() {
+    local port f files
+    port=$(cd "$DOC_ROOT" && runuser -u "$WEB_USER" -- "$PHP_BIN" "$YII" settings/get live.port 2>/dev/null | tr -dc '0-9' || true)
+    [[ -n "$port" ]] || port=8765
+    files=$(grep -lsE "^[[:space:]]*DocumentRoot[[:space:]]+\"?$DOC_ROOT\"?[[:space:]]*$" /etc/apache2/sites-available/*.conf 2>/dev/null || true)
+    if [[ -z "$files" ]]; then info "хост Apache проекта не найден — /live/ настройте вручную (docs/LIVE.md), порт $port"; return 0; fi
+    if (( DRY_RUN )); then info "[dry-run] /live/ → 127.0.0.1:$port в: $files"; return 0; fi
+    a2enmod -q proxy proxy_http headers >/dev/null 2>&1 || true
+    for f in $files; do
+        cp -p "$f" "$f.bak-live"
+        python3 - "$f" "$DOC_ROOT" "$port" <<'PYEOF'
+import re, sys
+path, root, port = sys.argv[1], sys.argv[2], sys.argv[3]
+s = open(path, encoding='utf-8').read()
+block = f"""    # medportal-live: живые обновления (SSE) — /live/ на хаб 127.0.0.1:{port} (воркер live-hub, docs/LIVE.md)
+    ProxyPass        /live/ http://127.0.0.1:{port}/live/ flushpackets=on timeout=1000 keepalive=Off
+    ProxyPassReverse /live/ http://127.0.0.1:{port}/live/
+    <Location "/live/">
+        SetEnv no-gzip 1
+        Header set Cache-Control "no-cache, no-transform"
+    </Location>
+    # /medportal-live
+"""
+s = re.sub(r'^[ \t]*# medportal-live:.*?# /medportal-live\n', '', s, flags=re.M | re.S)  # прежний блок (другой порт) — заменяется
+def add(m):
+    vh = m.group(0)
+    if not re.search(r'^\s*DocumentRoot\s+"?' + re.escape(root) + r'"?\s*$', vh, re.M):
+        return vh
+    return re.sub(r'(</VirtualHost>)\s*$', block + r'\1', vh)
+s = re.sub(r'<VirtualHost\b.*?</VirtualHost>', add, s, flags=re.S)
+open(path, 'w', encoding='utf-8').write(s)
+PYEOF
+        if cmp -s "$f" "$f.bak-live"; then rm -f "$f.bak-live"; ok "уже настроено: $f (порт $port)"; continue; fi
+        if apache2ctl configtest >/dev/null 2>&1; then
+            ok "$f: /live/ → 127.0.0.1:$port"
+        else
+            cp -p "$f.bak-live" "$f"; warn "apache2ctl configtest не прошёл — прежний конфиг возвращён ($f); /live/ настройте вручную (docs/LIVE.md)"
+        fi
+    done
+    systemctl reload apache2 2>/dev/null || true
+}
+if [[ "$PROJECT" == "clinic" ]]; then setup_live_proxy; else info "только для клиники"; fi
+
 step "Расширения PHP для МИС"
 if [[ "$PROJECT" == "clinic" ]]; then
     setup_mis_extensions
@@ -624,6 +670,62 @@ if [[ "$PROJECT" == "clinic" ]]; then
     step "Роли проекта (medadmin, doctor), группы доступа, права модулей"
     as_web "$PHP_BIN" "$YII" clinic-rbac/init || warn "роли не созданы: выполните позже sudo -u $WEB_USER $PHP_BIN $YII clinic-rbac/init"
     as_web "$PHP_BIN" "$YII" module/sync-permissions || warn "права модулей не созданы: выполните позже sudo -u $WEB_USER $PHP_BIN $YII module/sync-permissions"
+fi
+
+step "Каталог резервных копий"
+BK_DIR="/var/backups/$NAME"
+if (( DRY_RUN )); then
+    info "[dry-run] mkdir $BK_DIR (root:$WEB_GROUP, 2770)"
+else
+    mkdir -p "$BK_DIR" && chown "root:$WEB_GROUP" "$BK_DIR" && chmod 2770 "$BK_DIR" && ok "$BK_DIR — сюда пишет копии backend → Система → Резервные копии"
+    command -v mysqldump >/dev/null || warn "нет mysqldump: копии из backend не создадутся — apt install mariadb-client"
+    command -v unzip >/dev/null || warn "нет unzip: обновление из backend не распакует набор — apt install unzip"
+fi
+
+step "Резервные копии: право на временные базы (проверка и восстановление)"
+if (( DRY_RUN )); then
+    info "[dry-run] GRANT ALL ON <база>_verify, <база>_restore пользователю приложения"
+elif [[ -f "$DOC_ROOT/common/config/db.php" ]] && command -v mysql >/dev/null; then
+    read -r BK_DB BK_USER < <(cd "$DOC_ROOT" && "$PHP_BIN" -r '$c = require "common/config/db.php"; preg_match("/dbname=([^;]+)/", (string) ($c["dsn"] ?? ""), $m); echo ($m[1] ?? ""), " ", ($c["username"] ?? ""), "\n";' 2>/dev/null)
+    if [[ "$BK_DB" =~ ^[A-Za-z0-9_]+$ && "$BK_USER" =~ ^[A-Za-z0-9_.-]+$ ]] && mysql -e 'SELECT 1' >/dev/null 2>&1; then
+        BK_ESC="${BK_DB//_/\\_}"; n=0
+        for h in $(mysql -N -e "SELECT Host FROM mysql.user WHERE User='$BK_USER'"); do
+            mysql -e "GRANT ALL PRIVILEGES ON \`${BK_ESC}\\_verify\`.* TO '$BK_USER'@'$h'; GRANT ALL PRIVILEGES ON \`${BK_ESC}\\_restore\`.* TO '$BK_USER'@'$h';" && n=$((n + 1))
+        done
+        (( n > 0 )) && ok "пользователю $BK_USER: ${BK_DB}_verify, ${BK_DB}_restore" || warn "пользователь $BK_USER не найден в mysql.user — проверка восстановлением будет пропускаться"
+    else
+        info "права на временные базы не выданы (нет доступа root к MySQL без пароля): проверка восстановлением будет пропускаться, восстановление — прямо в рабочую базу"
+    fi
+fi
+
+step "Исполнитель системных заявок (резервные копии, обновление)"
+OPS_SRC="$DOC_ROOT/scripts/systemd/PROJECT-ops.service"
+OPS_DST="/etc/systemd/system/${NAME}-ops.service"
+if (( ! DO_SERVICE )); then
+    info "пропущено (--no-service)"
+elif (( DRY_RUN )); then
+    info "[dry-run] $OPS_SRC -> $OPS_DST, systemctl enable --now ${NAME}-ops"
+elif [[ -f "$OPS_SRC" && -d /etc/systemd/system ]]; then
+    chmod 750 "$DOC_ROOT/scripts/ops-runner.sh" 2>/dev/null || true
+    sed -e "s#@PROJECT@#$NAME#g" -e "s#@SITE_DIR@#$DOC_ROOT#g" -e "s#@WEB_USER@#$WEB_USER#g" "$OPS_SRC" > "$OPS_DST.new"
+    changed=1; cmp -s "$OPS_DST.new" "$OPS_DST" 2>/dev/null && changed=0
+    mv "$OPS_DST.new" "$OPS_DST"; chmod 644 "$OPS_DST"
+    # служба держит свой скрипт в памяти: новый ops-runner.sh (новые действия) — только после перезапуска
+    OPS_SUM_FILE="/var/lib/${NAME}-ops/runner.sha256"; mkdir -p "/var/lib/${NAME}-ops" && chmod 700 "/var/lib/${NAME}-ops"
+    OPS_SUM="$(sha256sum "$DOC_ROOT/scripts/ops-runner.sh" | cut -d' ' -f1)"
+    [[ "$(cat "$OPS_SUM_FILE" 2>/dev/null)" == "$OPS_SUM" ]] || changed=1
+    echo "$OPS_SUM" > "$OPS_SUM_FILE"
+    systemctl daemon-reload || warn "systemctl daemon-reload не выполнился."
+    if ! systemctl is-active --quiet "${NAME}-ops"; then
+        systemctl enable --now "${NAME}-ops" >/dev/null 2>&1 && ok "служба ${NAME}-ops включена (backend → Система → Задания)" || warn "служба не включилась: systemctl enable --now ${NAME}-ops"
+    elif [[ -n "${OPS_RUNNER:-}" ]]; then
+        info "${NAME}-ops не перезапускается: установку запустила она сама"
+        (( changed )) && { systemd-run --on-active=90 --unit "${NAME}-ops-restart-$$" systemctl restart "${NAME}-ops" >/dev/null 2>&1 && info "новый ops-runner.sh: служба перезапустится сама через 90 с (после окончания заявки)" || warn "перезапустите службу после заявки: systemctl restart ${NAME}-ops"; }
+    elif (( changed )); then
+        systemctl restart "${NAME}-ops" && ok "служба ${NAME}-ops перезапущена (новый скрипт или файл службы)"
+    else
+        ok "служба ${NAME}-ops работает"
+    fi
 fi
 
 step "Воркеры: шаблон службы systemd"
@@ -687,6 +789,20 @@ if [[ "$PROJECT" == "clinic" ]]; then
         info "Позже: apt install ffmpeg. Без него записи видео остаются «ждёт подготовки» с ошибкой «программа ffmpeg не найдена»."
     fi
     info "Воркеры видео (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@video-copy ${NAME}-worker@video-prepare ${NAME}-worker@video-upload"
+    info "Воркер «Документы из МИС» (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@misdoc-sync"
+fi
+
+# Документы из МИС: PDF через Chromium (настройка модуля «Чем создавать PDF» = Chromium); без него — dompdf
+if [[ "$PROJECT" == "clinic" ]]; then
+    step "Документы из МИС: Chromium"
+    if command -v google-chrome >/dev/null || command -v google-chrome-stable >/dev/null || command -v chromium >/dev/null || command -v chromium-browser >/dev/null; then
+        ok "Chromium найден"
+    elif confirm "Chromium не найден (нужен, если PDF документов МИС создавать браузером — настройка модуля «Чем создавать PDF»). Установить сейчас (apt install chromium)?" n; then
+        run apt-get update -qq
+        run env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq chromium
+    else
+        info "Позже: apt install chromium. Без него PDF документов МИС создаёт dompdf."
+    fi
 fi
 
 # ----------------------------------------------------------------------------- проверка
@@ -724,7 +840,7 @@ if [[ "$PROJECT" == "clinic" ]]; then cat <<EOF
   10. Документы пациентов: php.ini — upload_max_filesize ≥ 25M и post_max_size ≥ 30M (nginx: client_max_body_size 30m); cron раз в сутки: ${PHP_BIN} ${YII} document/purge; docs/PORTAL-SYNC.md (раздел «Документы»)
   11. Отправки от пациентов: backend → Хранилища → Назначения: «Буфер отправок пациентов» и «Портал: запись в буфер», настройка upload.enabled, воркер: systemctl enable --now ${NAME}-worker@upload-intake; страница «От пациентов» во frontend; CORS бакета — docs/AWS-S3.md
   12. Сроки хранения: политика — Настройки системы → «Хранилище и сроки хранения» (storage.expiry_policy, document.expiry_policy); воркеры: systemctl enable --now ${NAME}-worker@retention ${NAME}-worker@portal-fetch; кабинет: /medadmin/retention; docs/PORTAL-SYNC.md (раздел «Сроки хранения»)
-  13. Живые обновления (по желанию): воркер systemctl enable --now ${NAME}-worker@live-hub, Apache ProxyPass /live/ — docs/LIVE.md
+  13. Живые обновления (по желанию): воркер systemctl enable --now ${NAME}-worker@live-hub (Apache /live/ установщик настроил сам) — docs/LIVE.md
 EOF
 else cat <<EOF
   4. Связь с клиникой: <адрес сайта>/clinicapi/ping; кабинет пациента: <адрес сайта>/patient

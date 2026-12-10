@@ -60,7 +60,7 @@ $this->params['breadcrumbs'][] = $this->title;
                 <tbody>
                 <?php foreach ($provider->getModels() as $m): ?>
                     <tr class="<?= $m->active ? '' : 'text-muted' ?>">
-                        <td class="ps-3"><?= Html::encode($m->full_name) ?><?= $m->active ? '' : ' <span class="badge bg-secondary">выбыл из МИС</span>' ?></td>
+                        <td class="ps-3"><?= Html::encode($m->full_name) ?><?= $m->short_name && $m->short_name !== $m->full_name ? '<div class="small text-muted">' . Html::encode($m->short_name) . '</div>' : '' ?><?= $m->active ? '' : ' <span class="badge bg-secondary">выбыл из МИС</span>' ?></td>
                         <td><?= Html::encode($m->branch->name) ?></td>
                         <td><code><?= Html::encode($m->mis_id) ?></code></td>
                         <td><?= Html::encode($m->login ?? '—') ?></td>

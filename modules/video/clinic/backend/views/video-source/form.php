@@ -9,6 +9,7 @@ use yii\helpers\Html;
 /** @var yii\web\View $this */
 /** @var VideoSource $model */
 /** @var Workplace[] $workplaces */
+/** @var array<int, string> $disks сетевые диски (модуль «Сетевые диски» выключен — пусто) */
 
 $this->title = $model->isNewRecord ? 'Новый источник видео' : 'Источник видео: ' . $model->title;
 $this->params['breadcrumbs'][] = ['label' => 'Модули', 'url' => ['/module/index']];
@@ -24,8 +25,23 @@ $selected = array_map('intval', (array) $model->workplaceIdsInput);
         <div class="row g-3">
             <div class="col-md-5"><?= $form->field($model, 'title')->textInput(['maxlength' => true, 'placeholder' => 'например Ендоскопія, каб. 205']) ?></div>
             <div class="col-md-4 pt-4"><?= $form->field($model, 'enabled')->checkbox()->hint('Выключенный не виден в «Додати відео».') ?></div>
-            <div class="col-md-6"><?= $form->field($model, 'share_path')->textInput(['maxlength' => true, 'placeholder' => '\\\\server\\205\\RECORD'])->hint('Для людей: откуда подключена папка.') ?></div>
-            <div class="col-md-6"><?= $form->field($model, 'mount_path')->textInput(['maxlength' => true, 'placeholder' => '/mnt/video/205'])->hint('Куда подключил setup-video-share.sh (параметр --mount); внутри ' . implode(', ', VideoSource::MOUNT_ROOTS) . '.') ?></div>
+        </div>
+    </div></div>
+
+    <div class="card mb-3"><div class="card-body">
+        <h2 class="h6">Где файлы</h2>
+        <?= $form->field($model, 'location')->radioList([
+            VideoSource::LOCATION_DISK => 'Сетевой диск' . ($disks === [] ? ' (дисков нет — добавьте в «Система → Сетевые диски»)' : ''),
+            VideoSource::LOCATION_FOLDER => 'Папка на сервере клиники',
+        ], ['id' => 'vs-location'])->label(false) ?>
+        <div class="row g-3" data-vs-location="<?= VideoSource::LOCATION_DISK ?>">
+            <div class="col-md-6"><?= $form->field($model, 'netshare_id')->dropDownList($disks, ['prompt' => '— выберите диск —'])
+                ->hint(Html::a('Сетевые диски', ['/netshare/index']) . ': общую папку подключает служба (лучше только чтение).') ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'subdir')->textInput(['maxlength' => true, 'placeholder' => 'RECORD'])->hint('Папка внутри диска; пусто — весь диск.') ?></div>
+        </div>
+        <div class="row g-3" data-vs-location="<?= VideoSource::LOCATION_FOLDER ?>">
+            <div class="col-md-6"><?= $form->field($model, 'mount_path')->textInput(['maxlength' => true, 'placeholder' => '/mnt/video/205'])->hint('Внутри ' . implode(', ', VideoSource::MOUNT_ROOTS) . '; подключает её кто-то другой (не модуль «Сетевые диски»).') ?></div>
+            <div class="col-md-6"><?= $form->field($model, 'share_path')->textInput(['maxlength' => true, 'placeholder' => '\\\\server\\205\\RECORD'])->hint('Для людей: откуда эта папка.') ?></div>
         </div>
     </div></div>
 
@@ -52,3 +68,16 @@ $selected = array_map('intval', (array) $model->workplaceIdsInput);
     <?= Html::a('Отмена', ['/module/view', 'id' => 'video'], ['class' => 'btn btn-link']) ?>
     <?php ActiveForm::end(); ?>
 </div>
+<?php
+$this->registerJs(<<<'JS'
+(function () {
+    var box = document.getElementById('vs-location');
+    if (!box) { return; }
+    function sync() {
+        var c = box.querySelector('input:checked'), v = c ? c.value : '';
+        document.querySelectorAll('[data-vs-location]').forEach(function (el) { el.hidden = el.getAttribute('data-vs-location') !== v; });
+    }
+    box.addEventListener('change', sync);
+    sync();
+})();
+JS);

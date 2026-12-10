@@ -53,6 +53,23 @@ class HistoryWorkerArchive extends ActiveRecord
     public static function retentionRemoval(int $patientId, string $iuid): ?self
     {
         $who = $patientId > 0 ? ['patient_id' => $patientId] : [];
+        if ($patientId > 0 && \Yii::$app instanceof \yii\web\Application) {
+            // карточка пациента: по всем его исследованиям — два запроса на пациента, а не три на каждое исследование
+            if (isset(StudyArchive::latestByStudy($patientId)[$iuid])) {
+                return null;
+            }
+            self::$removals[$patientId] ??= (function () use ($patientId): array {
+                $out = [];
+                foreach (static::find()->where(['patient_id' => $patientId])->orderBy(['removed_at' => SORT_ASC, 'id' => SORT_ASC])->all() as $r) {
+                    $out[(string) $r->study_iuid] = $r; // остаётся самое последнее удаление
+                }
+
+                return $out;
+            })();
+            $last = self::$removals[$patientId][$iuid] ?? null;
+
+            return $last !== null && in_array((string) $last->reason, self::retentionReasons(), true) ? $last : null;
+        }
         if (StudyArchive::find()->where(['study_iuid' => $iuid] + $who)->exists()) {
             return null;
         }
@@ -62,6 +79,9 @@ class HistoryWorkerArchive extends ActiveRecord
 
         return $last !== null && in_array((string) $last->reason, self::retentionReasons(), true) ? $last : null;
     }
+
+    /** @var array<int, array<string, self>> */
+    private static array $removals = [];
 
     public static function tableName()
     {

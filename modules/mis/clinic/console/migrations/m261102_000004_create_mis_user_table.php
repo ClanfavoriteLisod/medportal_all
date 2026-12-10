@@ -15,10 +15,10 @@ class m261102_000004_create_mis_user_table extends Migration
         $this->createTable('{{%mis_user}}', [
             'id' => $this->primaryKey(),
             'branch_id' => $this->integer()->notNull(),
-            'mis_id' => $this->string(128)->notNull(), // ключ, под которым пользователь встречается в карточках (ДокторЕлекс — логин, ARIA — userid)
+            'mis_id' => $this->string(128)->notNull(), // ключ, под которым пользователь встречается в карточках (Doctor Eleks — логин, ARIA — userid)
             'login' => $this->string(128)->null(), // доменный логин (login_userid)
             'full_name' => $this->string(255)->notNull(),
-            'mis_ref' => $this->string(128)->null(), // moid (ДокторЕлекс) / stkh_id (ARIA)
+            'mis_ref' => $this->string(128)->null(), // moid (Doctor Eleks) / stkh_id (ARIA)
             'active' => $this->boolean()->notNull()->defaultValue(1),
             'first_seen_at' => $this->integer()->notNull(),
             'last_seen_at' => $this->integer()->notNull(),

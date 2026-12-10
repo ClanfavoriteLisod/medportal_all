@@ -7,14 +7,12 @@ namespace common\components\cabinet;
 
 use common\components\i18n\PortalLang;
 use common\components\i18n\Tr;
-use common\components\portal\Branding;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\PatientStudyApproval;
 use common\models\PortalServer;
 use common\models\StudyArchive;
 use Yii;
-use yii\helpers\Html;
 
 /**
  * Буклет исследования: страница для печати с QR-кодом и ссылкой на одно исследование пациента (логотип, контакты клиники и личного администратора,
@@ -51,9 +49,6 @@ final class StudyBooklet
         return ['approval' => $approval, 'url' => $url, 'until' => $until];
     }
 
-    /**
-     * Готовый HTML буклета исследования. @throws CabinetActionException исследование не подтверждено, срок хранения вышел или ссылки ещё нет
-     */
     /** Данные листа буклета исследования (общие для печатной страницы и письма). @return array<string,mixed> */
     public static function data(Patient $patient, PatientStudyApproval $approval, string $url, ?int $until): array
     {
@@ -72,48 +67,13 @@ final class StudyBooklet
         return self::data($patient, $approval, $url, $until);
     }
 
+    /** Страница печати буклета исследования: документ конструктора «Буклет исследования» в окне печати модуля «Печать и отправка». */
     public static function html(Patient $patient, string $studyUid, ?string $language = null): string
     {
-        $portal = PortalServer::current();
-        ['approval' => $approval, 'url' => $url, 'until' => $until] = self::resolve($patient, $studyUid);
+        $d = self::context($patient, $studyUid);
         $lang = PortalLang::normalize($language) ?? PortalLang::of($patient->language);
-        $logo = Branding::logo();
-        $logoSrc = $logo !== null ? 'data:' . $logo['mime'] . ';base64,' . base64_encode((string) file_get_contents($logo['path'])) : null;
-        $qrJs = (string) file_get_contents(Yii::getAlias('@frontend/modules/medadmin/assets/js/patient-qr.js'));
-        $printed = date('d.m.Y');
-        $data = self::data($patient, $approval, $url, $until);
         PatientEvent::study((int) $patient->id, $studyUid, 'booklet', Tr::src('распечатан буклет исследования'));
 
-        $h = static fn (?string $s): string => Html::encode((string) $s);
-        $langs = ['uk-UA' => 'UK', 'ru-RU' => 'RU', 'en-US' => 'EN'];
-        ob_start();
-        ?><!doctype html>
-<html lang="<?= $h(PortalLang::short($lang)) ?>" translate="no">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<title><?= $h(PortalLang::t('Исследование для вас', [], $lang)) ?></title>
-<style>
-<?= Booklet::STYLE ?>
-</style>
-</head>
-<body>
-<div class="bar">
-    <span class="langs"><?php foreach ($langs as $code => $label): ?><button type="button" data-lang="<?= $h($code) ?>"<?= $code === $lang ? ' class="on"' : '' ?>><?= $h($label) ?></button><?php endforeach; ?></span>
-    <button type="button" class="print" onclick="window.print()"><?= $h(Yii::t('medadmin', 'Печать')) ?></button>
-</div>
-<?php foreach ($langs as $code => $unused): ?>
-<?= BookletSheet::page(BookletSheet::study($data, $code), $code, $code !== $lang, $logoSrc, PortalLang::t('Распечатано {date}', ['date' => $printed], $code)) ?>
-<?php endforeach; ?>
-<script><?= $qrJs ?></script>
-<script>
-<?= Booklet::LANG_JS ?>
-</script>
-</body>
-</html>
-<?php
-
-        return (string) ob_get_clean();
+        return \common\components\handout\HandoutPage::page('study-booklet', new StudyBookletHandout(), $patient, ['d' => $d, 'uid' => $studyUid, 'tpl' => BookletDocs::study($d)], $lang);
     }
 }

@@ -13,7 +13,7 @@
  ┌─────────────┐      ┌───────────────────── КЛИНИКА (medportal) ─────────────────────┐        ┌──────────────┐
  │ МИС         │ ───► │ воркеры (console)         БД клиники        Frontend/Backend │        │ ПОРТАЛ       │
  │ (ARIA,      │ чит. │  mis-import               patient…          /medadmin  (frontend)      │ пациента     │
- │ ДокторЕлекс)│      │  pacs-* / archive-*       study_archive…    /admin     (backend)       │ (отдельный   │
+ │ Doctor Eleks)│      │  pacs-* / archive-*       study_archive…    /admin     (backend)       │ (отдельный   │
  └─────────────┘      │  portal-sender ──────────────────────────────────────────────► команды │  проект      │
  ┌─────────────┐      │  portal-fetch  ◄────────────────────────────────────────────── события │  patient-    │
  │ PACS        │ ◄─── │  upload-intake ◄────────────────────────────────────────────── файлы   │  portal)     │
@@ -70,7 +70,7 @@
 
 | Каталог | Ответственность | Ключевые классы |
 |---|---|---|
-| `mis` | чтение карточек и сотрудников из МИС, превращение в «персон» | `MisImportService`, `PatientImporter`, `AriaSource`, `DoctorElexSource`, `MisUserSyncService`, `PatientAdmins` |
+| `mis` | чтение карточек и сотрудников из МИС, превращение в «персон» | `MisImportService`, `PatientImporter`, `AriaSource`, `DoctorEleksSource`, `MisUserSyncService`, `PatientAdmins` |
 | `pacs` | поиск, скачивание, сжатие, подготовка, упаковка и выгрузка исследований | `PacsStudyFinder`, `PacsDownloadService`, `PacsCompressService`, `PacsPrepareService`, `ArchiveBuilderService`, `ArchiveUploadService`, `StudyPipeline` |
 | `cabinet` | действия мед.администратора с кабинетом пациента (`CabinetActions`: регистрация, телефон, статус, контакты, SMS/email, пароль, ссылка входа, разблокировка): общий код страницы кабинета и API; отказ — `CabinetActionException` |
 | `consent` | кабинет пациента и учёт согласий | `CabinetService`, `ConsentGate` |
@@ -174,12 +174,12 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 
 ### 5.3. Портал → клиника (события и файлы)
 
-* **События** (`portal-fetch` → `PortalEvents`): скачал архив, открыл документ, вход/блокировка, «Підготувати образ», **пациент сам включил SMS/email** (`notify.prefs`), **указал номер/адрес для уведомлений** (`notify.contacts`). Клиника помнит номер последнего события и запрашивает дальше; результат — в `portal_activity` и `patient_event`.
+* **События** (`portal-fetch` → `PortalEvents`): скачал архив, открыл документ, вход/блокировка, «Підготувати образ», **пациент сам включил SMS/email** (`notify.prefs`), **указал номер для SMS** (`notify.contacts`), **изменил адрес для писем** (`notify.email`: add / on / off / remove по одному адресу — правки сотрудника не затираются; весь список адресов кабинета уходит на портал в `patient.upsert` → `notify_emails`). Клиника помнит номер последнего события и запрашивает дальше; результат — в `portal_activity` и `patient_event`.
 * **Отправки пациентов** (`upload-intake` → `UploadIntake`): `pull()` → `processNext()` (проверка `UploadProcessor`) → `pushResults()` → `expire()`.
 
 ### 5.4. Импорт из МИС
 
-`mis-import` обходит активные подразделения → `MisImportService` читает страницы с «водяного знака» через источник (`AriaSource` / `DoctorElexSource`) → `PatientImporter` создаёт/связывает персон и карточки (`patient`, `patient_mis_card`). Раз в сутки обновляется справочник сотрудников (`MisUserSyncService`).
+`mis-import` обходит активные подразделения → `MisImportService` читает страницы с «водяного знака» через источник (`AriaSource` / `DoctorEleksSource`) → `PatientImporter` создаёт/связывает персон и карточки (`patient`, `patient_mis_card`). Раз в сутки обновляется справочник сотрудников (`MisUserSyncService`).
 
 ### 5.5. Уведомления
 

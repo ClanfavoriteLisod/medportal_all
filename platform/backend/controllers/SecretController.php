@@ -21,6 +21,7 @@ class SecretController extends SecuredController
     private const ALLOWED = [
         'mail' => [MailAccount::class, ['password']],
         'storage' => [StorageAccess::class, ['secret']],
+        'netshare' => [\common\models\NetShare::class, ['password']],
     ];
 
     /** @return array<string,array{0:class-string,1:string[]}> */

@@ -237,34 +237,6 @@ class CabinetController extends PatientBaseController
         }
     }
 
-    /** Буклет с данными для входа (логотип, QR-код, ссылка, логин и пароль) для печати: страница открывается в новой вкладке; ?lang= — язык буклета. */
-    public function actionPortalBooklet(int $id, string $lang = '')
-    {
-        $patient = $this->findPatient($id);
-        try {
-            $html = \common\components\cabinet\Booklet::html($patient, $lang);
-        } catch (CabinetActionException $e) {
-            return $this->failed($patient, $e);
-        }
-        $response = Yii::$app->response;
-        $response->format = \yii\web\Response::FORMAT_HTML;
-        $response->headers->set('Cache-Control', 'no-store');
-
-        return $html;
-    }
-
-    /** Буклет входа на почту пациента (AJAX из модального окна): JSON `{ok, message}`. */
-    public function actionPortalBookletEmail(int $id)
-    {
-        $patient = $this->findPatient($id);
-        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
-        try {
-            return ['ok' => true, 'message' => \common\components\cabinet\BookletMail::cabinet($patient, (string) Yii::$app->request->getBodyParam('to') === 'me', \common\components\cabinet\BookletMail::options(Yii::$app->request))];
-        } catch (CabinetActionException $e) {
-            return ['ok' => false, 'message' => $e->getMessage()];
-        }
-    }
-
     /** Выполнить действие сервиса и вернуть в карточку с сообщением: успех — зелёным, причина отказа — красным; «нет кабинета» — 404. */
     private function done(Patient $patient, callable $action)
     {

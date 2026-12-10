@@ -1,0 +1,17 @@
+.t-text p { margin: 0 0 1.5mm; }
+.t-text ol, .t-text ul { margin: 0 0 1.5mm; padding-left: 6mm; }
+.t-text li { margin: 0 0 .6mm; }
+.t-text em { font-style: normal; color: {{ theme.muted }}; }
+.t-text h2 { font-size: 13pt; margin: 4mm 0 1.5mm; color: {{ theme.primary_dark }}; }
+.t-text h3 { font-size: 11pt; margin: 3mm 0 1mm; }
+.t-text a { color: {{ theme.primary_dark }}; }
+.t-text table { border-collapse: collapse; margin: 0 0 2mm; }
+.t-text th, .t-text td { border: 1px solid {{ theme.border }}; padding: 2px 6px; }
+.t-hello { font-size: 12pt; margin: 8px 0 4px; }
+.t-lead { color: {{ theme.muted }}; margin: 0 0 12px; }
+.t-note { color: {{ theme.muted }}; font-size: 9.5pt; }
+.t-note p { margin: 0; }
+.t-small { font-size: 8.5pt; color: {{ theme.faint }}; }
+.t-small p { margin: 0; }
+.t-box .t-text > :first-child, .t-foot .t-text > :first-child { margin-top: 0; }
+.t-box .t-text > :last-child { margin-bottom: 0; }

@@ -15,7 +15,7 @@ return [
         'title' => Yii::t('app', 'Клиника'),
         'order' => 30,
         'items' => [
-            'workplace' => ['label' => Yii::t('app', 'Рабочие места'), 'route' => 'workplace/index', 'visible' => \common\modules\ModuleRegistry::isEnabled('workplace')],
+            'workplace' => ['label' => Yii::t('app', 'Рабочие места'), 'route' => 'workplace/index', 'module' => 'workplace'],
             'branch' => ['label' => Yii::t('app', 'Подразделения'), 'route' => 'branch/index'],
             'mis-user' => ['label' => Yii::t('app', 'Пользователи МИС'), 'route' => 'mis-user/index'],
             'staff-identifier' => ['label' => Yii::t('app', 'Идентификаторы в МИС'), 'route' => 'staff-identifier/index'],
@@ -28,6 +28,7 @@ return [
         'items' => [
             'pacs' => ['label' => Yii::t('app', 'PACS'), 'route' => 'pacs/index'],
             'portal' => ['label' => Yii::t('app', 'Портал пациента'), 'route' => 'portal/index'],
+            'misdoc' => ['label' => Yii::t('app', 'Документы из МИС'), 'route' => 'misdoc/index', 'module' => 'misdoc'],
         ],
     ],
     'monitoring' => [

@@ -20,6 +20,7 @@ use yii\db\ActiveRecord;
  * @property string|null $storage_code код профиля хранилища (пусто — по умолчанию)
  * @property int $published
  * @property int|null $expires_at
+ * @property string|null $type_labels подписи типа из списка клиники: JSON язык => подпись (null — встроенный тип)
  * @property int $from_patient документ прислал сам пациент (принят мед.администратором): подпись «надіслано вами»
  */
 class Document extends ActiveRecord
@@ -37,6 +38,12 @@ class Document extends ActiveRecord
 
     public function getTypeLabel(): string
     {
+        // тип из списка клиники — подпись, присланная с документом (на языке пациента); встроенные — словарь портала
+        $own = $this->type_labels !== null && $this->type_labels !== '' ? json_decode((string) $this->type_labels, true) : null;
+        if (is_array($own) && ($t = \common\components\lists\Lists::translate(array_map('strval', $own))) !== '') {
+            return $t;
+        }
+
         return self::typeLabels()[$this->doc_type] ?? $this->doc_type;
     }
 

@@ -219,8 +219,26 @@ final class MisImportService
         };
         $types = MisTypes::all();
         $charset = $branch->mis_charset !== '' ? $branch->mis_charset : ($types[$branch->mis_type]['charset'] ?? CharsetFix::NONE);
+        self::$queries[(int) $branch->id] = $query;
 
         return MisTypes::create($branch->mis_type, $query, (int) $branch->id, $charset);
+    }
+
+    /** @var array<int, callable> запрос к МИС подразделения (для разведки и чтения документов) */
+    private static array $queries = [];
+
+    /**
+     * Выполнить запрос к МИС подразделения (только чтение: разведка документов, чтение документа).
+     *
+     * @return callable function (string $sql, array $params): array
+     */
+    public function queryFor(Branch $branch): callable
+    {
+        if (!isset(self::$queries[(int) $branch->id])) {
+            $this->createSource($branch);
+        }
+
+        return self::$queries[(int) $branch->id];
     }
 
     /**

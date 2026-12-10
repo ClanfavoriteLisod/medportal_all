@@ -14,14 +14,17 @@ if (is_file(__DIR__ . '/storage-local.php')) {
 
 return [
     // компоненты, которым нужно подписаться на события при старте приложения (защита входа и т.п.)
-    'bootstrap' => ['ldapConfig', 'mailConfig', 'loginThrottle', 'appName', 'viewAs', 'clinicLoginRedirect', 'staffContactSync', \common\components\workplace\WorkplaceRoutes::class],
+    'bootstrap' => ['ldapConfig', 'mailConfig', 'loginThrottle', 'appName', 'viewAs', 'clinicLoginRedirect', 'staffContactSync', \common\components\workplace\WorkplaceRoutes::class, \common\components\sync\PortalModuleSync::class],
     'components' => array_merge($storage, [
         'settings' => [
             'class' => \common\components\settings\SettingsService::class,
             'project' => 'clinic',
-            // изменение настройки портала ставит передачу настроек порталу в очередь
+            // изменение настройки портала ставит передачу настроек порталу в очередь; выбран другой вариант документа (шаблона) — обновить его копии
             'on settingChanged' => static function (\common\components\settings\SettingChangedEvent $e): void {
                 \common\components\sync\PortalPublisher::settingsChanged($e->setting);
+                if (class_exists(\common\components\handout\tpl\Tpl::class)) {
+                    \common\components\handout\tpl\Tpl::settingChanged($e->setting);
+                }
             },
         ],
         'loginThrottle' => ['class' => \common\components\security\LoginThrottle::class],

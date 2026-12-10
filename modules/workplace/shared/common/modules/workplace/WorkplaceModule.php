@@ -38,4 +38,14 @@ final class WorkplaceModule extends AppModule
     {
         return self::bySide(['clinic' => ['workplace']]);
     }
+
+    public function listScopeLabel(string $scope): ?string
+    {
+        if (!preg_match('/^workplace:(\d+)$/', $scope, $m) || !class_exists(\common\models\Workplace::class)) {
+            return null;
+        }
+        $w = \common\models\Workplace::findOne((int) $m[1]);
+
+        return 'рабочее место «' . ($w->title ?? '#' . $m[1]) . '»';
+    }
 }
