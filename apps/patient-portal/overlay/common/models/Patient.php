@@ -14,7 +14,7 @@ use yii\db\ActiveRecord;
  * @property string|null $admin_name ответственный администратор (имя)
  * @property string|null $admin_phone его телефон для связи
  * @property int $sms_enabled SMS-уведомления (по умолчанию выключены; включает администратор клиники или сам пациент)
- * @property int $email_enabled email-уведомления (так же)
+ * @property int $email_enabled не используется: общей галочки email нет, письма идут на включённые адреса (patient.notify_emails); колонка осталась
  * @property string|null $notify_phone номер для SMS-уведомлений (+380…; не логин)
  * @property string|null $notify_email адрес для писем-уведомлений (первый отмеченный из notify_emails)
  * @property string|null $notify_emails JSON: все адреса для писем [{email, on, mis}] — копия списка кабинета клиники (mis — адрес из карточки МИС)

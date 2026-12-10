@@ -93,9 +93,6 @@ class CabinetController extends PatientBaseController
             if ((bool) $req->post('sms_enabled') !== (bool) $patient->sms_enabled) {
                 $msgs[] = CabinetActions::toggleSms($patient, (bool) $req->post('sms_enabled'));
             }
-            if ((bool) $req->post('email_enabled') !== (bool) $patient->email_enabled) {
-                $msgs[] = CabinetActions::toggleEmail($patient, (bool) $req->post('email_enabled'));
-            }
 
             return $msgs === [] ? Yii::t('medadmin', 'Изменений нет.') : implode(' ', $msgs);
         });
@@ -151,15 +148,6 @@ class CabinetController extends PatientBaseController
         Yii::$app->session->setFlash('success', $msg);
 
         return $this->redirect(['patient/view', 'id' => $patient->id]);
-    }
-
-    /** Индивидуальный выключатель email-уведомлений пациенту (как у SMS). */
-    public function actionEmailToggle(int $id)
-    {
-        $patient = $this->findPatient($id);
-        $msg = CabinetActions::toggleEmail($patient, (bool) Yii::$app->request->post('email_enabled'));
-
-        return $this->toggled($patient, (bool) $patient->email_enabled, $msg);
     }
 
     /** Номер для SMS-уведомлений: отдельно от телефона-логина кабинета (необязателен; пустое значение убирает номер — SMS идти перестанут). */

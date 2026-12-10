@@ -15,7 +15,7 @@ use yii\db\ActiveRecord;
  * @property int $any_deceased 1, если умерший отмечен в любой карточке (для фильтра списка; ведёт импорт)
  * @property int $any_test 1, если тестовый в любой карточке (для фильтра списка; ведёт импорт)
  * @property int $sms_enabled индивидуальный выключатель SMS пациенту (по умолчанию выключен; включает администратор или сам пациент на портале)
- * @property int $email_enabled индивидуальный выключатель email-уведомлений пациенту (так же)
+ * @property int $email_enabled не используется: общей галочки email нет, письма идут на адреса с отметкой «отправлять» (patient_cabinet.notify_emails); колонка осталась
  * @property string|null $consent_hash md5 версии согласий, принятых пациентом на портале (см. ConsentGate)
  * @property int|null $consent_at когда принял
  * @property int $created_at

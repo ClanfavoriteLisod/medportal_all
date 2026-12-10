@@ -15,8 +15,7 @@ $this->title = Yii::t('portal', 'Настройки');
         <h1 class="h4 mb-2"><?= Yii::t('portal', 'Настройки') ?></h1>
             <h2 class="h6"><?= Yii::t('portal', 'Уведомления') ?></h2>
         <div class="note text-muted small mb-2"><?= Yii::t('portal', 'Клиника сообщит вам, когда появится новое исследование или документ. В сообщении нет медицинских данных.') ?></div>
-        <label class="d-block mb-1"><input type="checkbox" class="js-notify" data-key="sms"<?= (int) $patient->sms_enabled ? ' checked' : '' ?>> <?= Yii::t('portal', 'SMS на телефон') ?></label>
-        <label class="d-block"><input type="checkbox" class="js-notify" data-key="email"<?= (int) $patient->email_enabled ? ' checked' : '' ?>> <?= Yii::t('portal', 'Письмо на электронную почту') ?></label>
+        <label class="d-block"><input type="checkbox" class="js-notify" data-key="sms"<?= (int) $patient->sms_enabled ? ' checked' : '' ?>> <?= Yii::t('portal', 'SMS на телефон') ?></label>
         <div class="mt-3 row g-2 align-items-end">
             <div class="col-sm-8"><label class="form-label small mb-1" for="notify-phone"><?= Yii::t('portal', 'Номер для SMS') ?></label><input type="tel" id="notify-phone" class="form-control form-control-sm js-contact" data-key="phone" maxlength="20" autocomplete="tel" placeholder="+380501234567" value="<?= Html::encode((string) $patient->notify_phone) ?>"></div>
             <div class="col-sm-4"><button type="button" class="btn btn-sm btn-lisod w-100 js-contact-save"><?= Yii::t('portal', 'Сохранить') ?></button></div>

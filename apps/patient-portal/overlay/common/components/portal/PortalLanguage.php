@@ -60,7 +60,7 @@ class PortalLanguage extends Component implements BootstrapInterface
             return;
         }
         $patient->updateAttributes(['language' => $lang, 'updated_at' => time()]);
-        PortalEvent::action(EventApi::TYPE_NOTIFY_PREFS, (int) $patient->id, null, ['sms' => (bool) $patient->sms_enabled, 'email' => (bool) $patient->email_enabled, 'language' => $lang]);
+        PortalEvent::action(EventApi::TYPE_NOTIFY_PREFS, (int) $patient->id, null, ['sms' => (bool) $patient->sms_enabled, 'language' => $lang]);
     }
 
     private function remember(string $lang): void

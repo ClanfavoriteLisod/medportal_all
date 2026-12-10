@@ -22,7 +22,6 @@ final class CabinetResource
             'notify_email' => $c->notify_email,
             'notify_emails' => array_map(static fn ($r) => ['email' => $r['email'], 'enabled' => $r['on'], 'source' => $r['src']], $c->emails()),
             'sms_enabled' => (bool) $p->sms_enabled,
-            'email_enabled' => (bool) $p->email_enabled,
             'password_issued_at' => $c->password_at !== null ? (int) $c->password_at : null,
             'password_changed_at' => $c->password_changed_at !== null ? (int) $c->password_changed_at : null,
             'link_issued_at' => $c->link_at !== null ? (int) $c->link_at : null,

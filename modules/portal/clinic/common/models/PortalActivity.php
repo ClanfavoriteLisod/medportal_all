@@ -120,7 +120,9 @@ class PortalActivity extends ActiveRecord
             },
             'notify.prefs' => isset($i['language'])
                 ? Yii::t('medadmin', 'Пациент выбрал язык портала: {lang}', ['lang' => \common\components\i18n\PortalLang::LANGS[\common\components\i18n\PortalLang::of((string) $i['language'])]])
-                : Yii::t('medadmin', 'Пациент изменил уведомления: SMS {sms}, email {email}', ['sms' => $yes(!empty($i['sms'])), 'email' => $yes(!empty($i['email']))]),
+                : (array_key_exists('email', $i) // события прежнего портала несут и email (общей галочки email больше нет)
+                    ? Yii::t('medadmin', 'Пациент изменил уведомления: SMS {sms}, email {email}', ['sms' => $yes(!empty($i['sms'])), 'email' => $yes(!empty($i['email']))])
+                    : Yii::t('medadmin', 'Пациент изменил уведомления: SMS {sms}', ['sms' => $yes(!empty($i['sms']))])),
             'page.view' => Yii::t('medadmin', 'Открыл раздел «{page}»', ['page' => \Yii::t('medadmin', self::PAGES[$i['page'] ?? ''] ?? (string) ($i['page'] ?? ''))]),
             'study.download' => Yii::t('medadmin', 'Скачал исследование: {study}', ['study' => $study]),
             'study.password' => Yii::t('medadmin', 'Просмотрел пароль архива: {study}', ['study' => $study]),

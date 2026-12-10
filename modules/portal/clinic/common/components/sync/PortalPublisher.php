@@ -168,7 +168,6 @@ final class PortalPublisher
             'full_name' => trim((string) ($p->fullname ?? '')) !== '' ? (string) $p->fullname : (string) $p->moid,
             'dob' => $p->dob !== null && $p->dob !== '' ? substr((string) $p->dob, 0, 10) : null,
             'sms_enabled' => (bool) ($p->sms_enabled ?? false),
-            'email_enabled' => (bool) ($p->email_enabled ?? false),
             'notify_phone' => $p->cabinet !== null && (string) $p->cabinet->notify_phone !== '' ? (string) $p->cabinet->notify_phone : null,
             'notify_email' => $p->cabinet !== null && (string) $p->cabinet->notify_email !== '' ? (string) $p->cabinet->notify_email : null,
             'notify_emails' => $p->cabinet !== null ? array_map(static fn ($r) => ['email' => $r['email'], 'on' => $r['on'], 'mis' => $r['src'] === PatientCabinet::EMAIL_MIS], $p->cabinet->emails()) : [],
