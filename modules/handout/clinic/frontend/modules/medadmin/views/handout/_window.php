@@ -33,6 +33,7 @@ use yii\helpers\Html;
                         <?php endforeach; ?>
                     </div>
                     <div class="small text-muted mb-2" id="handout-hint"><?= Yii::t('medadmin', 'В письме — текст буклета и ссылка; PDF или JPG — тот же буклет файлом во вложении.') ?></div>
+                    <div id="handout-send-attach" class="d-none mb-2"></div><?php // приложения (инструкция): галочки строит handout.js из данных страницы документа ?>
                     <div id="handout-send-to" class="mb-2">
                         <?php if ($hoEmails !== []): ?>
                             <label class="form-label small mb-1"><?= Yii::t('medadmin', 'Кому') ?></label>
