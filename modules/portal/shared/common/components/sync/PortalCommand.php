@@ -151,9 +151,6 @@ final class PortalCommand
                 if (array_key_exists('sms_enabled', $p) && !is_bool($p['sms_enabled'])) {
                     $e[] = 'sms_enabled: true или false.';
                 }
-                if (array_key_exists('email_enabled', $p) && !is_bool($p['email_enabled'])) {
-                    $e[] = 'email_enabled: true или false.';
-                }
                 if (isset($p['notify_phone']) && $p['notify_phone'] !== null && (!is_string($p['notify_phone']) || preg_match('/^\+\d{9,15}$/', $p['notify_phone']) !== 1)) {
                     $e[] = 'notify_phone: формат +380501234567.';
                 }

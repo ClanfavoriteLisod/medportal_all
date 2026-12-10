@@ -233,7 +233,6 @@ return [
     'Пароль сохранён, архив будет проверен ещё раз.' => 'Password saved, the archive will be checked again.',
     'Пациент' => 'Patient',
     'Пациент поделился с вами этим исследованием. Ссылка действует до <strong>{until}</strong>.' => 'The patient has shared this study with you. The link is valid until <strong>{until}</strong>.',
-    'Письмо на электронную почту' => 'Email to my address',
     'Повторите новый пароль' => 'Repeat the new password',
     'Подготовить образ' => 'Prepare image',
     'Подготовить этот архив снова нельзя. Обратитесь к своему администратору.' => 'This archive cannot be prepared again. Contact your administrator.',

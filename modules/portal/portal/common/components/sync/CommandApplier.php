@@ -140,15 +140,12 @@ final class CommandApplier
     private function patient(array $p): void
     {
         $now = time();
-        $m = Patient::findOne((int) $p['patient_id']) ?? new Patient(['id' => (int) $p['patient_id'], 'sms_enabled' => 0, 'email_enabled' => 0, 'created_at' => $now]);
+        $m = Patient::findOne((int) $p['patient_id']) ?? new Patient(['id' => (int) $p['patient_id'], 'sms_enabled' => 0, 'created_at' => $now]);
         $m->moid = (string) $p['moid'];
         $m->full_name = (string) $p['full_name'];
         $m->dob = $p['dob'] ?? null;
         if (array_key_exists('sms_enabled', $p)) {
             $m->sms_enabled = $p['sms_enabled'] ? 1 : 0;
-        }
-        if (array_key_exists('email_enabled', $p)) {
-            $m->email_enabled = $p['email_enabled'] ? 1 : 0;
         }
         foreach (['notify_phone', 'notify_email'] as $f) { // прежняя клиника этих полей не шлёт — тогда не трогаем
             if (array_key_exists($f, $p)) {

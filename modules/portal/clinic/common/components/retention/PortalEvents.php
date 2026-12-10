@@ -25,7 +25,7 @@ use Yii;
  *   login.failed / login.locked — неудачная попытка входа и блокировка входа: пишутся в журнал активности (PortalActivity), как и все остальные события;
  *   notify.contacts — пациент сам указал номер для SMS (прежний портал — и один адрес для писем): записываем в кабинет (patient_cabinet.notify_phone, notify_email);
  *   notify.email   — пациент добавил, выключил, включил или убрал адрес для писем: применяем к списку адресов кабинета (CabinetActions::portalEmail);
- *   notify.prefs   — пациент сам включил или выключил SMS / email-уведомления: применяем к пациенту (patient.sms_enabled, patient.email_enabled) и язык писем (patient.language);
+ *   notify.prefs   — пациент сам включил или выключил SMS-уведомления (patient.sms_enabled) и выбрал язык писем (patient.language); email отдельной галочки не имеет — ключ `email` старого портала игнорируется;
  *   consent.accepted — пациент принял согласия (uid = md5 версии): запоминаем (ConsentGate), ничего не удерживается;
  *   study.rebuild  — пациент просит подготовить исследование заново (политика «с кнопкой»): создаётся заявка, исследование ставится на скачивание из PACS.
  * Событие обрабатывается идемпотентно: повтор (клиника запросила тот же диапазон ещё раз) ничего не ломает.
@@ -213,28 +213,26 @@ class PortalEvents
         \common\models\PatientEvent::cabinet($patientId, 'notify_contacts', Tr::fmt('пациент на портале: номер для SMS {phone}, email {email}', ['phone' => $phone ?? '—', 'email' => $email ?? '—']));
     }
 
-    /** Пациент сам изменил свои уведомления на портале: значения из события становятся выключателями пациента (как у администратора в карточке). Повтор события безвреден. */
+    /** Пациент сам изменил свои уведомления на портале: SMS из события становится выключателем пациента (как у администратора в карточке), язык — языком писем. Повтор события безвреден. */
     private static function notifyPrefs(int $patientId, ?array $data): void
     {
         $patient = Patient::findOne($patientId);
-        if ($patient === null || $data === null || !array_key_exists('sms', $data) || !array_key_exists('email', $data)) {
+        if ($patient === null || $data === null || !array_key_exists('sms', $data)) {
             return;
         }
         $sms = !empty($data['sms']) ? 1 : 0;
-        $email = !empty($data['email']) ? 1 : 0;
         $lang = isset($data['language']) && is_string($data['language']) ? \common\components\i18n\PortalLang::normalize($data['language']) : null;
         if ($lang !== null && (string) $patient->language !== $lang) { // язык писем и SMS: тот, что пациент выбрал на портале
             $patient->updateAttributes(['language' => $lang, 'updated_at' => time()]);
             \common\models\PatientEvent::cabinet($patientId, 'notify_language', Tr::fmt('пациент на портале: язык {lang}', ['lang' => \common\components\i18n\PortalLang::LANGS[$lang]]));
         }
-        if ((int) $patient->sms_enabled === $sms && (int) $patient->email_enabled === $email) {
+        if ((int) $patient->sms_enabled === $sms) {
             return;
         }
         $patient->sms_enabled = $sms;
-        $patient->email_enabled = $email;
         $patient->updated_at = time();
         $patient->save(false);
-        \common\models\PatientEvent::cabinet($patientId, 'notify_prefs', Tr::fmt('пациент на портале: SMS {sms}, email {email}', ['sms' => $sms ? Tr::src('включены') : Tr::src('выключены'), 'email' => $email ? Tr::src('включены') : Tr::src('выключены')]));
+        \common\models\PatientEvent::cabinet($patientId, 'notify_prefs', Tr::fmt('пациент на портале: SMS {sms}', ['sms' => $sms ? Tr::src('включены') : Tr::src('выключены')]));
     }
 
     /**
