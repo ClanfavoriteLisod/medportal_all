@@ -27,7 +27,7 @@ sudo ./install-medportal.sh --help-core                                  # сп�
 После установки вход через домен выключен и почта пишется в файл: LDAP/SSO и SMTP настраиваются в backend
 (Система → Модули → «AD / LDAP», «Почта»), в файлах конфигурации их нет. Первый вход — локальным администратором установщика.
 
-1. Копирует дерево приложения `app/` (platform + shared + клиника — всё уже собрано `build.sh`) во временный каталог,
+1. Копирует дерево приложения `app/` (скелет platform + shared + клиника и основа в `packages/medportal-core` — всё уже собрано `build.sh`) во временный каталог,
    проверяет PHP/Apache (`install.sh --php-only`).
 2. `tools/project-setup.php --mode=tree`: записывает в шаблоны окружений случайный ключ шифрования секретов (`params['secretKey']`).
 3. Штатный `install.sh` Core: каталог `/var/www/<имя>/public`, БД, composer, `init`, права, HTTPS, хост Apache, миграции,

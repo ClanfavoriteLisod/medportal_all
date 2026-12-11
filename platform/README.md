@@ -1,22 +1,16 @@
-# Yii2 Core
+# Скелет приложения medportal
 
-Базовый проект на Yii2 advanced (backend + frontend + console), вынесенный из ZkTime. Содержит только общее ядро: пользователи, вход (локальный и LDAP/SSO), RBAC, журнал аудита. Всё про ZKTeco вырезано.
-
-## Что внутри
+Скелет Yii2 advanced (backend + frontend + console), общий для клиники и портала пациента: `environments/`, `*/web`, `init`, `yii`,
+конфиги приложений (`*/config/main.php`, `bootstrap.php`, `params.php`), `.htaccess`, `sso-failed.php`, установщик `install.sh`, `scripts/`.
+Код основы (пользователи, RBAC, аудит, модули, настройки, хранилища, админка IT) — composer-пакет **medportal/core**
+(в наборе установки — `packages/medportal-core`, после `composer install` — `vendor/medportal/core`). Медицина — в приложениях.
 
 | Часть | Состав |
 |---|---|
-| `common/models` | `User`, `UserProfile` (ФИО, язык, тема), `LoginForm`, `AuditLog` |
-| `common/components` | `AuditLogBehavior`, `ldap/` (LdapAuthenticator, LdapUserProvisioner, LdapException) |
-| `common/bootstrap` | `MailerBootstrap` (регистрирует почтовый компонент в DI-контейнере) |
-| `backend` | дашборд, пользователи, роли, права, журнал аудита; `SecuredController` (право `manageSystem`) |
-| `frontend` | главная, вход, переключатель темы и языка; `SecuredController` (право `accessFrontend`) |
-| `console` | `rbac/init`, `rbac/assign`, `user/create`, `ldap/test`; 3 миграции |
 | `environments/` | шаблоны локальных конфигов для `dev` и `prod` (см. «Конфигурация») |
 | `.htaccess` (корень) | маршрутизация по одному домену: `/admin/*` → backend, остальное → frontend |
 | `sso-failed.php` (корень) | страница отказа Kerberos SSO: Apache отдаёт её напрямую, мимо Yii |
-
-Роли: `admin` (`manageSystem` + `accessFrontend`), `user` (`accessFrontend`). Они и эти права встроенные: Backend не даёт их переименовать или удалить.
+| `common/config/bootstrap.php` | алиасы: `@common`, `@backend`, …, `@core-pkg` (каталог основы), `@core-runtime` |
 
 ## Конфигурация
 

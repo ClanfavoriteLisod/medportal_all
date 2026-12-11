@@ -21,7 +21,7 @@ php yii worker/list               # имена из console/config/workers.php (
 5. **Интервал.** Либо `defaultInterval` класса, либо настройка из `intervalSetting` реестра (меняется в backend без перезапуска), либо свой `interval()` (так у `mis-import`).
 6. **Пауза без ошибки.** Модуль воркера выключен (backend → Модули) — проходы пропускаются до включения. Клиника добавляет свою причину: воркеру с `needsDataDisk` нужен диск данных.
 
-`BaseWorker` — в основе (`platform/`); то, что нужно только клинике (`worker_state` для страницы мониторинга, пауза без диска данных,
+`BaseWorker` — в основе (пакет medportal/core); то, что нужно только клинике (`worker_state` для страницы мониторинга, пауза без диска данных,
 закрытие подключений к PACS после прохода, быстрый выход после ODBC), — компонент `workerHooks` (`ClinicWorkerHooks`, наследник `WorkerHooks`).
 
 Запуск в проде — systemd, шаблон `scripts/systemd/PROJECT-worker@.service` (установщик кладёт его как `<проект>-worker@.service`). Один экземпляр на воркера, имя после `@` — из реестра:
