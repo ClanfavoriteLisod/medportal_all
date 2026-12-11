@@ -32,7 +32,7 @@ final class SecretField
      */
     public static function render($view, ActiveForm $form, ActiveRecord $model, string $attr, string $kind, string $column, array $input = [], ?string $hint = null): ActiveField
     {
-        ViewScript::js($view, '@backend/assets/js/secret-field.js', ['url' => Url::to(['secret/reveal'])]);
+        ViewScript::js($view, '@core-pkg/backend/assets/js/secret-field.js', ['url' => Url::to(['secret/reveal'])]);
         $stored = !$model->isNewRecord && (string) $model->getAttribute($column) !== '';
         $value = (string) $model->$attr;
         $masked = $stored && ($value === '' || $value === SecretBox::MASK);

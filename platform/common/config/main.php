@@ -61,7 +61,7 @@ return [
                 // Нет перевода для строки — Yii молча покажет сам исходный (русский) текст.
                 'app*' => [
                     'class' => \yii\i18n\PhpMessageSource::class,
-                    'basePath' => '@common/messages',
+                    'basePath' => '@core-pkg/common/messages',
                     'sourceLanguage' => 'ru-RU',
                     'fileMap' => [
                         'app' => 'app.php',

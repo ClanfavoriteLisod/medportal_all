@@ -64,7 +64,7 @@ class AuditLog extends ActiveRecord
             'list_def' => Yii::t('app', 'Список'),
             'list_binding' => Yii::t('app', 'Выбор списка'),
         ];
-        $app = dirname(__DIR__) . '/config/audit-labels.php';
+        $app = Yii::getAlias('@common/config/audit-labels.php');
 
         return is_file($app) ? array_merge($labels, (array) require $app) : $labels;
     }

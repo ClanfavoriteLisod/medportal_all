@@ -95,15 +95,22 @@ abstract class AppModule
 
     /**
      * Настройки модуля в формате settings-schema.php (ключ => описание). Ключи прежние: значения в БД не переносятся.
-     * По умолчанию — файл settings.php рядом с классом модуля, если он есть.
+     * По умолчанию — файл settings.php рядом с классом модуля, если он есть, плюс одноимённый файл приложения
+     * (@common/modules/<каталог модуля>/settings.php): так приложение дополняет настройки модуля основы, когда класс лежит в пакете.
      *
      * @return array<string,array>
      */
     public function settings(): array
     {
-        $file = dirname((new \ReflectionClass($this))->getFileName()) . '/settings.php';
+        $dir = dirname((new \ReflectionClass($this))->getFileName());
+        $file = $dir . '/settings.php';
+        $list = is_file($file) ? (array) require $file : [];
+        $app = class_exists('Yii', false) ? \Yii::getAlias('@common/modules/' . basename($dir) . '/settings.php', false) : false;
+        if (is_string($app) && is_file($app) && realpath($app) !== realpath($file)) {
+            $list = array_merge($list, (array) require $app);
+        }
 
-        return is_file($file) ? (array) require $file : [];
+        return $list;
     }
 
     /**

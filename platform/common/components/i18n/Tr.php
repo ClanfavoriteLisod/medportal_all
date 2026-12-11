@@ -264,6 +264,9 @@ final class Tr
             return self::$patterns[$id];
         }
         $file = Yii::getAlias('@common/messages/' . $lang . '/' . $category . '.php');
+        if (!is_file($file)) { // словарь основы (app) лежит в основе
+            $file = Yii::getAlias('@core-pkg/common/messages/' . $lang . '/' . $category . '.php');
+        }
         $list = [];
         foreach (is_file($file) ? (array) require $file : [] as $key => $_) {
             if (preg_match_all('/\{(\w+)\}/', (string) $key, $names) < 1) {

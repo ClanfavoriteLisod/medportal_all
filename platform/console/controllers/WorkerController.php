@@ -51,7 +51,7 @@ class WorkerController extends Controller
     /** @return array<string,array> */
     private function registry(): array
     {
-        $registry = (array) require Yii::getAlias('@console/config/workers.php');      // основа
+        $registry = (array) require Yii::getAlias('@core-pkg/console/config/workers.php'); // основа
         $app = Yii::getAlias('@console/config/app-workers.php');                       // приложение
         if (is_file($app)) {
             $registry = array_merge($registry, (array) require $app);

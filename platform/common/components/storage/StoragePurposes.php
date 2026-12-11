@@ -31,7 +31,10 @@ final class StoragePurposes
         if (self::$all !== null) {
             return self::$all;
         }
-        $file = Yii::getAlias('@common/config/storage-purposes.php');
+        $file = Yii::getAlias('@common/config/storage-purposes.php');   // приложения
+        if (!is_file($file)) {
+            $file = Yii::getAlias('@core-pkg/common/config/storage-purposes.php'); // основы
+        }
         $raw = is_file($file) ? (array) require $file : ['main' => ['label' => 'Основное хранилище']];
         $out = [];
         foreach ($raw as $code => $p) {

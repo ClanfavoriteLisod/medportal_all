@@ -21,7 +21,7 @@ final class BuildInfo
     public static function get(): ?array
     {
         if (self::$data === null) {
-            $file = dirname(__DIR__) . '/config/build.php';
+            $file = \Yii::getAlias('@common/config/build.php'); // пишет build.sh в приложение
             $d = is_file($file) ? require $file : null;
             self::$data = is_array($d) && !empty($d['commit']) ? $d + ['branch' => '', 'short' => substr((string) $d['commit'], 0, 7), 'commit_date' => '', 'built_at' => '', 'dirty' => 0] : [];
         }

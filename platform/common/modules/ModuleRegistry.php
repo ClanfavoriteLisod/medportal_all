@@ -26,13 +26,37 @@ final class ModuleRegistry
     /** @var array<string,bool>|null id => enabled (только строки из system_module) */
     private static ?array $states = null;
 
+    /** Явно заданный каталог конфигов (до старта приложения, когда алиасов ещё нет). */
+    public static ?string $configPath = null;
+
+    /**
+     * Каталог конфигов приложения (app-modules.php, modules-off.php, app-tables.php); базовый modules.php всегда рядом с классом.
+     * Класс не зависит от Yii (схема строится до старта приложения), поэтому порядок такой:
+     * явный $configPath → алиас @common/config (если Yii и алиас уже есть) → соседний каталог config (монорепозиторий).
+     * Благодаря алиасу класс можно вынести в пакет: файлы конфигов остаются в приложении.
+     */
+    public static function configDir(): string
+    {
+        if (self::$configPath !== null) {
+            return rtrim(self::$configPath, '/\\');
+        }
+        if (class_exists('Yii', false)) {
+            $alias = \Yii::getAlias('@common', false);
+            if (is_string($alias) && is_dir($alias . '/config')) {
+                return $alias . '/config';
+            }
+        }
+
+        return dirname(__DIR__) . '/config';
+    }
+
     /** @return array<string,AppModule> id => модуль: сначала модули основы, затем приложения */
     public static function all(): array
     {
         if (self::$modules === null) {
             $list = [];
-            $config = dirname(__DIR__) . '/config';
-            $classes = (array) require $config . '/modules.php';                 // основа (platform)
+            $config = self::configDir();
+            $classes = (array) require dirname(__DIR__) . '/config/modules.php'; // основа: лежит рядом с классом (в пакете — в пакете)
             if (is_file($config . '/app-modules.php')) {
                 $classes = array_merge($classes, (array) require $config . '/app-modules.php'); // приложение
             }
@@ -78,7 +102,7 @@ final class ModuleRegistry
     public static function offByDefault(): array
     {
         if (self::$off === null) {
-            $file = dirname(__DIR__) . '/config/modules-off.php';
+            $file = self::configDir() . '/modules-off.php';
             self::$off = is_file($file) ? array_values(array_map('strval', (array) require $file)) : [];
         }
 
@@ -248,7 +272,7 @@ final class ModuleRegistry
             }
         }
         // таблицы самого приложения (не модульные): common/config/app-tables.php — [таблица => модуль]
-        $file = dirname(__DIR__) . '/config/app-tables.php';
+        $file = self::configDir() . '/app-tables.php';
 
         return is_file($file) ? array_merge($owners, (array) require $file) : $owners;
     }

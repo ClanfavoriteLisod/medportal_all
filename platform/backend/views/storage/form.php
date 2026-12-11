@@ -80,4 +80,4 @@ $keyHint = $model->isNewRecord ? 'Станет основным доступом
     <?= Html::a('Отмена', ['index'], ['class' => 'btn btn-link']) ?>
     <?php ActiveForm::end(); ?>
 </div>
-<?php ViewScript::js($this, '@backend/assets/js/storage-form.js'); ?>
+<?php ViewScript::js($this, '@core-pkg/backend/assets/js/storage-form.js'); ?>

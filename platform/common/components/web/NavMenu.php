@@ -103,7 +103,9 @@ final class NavMenu
     private static function files(string $configDir, bool $catalog): array
     {
         $dir = Yii::getAlias($configDir);
-        $menu = is_file($dir . '/menu.php') ? (array) require $dir . '/menu.php' : [];
+        // menu.php — меню основы (лежит в основе: @backend/config → @core-pkg/backend/config), app-menu.php — приложения
+        $core = Yii::getAlias(preg_replace('~^@(backend|frontend)/~', '@core-pkg/$1/', $configDir));
+        $menu = is_file($core . '/menu.php') ? (array) require $core . '/menu.php' : [];
         $app = $catalog && is_file($dir . '/menu-catalog.php') ? $dir . '/menu-catalog.php' : $dir . '/app-menu.php';
         if (is_file($app)) {
             $menu = self::merge($menu, (array) require $app);

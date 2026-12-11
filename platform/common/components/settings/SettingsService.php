@@ -23,7 +23,7 @@ class SettingsService extends Component
     /** Значение настройки изменилось: SettingChangedEvent (set, reset). */
     public const EVENT_CHANGED = 'settingChanged';
 
-    public $schemaFile = '@common/config/settings-schema.php';
+    public $schemaFile = '@core-pkg/common/config/settings-schema.php';
 
     /** @var string|null ограничить схему настроек проектом (clinic | portal); null — все */
     public $project;

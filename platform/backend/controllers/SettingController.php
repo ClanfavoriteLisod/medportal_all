@@ -40,7 +40,7 @@ class SettingController extends SecuredController
     {
         $settings = Yii::$app->settings;
         $titles = [];
-        foreach (['@common/config/settings-groups.php', '@common/config/app-settings-groups.php'] as $file) {
+        foreach (['@core-pkg/common/config/settings-groups.php', '@common/config/app-settings-groups.php'] as $file) {
             $file = Yii::getAlias($file);
             foreach (is_file($file) ? (array) require $file : [] as $id => $t) {
                 // плоский список id => название или вкладка ['title' => …, 'groups' => [id => название]]

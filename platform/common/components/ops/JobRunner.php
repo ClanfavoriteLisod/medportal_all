@@ -24,7 +24,7 @@ final class JobRunner
     /** @return array<string,class-string<JobHandler>> вид заявки => класс */
     public static function handlers(): array
     {
-        $f = Yii::getAlias('@common/config/ops-jobs.php');
+        $f = Yii::getAlias('@core-pkg/common/config/ops-jobs.php');
 
         return is_file($f) ? (array) require $f : [];
     }
