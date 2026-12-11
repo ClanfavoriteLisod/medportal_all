@@ -265,6 +265,14 @@ final class PortalPublisher
     }
 
     /** Закрыть ссылки «поделиться» исследованием на портале (одну по метке или все действующие). */
+    /** Ссылка клиники на исследование (мини-портал): на портал уходит только SHA-256 ключа. false — портал не настроен. */
+    public static function shareIssue(int $patientId, string $studyUid, string $keyHash): bool
+    {
+        $payload = ['patient_id' => $patientId, 'study_uid' => $studyUid, 'key_hash' => $keyHash];
+
+        return PortalOutbox::enqueue(PortalCommand::SHARE_ISSUE, $payload, 'guestlink:' . $patientId . ':' . substr($keyHash, 0, 8)) !== null;
+    }
+
     public static function shareRevoke(int $patientId, string $studyUid, ?string $tag = null): bool
     {
         $payload = ['patient_id' => $patientId, 'study_uid' => $studyUid] + ($tag !== null ? ['tag' => $tag] : []);

@@ -46,7 +46,10 @@ class PortalOutbox extends ActiveRecord
 
     /**
      * Ставит команду в очередь, если портал настроен. Команда проверяется тем же кодом, что на портале. Свежая команда по тому же объекту
-     * (entity_key) заменяет ещё не отправленную — портал получит только актуальное состояние.
+     * (entity_key) заменяет ещё не отправленную — портал получит только актуальное состояние. Замена может случиться, пока прежняя версия
+     * уже летит на портал: отправитель отмечает «отправлено» только если текст команды не изменился (PortalSender::mark), иначе
+     * новая версия остаётся в очереди и уйдёт следующей. Уже отправленную строку не трогаем — новая версия отдельной строкой.
+     * Пишется в ту же базу, что и данные клиники: вызов внутри транзакции изменения — команда и изменение сохраняются вместе или никак.
      *
      * @return self|null null — портал не настроен (ничего не копится)
      */
@@ -63,11 +66,14 @@ class PortalOutbox extends ActiveRecord
         if ($entityKey !== null) {
             $pending = static::find()->where(['entity_key' => $entityKey, 'type' => $type, 'status' => self::QUEUED])->orderBy(['id' => SORT_DESC])->one();
             if ($pending !== null) {
-                $pending->payload = $json;
-                $pending->error = null;
-                $pending->save(false);
+                if (static::updateAll(['payload' => $json, 'error' => null], ['id' => $pending->id, 'status' => self::QUEUED]) === 1) {
+                    $pending->payload = $json;
+                    $pending->error = null;
+                    $pending->setOldAttributes($pending->getAttributes());
 
-                return $pending;
+                    return $pending;
+                }
+                // строку только что отправили (или отклонили) — новая версия отдельной строкой
             }
         }
         $item = new static(['uid' => PortalCommand::newId(), 'type' => $type, 'payload' => $json, 'entity_key' => $entityKey, 'status' => self::QUEUED, 'attempts' => 0, 'created_at' => time()]);

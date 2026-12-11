@@ -8,10 +8,9 @@ namespace common\components\cabinet;
 use common\components\i18n\Tr;
 use common\components\security\SecretBox;
 use common\components\sync\AccessKey;
-use common\components\sync\PortalCommand;
+use common\components\sync\PortalPublisher;
 use common\models\Patient;
 use common\models\PatientEvent;
-use common\models\PortalOutbox;
 use common\models\PortalServer;
 use common\models\PortalShare;
 use common\models\PatientStudyApproval;
@@ -60,15 +59,18 @@ final class GuestLinks
         $key = AccessKey::generate();
         $hash = AccessKey::hash($key);
         $now = time();
-        if (PortalOutbox::enqueue(PortalCommand::SHARE_ISSUE, ['patient_id' => (int) $patient->id, 'study_uid' => $studyUid, 'key_hash' => $hash], 'guestlink:' . $patient->id . ':' . substr($hash, 0, 8)) === null) {
-            return null;
-        }
-        PortalShare::deleteAll(['patient_id' => $patient->id, 'study_uid' => $studyUid, 'source' => 'clinic']);
-        $share = new PortalShare(['patient_id' => (int) $patient->id, 'study_uid' => $studyUid, 'source' => 'clinic', 'tag' => substr($hash, 0, 8), 'key_enc' => SecretBox::encrypt($key), 'created_at' => $now, 'expires_at' => self::NO_EXPIRY]);
-        $share->save(false);
-        PatientEvent::study((int) $patient->id, $studyUid, 'guest_link', Tr::src('выдана ссылка на исследование'));
+        // команда порталу и запись ссылки — одной транзакцией: не бывает ссылки, о которой портал не узнает, и наоборот
+        return Yii::$app->db->transaction(static function () use ($patient, $studyUid, $key, $hash, $now): ?PortalShare {
+            if (!PortalPublisher::shareIssue((int) $patient->id, $studyUid, $hash)) {
+                return null;
+            }
+            PortalShare::deleteAll(['patient_id' => $patient->id, 'study_uid' => $studyUid, 'source' => 'clinic']);
+            $share = new PortalShare(['patient_id' => (int) $patient->id, 'study_uid' => $studyUid, 'source' => 'clinic', 'tag' => substr($hash, 0, 8), 'key_enc' => SecretBox::encrypt($key), 'created_at' => $now, 'expires_at' => self::NO_EXPIRY]);
+            $share->save(false);
+            PatientEvent::study((int) $patient->id, $studyUid, 'guest_link', Tr::src('выдана ссылка на исследование'));
 
-        return $share;
+            return $share;
+        });
     }
 
     /**

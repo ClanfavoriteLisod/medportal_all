@@ -59,6 +59,15 @@ final class PortalSender
         return $id > 0 && !\common\models\PatientCabinet::find()->where(['patient_id' => $id])->exists();
     }
 
+    /**
+     * Итог отправки — в строку очереди, только если её текст тот же, что ушёл на портал (сравнение по MD5: столбец без учёта регистра).
+     * false — строку за это время заменили (enqueue): она остаётся в очереди и уйдёт следующей.
+     */
+    private function mark(PortalOutbox $item, string $sentPayload, array $set): bool
+    {
+        return PortalOutbox::updateAll($set, ['and', ['id' => $item->id, 'status' => PortalOutbox::QUEUED], new \yii\db\Expression('MD5([[payload]]) = :h', [':h' => md5($sentPayload)])]) === 1;
+    }
+
     /** @return array{sent:int,dead:int,blocked:?string} */
     public function flush(int $max = 50): array
     {
@@ -79,20 +88,20 @@ final class PortalSender
                 break;
             }
             $item->attempts = (int) $item->attempts + 1;
+            $sentPayload = (string) $item->payload; // что уходит на портал (enqueue() может заменить строку, пока запрос идёт)
             $r = PortalClient::post((string) $server->url, PortalClient::COMMANDS_PATH, (string) $server->key_id, $secret, $item->envelope(), (int) $server->timeout_sec, (bool) $server->allow_insecure, $server->ca_cert, (bool) $server->verify_host);
             if ($r['ok']) {
-                $item->status = PortalOutbox::SENT;
+                $set = ['status' => PortalOutbox::SENT, 'attempts' => $item->attempts, 'sent_at' => time(), 'error' => null, 'retry_after' => null];
                 if ($item->type === PortalCommand::STORAGE_UPSERT) { // секретный ключ после доставки в очереди не хранится
-                    $pl = json_decode((string) $item->payload, true);
+                    $pl = json_decode($sentPayload, true);
                     if (is_array($pl) && isset($pl['secret'])) {
                         $pl['secret'] = null;
-                        $item->payload = json_encode($pl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                        $set['payload'] = json_encode($pl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                     }
                 }
-                $item->sent_at = time();
-                $item->error = null;
-                $item->retry_after = null;
-                $item->save(false);
+                if (!$this->mark($item, $sentPayload, $set)) {
+                    continue; // пока команда летела, её заменила свежая версия — та уйдёт следующей
+                }
                 $result['sent']++;
                 continue;
             }
@@ -103,13 +112,14 @@ final class PortalSender
                 $r['permanent'] = true;
             }
             if ($r['permanent']) {
-                $item->status = PortalOutbox::DEAD;
-                $item->save(false);
-                $result['dead']++;
+                // отклонена именно отправленная версия; если её уже заменили — новая остаётся в очереди
+                if ($this->mark($item, $sentPayload, ['status' => PortalOutbox::DEAD, 'attempts' => $item->attempts, 'error' => \common\components\i18n\Tr::store((string) $item->error)])) {
+                    $result['dead']++;
+                }
                 continue;
             }
             $item->retry_after = time() + PortalClient::backoff((int) $item->attempts);
-            $item->save(false);
+            PortalOutbox::updateAll(['attempts' => $item->attempts, 'retry_after' => $item->retry_after, 'error' => \common\components\i18n\Tr::store((string) $item->error)], ['id' => $item->id, 'status' => PortalOutbox::QUEUED]);
             $result['blocked'] = $item->error;
             break;
         }
