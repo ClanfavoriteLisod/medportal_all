@@ -13,6 +13,7 @@
         "medportal/core": "dev-lisod/packages",
         "medportal/storage": "dev-lisod/packages",
         "medportal/backup": "dev-lisod/packages",
+        "medportal/portal-link": "dev-lisod/packages",
         "medportal/netshare": "dev-lisod/packages",
         "medportal/ldap": "dev-lisod/packages",
         "yiisoft/yii2-bootstrap5": "^2.0",
@@ -30,6 +31,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/ClanfavoriteLisod/medportal-core"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-portal-link"
         },
         {
             "type": "vcs",

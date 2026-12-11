@@ -229,21 +229,26 @@ check_core() {
     php -r 'require $argv[1];' "$tmp/common/config/settings-schema.php" || { echo "основа: схема настроек не собирается без приложения" >&2; ok=0; }
     while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "основа: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp" -name '*.php' -print0)
   fi
-  # пакеты medportal (кроме основы): ссылаются только на свои классы и основу; php -l
-  local p name
+  # пакеты medportal (кроме основы): все вместе поверх основы — ссылаются только на свои классы, основу и другие пакеты; php -l каждого
+  local p name pkgs=()
   for p in "$here"/vendor/medportal/*/; do
     p="${p%/}"; name="$(basename "$p")"
     [ "$p" = "$core" ] || [ "$name" = core ] || [ ! -f "$p/medportal.php" ] && continue
+    pkgs+=("$name")
     copy_tree "$p" "$tmp/.pkg-$name" pkg
     copy_tree "$p" "$tmp" pkg
-    echo "проверка пакета medportal/$name"
+  done
+  if (( ${#pkgs[@]} )); then
+    echo "проверка пакетов medportal: ${pkgs[*]}"
     if [ "${SKIP_CHECKS:-0}" != 1 ] && venv_python 2>/dev/null; then
       "${PY[@]}" "$tools/core-check.py" "$tmp" >/dev/null || { "${PY[@]}" "$tools/core-check.py" "$tmp" >&2; ok=0; }
     fi
     if command -v php >/dev/null 2>&1; then
-      while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "пакет $name: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp/.pkg-$name" -name '*.php' -print0)
+      for name in "${pkgs[@]}"; do
+        while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "пакет $name: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp/.pkg-$name" -name '*.php' -print0)
+      done
     fi
-  done
+  fi
   rm -rf "$tmp"
   [ "$ok" = 1 ] || { rm -f "$stamp"; echo "сборка остановлена: основа (medportal-core + skeleton/) или пакет medportal не самостоятельны" >&2; exit 1; }
   [ -n "$key" ] && echo "$key" > "$stamp"

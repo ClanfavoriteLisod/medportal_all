@@ -12,6 +12,7 @@
         "medportal/core": "@dev",
         "medportal/storage": "@dev",
         "medportal/backup": "@dev",
+        "medportal/portal-link": "@dev",
         "medportal/netshare": "@dev",
         "medportal/ldap": "@dev",
         "yiisoft/yii2-bootstrap5": "^2.0",
@@ -38,6 +39,13 @@
         {
             "type": "path",
             "url": "packages/medportal-core",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-portal-link",
             "options": {
                 "symlink": true
             }

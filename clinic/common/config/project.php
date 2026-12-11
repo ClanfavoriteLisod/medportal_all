@@ -60,6 +60,7 @@ return [
         'workerHooks' => ['class' => \common\components\worker\ClinicWorkerHooks::class],
         'storageHooks' => ['class' => \common\components\storage\ClinicStorageHooks::class],
         'viewScriptHooks' => ['class' => \common\components\web\ScriptI18nHooks::class], // переводы pt()/mt() для JS
+        'portalLinkHooks' => ['class' => \common\components\sync\ClinicLinkHooks::class], // связь с порталом: контакты администраторов, пациенты без кабинета
         'mailConfig' => ['class' => \common\components\mail\MailConfig::class],
     ]),
 ];

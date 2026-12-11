@@ -3,6 +3,8 @@
 Клиника сама ходит на портал по HTTPS (исходящие запросы, порт 443); портал к клинике не обращается никогда. На портал передаётся только выбранное
 (пациент, исследование, готовый архив), не копия базы клиники (ТЗ Син-2, Син-4).
 
+**Где код.** Контракт и транспорт — пакет `medportal/portal-link` (`vendor/medportal/portal-link`): команды и их поля (`PortalCommand`), события (`EventApi`), подпись (`ClinicSignature`), очередь и отправка (`PortalOutbox`, `PortalSender`, `PortalClient`), приём на портале (`ClinicRequestGuard`, `NonceStore`, модуль `clinicapi`: `commands`, `events`, `ping`). Что отправлять — `PortalPublisher` клиники, как применять — `CommandApplier` портала, события — `PortalEvents` клиники, приём файлов — `clinicapi/uploads` портала; связь между ними — компонент `portalLinkHooks` (`ClinicLinkHooks`, `PortalApplyHooks`). Новая команда: тип и поля — в пакете (`PortalCommand`), сборка — `PortalPublisher`, применение — `CommandApplier`.
+
 ## Подключение (один раз)
 1. **Портал:** установка создаёт секрет HMAC (`params-local.php` → `clinicApi.keys`). Показать: `php yii portal/clinic-key` (номер ключа и секрет).
    Адрес клиники в `clinicApi.allowedIps` (например `['203.0.113.10']`) — тогда запросы принимаются только с него (за обратным прокси это адрес прокси).
