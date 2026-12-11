@@ -1,0 +1,45 @@
+{
+    "name": "medportal/medportal-all-dev",
+    "description": "Только для разработки (в наборы установки не входит): composer install в корне репозитория ставит основу medportal/core git-клоном в vendor/medportal/core (правки — там, коммиты — в medportal-core) и пакеты клиники, чтобы IDE видела классы. Ветку основы держим той же, что у medportal_all.",
+    "type": "project",
+    "license": "proprietary",
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.2",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "yiisoft/yii2": "~2.0.54",
+        "medportal/core": "dev-lisod/packages",
+        "yiisoft/yii2-bootstrap5": "^2.0",
+        "yiisoft/yii2-symfonymailer": "~2.0.3",
+        "aws/aws-sdk-php": "^3.300",
+        "symfony/process": "^6.3 || ^7.0",
+        "dompdf/dompdf": "^3.0",
+        "twig/twig": "^3.21"
+    },
+    "require-dev": {
+        "yiisoft/yii2-debug": "~2.1.0",
+        "yiisoft/yii2-gii": "~2.2.0"
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-core"
+        },
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org"
+        }
+    ],
+    "config": {
+        "preferred-install": {
+            "medportal/*": "source",
+            "*": "dist"
+        },
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true
+        },
+        "process-timeout": 1800
+    }
+}

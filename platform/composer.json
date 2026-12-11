@@ -15,6 +15,7 @@
         "php": ">=8.2",
         "ext-mbstring": "*",
         "yiisoft/yii2": "~2.0.54",
+        "medportal/core": "@dev",
         "yiisoft/yii2-symfonymailer": "~2.0.3",
         "aws/aws-sdk-php": "^3.300",
         "phpoffice/phpspreadsheet": "^5.10",
@@ -70,6 +71,13 @@
         }
     },
     "repositories": [
+        {
+            "type": "path",
+            "url": "packages/medportal-core",
+            "options": {
+                "symlink": true
+            }
+        },
         {
             "type": "composer",
             "url": "https://asset-packagist.org"

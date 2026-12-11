@@ -4,11 +4,15 @@
 #   ./tools/build.sh clinic                только клиника (или medportal-install)
 #   ./tools/build.sh portal                только портал (или patient-portal-install)
 #   ./tools/build.sh clinic --no-zip       без zip-архива (deploy.sh берёт каталог dist/<набор>, архив ему не нужен)
-# Проверка основы (platform/) запоминается и повторяется, только когда platform/ изменилась; FORCE_CHECKS=1 — проверить заново.
+# Проверка основы (medportal-core + platform/) запоминается и повторяется, только когда они изменились; FORCE_CHECKS=1 — проверить заново.
 #
-# Дерево приложения (app/ в наборе) собирается из четырёх папок репозитория, каждая следующая перекрывает предыдущую по тому же пути
+# Основа — composer-пакет medportal/core (свой репозиторий medportal-core). Берётся из vendor/medportal/core (git-клон, его ставит
+# composer install в корне репозитория) или из CORE_DIR=<каталог>. В набор кладётся как app/packages/medportal-core; composer.json
+# приложения подключает его локальным пакетом (path) — серверу доступ к GitHub не нужен.
+#
+# Дерево приложения (app/ в наборе) собирается из трёх папок репозитория, каждая следующая перекрывает предыдущую по тому же пути
 # (внутри каждой — дерево приложения: common/, backend/, frontend/, console/, …):
-#   platform/                основа (бывший Yii2 Core, форк от тега core-fork-base; правится прямо здесь; без медицины)
+#   platform/                скелет приложения Yii2 advanced (environments, */web, init, yii, конфиги приложений, установщик Core)
 #   shared/                  общее для клиники и портала (классы модулей, настройки, общие компоненты)
 #   clinic/ или portal/      только это приложение (код модулей и оболочка приложения)
 # затем удаляются пути из tools/apps/<проект>/remove.txt (файлы нижних слоёв, которых у проекта нет).
@@ -17,11 +21,16 @@
 # Рядом с app/: установщик из tools/installer/install-project.sh.tpl со значениями из tools/apps/<проект>/installer.conf,
 # tools/project-setup.php (ключи при установке, обновление установленного проекта), tools/apps/<проект>/scripts/.
 # Перед сборкой — проверки tools/i18n-check.py, tools/gen-codes.py --check (SKIP_CHECKS=1 — без них) и самостоятельности
-# основы (tools/apps/empty = только platform: tools/platform-check.py, схема настроек, php -l).
+# основы (tools/apps/empty = скелет platform/ + medportal-core: tools/platform-check.py, схема настроек, php -l).
 set -euo pipefail
 tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же build.sh)
 here="$(dirname "$tools")"                   # корень репозитория
 mkdir -p "$here/dist"
+core="${CORE_DIR:-$here/vendor/medportal/core}"   # основа (medportal-core)
+if [ ! -f "$core/composer.json" ] || ! grep -q '"medportal/core"' "$core/composer.json"; then
+  echo "нет основы medportal/core в $core: выполните composer install в корне репозитория (или CORE_DIR=<клон medportal-core>)" >&2; exit 1
+fi
+core="$(cd "$core" && pwd)"
 
 TARGETS=() ZIP=1
 while (( $# )); do
@@ -71,22 +80,32 @@ render_installer() { # каталог_проекта каталог_набора
 
 # Скопировать слой: файлы из git (отслеживаемые и новые, без игнорируемых), с сохранением прав.
 copy_layer() { # каталог_слоя_в_репозитории каталог_назначения
+  copy_tree "$here/$1" "$2"
+}
+copy_tree() { # каталог (в git: свой или вложенный репозиторий) каталог_назначения
   # Один tar на слой (а не mkdir+cp на каждый файл): на Windows запуск процесса дорогой, так сборка в разы быстрее.
   local src="$1" dst="$2" f
-  [ -d "$here/$src" ] || return 0
+  [ -d "$src" ] || return 0
   mkdir -p "$dst"
+  if [ "$src" = "$core" ] && [ "$(git -C "$src" rev-parse --show-toplevel 2>/dev/null)" != "$src" ]; then
+    # основа поставлена composer без git (zip): берём все файлы, кроме служебных
+    (cd "$src" && find . -type f ! -path './.git/*' ! -path './vendor/*' -print0) | tar -C "$src" --null --no-recursion -T - -cf - | tar -C "$dst" -xpf -
+    return 0
+  fi
   while IFS= read -r -d '' f; do
-    [ -e "$here/$src/$f" ] && printf '%s\0' "$f"   # удалён в рабочей копии, но ещё не закоммичен — пропускаем
-  done < <(cd "$here/$src" && git ls-files -z --cached --others --exclude-standard -- .) \
-    | tar -C "$here/$src" --null --no-recursion -T - -cf - | tar -C "$dst" -xpf -
+    [ -e "$src/$f" ] && printf '%s\0' "$f"   # удалён в рабочей копии, но ещё не закоммичен — пропускаем
+  done < <(cd "$src" && git ls-files -z --cached --others --exclude-standard -- .) \
+    | tar -C "$src" --null --no-recursion -T - -cf - | tar -C "$dst" -xpf -
 }
 
 # Дерево приложения проекта: platform + shared + <сторона>, минус remove.txt.
 # Сторона приложения — папка в корне репозитория: клиника — clinic/, портал — portal/ (общее обеих — shared/).
 app_side() { case "$1" in tools/apps/clinic) echo clinic ;; tools/apps/patient-portal) echo portal ;; *) echo "" ;; esac; }
 
-assemble() { # каталог_проекта каталог_назначения
+assemble() { # каталог_проекта каталог_назначения [inline — основу положить прямо в дерево, для проверки]
   local dir="$1" dst="$2" rel side
+  # основа: в наборе — локальный composer-пакет packages/medportal-core; для проверки основы — прямо в дерево (под скелетом: его composer.json, README главнее)
+  if [ "${3:-}" = inline ]; then copy_tree "$core" "$dst"; else copy_tree "$core" "$dst/packages/medportal-core"; fi
   copy_layer platform "$dst"
   # пустое приложение (tools/apps/empty) — только основа; у остальных поверх неё общее (shared/) и сторона приложения (clinic/ или portal/):
   # пути внутри — как в дереве приложения (common/…, frontend/…), поэтому классы и namespace не зависят от папки репозитория
@@ -111,6 +130,10 @@ write_build_info() { # файл
   commit="$(git -C "$here" rev-parse HEAD 2>/dev/null || echo '')"
   cdate="$(git -C "$here" log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M' 2>/dev/null || echo '')"
   dirty="$(git -C "$here" status --porcelain --untracked-files=no -- platform shared clinic portal tools/apps tools/installer 2>/dev/null | wc -l | tr -d ' ')"
+  local cbranch ccommit cdirty
+  cbranch="$(git -C "$core" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+  ccommit="$(git -C "$core" rev-parse HEAD 2>/dev/null || echo '')"
+  cdirty="$(git -C "$core" status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')"
   cat > "$1" <<PHP
 <?php
 // Создано build.sh: какая сборка установлена (шапка backend, php yii version). Не править вручную.
@@ -120,6 +143,8 @@ return [
     'commit_date' => '${cdate}',
     'built_at' => '$(date '+%d.%m.%Y %H:%M')',
     'dirty' => ${dirty:-0},
+    // основа (medportal-core), с которой собран набор
+    'core' => ['branch' => '${cbranch//\'/}', 'commit' => '${ccommit//\'/}', 'dirty' => ${cdirty:-0}],
 ];
 PHP
 }
@@ -147,23 +172,25 @@ build() { # имя_набора каталог_проекта
     echo "собран $here/dist/$name (zip не найден: архив не создан; для deploy.sh он не нужен)"
   fi
 }
-# Основа сама по себе (tools/apps/empty — только platform): классы, на которые ссылается код, есть в platform/;
+# Основа сама по себе (tools/apps/empty — скелет platform/ + medportal-core): классы, на которые ссылается код, есть в основе;
 # схема настроек собирается без модулей приложения; php -l. Затащили в основу медицинский класс — сборка остановится.
-# Проверка долгая (копия основы + php -l по каждому файлу), поэтому результат запоминается: пока platform/ не менялась
+# Проверка долгая (копия основы + php -l по каждому файлу), поэтому результат запоминается: пока основа и platform/ не менялись
 # (то же дерево в git и те же незакоммиченные правки), повторно не проверяем. Принудительно: FORCE_CHECKS=1 bash tools/build.sh
 platform_key() {
   { git -C "$here" rev-parse HEAD:platform 2>/dev/null; git -C "$here" status --porcelain -- platform 2>/dev/null
-    git -C "$here" diff -- platform 2>/dev/null; } | { sha1sum 2>/dev/null || shasum; } | cut -c1-40
+    git -C "$here" diff -- platform 2>/dev/null
+    echo "$core"; git -C "$core" rev-parse HEAD 2>/dev/null; git -C "$core" status --porcelain 2>/dev/null; git -C "$core" diff 2>/dev/null
+  } | { sha1sum 2>/dev/null || shasum; } | cut -c1-40
 }
 check_platform() {
   local key stamp="$here/dist/.platform-check-ok"
   key="$(platform_key)"
   if [ "${FORCE_CHECKS:-0}" != 1 ] && [ -n "$key" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$key" ]; then
-    echo "проверка основы: platform/ не менялась с прошлой проверки — пропущена (FORCE_CHECKS=1 — проверить заново)"
+    echo "проверка основы: medportal-core и platform/ не менялись с прошлой проверки — пропущена (FORCE_CHECKS=1 — проверить заново)"
     return 0
   fi
   local tmp; tmp="$(mktemp -d)"
-  assemble tools/apps/empty "$tmp"
+  assemble tools/apps/empty "$tmp" inline
   local ok=1
   if [ "${SKIP_CHECKS:-0}" != 1 ] && venv_python 2>/dev/null; then
     "${PY[@]}" "$tools/platform-check.py" "$tmp" || ok=0
@@ -174,7 +201,7 @@ check_platform() {
     while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "основа: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp" -name '*.php' -print0)
   fi
   rm -rf "$tmp"
-  [ "$ok" = 1 ] || { rm -f "$stamp"; echo "сборка остановлена: основа (platform/) не самостоятельна" >&2; exit 1; }
+  [ "$ok" = 1 ] || { rm -f "$stamp"; echo "сборка остановлена: основа (medportal-core + platform/) не самостоятельна" >&2; exit 1; }
   [ -n "$key" ] && echo "$key" > "$stamp"
 }
 check_platform

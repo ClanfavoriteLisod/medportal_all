@@ -535,7 +535,7 @@ else
         fix_overlay_permissions "$LIST_FILE"
         # пакеты из composer.json, которых нет в vendor/ (новые зависимости версии: dompdf и т.п.) — докачать
         if (( DO_COMPOSER )); then
-            missing="$(php -r '$c = json_decode((string) @file_get_contents($argv[1] . "/composer.json"), true); foreach (array_keys($c["require"] ?? []) as $p) { if (strpos($p, "/") !== false && !is_dir($argv[1] . "/vendor/" . $p)) echo $p, " "; }' "$DOC_ROOT")"
+            missing="$(php -r '$req = (array) (json_decode((string) @file_get_contents($argv[1] . "/composer.json"), true)["require"] ?? []); foreach ((array) glob($argv[1] . "/packages/*/composer.json") as $f) { $req += (array) (json_decode((string) file_get_contents($f), true)["require"] ?? []); } foreach (array_keys($req) as $p) { if (strpos($p, "/") !== false && !is_dir($argv[1] . "/vendor/" . $p)) echo $p, " "; }' "$DOC_ROOT")"
             if [[ -n "${missing// /}" ]]; then
                 command -v composer >/dev/null || die "Нет composer: установите его и выполните в $DOC_ROOT: composer update $missing"
                 info "докачиваю пакеты composer: $missing"

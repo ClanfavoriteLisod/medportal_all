@@ -26,7 +26,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CODES = os.path.join(ROOT, 'shared/common/messages/codes.php')
 DICTS = {'medadmin': 'clinic/common/messages', 'portal': 'shared/common/messages'}
 CATEGORIES = ('medadmin', 'portal')
-PHP_DIRS = ('platform', 'shared', 'clinic', 'portal')
+# основа (medportal-core): vendor/medportal/core (composer install в корне) или CORE_DIR
+CORE_DIR = os.environ.get('CORE_DIR') or os.path.join(ROOT, 'vendor', 'medportal', 'core')
+PHP_DIRS = ('platform', 'shared', 'clinic', 'portal') + ((os.path.abspath(CORE_DIR),) if os.path.isdir(CORE_DIR) else ())
 SKIP_DIRS = {'node_modules', 'vendor', 'site', 'messages', 'third-party'}
 MAXLEN = 36
 STOP = set('a an the in to was were is are be been being of on at by for with has have had it its as '

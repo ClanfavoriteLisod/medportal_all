@@ -76,6 +76,19 @@ if ($mode === 'live') {
             $added[] = $pkg;
         }
     }
+    // локальные пакеты набора (packages/<имя>, например основа medportal/core) — их репозитории: недостающие ставятся в начало списка
+    $repoKey = static fn (array $r): string => ($r['type'] ?? '') . ' ' . ($r['url'] ?? '');
+    $have = array_map($repoKey, array_filter((array) ($composer['repositories'] ?? []), 'is_array'));
+    $newRepos = [];
+    foreach ((array) ($wanted['repositories'] ?? []) as $repo) {
+        if (is_array($repo) && !in_array($repoKey($repo), $have, true)) {
+            $newRepos[] = $repo;
+            $added[] = 'репозиторий ' . ($repo['url'] ?? '?');
+        }
+    }
+    if ($newRepos !== []) {
+        $composer['repositories'] = array_merge($newRepos, array_values((array) ($composer['repositories'] ?? [])));
+    }
     if ($added !== []) {
         writeFile($composerPath, json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", 'composer.json: добавлено ' . implode(', ', $added));
     } else {
@@ -125,6 +138,30 @@ if ($mode === 'live') {
     }
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
+    }
+
+    // ------------------------------------------------------------------ 3а. локальные пакеты набора (packages/<имя>, основа medportal/core)
+    // packages/<имя> — точная копия набора (лишние файлы прежней версии удаляются). composer ставит пакет в vendor/<пакет> ссылкой
+    // на packages/<имя> (path, symlink) — тогда новый код уже на месте; если ссылку сделать не удалось и composer скопировал пакет,
+    // копия в vendor обновляется здесь же (composer запускать не нужно: автозагрузка смотрит в тот же каталог).
+    foreach (is_dir($app . '/packages') ? (array) scandir($app . '/packages') : [] as $pkgDir) {
+        if ($pkgDir === '.' || $pkgDir === '..' || !is_dir($app . '/packages/' . $pkgDir)) {
+            continue;
+        }
+        $src = $app . '/packages/' . $pkgDir;
+        pruneExtra($src, $target . '/packages/' . $pkgDir, 'packages/' . $pkgDir);
+        $name = (string) (json_decode((string) @file_get_contents($src . '/composer.json'), true)['name'] ?? '');
+        $vendorDir = $target . '/vendor/' . $name;
+        if ($name !== '' && is_dir($vendorDir) && !is_link($vendorDir)) {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $file) {
+                if ($file->isFile()) {
+                    $rel = substr($file->getPathname(), strlen($src) + 1);
+                    copyFile($file->getPathname(), $vendorDir . '/' . $rel, 'vendor/' . $name . '/' . $rel);
+                }
+            }
+            pruneExtra($src, $vendorDir, 'vendor/' . $name);
+        }
     }
 
     // ------------------------------------------------------------------ 4. шаблон ключей S3 (один раз)
@@ -224,6 +261,27 @@ function parseArgs(array $argv): array
 function out(string $line): void
 {
     fwrite(STDOUT, $line . "\n");
+}
+
+/** Удалить в $dst файлы, которых нет в $src (пустые каталоги — тоже). */
+function pruneExtra(string $src, string $dst, string $label): void
+{
+    if (!is_dir($dst)) {
+        return;
+    }
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dst, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+    foreach ($it as $f) {
+        $rel = substr($f->getPathname(), strlen($dst) + 1);
+        if ($f->isDir()) {
+            if (!$GLOBALS['dry'] && !is_dir($src . '/' . $rel)) {
+                @rmdir($f->getPathname()); // только пустой
+            }
+            continue;
+        }
+        if (!file_exists($src . '/' . $rel)) {
+            removePath($f->getPathname(), $label . '/' . $rel . ': удалён (нет в новой версии)');
+        }
+    }
 }
 
 function copyFile(string $from, string $to, string $label): void

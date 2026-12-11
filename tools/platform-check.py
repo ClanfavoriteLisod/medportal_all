@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Проверка, что основа (platform/) самостоятельна: в дереве только из platform/ каждый класс проекта,
+"""Проверка, что основа (medportal-core + скелет platform/) самостоятельна: в дереве только из основы каждый класс проекта,
 на который ссылается код (use common\\…; \\common\\…::class; new \\backend\\…), есть в этом же дереве.
 
-    python tools/platform-check.py ДЕРЕВО      (build.sh собирает дерево tools/apps/empty — только platform — и вызывает проверку)
+    python tools/platform-check.py ДЕРЕВО      (build.sh собирает дерево tools/apps/empty — скелет platform/ + medportal-core — и вызывает проверку)
 
 Ещё ловится неполное имя класса без use (`ViewScript::js`, `new Foo(`, `Foo::class`) в файле с namespace: по правилам PHP это класс
 того же пространства имён — его файл тоже должен быть в дереве.
@@ -76,7 +76,7 @@ def main() -> int:
         for name, where in sorted(missing.items()):
             print(f'  {name}  ←  {", ".join(where[:3])}{" …" if len(where) > 3 else ""}')
         return 1
-    print('основа самостоятельна: все классы, на которые ссылается код, есть в platform/')
+    print('основа самостоятельна: все классы, на которые ссылается код, есть в основе (medportal-core + скелет platform/)')
     return 0
 
 

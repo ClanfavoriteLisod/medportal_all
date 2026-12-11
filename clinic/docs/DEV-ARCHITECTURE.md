@@ -7,7 +7,7 @@
 
 ## 1. Общая картина
 
-Медпортал — это основа `platform/` (форк Yii2 Core в репозитории, правится прямо) плюс слои `shared` и `clinic`. `build.sh` складывает их в одно дерево `app/` набора; правок файлов ядра при установке больше нет.
+Медпортал — это основа (composer-пакет medportal/core, репозиторий medportal-core; в разработке — `vendor/medportal/core`), скелет приложения `platform/` и слои `shared` и `clinic`. `build.sh` складывает скелет и слои в одно дерево `app/` набора, основу кладёт в `app/packages/medportal-core` (composer на сервере ставит её в `vendor/medportal/core`).
 
 ```
  ┌─────────────┐      ┌───────────────────── КЛИНИКА (medportal) ─────────────────────┐        ┌──────────────┐
@@ -39,7 +39,8 @@
 
 | Слой в репозитории | Что внутри | Попадает в |
 |---|---|---|
-| `platform/` | основа (форк Yii2 Core): пользователи, RBAC, аудит, конфиги приложений; без предметных вещей | оба проекта |
+| `vendor/medportal/core` | основа (пакет medportal/core): пользователи, RBAC, аудит, модули, настройки, хранилища, админка; без предметных вещей | оба проекта |
+| `platform/` | скелет приложения: environments, web, init, конфиги приложений | оба проекта |
 | `shared/` | общее для клиники и портала: настройки, модули, хранилища, подпись/протокол синхронизации, проверки загрузок | оба проекта |
 | `clinic/` | только клиника | `medportal-install.zip` |
 | `portal/` | только портал (`tools/apps/patient-portal/remove.txt` — чего у портала нет) | `patient-portal-install.zip` |
@@ -197,7 +198,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 | Новая страница мед.админа | контроллер в `frontend/modules/medadmin/controllers` (наследник `SecuredController`), view с комментарием `// namespace`, глаголы POST — в списке `SecuredController`; пункт меню |
 | Новый источник МИС | класс-источник (`MisSourceInterface` / `BaseSource`) и строка в `MisTypes` |
 
-Порядок работы: правка в нужном слое (`platform`, `shared`, `clinic`) → `php -l` изменённых файлов → `./tools/build.sh` → проверка собранного `dist/medportal-install/app` → обновление на сервере (`./tools/deploy.sh dev`; повторно безопасно, миграции применяются `php yii migrate`).
+Порядок работы: правка в нужном слое (основа `vendor/medportal/core`, `platform`, `shared`, `clinic`) → `php -l` изменённых файлов → `./tools/build.sh` → проверка собранного `dist/medportal-install/app` → обновление на сервере (`./tools/deploy.sh dev`; повторно безопасно, миграции применяются `php yii migrate`).
 
 
 ## Ссылки для пациента без кабинета

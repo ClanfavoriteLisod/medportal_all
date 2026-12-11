@@ -18,7 +18,7 @@
 
 Динамические ключи (Yii::t('medadmin', $label)) статически не видны: такие тексты должны где-то лежать
 строкой-литералом, иначе ключ попадёт в «неиспользуемые».
-Словарь 'app' (основа, platform/common/messages) не проверяется.
+Словарь 'app' (основа, medportal-core: common/messages) не проверяется.
 """
 import os
 import re
@@ -32,7 +32,9 @@ DICTS = {
     'portal': 'shared/common/messages',
 }
 CODES = 'shared/common/messages/codes.php'
-PHP_DIRS = ('platform', 'shared', 'clinic', 'portal')
+# основа (medportal-core): vendor/medportal/core (composer install в корне) или CORE_DIR
+CORE_DIR = os.environ.get('CORE_DIR') or os.path.join(ROOT, 'vendor', 'medportal', 'core')
+PHP_DIRS = ('platform', 'shared', 'clinic', 'portal') + ((os.path.abspath(CORE_DIR),) if os.path.isdir(CORE_DIR) else ())
 SPA_DIR = 'spa/medadmin-spa/src'
 SKIP_DIRS = {'node_modules', 'vendor', 'site', '.angular', 'dist', 'messages', 'third-party'}
 

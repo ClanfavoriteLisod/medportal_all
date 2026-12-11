@@ -1,6 +1,6 @@
 # Медпортал
 
-Сервер клиники и портал пациента на основе **platform** — форка Yii2 Core внутри этого репозитория.
+Сервер клиники и портал пациента на основе **medportal-core** — composer-пакета основы (свой репозиторий, бывшая библиотека `platform/`).
 
 - **Клиника**: backend (админка IT) и кабинет мед.администратора `medadmin`. Кроме них — API для внешних программ (поиск пациентов, очередь загрузки в PACS), воркеры (МИС, PACS, очередь портала, уведомления) и Kerberos SSO.
 - **Портал пациента**: кабинет пациента с исследованиями, документами и отправкой файлов в клинику.
@@ -10,21 +10,25 @@
 
 ## Главное правило
 
-Основа — `platform/` (бывший Yii2 Core, тег `core-fork-base`; `git diff core-fork-base -- platform/` — всё, что поменяли в ядре). Её правим прямо, но держим **без медицины**:
-только то, что нужно любому проекту (пользователи, RBAC, аудит, настройки, модули, группы доступа, LDAP, почта, воркеры).
+Основа — composer-пакет **medportal/core** ([medportal-core](https://github.com/ClanfavoriteLisod/medportal-core), бывшая библиотека `platform/`; история до 2026-12-11 — здесь, в `platform/`).
+Правится в `vendor/medportal/core` (git-клон, ставит `composer install` в корне, см. «PhpStorm»), коммиты — в medportal-core. Держим **без медицины**:
+только то, что нужно любому проекту (пользователи, RBAC, аудит, настройки, модули, группы доступа, LDAP, почта, воркеры, хранилища, админка).
+`platform/` — скелет приложения Yii2 advanced (environments, `*/web`, `init`, конфиги приложений, установщик Core), общий для клиники и портала.
 Предметное — в `shared/` (общее для клиники и портала), `clinic/` и `portal/` (только это приложение). Папки накладываются по тому же пути: platform → shared → clinic (или portal).
-Приложение дополняет основу через `common/config/project.php`, `app-modules.php`, `audit-labels.php`, `frontend/config/modules.php` и `url-rules.php`, а не копиями файлов основы. `build.sh` проверяет, что основа самостоятельна (`tools/apps/empty`).
+Приложение дополняет основу через `common/config/project.php`, `app-modules.php`, `audit-labels.php`, `frontend/config/modules.php`, `url-rules.php`, `controller-map.php`, тему видов (файл приложения по тому же пути, что вид основы) и компоненты-крючки, а не копиями классов основы. `build.sh` проверяет, что основа самостоятельна (`tools/apps/empty`).
 
 ## Структура
 
 | Путь | Что там |
 |---|---|
-| `platform/` | основа (форк Yii2 Core): правится прямо, без предметных вещей |
+| `vendor/medportal/core` | основа — пакет medportal/core (git-клон репозитория medportal-core; в git medportal_all не входит) |
+| `composer.json` (корень) | только для разработки: ставит основу и пакеты для IDE; в наборы не входит |
+| `platform/` | скелет приложения Yii2 advanced (environments, web, init, конфиги приложений, установщик Core) |
 | `shared/` | общее для клиники и портала (классы модулей, настройки, общие компоненты); поверх platform |
 | `clinic/` | всё клиническое: код модулей (patient, study, document, cabinet, upload, pacs, mis, notify, sms, staff, …) и оболочка приложения; внутри — дерево приложения (`common/`, `backend/`, `frontend/`, `console/`), классы и namespace не зависят от папки |
 | `portal/` | то же для портала пациента |
 | `tools/apps/patient-portal/remove.txt` | файлы нижних папок (platform, shared), которых у портала нет |
-| `tools/apps/empty/` | основа без приложения: `build.sh` проверяет, что `platform/` самостоятельна |
+| `tools/apps/empty/` | основа без приложения: `build.sh` проверяет, что основа (medportal-core + скелет) самостоятельна |
 | `tools/apps/<проект>/installer.conf`, `tools/apps/<проект>/scripts/` | значения установщика; прочие файлы набора: README, `setup-data-disk.sh`, установщик портала для хостинга |
 | `installer/` | шаблон установщика `install-project.sh.tpl`, `project-setup.php` (ключи и обновление установленного проекта), `fix-permissions.sh` |
 | `spec/` | ТЗ разработки (на сервер не ставится) |
@@ -32,7 +36,7 @@
 | `build.sh` | проверки и сборка установщиков |
 | `tools/` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД), `platform-check.py` (основа самостоятельна), `venv.sh` (Python из `.venv`) |
 | `deploy.sh` | сборка и выкладка на сервер |
-| `ide-setup.sh` | пакеты composer в `.ide/vendor` для PhpStorm |
+| `ide-setup.sh` | `composer install` в корне: основа в `vendor/medportal/core` и пакеты для PhpStorm |
 | `STATE.md` | состояние проекта, правила, журнал |
 
 Внутри слоёв — обычная структура Yii2: `common/`, `backend/`, `frontend/` (модули `medadmin` и `patientapi`), `console/` (миграции, воркеры), `docs/`.
@@ -70,7 +74,7 @@ bash tools/build.sh clinic     # только клиника; portal — тол�
 ```bash
 ./tools/ide-setup.sh
 ```
-Код основы уже в репозитории (`platform/`); скрипт ставит пакеты composer в `.ide/vendor` (папка не коммитится) — добавьте её в Include Path, чтобы IDE видела классы Yii. Если IDE по-прежнему ругается на классы, один раз выполните File → Invalidate Caches → Invalidate and Restart.
+Скрипт выполняет `composer install` в корне репозитория: основа ставится git-клоном в `vendor/medportal/core` (её правят там и коммитят в medportal-core; без неё `build.sh` не соберёт наборы), Yii и прочие пакеты — в `vendor/` (не коммитится). medportal-core закрытый: composer спросит токен GitHub (`composer config -g github-oauth.github.com <токен>`). В наборе установки основа лежит в `app/packages/medportal-core`, composer на сервере подключает её ссылкой в `vendor/medportal/core` — доступ к GitHub серверу не нужен. Если IDE по-прежнему ругается на классы, один раз выполните File → Invalidate Caches → Invalidate and Restart.
 
 ## Инструменты
 
