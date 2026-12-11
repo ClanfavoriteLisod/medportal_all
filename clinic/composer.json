@@ -13,6 +13,7 @@
         "medportal/storage": "@dev",
         "medportal/backup": "@dev",
         "medportal/netshare": "@dev",
+        "medportal/ldap": "@dev",
         "yiisoft/yii2-bootstrap5": "^2.0",
         "yiisoft/yii2-symfonymailer": "~2.0.3",
         "aws/aws-sdk-php": "^3.300",
@@ -37,6 +38,13 @@
         {
             "type": "path",
             "url": "packages/medportal-core",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-ldap",
             "options": {
                 "symlink": true
             }

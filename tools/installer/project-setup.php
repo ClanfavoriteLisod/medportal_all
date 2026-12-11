@@ -136,6 +136,11 @@ if ($mode === 'live') {
         'docs/API.md', 'docs/API-SSO.md', 'docs/openapi.yaml'] as $rel) {
         $remove[] = $rel;
     }
+    // вход через AD / LDAP вынесен в пакет medportal/ldap (2026-12-11; на портал он не ставится): прежние файлы в дереве приложения
+    foreach (['common/modules/ldap', 'common/components/ldap', 'backend/controllers/LdapController.php', 'backend/views/module/_ldap.php',
+        'console/controllers/LdapController.php', 'console/migrations/m261201_120001_ldap_settings_db.php'] as $rel) {
+        $remove[] = $rel;
+    }
     // сетевые диски вынесены в пакет medportal/netshare (2026-12-11; на портал он не ставится): прежние файлы в дереве приложения
     foreach (['common/modules/netshare', 'common/components/netshare', 'common/models/NetShare.php', 'backend/controllers/NetshareController.php',
         'backend/views/netshare', 'backend/views/module/_netshare.php', 'console/controllers/NetshareController.php',

@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 // Дополнения приложения к основе: common/config/project.php (у каждого приложения свой).
-// Без него (основа сама по себе, tools/apps/empty) — только компоненты основы: LDAP и почта из backend, настройки, защита входа, название, «Смотреть как».
+// Без него (основа сама по себе, tools/apps/empty) — только компоненты основы: почта из backend, настройки, защита входа, название, «Смотреть как».
+// Вход через AD / LDAP — пакет medportal/ldap: приложение подключает компонент ldapConfig в своём project.php.
 $project = is_file(__DIR__ . '/project.php') ? require __DIR__ . '/project.php' : [
-    'bootstrap' => ['ldapConfig', 'mailConfig', 'loginThrottle', 'appName', 'viewAs'],
+    'bootstrap' => ['mailConfig', 'loginThrottle', 'appName', 'viewAs'],
     'components' => [
-        'ldapConfig' => ['class' => \common\components\ldap\LdapConfig::class],
         'mailConfig' => ['class' => \common\components\mail\MailConfig::class],
         'settings' => ['class' => \common\components\settings\SettingsService::class],
         'loginThrottle' => ['class' => \common\components\security\LoginThrottle::class],

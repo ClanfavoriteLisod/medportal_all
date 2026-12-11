@@ -14,6 +14,7 @@
         "medportal/storage": "dev-lisod/packages",
         "medportal/backup": "dev-lisod/packages",
         "medportal/netshare": "dev-lisod/packages",
+        "medportal/ldap": "dev-lisod/packages",
         "yiisoft/yii2-bootstrap5": "^2.0",
         "yiisoft/yii2-symfonymailer": "~2.0.3",
         "aws/aws-sdk-php": "^3.300",
@@ -29,6 +30,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/ClanfavoriteLisod/medportal-core"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-ldap"
         },
         {
             "type": "vcs",
