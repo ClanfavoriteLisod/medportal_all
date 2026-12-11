@@ -15,6 +15,9 @@
         "medportal/portal-link": "@dev",
         "medportal/netshare": "@dev",
         "medportal/ldap": "@dev",
+        "medportal/mis": "@dev",
+        "medportal/pacs": "@dev",
+        "medportal/live": "@dev",
         "yiisoft/yii2-bootstrap5": "^2.0",
         "yiisoft/yii2-symfonymailer": "~2.0.3",
         "aws/aws-sdk-php": "^3.300",
@@ -39,6 +42,27 @@
         {
             "type": "path",
             "url": "packages/medportal-core",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-live",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-pacs",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-mis",
             "options": {
                 "symlink": true
             }
