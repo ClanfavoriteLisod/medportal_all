@@ -288,7 +288,7 @@ class PacsDownloadService
         $compress = false; // сжатие — отдельный этап (pacs-compress), здесь только скачивание
         $verify = (bool) $settings->get('archive.recompress_verify');
         $workers = (int) $settings->get('archive.recompress_threads');
-        $env = ['PYTHONPATH' => $root . '/third-party/python', 'PYTHONUNBUFFERED' => '1'];
+        $env = ['PYTHONPATH' => PyDicom::sourceDir($root), 'PYTHONUNBUFFERED' => '1'];
         if ($engine === 'dicomweb') {
             $argv = PyDicom::commandWeb($python, trim((string) $server->web_url), (string) $study['study_iuid'], $dicomDir, (string) $settings->get('pacs.web_mode'), trim((string) $settings->get('pacs.web_cafile')), 0, $compress, $verify, $workers, $timeout);
             $env += PyDicom::webEnv($server->web_user, $server->plainWebPassword(), $server->plainWebToken()); // пароль и токен — только в окружении процесса
@@ -312,7 +312,7 @@ class PacsDownloadService
             );
         }
         $log = '$ ' . DicomQuery::printable($argv) . "\n";
-        $process = new Process($argv, $root . '/third-party/python', $env, null, $timeout + 120);
+        $process = new Process($argv, PyDicom::sourceDir($root), $env, null, $timeout + 120);
         $last = 0;
         try {
             $process->start(function (string $type, string $buf) use ($job, &$last): void {
@@ -477,7 +477,7 @@ class PacsDownloadService
         $python = PyDicom::python((string) Yii::$app->settings->get('pacs.python_path'), $root);
         $argv = PyDicom::commandDicomdir($python, $jobDir . '/' . self::DICOM_SUBDIR, $jobDir . '/DICOMDIR');
         $log = '$ ' . implode(' ', array_map('escapeshellarg', $argv)) . "\n";
-        $p = new Process($argv, $root . '/third-party/python', ['PYTHONPATH' => $root . '/third-party/python', 'PYTHONUNBUFFERED' => '1'], null, 900);
+        $p = new Process($argv, PyDicom::sourceDir($root), ['PYTHONPATH' => PyDicom::sourceDir($root), 'PYTHONUNBUFFERED' => '1'], null, 900);
         try {
             $p->run();
         } catch (ProcessTimedOutException $e) {

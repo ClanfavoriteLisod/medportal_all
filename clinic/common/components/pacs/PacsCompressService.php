@@ -95,7 +95,7 @@ class PacsCompressService
         $timeout = max(60, 60 * (int) $settings->get('archive.timeout_min'));
         $argv = PyDicom::commandCompress($python, $dicomDir, $codec, (bool) $settings->get('archive.recompress_verify'), (int) $settings->get('archive.recompress_threads'), $timeout);
         $log = '$ ' . implode(' ', array_map('escapeshellarg', $argv)) . "\n";
-        $process = new Process($argv, $root . '/third-party/python', ['PYTHONPATH' => $root . '/third-party/python', 'PYTHONUNBUFFERED' => '1'], null, $timeout + 120);
+        $process = new Process($argv, PyDicom::sourceDir($root), ['PYTHONPATH' => PyDicom::sourceDir($root), 'PYTHONUNBUFFERED' => '1'], null, $timeout + 120);
         $last = 0;
         $checked = 0;
         try {

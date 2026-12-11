@@ -1,8 +1,6 @@
-# Сторонние инструменты в составе проекта
+# third-party
 
-| Папка | Что | Зачем |
-|---|---|---|
-| `python/` | набор утилит `dicomtools` (Python) | скачивание из PACS (C-MOVE, DICOMweb) и сжатие без потерь (JPEG 2000, JPEG-LS, RLE), см. `python/README.md` |
-| `viewer/` | `viewer.html` — браузерный просмотрщик | кладётся в каждый архив исследования как `VIEWER.html`: пациент открывает снимки двойным щелчком в любом браузере, без установки ПО (ТЗ Ар-1) |
+Сюда кладут готовый архив окружения утилит dicomtools (`dicomtools-env-<версия>-linux-<arch>.tar.gz` и `.sha256`) для офлайн-установки:
+`bash scripts/setup-dicomtools.sh` найдёт его сам.
 
-Файлы проекта заменяются при обновлении — не правьте их на месте.
+Сами утилиты — пакет **medportal/dicomtools** (`vendor/medportal/dicomtools`), браузерный просмотрщик — пакет **medportal/viewer**.

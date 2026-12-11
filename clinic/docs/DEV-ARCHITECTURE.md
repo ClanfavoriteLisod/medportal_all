@@ -62,7 +62,7 @@
 | `console/workers` | воркеры; реестр — `console/config/app-workers.php` (основа: `workers.php`, `BaseWorker`, `heartbeat`) |
 | `console/migrations` | миграции клиники (повторно запускаемые: проверяют наличие колонок/таблиц) |
 | `scripts/systemd` | шаблон юнита воркера; `scripts/setup-dicomtools.sh` — установка Python-утилит DICOM |
-| `third-party` | Python `dicomtools`, браузерный просмотрщик `VIEWER.html` |
+| `third-party` | место для готового архива окружения `dicomtools-env-*.tar.gz` (утилиты — пакет medportal/dicomtools, просмотрщик — medportal/viewer) |
 | `docs` | документация |
 
 ### 2.2. Компоненты `common/components` (клиника)

@@ -49,7 +49,7 @@ $this->params['breadcrumbs'][] = $this->title;
         <h2 class="h6">Способ скачивания исследований</h2>
         <div class="row g-3 mb-2"><div class="col-md-6"><?= $form->field($model, 'engine')->dropDownList(['python' => 'C-MOVE: Python dicomtools cmove', 'dicomweb' => 'DICOMweb: Python dicomtools wado (нужен PACS с DICOMweb)'])->hint('Выбор действует только для этого сервера. Параметры выбранного способа — на вкладке ниже.') ?></div></div>
         <p class="text-muted small mb-0">
-            Python-утилита <code>dicomtools</code> (<code>third-party/python</code>) принимает исследование в папку задания; Java не нужна. DICOMDIR (если включён в «Настройках системы» → <code>archive.make_dicomdir</code>) создаёт та же утилита.
+            Python-утилита <code>dicomtools</code> (пакет <code>medportal/dicomtools</code>) принимает исследование в папку задания; Java не нужна. DICOMDIR (если включён в «Настройках системы» → <code>archive.make_dicomdir</code>) создаёт та же утилита.
             Число одновременных скачиваний с этого сервера — поле «Одновременных скачиваний» выше (не больше числа включённых приёмников).
             Каталоги скачивания и готовых архивов общие для всех серверов — в «Настройках системы» (<code>pacs.spool_dir</code>, <code>pacs.archive_dir</code>); по умолчанию — на диске данных (<code>runtime/storage_disk</code>).
         </p>

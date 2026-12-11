@@ -147,6 +147,10 @@ if ($mode === 'live') {
         'console/migrations/m261207_100001_create_netshare.php', 'scripts/ops-netshare.sh'] as $rel) {
         $remove[] = $rel;
     }
+    // утилиты dicomtools и браузерный просмотрщик вынесены в пакеты medportal/dicomtools и medportal/viewer (2026-12-12);
+    // архивы окружения dicomtools-env-*.tar.gz в third-party/ остаются на месте
+    $remove[] = 'third-party/python';
+    $remove[] = 'third-party/viewer';
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }

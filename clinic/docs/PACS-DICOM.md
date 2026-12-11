@@ -52,7 +52,7 @@
      срезы могут быть прорежены. Сколько снимков готовить — `archive.viewer_per_series` (на серию: 50/100/300/500/1000/**все**) и `archive.viewer_total` (на исследование: 300/500/1500/3000/5000/**все**);
      «все» — без ограничения, архив и время подготовки растут. Если не получилось ни одного кадра — задание повторяется (журнал покажет причину);
    * `none` — только DICOM и DICOMDIR.
-   Файл `third-party/viewer/viewer.html` входит в проект. Результат — готовая к архивации папка:
+   Просмотрщик — пакет `medportal/viewer` (`vendor/medportal/viewer/viewer/viewer.html`). Результат — готовая к архивации папка:
    ```
    job_N/
    ├── DICOM/        ← принятые DICOM-файлы (по одному на снимок)
@@ -136,17 +136,17 @@ Info-ZIP `zip` — однопоточный и только ZipCrypto; PHP ZipAr
 
 ## Python-движок скачивания (C-MOVE; engine = python)
 
-Пакет `third-party/python/dicomtools` (pydicom + pynetdicom). Настройка: backend → Система → PACS → «Чем скачивать исследования из PACS».
+Пакет `medportal/dicomtools` (`vendor/medportal/dicomtools`, pydicom + pynetdicom). Настройка: backend → Система → PACS → «Чем скачивать исследования из PACS».
 
 - Как работает: тот же C-MOVE на ваш приёмник (AE Title и порт — зарегистрированы в PACS), файлы принимаются и сразу сохраняются в папку `DICOM` задания. Если включено «Сжимать снимки перед упаковкой», каждый принятый снимок сразу сжимается в JPEG 2000 без потерь (параллельно с приёмом) и проверяется: пиксели после распаковки должны совпасть байт в байт, иначе остаётся оригинал. Java для скачивания и сжатия не нужна.
 - Что не меняется: число файлов сверяется с PACS, DICOMDIR собирает Python, затем готовится браузерный просмотрщик.
 - В PACS утилита ничего не отправляет и не меняет (только C-MOVE / получение).
-- Установка: изолированное окружение — собственный интерпретатор Python 3.12.13 и библиотеки точных версий из `third-party/python/requirements.lock`, независимо от системного Python. Готовый архив `third-party/dicomtools-env-*.tar.gz` ставится командой `bash scripts/setup-dicomtools.sh` (офлайн, с проверкой контрольной суммы и `selfcheck`); сборка архива — `bash third-party/python/build-env.sh`. Другой интерпретатор — настройка `pacs.python_path`.
-- Ручной запуск для проверки: `PYTHONPATH=third-party/python python -m dicomtools.fetch --help`. Код возврата: 0 — готово, 2 — ошибка запуска/PACS, 3 — получено не всё. Ход загрузки виден в задании; команда и итог сжатия — в журнале задания.
+- Установка: изолированное окружение — собственный интерпретатор Python 3.12.13 и библиотеки точных версий из `requirements.lock` пакета medportal/dicomtools, независимо от системного Python. Готовый архив `third-party/dicomtools-env-*.tar.gz` ставится командой `bash scripts/setup-dicomtools.sh` (офлайн, с проверкой контрольной суммы и `selfcheck`); сборка архива — `bash build-env.sh` в репозитории medportal-dicomtools (результат в `dist/`). Другой интерпретатор — настройка `pacs.python_path`.
+- Ручной запуск для проверки: `PYTHONPATH=vendor/medportal/dicomtools python -m dicomtools.fetch --help`. Код возврата: 0 — готово, 2 — ошибка запуска/PACS, 3 — получено не всё. Ход загрузки виден в задании; команда и итог сжатия — в журнале задания.
 
-### Набор утилит dicomtools (папка `third-party/python/`)
+### Набор утилит dicomtools (пакет `medportal/dicomtools`)
 
-Движок python — часть набора из четырёх утилит (`python -m dicomtools <команда>`), которые можно запускать и вручную; подробности и примеры — `third-party/python/README.md` (украинский, по умолчанию), `README.en.md`, `README.ru.md`:
+Движок python — часть набора из четырёх утилит (`python -m dicomtools <команда>`), которые можно запускать и вручную; подробности и примеры — `README.md` пакета (репозиторий medportal-dicomtools) (украинский, по умолчанию), `README.en.md`, `README.ru.md`:
 
 - `wado` — скачивание через DICOMweb (WADO-RS/QIDO-RS), для PACS с DICOMweb (dcm4chee-arc 5.x);
 - `cmove` — скачивание через C-MOVE (используется, когда у сервера PACS выбран движок «C-MOVE»);
@@ -168,4 +168,4 @@ Info-ZIP `zip` — однопоточный и только ZipCrypto; PHP ZipAr
 
 ### Окружение утилит Python: версии
 
-Версии зафиксированы: Python — `third-party/python/.python-version` (3.12.13), библиотеки — `third-party/python/requirements.lock` (точные версии и хеши; ставятся с `--require-hashes`). Проект запускает `runtime/dicomtools-env/python/bin/python`; системный Python используется, только если окружения нет. `python -m dicomtools selfcheck` сверяет установленное с lock-файлом и делает пробное сжатие JPEG 2000. Новые версии берутся осознанно: `bash third-party/python/build-env.sh --lock`, затем тесты и новая сборка архива.
+Версии зафиксированы: Python — `.python-version` пакета medportal/dicomtools (3.12.13), библиотеки — его `requirements.lock` (точные версии и хеши; ставятся с `--require-hashes`). Проект запускает `runtime/dicomtools-env/python/bin/python`; системный Python используется, только если окружения нет. `python -m dicomtools selfcheck` сверяет установленное с lock-файлом и делает пробное сжатие JPEG 2000. Новые версии берутся осознанно: `bash build-env.sh --lock` в medportal-dicomtools, затем тесты и новая сборка архива.

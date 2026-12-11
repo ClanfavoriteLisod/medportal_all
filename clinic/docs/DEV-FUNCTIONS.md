@@ -59,8 +59,8 @@
 |---|---|---|---|---|
 | Скачивание из PACS | `pacs-download` | `PacsDownloadService` → `PyDicom`, `DicomQuery`, приёмник `PacsReceiver` | задание: `queued → running → downloaded` | DICOM в папке задания; проверка «файлов = экземпляров» |
 | Сжатие без потерь | `pacs-compress` | `PacsCompressService` → `RecompressFormat` | `compressing → compressed` | пропускается, если `archive.recompress` выключено |
-| Подготовка просмотра | `pacs-prepare` | `PacsPrepareService` → `ArchiveViewer` | `preparing → done` | `DICOMDIR`, кадры JPEG, `VIEWER.html` |
-| Упаковка | `archive-builder` | `ArchiveBuilderService` → `SevenZip`, `ArchivePassword`, `ArchiveNamer` | архив `queued → running → ready` | ZIP с паролем 6–8 цифр + проверка `7z t`; папка задания удаляется |
+| Подготовка просмотра | `pacs-prepare` | `PacsPrepareService` → `ArchiveViewer` (пакет medportal/viewer) | `preparing → done` | `DICOMDIR`, кадры JPEG, `VIEWER.html` |
+| Упаковка | `archive-builder` | `ArchiveBuilderService` → `ArchivePacker`, `SevenZip`, `ArchivePassword`, `ArchiveNamer` (пакет medportal/archive) | архив `queued → running → ready` | ZIP с паролем 6–8 цифр + проверка `7z t`; папка задания удаляется |
 | Выгрузка | `archive-upload` | `ArchiveUploadService` → `StorageRegistry` | `upload_status: pending → uploading → uploaded` | объект в S3/на диске, сверка размера, срок хранения |
 | Передача порталу и уведомления | в конце выгрузки | `PortalPublisher::archiveReady`, `SmsQueue::studyReady`, `EmailQueue::studyReady` | команда `queued → sent` | пациент видит архив, получает SMS/email |
 

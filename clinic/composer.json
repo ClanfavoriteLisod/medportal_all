@@ -18,6 +18,9 @@
         "medportal/mis": "@dev",
         "medportal/pacs": "@dev",
         "medportal/live": "@dev",
+        "medportal/dicomtools": "@dev",
+        "medportal/archive": "@dev",
+        "medportal/viewer": "@dev",
         "yiisoft/yii2-bootstrap5": "^2.0",
         "yiisoft/yii2-symfonymailer": "~2.0.3",
         "aws/aws-sdk-php": "^3.300",
@@ -39,6 +42,27 @@
         }
     },
     "repositories": [
+        {
+            "type": "path",
+            "url": "packages/medportal-viewer",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-archive",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-dicomtools",
+            "options": {
+                "symlink": true
+            }
+        },
         {
             "type": "path",
             "url": "packages/medportal-core",

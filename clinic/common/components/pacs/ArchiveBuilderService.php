@@ -10,8 +10,6 @@ use common\models\PacsDownloadJob;
 use common\models\PacsServer;
 use common\models\PatientStudyApproval;
 use common\models\StudyArchive;
-use Symfony\Component\Process\Exception\ProcessTimedOutException;
-use Symfony\Component\Process\Process;
 use Yii;
 
 /**
@@ -32,7 +30,7 @@ class ArchiveBuilderService
         $file = null;
         try {
             $job = PacsDownloadJob::findOne($a->job_id) ?? throw new PermanentFailure('Задание скачивания не найдено.');
-                        $jobDir = (string) $job->dir;
+            $jobDir = (string) $job->dir;
             if ($jobDir === '' || !is_dir($jobDir)) {
                 throw new PermanentFailure('Папки исследования уже нет: нажмите «Повторить» у задания скачивания, исследование скачается заново.');
             }
@@ -55,39 +53,18 @@ class ArchiveBuilderService
                 $a->save(false);
             }
             $file = $dir . '/' . $a->name . '.zip';
-            if (is_file($file)) {
-                @unlink($file); // остаток прошлой попытки
-            }
-
-            $entries = array_values(array_diff(scandir($jobDir) ?: [], ['.', '..']));
-            $argv = SevenZip::withProgress(SevenZip::addCommand($bin, $file, $entries, $password, $enc, $level, $threads));
-            $log .= '$ (в ' . $jobDir . ') ' . SevenZip::printable($argv) . "\n";
+            $packer = new ArchivePacker($bin, $timeout);
             $a->progress = 0;
             $a->save(false);
             $last = [0, 0.0];
-            $out = $this->exec($argv, $jobDir, $timeout, $code, function (int $pct) use ($a, &$last): void {
+            $log .= $packer->pack($jobDir, $file, $password, $enc, $level, $threads, function (int $pct) use ($a, &$last): void {
                 // в базу пишем не чаще раза в 2 секунды и только при изменении
                 if ($pct !== $last[0] && microtime(true) - $last[1] >= 2.0) {
                     $last = [$pct, microtime(true)];
                     StudyArchive::updateAll(['progress' => $pct], ['id' => $a->id]);
                 }
             });
-            $log .= self::tail($out) . "\nкод возврата: $code\n";
-            if (!SevenZip::isOk($out, $code)) {
-                throw new \RuntimeException('7-Zip не создал архив (код ' . $code . ').');
-            }
-
-            if ((bool) $settings->get('archive.verify')) {
-                $test = SevenZip::testCommand($bin, $file, $password);
-                $log .= '$ ' . SevenZip::printable($test) . "\n";
-                $out = $this->exec($test, null, $timeout, $code);
-                $log .= self::tail($out) . "\nкод возврата: $code\n";
-                if (!SevenZip::isOk($out, $code)) {
-                    throw new \RuntimeException('Проверка архива (7z t) не пройдена (код ' . $code . ').');
-                }
-            } else {
-                $log .= "Проверка архива отключена (archive.verify).\n";
-            }
+            $log .= (bool) $settings->get('archive.verify') ? $packer->verify($file, $password) : "Проверка архива отключена (archive.verify).\n";
 
             if (!StudyArchive::find()->where(['id' => $a->id])->exists()) { // публикацию отменили, пока шла упаковка: запись убрана, результат не нужен
                 throw new PermanentFailure(Tr::src('Публикация отменена: архив не нужен.'));
@@ -104,6 +81,9 @@ class ArchiveBuilderService
             $job->save(false);
             $log .= 'Папка исследования удалена: ' . $jobDir . "\n";
         } catch (\Throwable $e) {
+            if ($e instanceof ArchivePackerException) {
+                $log .= $e->log();
+            }
             $a->error = CharsetFix::scrub(mb_strimwidth($e->getMessage(), 0, 1000, '…'));
             if ($file !== null && is_file($file)) {
                 @unlink($file); // неполный архив не оставляем
@@ -122,33 +102,6 @@ class ArchiveBuilderService
         }
 
         return (string) $a->status;
-    }
-
-    /** @return string вывод (stdout+stderr) */
-    private function exec(array $argv, ?string $cwd, int $timeout, ?int &$code, ?callable $onProgress = null): string
-    {
-        $p = new Process($argv, $cwd, null, null, $timeout);
-        try {
-            $p->run($onProgress === null ? null : static function (string $type, string $buf) use ($onProgress): void {
-                $pct = SevenZip::parseProgress($buf);
-                if ($pct !== null) {
-                    $onProgress($pct);
-                }
-            });
-        } catch (ProcessTimedOutException $e) {
-            throw new \RuntimeException("7-Zip не уложился в $timeout с: процесс остановлен.");
-        }
-        $code = $p->getExitCode();
-
-        return trim($p->getOutput() . "\n" . $p->getErrorOutput());
-    }
-
-    /** Последние строки вывода 7-Zip (итог: «Everything is Ok», размер и т. п.). */
-    private static function tail(string $out, int $lines = 15): string
-    {
-        $all = array_values(array_filter(array_map('rtrim', preg_split('/\R/u', $out) ?: []), static fn ($l) => $l !== ''));
-
-        return implode("\n", array_slice($all, -$lines));
     }
 
     /** Данные исследования для имени: из PACS, а если он недоступен — снимок решения администратора. @return array<string,mixed> */
