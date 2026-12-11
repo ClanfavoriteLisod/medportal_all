@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 // Дополнения приложения к основе: common/config/project.php (у каждого приложения свой).
-// Без него (основа сама по себе, apps/empty) — только компоненты основы: LDAP и почта из backend, настройки, защита входа, название, «Смотреть как».
+// Без него (основа сама по себе, tools/apps/empty) — только компоненты основы: LDAP и почта из backend, настройки, защита входа, название, «Смотреть как».
 $project = is_file(__DIR__ . '/project.php') ? require __DIR__ . '/project.php' : [
     'bootstrap' => ['ldapConfig', 'mailConfig', 'loginThrottle', 'appName', 'viewAs'],
     'components' => [

@@ -12,19 +12,20 @@
 
 Основа — `platform/` (бывший Yii2 Core, тег `core-fork-base`; `git diff core-fork-base -- platform/` — всё, что поменяли в ядре). Её правим прямо, но держим **без медицины**:
 только то, что нужно любому проекту (пользователи, RBAC, аудит, настройки, модули, группы доступа, LDAP, почта, воркеры).
-Предметное — в `shared/overlay/` (общее для клиники и портала) и `apps/<проект>/overlay/`. Слои накладываются по тому же пути: platform → shared → проект.
-Приложение дополняет основу через `common/config/project.php`, `app-modules.php`, `audit-labels.php`, `frontend/config/modules.php` и `url-rules.php`, а не копиями файлов основы. `build.sh` проверяет, что основа самостоятельна (`apps/empty`).
+Предметное — в `shared/` (общее для клиники и портала), `clinic/` и `portal/` (только это приложение). Папки накладываются по тому же пути: platform → shared → clinic (или portal).
+Приложение дополняет основу через `common/config/project.php`, `app-modules.php`, `audit-labels.php`, `frontend/config/modules.php` и `url-rules.php`, а не копиями файлов основы. `build.sh` проверяет, что основа самостоятельна (`tools/apps/empty`).
 
 ## Структура
 
 | Путь | Что там |
 |---|---|
 | `platform/` | основа (форк Yii2 Core): правится прямо, без предметных вещей |
-| `shared/overlay/` | общее для клиники и портала (поверх platform) |
-| `modules/<id>/` | модуль целиком (patient, study, document, cabinet, upload, pacs, mis, portal, notify, sms, staff, retention, api, live): `shared/` — общее клиники и портала, `clinic/`, `portal/` — сторона приложения; пути внутри — как в дереве приложения |
-| `apps/clinic/overlay/`, `apps/patient-portal/overlay/` | оболочка приложения (конфигурация, кабинет/портал, общие страницы): поверх shared и modules; `remove.txt` — файлы нижних слоёв, которых у проекта нет |
-| `apps/empty/` | основа без приложения: `build.sh` проверяет, что `platform/` самостоятельна |
-| `apps/<проект>/installer.conf`, `apps/<проект>/scripts/` | значения установщика; прочие файлы набора: README, `setup-data-disk.sh`, установщик портала для хостинга |
+| `shared/` | общее для клиники и портала (классы модулей, настройки, общие компоненты); поверх platform |
+| `clinic/` | всё клиническое: код модулей (patient, study, document, cabinet, upload, pacs, mis, notify, sms, staff, …) и оболочка приложения; внутри — дерево приложения (`common/`, `backend/`, `frontend/`, `console/`), классы и namespace не зависят от папки |
+| `portal/` | то же для портала пациента |
+| `tools/apps/patient-portal/remove.txt` | файлы нижних папок (platform, shared), которых у портала нет |
+| `tools/apps/empty/` | основа без приложения: `build.sh` проверяет, что `platform/` самостоятельна |
+| `tools/apps/<проект>/installer.conf`, `tools/apps/<проект>/scripts/` | значения установщика; прочие файлы набора: README, `setup-data-disk.sh`, установщик портала для хостинга |
 | `installer/` | шаблон установщика `install-project.sh.tpl`, `project-setup.php` (ключи и обновление установленного проекта), `fix-permissions.sh` |
 | `spec/` | ТЗ разработки (на сервер не ставится) |
 | `deploy/` | настройки окружений `dev.conf`, `prod.conf` для `deploy.sh` |
@@ -39,10 +40,10 @@
 ## Сборка
 
 ```bash
-bash build.sh            # оба набора
-bash build.sh clinic     # только клиника; portal — только портал; --no-zip — без архива
+bash tools/build.sh            # оба набора
+bash tools/build.sh clinic     # только клиника; portal — только портал; --no-zip — без архива
 ```
-Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash build.sh`. Проверка основы (`platform/`: копия, схема настроек, `php -l`) запоминается в `dist/.platform-check-ok` и повторяется только после изменений в `platform/`; заново — `FORCE_CHECKS=1 bash build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `installer/install-project.sh.tpl`. В наборе: `app/` — дерево приложения целиком (platform + shared + проект, только файлы git), `tools/project-setup.php`, установщик.
+Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash tools/build.sh`. Проверка основы (`platform/`: копия, схема настроек, `php -l`) запоминается в `dist/.platform-check-ok` и повторяется только после изменений в `platform/`; заново — `FORCE_CHECKS=1 bash tools/build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `tools/installer/install-project.sh.tpl`. В наборе: `app/` — дерево приложения целиком (platform + shared + проект, только файлы git), `tools/project-setup.php`, установщик.
 
 Результат:
 - `dist/medportal-install.zip` — клиника;
@@ -54,20 +55,20 @@ bash build.sh clinic     # только клиника; portal — только 
 ## Выкладка на сервер
 
 ```bash
-./deploy.sh dev                # сборка + обновление тестового окружения
-./deploy.sh prod               # то же для основного (спросит подтверждение)
-./deploy.sh dev --install      # первая установка окружения
-./deploy.sh prod --no-worker-restart   # обновить, не перезапуская воркеры
-./deploy.sh --help             # все параметры
+./tools/deploy.sh dev                # сборка + обновление тестового окружения
+./tools/deploy.sh prod               # то же для основного (спросит подтверждение)
+./tools/deploy.sh dev --install      # первая установка окружения
+./tools/deploy.sh prod --no-worker-restart   # обновить, не перезапуская воркеры
+./tools/deploy.sh --help             # все параметры
 ```
 Скрипт запускает штатное обновление через установщик: изменившиеся файлы `app/`, миграции, перезапуск работающих воркеров, reload Apache. С `--no-worker-restart` воркеры не перезапускаются. Это нужно, когда идёт долгая задача (скачивание, сжатие, выгрузка) и прерывать её нельзя. Но тогда воркеры продолжают работать по старому коду, пока их не перезапустить; команду для этого установщик выведет в конце. Файлы на сервере вручную (по SFTP) не правим.
 
-Установка с нуля описана в `apps/clinic/overlay/docs/CLINIC-INSTALL.md` и `apps/patient-portal/overlay/docs/PORTAL-INSTALL.md`.
+Установка с нуля описана в `clinic/docs/CLINIC-INSTALL.md` и `portal/docs/PORTAL-INSTALL.md`.
 
 ## PhpStorm
 
 ```bash
-./ide-setup.sh
+./tools/ide-setup.sh
 ```
 Код основы уже в репозитории (`platform/`); скрипт ставит пакеты composer в `.ide/vendor` (папка не коммитится) — добавьте её в Include Path, чтобы IDE видела классы Yii. Если IDE по-прежнему ругается на классы, один раз выполните File → Invalidate Caches → Invalidate and Restart.
 
@@ -112,24 +113,24 @@ git push -u origin max/<тема>
 - Права доступа и HTTP-глаголы задаются в общем `SecuredController`. Свой `behaviors()` в контроллерах не пишем.
 - Тексты:
   - backend: обычный русский текст;
-  - кабинет: `Yii::t('medadmin', …)` и перевод в `apps/clinic/overlay/common/messages/{uk-UA,en-US}/medadmin.php`;
+  - кабинет: `Yii::t('medadmin', …)` и перевод в `clinic/common/messages/{uk-UA,en-US}/medadmin.php`;
   - тексты в БД и событиях: через `Tr::src` и `codes.php`.
-- После изменений обязательно проверить: `php -l` для изменённых PHP-файлов, `python3 tools/i18n-check.py` и `bash build.sh`.
+- После изменений обязательно проверить: `php -l` для изменённых PHP-файлов, `python3 tools/i18n-check.py` и `bash tools/build.sh`.
 
 ## Документация
 
-**Клиника** (`apps/clinic/overlay/docs/`):
+**Клиника** (`clinic/docs/`):
 
 | Тема | Файлы |
 |---|---|
-| Установка и диски | [CLINIC-INSTALL](apps/clinic/overlay/docs/CLINIC-INSTALL.md), [DATA-DISK](apps/clinic/overlay/docs/DATA-DISK.md) |
-| Руководство мед.администратора | [MEDADMIN-GUIDE](apps/clinic/overlay/docs/MEDADMIN-GUIDE.md) |
-| Архитектура для разработчика | [DEV-ARCHITECTURE](apps/clinic/overlay/docs/DEV-ARCHITECTURE.md), [DEV-FUNCTIONS](apps/clinic/overlay/docs/DEV-FUNCTIONS.md), [UI](apps/clinic/overlay/docs/UI.md), [WORKERS](apps/clinic/overlay/docs/WORKERS.md), [LIVE](modules/live/clinic/docs/LIVE.md) |
-| API | [API](modules/api/clinic/docs/API.md), [openapi.yaml](modules/api/clinic/docs/openapi.yaml), [PATIENT-API](modules/api/clinic/docs/PATIENT-API.md), [QUEUE-API](modules/api/clinic/docs/QUEUE-API.md) |
-| Вход сотрудников | [STAFF-LOGIN](apps/clinic/overlay/docs/STAFF-LOGIN.md), [KERBEROS-SSO](apps/clinic/overlay/docs/KERBEROS-SSO.md), [API-SSO](modules/api/clinic/docs/API-SSO.md) |
-| Интеграции | [PACS-DICOM](modules/pacs/clinic/docs/PACS-DICOM.md), [MIS-IMPORT](modules/mis/clinic/docs/MIS-IMPORT.md), [CLOUDFLARE-R2](apps/clinic/overlay/docs/CLOUDFLARE-R2.md) |
+| Установка и диски | [CLINIC-INSTALL](clinic/docs/CLINIC-INSTALL.md), [DATA-DISK](clinic/docs/DATA-DISK.md) |
+| Руководство мед.администратора | [MEDADMIN-GUIDE](clinic/docs/MEDADMIN-GUIDE.md) |
+| Архитектура для разработчика | [DEV-ARCHITECTURE](clinic/docs/DEV-ARCHITECTURE.md), [DEV-FUNCTIONS](clinic/docs/DEV-FUNCTIONS.md), [UI](clinic/docs/UI.md), [WORKERS](clinic/docs/WORKERS.md), [LIVE](clinic/docs/LIVE.md) |
+| API | [API](clinic/docs/API.md), [openapi.yaml](clinic/docs/openapi.yaml), [PATIENT-API](clinic/docs/PATIENT-API.md), [QUEUE-API](clinic/docs/QUEUE-API.md) |
+| Вход сотрудников | [STAFF-LOGIN](clinic/docs/STAFF-LOGIN.md), [KERBEROS-SSO](clinic/docs/KERBEROS-SSO.md), [API-SSO](clinic/docs/API-SSO.md) |
+| Интеграции | [PACS-DICOM](clinic/docs/PACS-DICOM.md), [MIS-IMPORT](clinic/docs/MIS-IMPORT.md), [CLOUDFLARE-R2](clinic/docs/CLOUDFLARE-R2.md) |
 
-**Общее** (`shared/overlay/docs/`): [PORTAL-SYNC](modules/portal/shared/docs/PORTAL-SYNC.md), [AWS-S3](shared/overlay/docs/AWS-S3.md), [MARIADB](shared/overlay/docs/MARIADB.md), [DEV-MODE](shared/overlay/docs/DEV-MODE.md), [RENAME-PROJECT](shared/overlay/docs/RENAME-PROJECT.md).
+**Общее** (`shared/docs/`): [PORTAL-SYNC](shared/docs/PORTAL-SYNC.md), [AWS-S3](shared/docs/AWS-S3.md), [MARIADB](shared/docs/MARIADB.md), [DEV-MODE](shared/docs/DEV-MODE.md), [RENAME-PROJECT](shared/docs/RENAME-PROJECT.md).
 
-**Портал** (`apps/patient-portal/overlay/docs/`): [PORTAL-INSTALL](apps/patient-portal/overlay/docs/PORTAL-INSTALL.md).
+**Портал** (`portal/docs/`): [PORTAL-INSTALL](portal/docs/PORTAL-INSTALL.md).
 

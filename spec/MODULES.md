@@ -49,7 +49,7 @@ final class VideoModule extends AppModule
     public function tables(): array;                 // свои таблицы БД (раздел 10)
 }
 ```
-- Реестр: `ModuleRegistry`, список классов модулей — в конфиге overlay.
+- Реестр: `ModuleRegistry`, список классов модулей — в конфиге приложения.
 - Состояние: таблица `system_module` (`id`, `enabled`, `updated_by`, `updated_at`). Модули, которые были до перехода, включены по умолчанию; `system` выключить нельзя.
 - Нельзя выключить модуль, от которого зависит включённый; нельзя включить, не включив зависимости (backend предлагает включить их).
 
@@ -250,7 +250,7 @@ Backend → «Рабочие места»: список, «Создать», к�
 3а. **«Мед.администраторы» — экземпляр рабочего места** (`code = medadmin`, `scope = all`); прежний модуль `medadmin` убирается; адреса и вид для мед.администратора — без изменений; «ответственный сотрудник пациента» в модуле `patient`.
 4. **Раскладка кода по папкам модулей** — теперь шаг Б встраивания Core (раздел 11.0: `modules/<id>/`), и **переименование старых таблиц** (раздел 10) — постепенно, когда модуль трогаем.
 
-Каждый этап — в `dev`, с проверками (`php -l`, `tools/i18n-check.py`, `bash build.sh`) и записью в `STATE.md`.
+Каждый этап — в `dev`, с проверками (`php -l`, `tools/i18n-check.py`, `bash tools/build.sh`) и записью в `STATE.md`.
 
 ## 9. Решения (2026-12-01)
 - Публикация видео по умолчанию — **врач сам** (`publish_policy = self`); рабочее место может переключить на `peer` или `medadmin`.
@@ -293,17 +293,17 @@ Backend → «Рабочие места»: список, «Создать», к�
 
 ## 11. Структура кода
 
-### 11.0. Слои репозитория (с 2026-12-01: Core встроен в проект)
+### 11.0. Слои репозитория (с 2026-12-01: Core встроен в проект; с 2026-12-10 — четыре папки `platform/`, `shared/`, `clinic/`, `portal/` вместо `modules/<id>/…` и `apps/*/overlay`)
 ```
 platform/                 основа — форк Yii2 Core (тег core-fork-base); правится прямо, БЕЗ предметных вещей:
                           пользователи, RBAC, аудит, настройки, реестр модулей, группы доступа, LDAP, почта, воркеры, i18n
-modules/<id>/             модуль целиком: shared/ (общее клиники и портала), clinic/, portal/ — сторона приложения;
-                          внутри — пути дерева приложения (common/…, frontend/…), namespace не меняются (этап 2, шаг 3)
-shared/overlay/           пока: общее клиники и портала (по шагу Б расходится по platform/ и modules/)
-apps/clinic/              overlay/ (только клиника), installer.conf, scripts/
-apps/patient-portal/      overlay/, remove.txt (чего у портала нет), installer.conf, scripts/
+shared/                   общее клиники и портала (классы модулей, настройки, общие компоненты); пути внутри — как в дереве приложения
+clinic/                   только клиника: код модулей и оболочка приложения (common/…, backend/…, frontend/…, console/…), namespace не меняются
+portal/                   только портал пациента, так же
+tools/apps/clinic/              installer.conf, scripts/ (упаковка)
+tools/apps/patient-portal/      remove.txt (чего у портала нет), installer.conf, scripts/
 installer/                шаблон установщика, project-setup.php (ключи при установке, обновление), fix-permissions.sh
-build.sh                  дерево app/ = platform + shared/overlay + modules/*/{shared,<сторона>} + apps/<проект>/overlay
+build.sh                  дерево app/ = platform + shared + clinic (или portal) минус remove.txt
 ```
 - **Шаг А (сделан)**: Core в `platform/`, правки бывшего `patch-project.php` — прямо в файлах, сборка из репозитория; поведение не менялось
   (собранные деревья совпали с прежним наложением файл в файл).
@@ -311,28 +311,28 @@ build.sh                  дерево app/ = platform + shared/overlay + module
   настройки (`SettingsService`, `Setting`, схема, событие `settingChanged` вместо прямого вызова `PortalPublisher`), `LoginThrottle`, `SecretBox`,
   `AppName`, `ViewAs`/`ViewAsAuthManager`, консоль `settings`, `admin`, `db-charset`, миграции `setting` и `login_attempt`, `switch-env.sh`.
   Точки расширения вместо копий файлов: `common/config/project.php` (необязателен), `app-modules.php`, `audit-labels.php`,
-  `frontend/config/modules.php` и `url-rules.php` (правило `''` — главная). `build.sh` проверяет основу саму по себе (`apps/empty`, `tools/platform-check.py`).
+  `frontend/config/modules.php` и `url-rules.php` (правило `''` — главная). `build.sh` проверяет основу саму по себе (`tools/apps/empty`, `tools/platform-check.py`).
 - **Шаг Б, часть 2 (сделана 2026-12-02)**: в `platform/` — модули `mail` (почтовые ящики; `email.enabled`/`email.sender` и таблица `email_message`
   отошли модулю `notify`), группы доступа и личные права (`AccessGroups`, `AccessGroup`), LDAP из backend (`LdapConfig`, `LdapDirectory`),
   почта (`MailAccounts`, `MailConfig`, `MailAccount`), `SystemSecret`, `SecretField` + `SecretController` (секреты приложения — `secret-fields.php`),
   backend «Модули», «Группы доступа», «Права пользователей», «Настройки системы», ящики почты; консоль `module`; миграции этапа 1.
   Группы настроек: `settings-groups.php` основы + `app-settings-groups.php` приложения. **На портале `ldap` и `mail` выключены по умолчанию**
-  (`apps/patient-portal/overlay/common/config/modules-off.php`; `ModuleRegistry::offByDefault()`): LDAP нет, почта — из файла, как раньше.
+  (`portal/common/config/modules-off.php`; `ModuleRegistry::offByDefault()`): LDAP нет, почта — из файла, как раньше.
   Включить на портале — `php yii module/enable <id>`, но настроек ldap.*/mail.source у портала нет (они только клиники) — пока работает как выключено.
 - Сделано в шаге Б: `BaseWorker`, `WorkerController`, `HeartbeatWorker` — в основе; реестр = `console/config/workers.php` (основа) + `app-workers.php` (приложение); приложение дополняет проход через компонент `workerHooks` (клиника: `worker_state`, диск данных, закрытие PACS, быстрый выход MIS).
 - Сделано в шаге Б: драйверы хранилищ (`StorageInterface`, `MultipartStorageInterface`, `LocalStorage`, `S3Storage`, `MemoryStorage`, `RemoteStorage` — драйвер `remote`, прежде `clinic`/`ClinicStorage`, `StorageTester`, `StorageException`) и каталог данных (`DataRoot`, `DataDiskUnavailable`, `WorkDir`, алиас `@core-runtime` в `bootstrap.php`) — в основе; `aws/aws-sdk-php` — в composer основы. Модуль «Хранилища» целиком — в основе (раздел 12, сделано 2026-12-02): хранилища, доступы, назначения, backend «Хранилища», `StorageRegistry`, `StorageUsage` по `storageRefs()` модулей; у клиники — `storage-purposes.php` и `ClinicStorageHooks` (передача порталу).
 - Сделано в шаге Б (2026-12-02): `Tr` и английский словарь `app` — в основе; языки сотрудника — параметр `languages`, словарь `Tr` по умолчанию — `tr.category` (приложение — `common/config/app-params.php`); шапки backend/frontend — только в основе, меню из конфигурации (`NavMenu`: `<app>/config/menu.php` основы + `app-menu.php` приложения), дополнение шапки frontend — `frontend/views/layouts/_topbar.php` приложения.
 - **Шаг Б (дальше, с этапа 2)**: общее не медицинское из `shared/` → `platform/`; предметное → `modules/<id>/` по одному модулю.
-  Заменяет этап 4 (раскладка кода по папкам модулей). Проверка чистоты: пустое приложение `apps/empty` (только platform) собирается и проходит `php -l`.
-- Повторное использование: новый проект = `platform/` + свои `modules/` + `apps/<новый>/`. Сервер тревог и ZkTime остаются на своём Core.
+  Заменяет этап 4 (раскладка кода по папкам модулей). Проверка чистоты: пустое приложение `tools/apps/empty` (только platform) собирается и проходит `php -l`.
+- Повторное использование: новый проект = `platform/` + свои `modules/` + `tools/apps/<новый>/`. Сервер тревог и ZkTime остаются на своём Core.
 
-### 11.1. Модули (целевое; пока часть кода в `apps/clinic/overlay`)
+### 11.1. Модули (целевое; пока часть кода в `clinic`)
 
 Модуль в нескольких приложениях: параметр `app.side` приложения (`clinic`, `portal`), `AppModule::bySide(['*' => …, 'clinic' => …, 'portal' => …])` — таблицы, права, действия и блоки своего приложения; таблицы самого приложения — `common/config/app-tables.php`.
 
-Сделано (этап 2, шаг 3, 2026-12-03): код разложен по `modules/<id>/{shared,clinic,portal}` — 14 модулей (patient, study, document, cabinet, upload, pacs, mis, portal, notify, sms, staff, retention, api, live), ~450 файлов: классы модулей, компоненты, модели, миграции, воркеры, контроллеры и вьюхи кабинета/API/backend, документация модуля. В `apps/<проект>/overlay` осталась оболочка: конфигурация, каркас кабинета `medadmin` и API (Module, SecuredController, шапка), воркеры и мониторинг системы, общие документы. Перенос — только пути: собранные деревья совпали файл в файл. Схема ниже — исходный план (по папкам `common/modules/`), фактическая раскладка — `modules/<id>/`.
+Сделано (этап 2, шаг 3, 2026-12-03): код разложен по `modules/<id>/{shared,clinic,portal}` — 14 модулей (patient, study, document, cabinet, upload, pacs, mis, portal, notify, sms, staff, retention, api, live), ~450 файлов: классы модулей, компоненты, модели, миграции, воркеры, контроллеры и вьюхи кабинета/API/backend, документация модуля. В `tools/apps/<проект>/overlay` осталась оболочка: конфигурация, каркас кабинета `medadmin` и API (Module, SecuredController, шапка), воркеры и мониторинг системы, общие документы. Перенос — только пути: собранные деревья совпали файл в файл. Схема ниже — исходный план (по папкам `common/modules/`), фактическая раскладка — `modules/<id>/`.
 ```
-apps/clinic/overlay/
+clinic/
 ├── common/
 │   ├── modules/                      функциональные модули и интеграции
 │   │   ├── AppModule.php             базовый класс (title, requires, permissions, actions, sections,

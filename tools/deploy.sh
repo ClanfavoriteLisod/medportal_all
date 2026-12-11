@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# deploy.sh — собрать клинику (или портал) и обновить на сервере одной командой. Окружение — файл tools/deploy/<имя>.conf.
+#
+#   ./tools/deploy.sh dev                  сборка + выкладка в тестовое окружение (tools/deploy/dev.conf)
+#   ./tools/deploy.sh portal-dev           тестовый портал пациента на том же сервере (tools/deploy/portal-dev.conf: PACKAGE, INSTALLER)
+#   ./tools/deploy.sh prod                 то же в основное окружение (tools/deploy/prod.conf); спросит подтверждение
+#   ./tools/deploy.sh dev --install        ПЕРВАЯ установка окружения (виртуальный хост, БД, воркеры) — интерактивно
+#   ./tools/deploy.sh dev --dry-run        сухой прогон: проект на сервере не меняется
+#   ./tools/deploy.sh prod --no-build      без пересборки (взять уже собранный dist/medportal-install)
+#   ./tools/deploy.sh prod --yes           без вопроса подтверждения (для prod)
+#   ./tools/deploy.sh prod --no-worker-restart  не перезапускать воркеры (идёт долгая задача: скачивание, сжатие, выгрузка);
+#                                    они останутся на старом коде — команду для перезапуска установщик выведет в конце
+#   дополнительно переопределяют конфиг: --host H --user U --name N --remote-dir D --ssh-port P
+#
+# Что происходит:
+#   1. ./tools/build.sh <PACKAGE> --no-zip собирает только нужный набор: dist/medportal-install (клиника) или dist/patient-portal-install (портал);
+#   2. набор передаётся на сервер в REMOTE_DIR: rsync передаёт только изменения (без rsync — tar по ssh целиком);
+#   3. на сервере штатный установщик: обновление уже установленного проекта (--skip-core): изменившиеся файлы, миграции,
+#      перезапуск работающих воркеров (кроме --no-worker-restart), reload Apache. С --install — полная первая установка (не скрывая вопросов установщика).
+# Нужны: ssh-доступ по ключу, bash, zip; желательно rsync. Правки только в репозитории; файлы на сервере по SFTP не правим.
+set -Eeuo pipefail
+tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же deploy.sh)
+here="$(dirname "$tools")"                   # корень репозитория (dist/ — в нём)
+ENV_="${1:-}"; [[ "$ENV_" =~ ^[a-z0-9-]+$ && -f "$tools/deploy/$ENV_.conf" ]] || { sed -n 2,19p "$0"; echo; echo "Укажите окружение: имя файла tools/deploy/<имя>.conf ($(cd "$tools/deploy" && ls *.conf 2>/dev/null | sed 's/\.conf$//' | tr '\n' ' '))." >&2; exit 2; }
+shift
+[[ -f "$tools/deploy/$ENV_.conf" ]] || { echo "нет $tools/deploy/$ENV_.conf" >&2; exit 1; }
+HOST="" SSH_USER=root SSH_PORT=22 NAME="" REMOTE_DIR="" INSTALL_ARGS="" PACKAGE=medportal-install INSTALLER=install-medportal.sh
+# shellcheck disable=SC1090
+source "$tools/deploy/$ENV_.conf"
+BUILD=1 DRY=0 INSTALL=0 YES=0 RESTART=1
+while (( $# )); do
+    case "$1" in
+        --host) HOST="${2:?}"; shift 2 ;;
+        --user) SSH_USER="${2:?}"; shift 2 ;;
+        --name) NAME="${2:?}"; shift 2 ;;
+        --remote-dir) REMOTE_DIR="${2:?}"; shift 2 ;;
+        --ssh-port) SSH_PORT="${2:?}"; shift 2 ;;
+        --no-build) BUILD=0; shift ;;
+        --dry-run) DRY=1; shift ;;
+        --install) INSTALL=1; shift ;;
+        --yes|-y) YES=1; shift ;;
+        --no-worker-restart) RESTART=0; shift ;;
+        -h|--help) sed -n 2,19p "$0"; exit 0 ;;
+        *) echo "неизвестный параметр: $1" >&2; exit 2 ;;
+    esac
+done
+[[ -n "$HOST" && -n "$NAME" ]] || { echo "в deploy/$ENV_.conf не заданы HOST и NAME" >&2; exit 1; }
+[[ -n "$REMOTE_DIR" ]] || REMOTE_DIR="/root/$NAME-install"
+SRC="$here/dist/$PACKAGE"
+SSH=(ssh -p "$SSH_PORT" -o ConnectTimeout=10 "$SSH_USER@$HOST")
+
+echo "== окружение: $ENV_  ($SSH_USER@$HOST, проект $NAME, /var/www/$NAME/public)$( ((RESTART)) || echo ', воркеры НЕ перезапускаются')"
+if [[ "$ENV_" == prod && $YES -eq 0 && $DRY -eq 0 ]]; then
+    read -r -p "Обновить ОСНОВНУЮ клинику ($NAME)? Введите prod: " a; [[ "$a" == prod ]] || { echo "отменено"; exit 1; }
+fi
+(( BUILD )) && "$tools/build.sh" "$PACKAGE" --no-zip   # только нужный набор, без zip
+[[ -f "$SRC/$INSTALLER" ]] || { echo "нет $SRC: выполните без --no-build" >&2; exit 1; }
+"${SSH[@]}" true || { echo "нет ssh-доступа к $SSH_USER@$HOST (нужен вход по ключу)" >&2; exit 1; }
+
+echo "== передача на $SSH_USER@$HOST:$REMOTE_DIR"
+if command -v rsync >/dev/null 2>&1; then
+    rsync -az --delete --info=stats1 -e "ssh -p $SSH_PORT" "$SRC/" "$SSH_USER@$HOST:$REMOTE_DIR/"
+else
+    echo "(rsync не найден: передаю целиком через tar)"
+    tar -C "$SRC" -cf - . | "${SSH[@]}" "rm -rf '$REMOTE_DIR' && mkdir -p '$REMOTE_DIR' && tar -xf - -C '$REMOTE_DIR'"
+fi
+
+if (( INSTALL )); then
+    echo "== первая установка окружения $ENV_ (интерактивно)"
+    ssh -t -p "$SSH_PORT" "$SSH_USER@$HOST" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER --name '$NAME' $INSTALL_ARGS $( ((DRY)) && echo --dry-run )"
+else
+    echo "== обновление на сервере"
+    "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER --skip-core --name '$NAME' --yes $( ((DRY)) && echo --dry-run ) $( ((RESTART)) || echo --no-worker-restart )"
+fi
+echo "== готово ($ENV_)"

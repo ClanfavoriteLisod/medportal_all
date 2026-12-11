@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Коды текстов, которые пишутся в БД: дополняет shared/overlay/common/messages/codes.php.
+"""Коды текстов, которые пишутся в БД: дополняет shared/common/messages/codes.php.
 
     python3 tools/gen-codes.py            найти новые тексты Tr::src / Tr::fmt и дописать им коды
     python3 tools/gen-codes.py --check    только проверить: код выхода 1, если у какого-то текста нет кода
@@ -23,10 +23,10 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CODES = os.path.join(ROOT, 'shared/overlay/common/messages/codes.php')
-DICTS = {'medadmin': 'apps/clinic/overlay/common/messages', 'portal': 'shared/overlay/common/messages'}
+CODES = os.path.join(ROOT, 'shared/common/messages/codes.php')
+DICTS = {'medadmin': 'clinic/common/messages', 'portal': 'shared/common/messages'}
 CATEGORIES = ('medadmin', 'portal')
-PHP_DIRS = ('platform', 'shared/overlay', 'modules', 'apps/clinic/overlay', 'apps/patient-portal/overlay')
+PHP_DIRS = ('platform', 'shared', 'clinic', 'portal')
 SKIP_DIRS = {'node_modules', 'vendor', 'site', 'messages', 'third-party'}
 MAXLEN = 36
 STOP = set('a an the in to was were is are be been being of on at by for with has have had it its as '

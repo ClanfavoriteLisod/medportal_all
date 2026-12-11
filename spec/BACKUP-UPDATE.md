@@ -91,7 +91,7 @@
 
 ### 3.1. Откуда версии
 - **Сборка в CI**: `.github/workflows/build.yml` — на push в `dev`, `main` и на теги `v*`:
-  `bash build.sh all` (с проверками) → наборы `medportal-install.zip`, `patient-portal-install.zip` + `*.sha256` + `build.json`
+  `bash tools/build.sh all` (с проверками) → наборы `medportal-install.zip`, `patient-portal-install.zip` + `*.sha256` + `build.json`
   (ветка, коммит, время, список новых миграций по наборам, список коммитов с прошлой сборки этой ветки).
   - тег → релиз (`v2026.12.03-1`);
   - ветка → «скользящий» предрелиз `branch-<ветка>` (заменяется при каждой сборке; номер сборки и коммит — в `build.json`).

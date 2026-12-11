@@ -1,0 +1,346 @@
+#!/usr/bin/env php
+<?php
+/**
+ * project-setup.php — то, что нельзя положить в git и делается при установке проекта: ключи и перенос дерева на сервер.
+ * Само дерево приложения (platform + shared + tools/apps/<проект>) собирает build.sh; правок файлов ядра здесь больше нет.
+ *
+ *   php project-setup.php --mode=tree --root=ДИР --project=clinic|patient-portal [--dry-run]
+ *   php project-setup.php --mode=live --root=ДИР --app=ДИР --project=clinic|patient-portal [--remove=ФАЙЛ] [--list=ФАЙЛ] [--dry-run]
+ *
+ *   tree — дерево приложения ДО установки (копия app/ из набора): в шаблоны окружений environments/{dev,prod}/common/config/params-local.php
+ *          записываются случайные ключи — secretKey (шифрование секретов в БД) и на портале clinicApi (HMAC команд клиники).
+ *          init копирует params-local.php один раз (skipFiles), поэтому ключ у каждой установки свой и в git не попадает.
+ *   live — уже установленный проект (--root = /var/www/<имя>/public): файлы дерева --app, которые отличаются, копируются поверх
+ *          (composer.json не заменяется — в него только добавляются недостающие пакеты; шаблоны params-local.php с ключами
+ *          установки не трогаются); удаляются пути из --remove и
+ *          устаревшие файлы прежних версий; в common/config дописываются недостающие secretKey / clinicApi и шаблон storage-local.php;
+ *          на портале из main-components.php убирается компонент ldap.
+ *   --list — файл, куда записать относительные пути скопированных файлов (установщик выставляет на них права).
+ *
+ * Всё идемпотентно: повторный запуск ничего не ломает и ничего не дублирует.
+ */
+
+declare(strict_types=1);
+
+const PROJECTS = ['clinic', 'patient-portal'];
+
+$opts = parseArgs($argv);
+$target = rtrim((string) ($opts['root'] ?? ''), '/');
+$mode = $opts['mode'] ?? 'tree';
+$project = (string) ($opts['project'] ?? '');
+$app = rtrim((string) ($opts['app'] ?? ''), '/');
+$listFile = (string) ($opts['list'] ?? '');
+$removeFile = (string) ($opts['remove'] ?? '');
+$dry = isset($opts['dry-run']);
+$changes = 0;
+$copiedList = [];
+
+if ($target === '' || !in_array($mode, ['tree', 'live'], true) || !is_dir($target . '/common/config') || !in_array($project, PROJECTS, true)
+    || ($mode === 'live' && ($app === '' || !is_dir($app . '/common/config')))) {
+    fwrite(STDERR, "Использование: php project-setup.php --mode=tree --root=ДИР --project=clinic|patient-portal [--dry-run]\n"
+        . "               php project-setup.php --mode=live --root=ДИР --app=ДИР --project=clinic|patient-portal [--remove=ФАЙЛ] [--list=ФАЙЛ] [--dry-run]\n");
+    exit(2);
+}
+
+out('Проект: ' . $project . ' [' . $mode . ']' . ($dry ? ' (пробный прогон, ничего не меняется)' : '') . ', каталог ' . $target);
+
+if ($mode === 'live') {
+    // ------------------------------------------------------------------ 1. файлы дерева приложения
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app, FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $file) {
+        if (!$file->isFile()) {
+            continue;
+        }
+        $rel = substr($file->getPathname(), strlen($app) + 1);
+        if ($rel === 'composer.json') {
+            continue; // ниже: только недостающие пакеты
+        }
+        if (preg_match('~^environments/[^/]+/common/config/params-local\.php$~', $rel)) {
+            continue; // шаблон с ключами этой установки (записаны при установке): не заменяем чистым
+        }
+        copyFile($file->getPathname(), $target . '/' . $rel, $rel);
+    }
+
+    // ------------------------------------------------------------------ 2. composer.json: недостающие пакеты
+    $composerPath = $target . '/composer.json';
+    $composer = json_decode((string) @file_get_contents($composerPath), true);
+    $wanted = json_decode((string) @file_get_contents($app . '/composer.json'), true);
+    if (!is_array($composer) || !is_array($wanted)) {
+        fwrite(STDERR, "composer.json не читается.\n");
+        exit(1);
+    }
+    $added = [];
+    foreach ($wanted['require'] ?? [] as $pkg => $ver) {
+        if (!isset($composer['require'][$pkg])) {
+            $composer['require'][$pkg] = $ver;
+            $added[] = $pkg;
+        }
+    }
+    if ($added !== []) {
+        writeFile($composerPath, json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", 'composer.json: добавлено ' . implode(', ', $added));
+    } else {
+        out('  без изменений  composer.json');
+    }
+
+    // ------------------------------------------------------------------ 3. удалённое: пути проекта (remove.txt) и остатки прежних версий
+    $remove = [];
+    if ($removeFile !== '' && is_file($removeFile)) {
+        foreach (preg_split('/\R/', (string) file_get_contents($removeFile)) as $line) {
+            $line = trim($line);
+            if ($line !== '' && $line[0] !== '#' && !str_contains($line, '..')) {
+                $remove[] = $line;
+            }
+        }
+    }
+    if ($project === 'patient-portal') {
+        // на портале нет backend: точки входа и экраны настроек прежних версий
+        $remove = array_merge($remove, ['backend/web/index.php', 'backend/web/whoami.php',
+            'backend/controllers/SettingController.php', 'backend/controllers/StorageController.php', 'backend/controllers/BrandingController.php',
+            'backend/views/setting', 'backend/views/storage', 'backend/views/branding']);
+    }
+    $remove[] = 'common/config/project-components.php'; // заменён project.php (давние версии надстройки)
+    $remove[] = 'common/components/mis/DoctorElexSource.php'; // переименован в DoctorEleksSource (2026-12-08)
+    $remove[] = 'docs/site/classes/DoctorElexSource.html';
+    $remove[] = 'common/components/document/source/MisSource.php'; // перенесён в common/components/misdoc (расширение модуля, 2026-12-08)
+    // буклеты — документы конструктора (модуль handout, 2026-12-09): прежняя сборка листа, PDF буклета и текстовые шаблоны буклетов
+    foreach (['common/components/cabinet/BookletFile.php', 'common/components/cabinet/BookletTemplate.php', 'common/components/cabinet/BookletHandoutTemplate.php',
+        'common/components/cabinet/LoginBookletTemplate.php', 'common/components/cabinet/StudyBookletTemplate.php', 'backend/views/handout-template',
+        'backend/controllers/HandoutTemplateController.php', 'backend/assets/js/handout-template.js', 'common/components/handout/HandoutTemplate.php',
+        'common/components/handout/HandoutTemplates.php', 'common/components/guide/GuideTemplate.php', 'common/mail/guide-mail-html.php'] as $rel) {
+        $remove[] = $rel;
+    }
+    // редактор инструкции стал общим редактором шаблонов модуля handout (handout-template, 2026-12-09)
+    $remove[] = 'backend/controllers/GuideEditorController.php';
+    $remove[] = 'backend/views/guide-editor';
+    $remove[] = 'backend/assets/js/guide-editor.js';
+    // инструкция и буклет входа переехали в окно «Печать и отправка» (модуль handout, 2026-12-09)
+    foreach (['common/components/guide/GuideSheets.php', 'common/components/guide/GuidePdf.php', 'common/components/guide/GuideMail.php', 'common/components/guide/GuideAttachment.php',
+        'frontend/modules/medadmin/controllers/GuideController.php', 'common/components/cabinet/BookletAttachment.php'] as $rel) {
+        $remove[] = $rel;
+    }
+    foreach (array_unique($remove) as $rel) {
+        removePath($target . '/' . $rel, $rel . ': удалён');
+    }
+
+    // ------------------------------------------------------------------ 4. шаблон ключей S3 (один раз)
+    $storageLocal = $target . '/common/config/storage-local.php';
+    $storageTpl = $app . '/environments/prod/common/config/storage-local.php';
+    if (!is_file($storageLocal) && is_file($storageTpl)) {
+        writeFile($storageLocal, (string) file_get_contents($storageTpl), 'common/config/storage-local.php');
+    }
+
+    // ------------------------------------------------------------------ 5. портал: без LDAP и SSO
+    if ($project === 'patient-portal') {
+        $file = $target . '/common/config/main-components.php';
+        if (is_file($file)) {
+            $new = removeKeyBlock(readFileOrFail($file), 'ldap');
+            $new === null ? out('  без изменений  common/config/main-components.php (LDAP уже убран)')
+                : writeFile($file, $new, 'common/config/main-components.php: убран компонент ldap (портал без LDAP/SSO)');
+        }
+    }
+}
+
+// ------------------------------------------------------------------ ключ шифрования секретов (clinic и portal) и ключ API клиники (portal)
+// Секреты, которые приходится хранить в БД (пароли МИС, PACS, LDAP, почты в клинике; пароли архивов на портале), шифруются ключом
+// params['secretKey'] из params-local.php (в git не попадает, init его не перезаписывает). Создаётся один раз; существующий не меняем.
+// На портале дополнительно — секрет HMAC для приёма команд клиники: params['clinicApi']['keys'], его печатает `php yii portal/clinic-key`.
+$paramFiles = $mode === 'tree'
+    ? (glob($target . '/environments/*/common/config/params-local.php') ?: [])
+    : [$target . '/common/config/params-local.php'];
+foreach ($paramFiles as $file) {
+    $label = substr($file, strlen($target) + 1);
+    if (!is_file($file)) {
+        if ($mode !== 'live') {
+            continue;
+        }
+        writeFile($file, "<?php\n\nreturn [\n];\n", $label);
+    }
+    $src = $dry && !is_file($file) ? "<?php\n\nreturn [\n];\n" : readFileOrFail($file);
+    if (preg_match("/['\"]secretKey['\"]\s*=>\s*['\"][^'\"]{32,}['\"]/", $src)) {
+        out("  без изменений  $label (secretKey уже есть)");
+    } else {
+        $key = bin2hex(random_bytes(32));
+        $line = "\n    // Ключ шифрования секретов, хранящихся в БД (пароли подключений, пароли архивов). Не терять и не менять: иначе их придётся ввести заново.\n    'secretKey' => '$key',";
+        $new = preg_replace('/return\s*\[/', 'return [' . str_replace('$', '\\$', $line), $src, 1, $n);
+        if ($n !== 1) {
+            fwrite(STDERR, "  Не удалось добавить secretKey в $label — добавьте вручную: 'secretKey' => '<64 символа>'.\n");
+            exit(1);
+        }
+        writeFile($file, $new, "$label: ключ шифрования секретов");
+        $src = $new;
+    }
+    if ($project === 'patient-portal') {
+        if (preg_match("/['\"]clinicApi['\"]\s*=>/", $src)) {
+            out("  без изменений  $label (clinicApi уже есть)");
+        } else {
+            $secret = bin2hex(random_bytes(32));
+            $block = "\n    // Приём команд клиники (HMAC, ТЗ Син-4): номер ключа => секрет; allowedIps — адрес(а) клиники (пусто — без ограничения). Секрет: php yii portal/clinic-key.\n    'clinicApi' => [\n        'keys' => ['1' => '$secret'],\n        'allowedIps' => [],\n    ],";
+            $new = preg_replace('/return\s*\[/', 'return [' . str_replace('$', '\\$', $block), $src, 1, $n);
+            if ($n !== 1) {
+                fwrite(STDERR, "  Не удалось добавить clinicApi в $label — добавьте вручную.\n");
+                exit(1);
+            }
+            writeFile($file, $new, "$label: ключ API клиники (HMAC)");
+        }
+    }
+}
+
+if ($listFile !== '' && !$dry) {
+    file_put_contents($listFile, implode("\n", array_unique($copiedList)) . "\n");
+}
+out($dry ? "\nПробный прогон: изменений было бы $changes." : "\nГотово: изменено $changes.");
+exit(0);
+
+// ============================================================================ функции
+
+function parseArgs(array $argv): array
+{
+    $result = [];
+    for ($i = 1; $i < count($argv); $i++) {
+        $arg = $argv[$i];
+        if (strpos($arg, '--') !== 0) {
+            continue;
+        }
+        $name = substr($arg, 2);
+        if (($eq = strpos($name, '=')) !== false) {
+            $result[substr($name, 0, $eq)] = substr($name, $eq + 1);
+            continue;
+        }
+        if ($name === 'dry-run') {
+            $result[$name] = true;
+            continue;
+        }
+        $result[$name] = $argv[++$i] ?? '';
+    }
+
+    return $result;
+}
+
+function out(string $line): void
+{
+    fwrite(STDOUT, $line . "\n");
+}
+
+function copyFile(string $from, string $to, string $label): void
+{
+    global $dry, $changes;
+    $new = (string) file_get_contents($from);
+    if (is_file($to) && (string) file_get_contents($to) === $new) {
+        return; // без изменений — не шумим
+    }
+    $existed = is_file($to);
+    $GLOBALS['copiedList'][] = $label;
+    if (!$dry) {
+        if (!is_dir(dirname($to))) {
+            mkdir(dirname($to), 0775, true);
+        }
+        file_put_contents($to, $new);
+        @chmod($to, fileperms($from) & 0777);
+    }
+    $changes++;
+    out(($existed ? '  обновлён       ' : '  создан         ') . $label);
+}
+
+function writeFile(string $path, string $content, string $label): void
+{
+    global $dry, $changes;
+    if (is_file($path) && (string) file_get_contents($path) === $content) {
+        out("  без изменений  $label");
+
+        return;
+    }
+    if (!$dry) {
+        if (!is_dir(dirname($path))) {
+            mkdir(dirname($path), 0775, true);
+        }
+        file_put_contents($path, $content);
+    }
+    $changes++;
+    out("  изменён        $label");
+}
+
+function removePath(string $path, string $label): void
+{
+    global $dry, $changes;
+    if (!file_exists($path)) {
+        return;
+    }
+    if (!$dry) {
+        if (is_dir($path)) {
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $f) {
+                $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+            }
+            @rmdir($path);
+        } else {
+            @unlink($path);
+        }
+    }
+    $changes++;
+    out('  удалён         ' . $label);
+}
+
+function readFileOrFail(string $path): string
+{
+    $src = @file_get_contents($path);
+    if ($src === false) {
+        fwrite(STDERR, "Не удалось прочитать $path\n");
+        exit(1);
+    }
+
+    return $src;
+}
+
+/**
+ * Убирает из PHP-конфига блок `'ключ' => [ ... ],` (с учётом вложенных скобок и строк). null — такого ключа нет.
+ */
+function removeKeyBlock(string $src, string $key): ?string
+{
+    if (!preg_match("/\n([ \t]*)'" . preg_quote($key, '/') . "'[ \t]*=>[ \t]*\[/", $src, $m, PREG_OFFSET_CAPTURE)) {
+        return null;
+    }
+    $start = $m[0][1] + 1;                          // начало строки с ключом
+    $open = $m[0][1] + strlen($m[0][0]) - 1;       // позиция «[»
+    $depth = 0;
+    $quote = null;
+    $len = strlen($src);
+    for ($i = $open; $i < $len; $i++) {
+        $c = $src[$i];
+        if ($quote !== null) {
+            if ($c === '\\') {
+                $i++;
+            } elseif ($c === $quote) {
+                $quote = null;
+            }
+            continue;
+        }
+        if ($c === "'" || $c === '"') {
+            $quote = $c;
+        } elseif ($c === '/' && ($src[$i + 1] ?? '') === '/') {
+            $nl = strpos($src, "\n", $i);
+            $i = $nl === false ? $len : $nl;       // комментарий до конца строки
+        } elseif ($c === '[') {
+            $depth++;
+        } elseif ($c === ']') {
+            $depth--;
+            if ($depth === 0) {
+                $end = $i + 1;
+                if (($src[$end] ?? '') === ',') {
+                    $end++;
+                }
+                while (($src[$end] ?? '') === ' ' || ($src[$end] ?? '') === "\t") {
+                    $end++;
+                }
+                if (($src[$end] ?? '') === "\r") {
+                    $end++;
+                }
+                if (($src[$end] ?? '') === "\n") {
+                    $end++;
+                }
+
+                return substr($src, 0, $start) . substr($src, $end);
+            }
+        }
+    }
+    fwrite(STDERR, "  Не разобрать блок '$key': не найдена закрывающая скобка.\n");
+    exit(1);
+}
