@@ -59,6 +59,7 @@ return [
         'ldapConfig' => ['class' => \common\components\ldap\LdapConfig::class],
         'workerHooks' => ['class' => \common\components\worker\ClinicWorkerHooks::class],
         'storageHooks' => ['class' => \common\components\storage\ClinicStorageHooks::class],
+        'viewScriptHooks' => ['class' => \common\components\web\ScriptI18nHooks::class], // переводы pt()/mt() для JS
         'mailConfig' => ['class' => \common\components\mail\MailConfig::class],
     ]),
 ];

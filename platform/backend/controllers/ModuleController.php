@@ -34,14 +34,19 @@ class ModuleController extends SecuredController
             return $this->redirect(['/setting/index']);
         }
 
+        // свой блок модуля на его странице (например, у «AD / LDAP» — пароль служебной учётки и проверка): views/module/_<id>.php
+        // приложения или основы (тема видов: сначала приложение, затем основа)
+        $extra = $this->getViewPath() . '/_' . $id . '.php';
+        $theme = $this->getView()->theme;
+        $extra = $theme !== null ? $theme->applyTo($extra) : $extra;
+
         return $this->render('view', [
             'module' => $module,
             'enabled' => ModuleRegistry::isEnabled($id),
             'groups' => SettingController::groups($id),
             'dependents' => ModuleRegistry::enabledDependents($id),
             'missing' => ModuleRegistry::disabledRequirements($id),
-            // свой блок модуля на его странице (например, у «AD / LDAP» — пароль служебной учётки и проверка): views/module/_<id>.php
-            'extra' => is_file($this->getViewPath() . '/_' . $id . '.php') ? '_' . $id : null,
+            'extra' => is_file($extra) ? '_' . $id : null,
         ]);
     }
 

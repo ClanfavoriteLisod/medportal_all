@@ -22,8 +22,8 @@ use yii\web\View;
  *     // patient-view.js
  *     var cfg = (window.pageConfig || {})['patient-view'] || {};
  *
- * Это версия основы: без переводов текстов из JS. Приложение может перекрыть файл своим (тот же путь) и добавить их —
- * например, медпортал передаёт в `cfg.i18n` переводы ключей `pt('…')`/`mt('…')` (shared/common/components/web/ViewScript.php).
+ * Данные для скрипта приложение может дополнить компонентом `viewScriptHooks` (ViewScriptHooks) — например, медпортал
+ * передаёт в `cfg.i18n` переводы ключей `pt('…')`/`mt('…')` (shared/common/components/web/ScriptI18nHooks.php).
  */
 final class ViewScript
 {
@@ -39,6 +39,7 @@ final class ViewScript
     {
         $path = self::path($alias);
         $name = pathinfo($path, PATHINFO_FILENAME);
+        $config = ViewScriptHooks::current()->scriptConfig($path, $config);
         if ($config !== []) {
             $view->registerJs(
                 'window.pageConfig = window.pageConfig || {}; window.pageConfig[' . Json::htmlEncode($name) . '] = ' . Json::htmlEncode($config) . ';',

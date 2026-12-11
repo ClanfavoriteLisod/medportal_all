@@ -17,6 +17,7 @@ return [
     // ldapConfig, mailConfig — первыми (модули основы «AD / LDAP» и «Почта»; на портале выключены по умолчанию — modules-off.php)
     'bootstrap' => ['ldapConfig', 'mailConfig', 'loginThrottle', 'appName', 'viewAs', 'portalErrorPage', 'portalLanguage', 'noIndex'],
     'components' => array_merge($storage, [
+        'viewScriptHooks' => ['class' => \common\components\web\ScriptI18nHooks::class], // переводы pt()/mt() для JS
         'settings' => [
             'class' => \common\components\settings\SettingsService::class,
             'project' => 'portal',

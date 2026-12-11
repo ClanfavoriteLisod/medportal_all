@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /** Маршруты модулей Frontend проекта clinic; идут перед общим правилом ядра. */
 return [
-    '' => 'site/index', // главная — SiteController: мед.администратора сразу ведёт в список пациентов (так и работало: правило ядра перекрывало home/index)
+    '' => 'site/index', // главная — SiteController (у клиники ClinicSiteController): мед.администратора сразу ведёт в список пациентов (так и работало: правило ядра перекрывало home/index)
     'site/index' => 'home/index',
     'storage-local/download' => 'local-storage/download',
     'storage-local/upload' => 'local-storage/upload',
