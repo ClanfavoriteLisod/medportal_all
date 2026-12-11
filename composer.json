@@ -11,6 +11,7 @@
         "ext-mbstring": "*",
         "yiisoft/yii2": "~2.0.54",
         "medportal/core": "dev-lisod/packages",
+        "medportal/storage": "dev-lisod/packages",
         "medportal/netshare": "dev-lisod/packages",
         "yiisoft/yii2-bootstrap5": "^2.0",
         "yiisoft/yii2-symfonymailer": "~2.0.3",
@@ -27,6 +28,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/ClanfavoriteLisod/medportal-core"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-storage"
         },
         {
             "type": "vcs",
