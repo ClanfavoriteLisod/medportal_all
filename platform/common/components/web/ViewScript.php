@@ -23,7 +23,7 @@ use yii\web\View;
  *     var cfg = (window.pageConfig || {})['patient-view'] || {};
  *
  * Это версия основы: без переводов текстов из JS. Приложение может перекрыть файл своим (тот же путь) и добавить их —
- * например, медпортал передаёт в `cfg.i18n` переводы ключей `pt('…')`/`mt('…')` (shared/overlay/common/components/web/ViewScript.php).
+ * например, медпортал передаёт в `cfg.i18n` переводы ключей `pt('…')`/`mt('…')` (shared/common/components/web/ViewScript.php).
  */
 final class ViewScript
 {

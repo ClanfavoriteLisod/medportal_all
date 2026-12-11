@@ -6,12 +6,13 @@
 #   ./build.sh clinic --no-zip       без zip-архива (deploy.sh берёт каталог dist/<набор>, архив ему не нужен)
 # Проверка основы (platform/) запоминается и повторяется, только когда platform/ изменилась; FORCE_CHECKS=1 — проверить заново.
 #
-# Дерево приложения (app/ в наборе) собирается из слоёв репозитория, каждый следующий перекрывает предыдущий по тому же пути:
-#   platform/                основа (бывший Yii2 Core, форк от тега core-fork-base; правится прямо здесь)
-#   shared/overlay/          общее для клиники и портала (то, что ещё не разложено по модулям)
-#   modules/<id>/shared/     модуль: общее клиники и портала; modules/<id>/clinic/ и /portal/ — только этого приложения
-#   apps/<проект>/overlay/   только этот проект
+# Дерево приложения (app/ в наборе) собирается из четырёх папок репозитория, каждая следующая перекрывает предыдущую по тому же пути
+# (внутри каждой — дерево приложения: common/, backend/, frontend/, console/, …):
+#   platform/                основа (бывший Yii2 Core, форк от тега core-fork-base; правится прямо здесь; без медицины)
+#   shared/                  общее для клиники и портала (классы модулей, настройки, общие компоненты)
+#   clinic/ или portal/      только это приложение (код модулей и оболочка приложения)
 # затем удаляются пути из apps/<проект>/remove.txt (файлы нижних слоёв, которых у проекта нет).
+# Упаковка проекта (установщик, скрипты, remove.txt) — в apps/<проект>/: installer.conf, scripts/.
 # Берутся только файлы, отслеживаемые git (и новые, ещё не закоммиченные) — мусор рабочей копии в набор не попадает.
 # Рядом с app/: установщик из installer/install-project.sh.tpl со значениями из apps/<проект>/installer.conf,
 # tools/project-setup.php (ключи при установке, обновление установленного проекта), apps/<проект>/scripts/.
@@ -79,25 +80,20 @@ copy_layer() { # каталог_слоя_в_репозитории катало�
     | tar -C "$here/$src" --null --no-recursion -T - -cf - | tar -C "$dst" -xpf -
 }
 
-# Дерево приложения проекта: platform + shared + apps/<проект>, минус remove.txt.
-# Сторона приложения в modules/<id>/: клиника — clinic/, портал — portal/ (общее обеих — shared/).
+# Дерево приложения проекта: platform + shared + <сторона>, минус remove.txt.
+# Сторона приложения — папка в корне репозитория: клиника — clinic/, портал — portal/ (общее обеих — shared/).
 app_side() { case "$1" in apps/clinic) echo clinic ;; apps/patient-portal) echo portal ;; *) echo "" ;; esac; }
 
 assemble() { # каталог_проекта каталог_назначения
-  local dir="$1" dst="$2" rel side m
+  local dir="$1" dst="$2" rel side
   copy_layer platform "$dst"
-  [ "$dir" = apps/empty ] || copy_layer shared/overlay "$dst"   # пустое приложение — только основа
-  # модули (spec/MODULES.md, 11.0): modules/<id>/shared — общее клиники и портала, modules/<id>/<сторона> — только этого приложения;
-  # пути внутри — как в дереве приложения (common/…, frontend/…), поэтому классы и namespace не меняются
+  # пустое приложение (apps/empty) — только основа; у остальных поверх неё общее (shared/) и сторона приложения (clinic/ или portal/):
+  # пути внутри — как в дереве приложения (common/…, frontend/…), поэтому классы и namespace не зависят от папки репозитория
   side="$(app_side "$dir")"
-  if [ -n "$side" ] && [ -d "$here/modules" ]; then
-    for m in "$here"/modules/*/; do
-      m="${m%/}"; m="${m#"$here/"}"
-      copy_layer "$m/shared" "$dst"
-      copy_layer "$m/$side" "$dst"
-    done
+  if [ -n "$side" ]; then
+    copy_layer shared "$dst"
+    copy_layer "$side" "$dst"
   fi
-  copy_layer "$dir/overlay" "$dst"
   if [ -f "$here/$dir/remove.txt" ]; then
     while IFS= read -r rel || [ -n "$rel" ]; do
       rel="${rel%$'\r'}"
@@ -113,7 +109,7 @@ write_build_info() { # файл
   branch="$(git -C "$here" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
   commit="$(git -C "$here" rev-parse HEAD 2>/dev/null || echo '')"
   cdate="$(git -C "$here" log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M' 2>/dev/null || echo '')"
-  dirty="$(git -C "$here" status --porcelain --untracked-files=no -- platform shared apps installer 2>/dev/null | wc -l | tr -d ' ')"
+  dirty="$(git -C "$here" status --porcelain --untracked-files=no -- platform shared clinic portal apps installer 2>/dev/null | wc -l | tr -d ' ')"
   cat > "$1" <<PHP
 <?php
 // Создано build.sh: какая сборка установлена (шапка backend, php yii version). Не править вручную.

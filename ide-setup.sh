@@ -12,7 +12,7 @@ out="$here/.ide"
 command -v composer >/dev/null 2>&1 || { echo "composer не найден: установите его (getcomposer.org) и запустите снова" >&2; exit 1; }
 mkdir -p "$out"
 # зависимости клиники — полный набор (у портала подмножество)
-cp "$here/apps/clinic/overlay/composer.json" "$out/composer.json"
+cp "$here/clinic/composer.json" "$out/composer.json"
 (cd "$out" && composer install --no-interaction --no-progress --no-scripts --ignore-platform-reqs) \
     || { echo "composer install не удался: без vendor IDE не увидит классы Yii" >&2; exit 1; }
 echo "готово: $out/vendor"
