@@ -32,9 +32,13 @@ DICTS = {
     'portal': 'shared/common/messages',
 }
 CODES = 'shared/common/messages/codes.php'
-# основа (medportal-core): vendor/medportal/core (composer install в корне) или CORE_DIR
+# основа и пакеты medportal: vendor/medportal/<имя> (composer install в корне); основу можно указать CORE_DIR
 CORE_DIR = os.environ.get('CORE_DIR') or os.path.join(ROOT, 'vendor', 'medportal', 'core')
-PHP_DIRS = ('platform', 'shared', 'clinic', 'portal') + ((os.path.abspath(CORE_DIR),) if os.path.isdir(CORE_DIR) else ())
+_PKG = os.path.join(ROOT, 'vendor', 'medportal')
+PACKAGE_DIRS = tuple(sorted(({os.path.abspath(CORE_DIR)} if os.path.isdir(CORE_DIR) else set())
+                            | {os.path.abspath(os.path.join(_PKG, d)) for d in (os.listdir(_PKG) if os.path.isdir(_PKG) else [])
+                               if d != 'core' and os.path.isfile(os.path.join(_PKG, d, 'composer.json'))}))
+PHP_DIRS = ('platform', 'shared', 'clinic', 'portal') + PACKAGE_DIRS
 SPA_DIR = 'spa/medadmin-spa/src'
 SKIP_DIRS = {'node_modules', 'vendor', 'site', '.angular', 'dist', 'messages', 'third-party'}
 

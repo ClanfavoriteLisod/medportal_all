@@ -61,7 +61,7 @@ main() {
                 [[ "$rm_code" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || rm_code=""
                 spec="$(mktemp)"; chmod 600 "$spec"
                 yii netshare/spec > "$spec" 2>/dev/null || { rm -f "$spec"; echo "php yii netshare/spec не выполнился"; return 1; }
-                bash "$site/scripts/ops-netshare.sh" "$name" "$web_user" "$spec" "$rm_code"; rc=$?
+                bash "$site/vendor/medportal/netshare/scripts/ops-netshare.sh" "$name" "$web_user" "$spec" "$rm_code"; rc=$?   # пакет medportal/netshare
                 rm -f "$spec"
                 return "$rc" ;;
             ping)

@@ -22,6 +22,7 @@
 | Путь | Что там |
 |---|---|
 | `vendor/medportal/core` | основа — пакет medportal/core (git-клон репозитория medportal-core; в git medportal_all не входит) |
+| `vendor/medportal/<имя>` | пакеты medportal (`netshare` — сетевые диски, только клиника): свои репозитории `medportal-<имя>`; что пакет добавляет в основу — его `medportal.php` |
 | `composer.json` (корень) | только для разработки: ставит основу и пакеты для IDE; в наборы не входит |
 | `platform/` | скелет приложения Yii2 advanced (environments, web, init, конфиги приложений, установщик Core) |
 | `shared/` | общее для клиники и портала (классы модулей, настройки, общие компоненты); поверх platform |

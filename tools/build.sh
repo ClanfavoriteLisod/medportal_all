@@ -82,12 +82,12 @@ render_installer() { # каталог_проекта каталог_набора
 copy_layer() { # каталог_слоя_в_репозитории каталог_назначения
   copy_tree "$here/$1" "$2"
 }
-copy_tree() { # каталог (в git: свой или вложенный репозиторий) каталог_назначения
+copy_tree() { # каталог (в git: свой или вложенный репозиторий) каталог_назначения [pkg — пакет medportal]
   # Один tar на слой (а не mkdir+cp на каждый файл): на Windows запуск процесса дорогой, так сборка в разы быстрее.
   local src="$1" dst="$2" f
   [ -d "$src" ] || return 0
   mkdir -p "$dst"
-  if [ "$src" = "$core" ] && [ "$(git -C "$src" rev-parse --show-toplevel 2>/dev/null)" != "$src" ]; then
+  if [ "${3:-}" = pkg ] && [ "$(cd "$src" && git rev-parse --show-toplevel 2>/dev/null)" != "$(cd "$src" && pwd -P)" ]; then
     # основа поставлена composer без git (zip): берём все файлы, кроме служебных
     (cd "$src" && find . -type f ! -path './.git/*' ! -path './vendor/*' -print0) | tar -C "$src" --null --no-recursion -T - -cf - | tar -C "$dst" -xpf -
     return 0
@@ -98,14 +98,17 @@ copy_tree() { # каталог (в git: свой или вложенный ре�
     | tar -C "$src" --null --no-recursion -T - -cf - | tar -C "$dst" -xpf -
 }
 
+# Откуда брать пакет medportal-<имя>: основа — $core (CORE_DIR), остальные — vendor/medportal/<имя> (git-клоны, ставит composer install в корне).
+pkg_src() { case "$1" in medportal-core) echo "$core" ;; *) echo "$here/vendor/medportal/${1#medportal-}" ;; esac; }
+
 # Дерево приложения проекта: platform + shared + <сторона>, минус remove.txt.
 # Сторона приложения — папка в корне репозитория: клиника — clinic/, портал — portal/ (общее обеих — shared/).
 app_side() { case "$1" in tools/apps/clinic) echo clinic ;; tools/apps/patient-portal) echo portal ;; *) echo "" ;; esac; }
 
 assemble() { # каталог_проекта каталог_назначения [inline — основу положить прямо в дерево, для проверки]
   local dir="$1" dst="$2" rel side
-  # основа: в наборе — локальный composer-пакет packages/medportal-core; для проверки основы — прямо в дерево (под скелетом: его composer.json, README главнее)
-  if [ "${3:-}" = inline ]; then copy_tree "$core" "$dst"; else copy_tree "$core" "$dst/packages/medportal-core"; fi
+  # основа: для проверки основы — прямо в дерево (под скелетом: его composer.json, README главнее); в наборе — ниже, как пакет
+  [ "${3:-}" = inline ] && copy_tree "$core" "$dst" pkg
   copy_layer platform "$dst"
   # пустое приложение (tools/apps/empty) — только основа; у остальных поверх неё общее (shared/) и сторона приложения (clinic/ или portal/):
   # пути внутри — как в дереве приложения (common/…, frontend/…), поэтому классы и namespace не зависят от папки репозитория
@@ -113,6 +116,15 @@ assemble() { # каталог_проекта каталог_назначения
   if [ -n "$side" ]; then
     copy_layer shared "$dst"
     copy_layer "$side" "$dst"
+  fi
+  # пакеты medportal из composer.json приложения (репозитории path "packages/medportal-<имя>") — в packages/, composer поставит их в vendor/
+  if [ "${3:-}" != inline ]; then
+    local pkgdir
+    for pkgdir in $(grep -o '"url": *"packages/medportal-[a-z0-9-]*"' "$dst/composer.json" | sed 's/.*"packages\///; s/"$//'); do
+      local src; src="$(pkg_src "$pkgdir")"
+      [ -f "$src/composer.json" ] || { echo "нет пакета $pkgdir ($src): выполните composer install в корне репозитория" >&2; exit 1; }
+      copy_tree "$src" "$dst/packages/$pkgdir" pkg
+    done
   fi
   if [ -f "$here/$dir/remove.txt" ]; then
     while IFS= read -r rel || [ -n "$rel" ]; do
@@ -145,8 +157,22 @@ return [
     'dirty' => ${dirty:-0},
     // основа (medportal-core), с которой собран набор
     'core' => ['branch' => '${cbranch//\'/}', 'commit' => '${ccommit//\'/}', 'dirty' => ${cdirty:-0}],
+    // пакеты medportal в наборе (packages/<имя>): ветка, коммит, незакоммиченные правки
+    'packages' => [
+$(pkg_build_lines "${2:-}")
+    ],
 ];
 PHP
+}
+pkg_build_lines() { # каталог app/ набора
+  local d name src
+  [ -n "$1" ] && [ -d "$1/packages" ] || return 0
+  for d in "$1"/packages/*/; do
+    name="$(basename "$d")"; src="$(pkg_src "$name")"
+    printf "        '%s' => ['branch' => '%s', 'commit' => '%s', 'dirty' => %s],\n" "$name" \
+      "$(git -C "$src" rev-parse --abbrev-ref HEAD 2>/dev/null | tr -d "'")" "$(git -C "$src" rev-parse HEAD 2>/dev/null)" \
+      "$(git -C "$src" status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')"
+  done
 }
 
 build() { # имя_набора каталог_проекта
@@ -155,7 +181,7 @@ build() { # имя_набора каталог_проекта
   rm -rf "$out" "$out.zip"
   mkdir -p "$out/app" "$out/tools"
   assemble "$dir" "$out/app"
-  write_build_info "$out/app/common/config/build.php"
+  write_build_info "$out/app/common/config/build.php" "$out/app"
   cp -a "$here/$dir/scripts/." "$out/"
   render_installer "$dir" "$out"
   cp -a "$tools/installer/project-setup.php" "$out/tools/"
@@ -179,7 +205,10 @@ build() { # имя_набора каталог_проекта
 platform_key() {
   { git -C "$here" rev-parse HEAD:platform 2>/dev/null; git -C "$here" status --porcelain -- platform 2>/dev/null
     git -C "$here" diff -- platform 2>/dev/null
-    echo "$core"; git -C "$core" rev-parse HEAD 2>/dev/null; git -C "$core" status --porcelain 2>/dev/null; git -C "$core" diff 2>/dev/null
+    local p
+    for p in "$core" "$here"/vendor/medportal/*/; do
+      echo "$p"; git -C "$p" rev-parse HEAD 2>/dev/null; git -C "$p" status --porcelain 2>/dev/null; git -C "$p" diff 2>/dev/null
+    done
   } | { sha1sum 2>/dev/null || shasum; } | cut -c1-40
 }
 check_platform() {
@@ -200,8 +229,23 @@ check_platform() {
     php -r 'require $argv[1];' "$tmp/common/config/settings-schema.php" || { echo "основа: схема настроек не собирается без приложения" >&2; ok=0; }
     while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "основа: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp" -name '*.php' -print0)
   fi
+  # пакеты medportal (кроме основы): ссылаются только на свои классы и основу; php -l
+  local p name
+  for p in "$here"/vendor/medportal/*/; do
+    p="${p%/}"; name="$(basename "$p")"
+    [ "$p" = "$core" ] || [ "$name" = core ] || [ ! -f "$p/medportal.php" ] && continue
+    copy_tree "$p" "$tmp/.pkg-$name" pkg
+    copy_tree "$p" "$tmp" pkg
+    echo "проверка пакета medportal/$name"
+    if [ "${SKIP_CHECKS:-0}" != 1 ] && venv_python 2>/dev/null; then
+      "${PY[@]}" "$tools/platform-check.py" "$tmp" >/dev/null || { "${PY[@]}" "$tools/platform-check.py" "$tmp" >&2; ok=0; }
+    fi
+    if command -v php >/dev/null 2>&1; then
+      while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "пакет $name: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp/.pkg-$name" -name '*.php' -print0)
+    fi
+  done
   rm -rf "$tmp"
-  [ "$ok" = 1 ] || { rm -f "$stamp"; echo "сборка остановлена: основа (medportal-core + platform/) не самостоятельна" >&2; exit 1; }
+  [ "$ok" = 1 ] || { rm -f "$stamp"; echo "сборка остановлена: основа (medportal-core + platform/) или пакет medportal не самостоятельны" >&2; exit 1; }
   [ -n "$key" ] && echo "$key" > "$stamp"
 }
 check_platform

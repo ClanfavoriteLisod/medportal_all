@@ -35,16 +35,11 @@ return [
         ],
         // Общий кеш всех приложений проекта (backend, frontend, console, воркеры — один каталог @core-runtime/cache):
         // схема БД и RBAC. Правка прав в backend или миграция в консоли сразу видны всем (у 'cache' каталог у каждого приложения свой).
-        // Виды: сначала файл приложения, затем основы (@core-pkg). Так контроллер основы находит свои виды, когда основа в пакете,
-        // а приложение может заменить любой вид основы своим файлом по тому же пути (и частичный вид, вызванный из вида основы).
+        // Виды: сначала файл приложения, затем пакетов medportal, затем основы (@core-pkg). Так контроллер основы или пакета находит
+        // свои виды, а приложение может заменить любой их вид своим файлом по тому же пути (и частичный вид, вызванный из их вида).
         'view' => [
             'theme' => [
-                'pathMap' => [
-                    '@backend/views' => ['@backend/views', '@core-pkg/backend/views'],
-                    '@frontend/views' => ['@frontend/views', '@core-pkg/frontend/views'],
-                    '@core-pkg/backend/views' => ['@backend/views', '@core-pkg/backend/views'],
-                    '@core-pkg/frontend/views' => ['@frontend/views', '@core-pkg/frontend/views'],
-                ],
+                'pathMap' => \common\components\packages\Packages::themePathMap(),
             ],
         ],
         'sharedCache' => [

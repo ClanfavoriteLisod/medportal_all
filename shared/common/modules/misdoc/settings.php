@@ -53,7 +53,7 @@ return [
         'help' => 'Документ опубликован по правилам — отправлять ли письмо «новый документ». Опубликованное сотрудником уведомляет как обычно.',
     ],
     'misdoc.media_share' => [
-        'group' => 'misdoc', 'type' => 'string', 'default' => '', 'options_from' => 'netshare', 'label' => 'Сетевой диск с файлами МИС (MediaCache)', 'projects' => ['clinic'],
+        'group' => 'misdoc', 'type' => 'string', 'default' => '', 'options_from' => 'common\\models\\NetShare::settingOptions', 'label' => 'Сетевой диск с файлами МИС (MediaCache)', 'projects' => ['clinic'],
         'help' => 'Вложения документов (сканы, PDF) МИС хранит не в базе, а в папке сервера МИС: \\\\de\\MediaCache\\<ГГГГММ>\\<ГГГГММДД>\\Attachments. Подключите её в «Сетевых дисках» (только чтение) и выберите здесь — тогда страницы вложений попадут в PDF. Не выбран — на их месте будет пусто (в просмотре — предупреждение).',
     ],
     'misdoc.pdf_engine' => [

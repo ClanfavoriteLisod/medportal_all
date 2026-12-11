@@ -1,5 +1,5 @@
 # Сборка наборов установки (spec/BACKUP-UPDATE.md, 3.1): на push в dev и main и на теги v*.
-#   основа medportal-core (закрытый репозиторий, секрет MEDPORTAL_CORE_TOKEN) → vendor/medportal/core; bash tools/build.sh all (с проверками) → medportal-install.zip, patient-portal-install.zip, *.sha256, build.json
+#   пакеты medportal (закрытые репозитории medportal-<имя>, секрет MEDPORTAL_CORE_TOKEN) → vendor/medportal/<имя>; bash tools/build.sh all (с проверками) → medportal-install.zip, patient-portal-install.zip, *.sha256, build.json
 #   тег v* → релиз; ветка → «скользящий» предрелиз branch-<ветка> (заменяется при каждой сборке).
 # Модуль «Обновление» на сервере берёт версии отсюда (ключ GitHub только на чтение). Тот же файл подойдёт для Gitea Actions.
 name: build
@@ -26,21 +26,19 @@ jobs:
           fetch-depth: 0
       - name: PHP и zip (на ubuntu-latest PHP уже есть; сторонние действия не нужны)
         run: php -v | head -1 && (command -v zip || (sudo apt-get update -q && sudo apt-get install -y -q zip))
-      - name: Какая версия основы (medportal-core)
-        id: core
-        # из composer.lock корня (если закоммичен), иначе ветка из composer.json ("dev-<ветка>")
+      - name: Пакеты medportal (основа и др.) → vendor/medportal/<имя>
+        # версия — из composer.lock корня (если закоммичен), иначе ветка из composer.json ("dev-<ветка>");
+        # репозитории пакетов закрытые: секрет MEDPORTAL_CORE_TOKEN — ключ GitHub только на чтение medportal-core, medportal-netshare, …
+        env:
+          TOKEN: ${{ secrets.MEDPORTAL_CORE_TOKEN }}
         run: |
-          ref="$(php -r '$l = json_decode((string) @file_get_contents("composer.lock"), true); foreach ($l["packages"] ?? [] as $p) { if ($p["name"] === "medportal/core") { echo $p["source"]["reference"] ?? ""; exit; } } $c = json_decode(file_get_contents("composer.json"), true); echo preg_replace("~^dev-~", "", $c["require"]["medportal/core"] ?? "dev-main");')"
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          echo "основа: $ref"
-      - name: Основа (medportal-core) → vendor/medportal/core
-        uses: actions/checkout@v4
-        with:
-          repository: ClanfavoriteLisod/medportal-core
-          ref: ${{ steps.core.outputs.ref }}
-          path: vendor/medportal/core
-          # репозиторий основы закрытый: секрет MEDPORTAL_CORE_TOKEN — ключ GitHub только на чтение medportal-core
-          token: ${{ secrets.MEDPORTAL_CORE_TOKEN || github.token }}
+          php -r '$l = json_decode((string) @file_get_contents("composer.lock"), true); $refs = []; foreach ($l["packages"] ?? [] as $p) { $refs[$p["name"]] = $p["source"]["reference"] ?? ""; } $c = json_decode(file_get_contents("composer.json"), true); foreach ($c["require"] as $n => $v) { if (str_starts_with($n, "medportal/")) { echo $n, " ", $refs[$n] ?? preg_replace("~^dev-~", "", $v), "\n"; } }' > /tmp/pkgs
+          while read -r name ref; do
+            short="${name#medportal/}"; dir="vendor/medportal/$short"
+            echo "$name: $ref"
+            git clone -q "https://x-access-token:${TOKEN}@github.com/ClanfavoriteLisod/medportal-$short.git" "$dir"
+            git -C "$dir" checkout -q "$ref"
+          done < /tmp/pkgs
       - name: Сборка наборов
         run: bash tools/build.sh all
       - name: Релиз

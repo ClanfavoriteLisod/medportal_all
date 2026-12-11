@@ -136,6 +136,12 @@ if ($mode === 'live') {
         'docs/API.md', 'docs/API-SSO.md', 'docs/openapi.yaml'] as $rel) {
         $remove[] = $rel;
     }
+    // сетевые диски вынесены в пакет medportal/netshare (2026-12-11; на портал он не ставится): прежние файлы в дереве приложения
+    foreach (['common/modules/netshare', 'common/components/netshare', 'common/models/NetShare.php', 'backend/controllers/NetshareController.php',
+        'backend/views/netshare', 'backend/views/module/_netshare.php', 'console/controllers/NetshareController.php',
+        'console/migrations/m261207_100001_create_netshare.php', 'scripts/ops-netshare.sh'] as $rel) {
+        $remove[] = $rel;
+    }
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }
@@ -150,6 +156,15 @@ if ($mode === 'live') {
         }
         $src = $app . '/packages/' . $pkgDir;
         pruneExtra($src, $target . '/packages/' . $pkgDir, 'packages/' . $pkgDir);
+        // прежние копии кода пакета прямо в дереве приложения (до выноса в пакет основа и сетевые диски лежали в common/, backend/, …):
+        // автозагрузчик Yii ищет сначала там, поэтому старая копия заслонила бы пакет. Файл пакета, которого нет в новом дереве app/, — удаляется.
+        $pit = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS));
+        foreach ($pit as $file) {
+            $rel = substr($file->getPathname(), strlen($src) + 1);
+            if ($file->isFile() && str_contains($rel, '/') && !is_file($app . '/' . $rel) && is_file($target . '/' . $rel)) {
+                removePath($target . '/' . $rel, $rel . ': удалён (теперь в пакете ' . $pkgDir . ')');
+            }
+        }
         $name = (string) (json_decode((string) @file_get_contents($src . '/composer.json'), true)['name'] ?? '');
         $vendorDir = $target . '/vendor/' . $name;
         if ($name !== '' && is_dir($vendorDir) && !is_link($vendorDir)) {
