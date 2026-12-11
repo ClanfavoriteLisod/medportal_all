@@ -18,7 +18,6 @@
 | Ответственный администратор | чтение карточки | находит учётку системы по `staff_branch_id` при каждом чтении | `PatientAdmins` ← `PatientController::actionIndex/actionView`; `[web] actionView` позволяет взять себе/передать/вернуть на данные МИС |
 | Список и поиск пациентов | `[web] patient/index`, `patient/suggest` | поиск с подсказкой от 2 знаков, фильтры | `PatientController` → `patient_mis_card` |
 | Внешний API | `GET /patients/search`, `GET /patients.json` | read-only поиск и полный список | `patientapi/*` → `PatientSearch`, `PatientListBuilder` (`[cli] patient-list/build` строит файл заранее), доступ — `PatientApiAccess` |
-| API кабинетов | `POST /api/v1/auth/login`, `GET /api/v1/patients`, … | JSON API для SPA мед.администратора и врача | `api/v1/*` → `ApiAuth` → `ApiTokens`, `PatientListQuery`, `PatientResource`; отправки пациентов — `UploadActions`, сроки хранения — `RetentionAdmin` (тот же код, что у страниц кабинета; см. `API.md`) |
 
 Персона создаётся один раз на человека; её `moid` — ИД первичной карточки. Связь «клиника ⇄ филиал» — `branch_moid` карточки. Правила — в docblock `PatientImporter`.
 

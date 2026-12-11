@@ -45,10 +45,6 @@ final class PacsModule extends AppModule
                 'pacs-study/index' => 'pacs.search',
                 'download/*' => 'pacs.jobs',
             ],
-            'api' => [
-                'pacs-studies/*' => 'pacs.search',
-                'jobs/*' => 'pacs.jobs',
-            ],
         ]]);
     }
 

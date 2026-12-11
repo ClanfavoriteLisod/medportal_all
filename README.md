@@ -2,9 +2,9 @@
 
 Сервер клиники и портал пациента на основе **platform** — форка Yii2 Core внутри этого репозитория.
 
-- **Клиника**: backend (админка IT) и кабинет мед.администратора `medadmin`. Кроме них — API v1, воркеры (МИС, PACS, очередь портала, уведомления) и Kerberos SSO.
+- **Клиника**: backend (админка IT) и кабинет мед.администратора `medadmin`. Кроме них — API для внешних программ (поиск пациентов, очередь загрузки в PACS), воркеры (МИС, PACS, очередь портала, уведомления) и Kerberos SSO.
 - **Портал пациента**: кабинет пациента с исследованиями, документами и отправкой файлов в клинику.
-- **API v1** (`/api/v1`): программный доступ к функциям клиники; SPA убран 2026-12-01, новый интерфейс может появиться позже.
+- **API для внешних программ** (модуль `patientapi`): поиск пациентов `GET /patients/search`, полный список `GET /patients.json`, очередь загрузки в PACS `/queue/uploads…`. API v1 для SPA убран 2026-12-11.
 
 Текущее состояние проекта, правила и журнал изменений собраны в [`STATE.md`](STATE.md). Его стоит прочитать первым.
 
@@ -35,7 +35,7 @@
 | `ide-setup.sh` | пакеты composer в `.ide/vendor` для PhpStorm |
 | `STATE.md` | состояние проекта, правила, журнал |
 
-Внутри слоёв — обычная структура Yii2: `common/`, `backend/`, `frontend/` (модули `medadmin` и `api/v1`), `console/` (миграции, воркеры), `docs/`.
+Внутри слоёв — обычная структура Yii2: `common/`, `backend/`, `frontend/` (модули `medadmin` и `patientapi`), `console/` (миграции, воркеры), `docs/`.
 
 ## Сборка
 
@@ -126,8 +126,8 @@ git push -u origin max/<тема>
 | Установка и диски | [CLINIC-INSTALL](clinic/docs/CLINIC-INSTALL.md), [DATA-DISK](clinic/docs/DATA-DISK.md) |
 | Руководство мед.администратора | [MEDADMIN-GUIDE](clinic/docs/MEDADMIN-GUIDE.md) |
 | Архитектура для разработчика | [DEV-ARCHITECTURE](clinic/docs/DEV-ARCHITECTURE.md), [DEV-FUNCTIONS](clinic/docs/DEV-FUNCTIONS.md), [UI](clinic/docs/UI.md), [WORKERS](clinic/docs/WORKERS.md), [LIVE](clinic/docs/LIVE.md) |
-| API | [API](clinic/docs/API.md), [openapi.yaml](clinic/docs/openapi.yaml), [PATIENT-API](clinic/docs/PATIENT-API.md), [QUEUE-API](clinic/docs/QUEUE-API.md) |
-| Вход сотрудников | [STAFF-LOGIN](clinic/docs/STAFF-LOGIN.md), [KERBEROS-SSO](clinic/docs/KERBEROS-SSO.md), [API-SSO](clinic/docs/API-SSO.md) |
+| API | [PATIENT-API](clinic/docs/PATIENT-API.md), [QUEUE-API](clinic/docs/QUEUE-API.md) |
+| Вход сотрудников | [STAFF-LOGIN](clinic/docs/STAFF-LOGIN.md), [KERBEROS-SSO](clinic/docs/KERBEROS-SSO.md) |
 | Интеграции | [PACS-DICOM](clinic/docs/PACS-DICOM.md), [MIS-IMPORT](clinic/docs/MIS-IMPORT.md), [CLOUDFLARE-R2](clinic/docs/CLOUDFLARE-R2.md) |
 
 **Общее** (`shared/docs/`): [PORTAL-SYNC](shared/docs/PORTAL-SYNC.md), [AWS-S3](shared/docs/AWS-S3.md), [MARIADB](shared/docs/MARIADB.md), [DEV-MODE](shared/docs/DEV-MODE.md), [RENAME-PROJECT](shared/docs/RENAME-PROJECT.md).

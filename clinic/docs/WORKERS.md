@@ -49,7 +49,7 @@ systemctl enable --now <проект>-worker@portal-sender
 | `upload-intake` | настройка `upload.poll_interval_sec` (30 с) | приём и проверка отправок пациентов |
 | `retention` | тик 60 с, проверка по `storage.policy_check_interval_min` | политика сроков хранения |
 | `portal-fetch` | настройка `queue.poll_interval_sec` | забор событий пациентов с портала |
-| `live-hub` | постоянно (event loop, проход 5 с) | хаб живых обновлений (SSE): ход подготовки исследований приходит в SPA и на страницы сам; см. `docs/LIVE.md` |
+| `live-hub` | постоянно (event loop, проход 5 с) | хаб живых обновлений (SSE): ход подготовки исследований приходит на страницы сам; см. `docs/LIVE.md` |
 | `heartbeat` | настройка `queue.poll_interval_sec` | пробный: пишет «жив» в лог |
 
 ## 3. Цепочка исследования

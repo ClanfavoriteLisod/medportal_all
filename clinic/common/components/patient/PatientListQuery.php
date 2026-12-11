@@ -9,7 +9,7 @@ use common\models\PatientCabinet;
 use common\models\PatientMisCard;
 
 /**
- * Запрос списка пациентов по фильтрам кабинета: один на страницу мед.администратора и на API (/api/v1/patients).
+ * Запрос списка пациентов по фильтрам кабинета: один на страницу мед.администратора.
  * Фильтры: q — поиск; admin — mine | none | all; adminId; branch; deceased; test; cabinet — только с зарегистрированным кабинетом (см. PatientController::actionIndex).
  */
 final class PatientListQuery

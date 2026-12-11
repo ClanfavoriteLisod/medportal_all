@@ -5,7 +5,6 @@ declare(strict_types=1);
 
 namespace common\components\live;
 
-use common\components\api\ApiTokens;
 use common\models\LiveTicket;
 use common\models\User;
 use Yii;
@@ -26,7 +25,7 @@ final class LiveTickets
      * Выдать билет на темы. Права проверяются здесь: на каждую тему у сотрудника должно быть хоть одно из её прав.
      *
      * @param string[] $topics
-     * @param string|null $origin адрес SPA (заголовок Origin запроса); null — страница основного сайта
+     * @param string|null $origin адрес чужого сайта (заголовок Origin); сейчас всегда null — страницы самого сайта
      * @throws \InvalidArgumentException тема неизвестна, их слишком много или у сотрудника нет доступа
      */
     public static function issue(User $user, array $topics, ?string $origin): string
@@ -57,7 +56,7 @@ final class LiveTickets
             'ticket_hash' => hash('sha256', $ticket),
             'user_id' => (int) $user->id,
             'topics' => implode("\n", $topics),
-            'origin' => $origin === null || $origin === '' ? null : mb_substr((string) (ApiTokens::originOf($origin) ?? $origin), 0, 200),
+            'origin' => $origin === null || $origin === '' ? null : mb_substr((string) (self::originOf($origin) ?? $origin), 0, 200),
             'created_at' => $now,
             'expires_at' => $now + self::TTL,
         ]))->save(false);
@@ -84,7 +83,7 @@ final class LiveTickets
         if (LiveTicket::updateAll(['used_at' => time()], ['id' => $row->id, 'used_at' => null]) !== 1) {
             return null;
         }
-        $given = $origin === null || $origin === '' ? null : (ApiTokens::originOf($origin) ?? $origin);
+        $given = $origin === null || $origin === '' ? null : (self::originOf($origin) ?? $origin);
         if ($row->origin !== null && $given !== $row->origin) {
             return null;
         }
@@ -94,6 +93,17 @@ final class LiveTickets
         }
 
         return ['user_id' => (int) $user->id, 'topics' => explode("\n", (string) $row->topics)];
+    }
+
+    /** Адрес `схема://имя[:порт]` из любого URL (нижний регистр, без пути); null, если это не http(s)-адрес. */
+    public static function originOf(string $url): ?string
+    {
+        $p = parse_url(trim($url));
+        if ($p === false || !isset($p['scheme'], $p['host']) || !in_array(strtolower($p['scheme']), ['http', 'https'], true) || isset($p['user']) || isset($p['pass'])) {
+            return null;
+        }
+
+        return strtolower($p['scheme']) . '://' . strtolower($p['host']) . (isset($p['port']) ? ':' . $p['port'] : '');
     }
 
     /** Убрать просроченные билеты. */

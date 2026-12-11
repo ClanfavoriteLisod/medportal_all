@@ -59,21 +59,6 @@ final class CabinetModule extends AppModule
                 'cabinet/portal-unlock' => 'cabinet.login',
                 'cabinet/portal-open' => 'cabinet.login',
             ],
-            'api' => [
-                'cabinet/view' => 'patient.view',
-                'shares/index' => 'patient.view',
-                'shares/close' => 'cabinet.manage',
-                'cabinet/create' => 'cabinet.manage',
-                'cabinet/update' => 'cabinet.manage',
-                'cabinet/remove' => 'cabinet.manage',
-                'cabinet/credentials' => 'cabinet.login',
-                'cabinet/booklet' => 'cabinet.login',
-                'cabinet/booklet-email' => 'cabinet.login',
-                'cabinet/password' => 'cabinet.login',
-                'cabinet/link' => 'cabinet.login',
-                'cabinet/unlock' => 'cabinet.login',
-                'cabinet/open' => 'cabinet.login',
-            ],
         ]]);
     }
 

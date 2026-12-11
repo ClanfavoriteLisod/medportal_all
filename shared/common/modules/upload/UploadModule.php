@@ -58,16 +58,6 @@ final class UploadModule extends AppModule
                 'upload/done' => 'upload.decide',
                 'upload/delete' => 'upload.delete',
             ],
-            'api' => [
-                'uploads/index' => 'upload.view',
-                'uploads/view' => 'upload.view',
-                'uploads/file' => 'upload.view',
-                'uploads/accept' => 'upload.decide',
-                'uploads/reject' => 'upload.decide',
-                'uploads/restore' => 'upload.decide',
-                'uploads/done' => 'upload.decide',
-                'uploads/remove' => 'upload.delete',
-            ],
         ]]);
     }
 

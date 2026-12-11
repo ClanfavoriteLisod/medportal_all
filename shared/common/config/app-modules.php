@@ -21,7 +21,6 @@ return [
     \common\modules\staff\StaffModule::class,
     \common\modules\retention\RetentionModule::class,
     \common\modules\live\LiveModule::class,
-    \common\modules\api\ApiModule::class,
     \common\modules\pacs\PacsModule::class,
     \common\modules\mis\MisModule::class,
     \common\modules\misdoc\MisdocModule::class,

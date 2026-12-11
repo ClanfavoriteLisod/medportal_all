@@ -54,7 +54,6 @@
 | `frontend/modules/medadmin/assets` | `js/patient-view.js` (карточка пациента, живое обновление блоков), `js/patient-index.js` (поиск) |
 | `frontend/modules/medadmin` | **кабинет мед.администратора** (`/medadmin/...`): пациенты (`PatientController` — список и карточка, `CabinetController` — кабинет пациента на портале, `StudyController` — исследования и архивы), документы, скачивания, присланное, сроки хранения |
 | `frontend/modules/patientapi` | внешний read-only API списка и поиска карточек (`/patients.json`, `/patients/search`) |
-| `frontend/modules/api` | JSON API кабинетов для SPA (`/api/v1`): токены (`api_token`, `ApiTokens`; привязаны к `auth_key`; вход через домен — одноразовые коды `api_sso_code`, см. `API-SSO.md`), `v1/controllers` (базовый `SecuredController` — CORS, токен и права, verbs), `v1/resources` (вид данных по роли); описание — `API.md`, `openapi.yaml` |
 | `frontend/controllers`, `frontend/config` | главная страница клиники, маршруты (`url-rules.php`), подключение модулей (`modules.php`) |
 | `common/components/*` | вся бизнес-логика (см. 2.2) |
 | `common/models` | ActiveRecord-модели таблиц клиники (см. 4) |

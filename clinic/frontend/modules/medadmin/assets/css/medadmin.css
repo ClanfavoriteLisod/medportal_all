@@ -1,4 +1,4 @@
-/* Общий стиль кабинета мед.администратора: единый источник для основного портала (SecuredController) и SPA (GET /api/v1/style.css). Править только здесь. */
+/* Общий стиль кабинета мед.администратора: единый источник для страниц кабинета (SecuredController). Править только здесь. */
 /* ===== Общий стиль кабинета: каждая страница — набор отдельных мягких блоков (карточек) ===== */
 .fe-content-card:has(> .ma-page) { background: transparent; border: 0; box-shadow: none; padding: 0; }
 html[data-bs-theme="dark"] .fe-content-card:has(> .ma-page) { background: transparent; border: 0; box-shadow: none; }

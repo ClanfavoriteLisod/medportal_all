@@ -14,7 +14,7 @@ use common\models\VideoRecord;
 
 /**
  * Страница «Сроки хранения» мед.администратора (архивы, документы, видео процедур): списки (скоро истекает, истекло, скрыто/удалено по сроку, заявки пациентов), счётчики и
- * ручное изменение срока. Общий код страницы кабинета (RetentionController) и API (/api/v1). Само изменение срока — RetentionService::setExpiry.
+ * ручное изменение срока. Общий код страницы кабинета (RetentionController). Само изменение срока — RetentionService::setExpiry.
  */
 final class RetentionAdmin
 {

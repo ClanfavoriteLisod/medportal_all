@@ -44,13 +44,6 @@ final class PatientModule extends AppModule
                 'patient/feed' => 'patient.history',
                 'live/ticket' => 'patient.view',
             ],
-            'api' => [
-                'patients/*' => 'patient.view',
-                'activity/events' => 'patient.history',
-                'activity/patient' => 'patient.history',
-                'notifications/index' => 'patient.history',
-                'live/ticket' => 'patient.view',
-            ],
         ]]);
     }
 

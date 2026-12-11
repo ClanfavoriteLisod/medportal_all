@@ -43,9 +43,6 @@ final class PortalModule extends AppModule
             'medadmin' => [
                 'patient/activity' => 'portal.activity',
             ],
-            'api' => [
-                'activity/index' => 'portal.activity',
-            ],
         ]]);
     }
 
@@ -57,6 +54,6 @@ final class PortalModule extends AppModule
     /** Таблицы по приложениям (AppModule::bySide): '*' — общие, clinic, portal. */
     public function tables(): array
     {
-        return self::bySide(['clinic' => ['portal_server', 'portal_outbox', 'portal_activity', 'portal_share'], 'portal' => ['portal_event']]);
+        return self::bySide(['clinic' => ['portal_server', 'portal_outbox', 'portal_activity', 'portal_share'], 'portal' => ['portal_event', 'api_nonce', 'api_command']]);
     }
 }

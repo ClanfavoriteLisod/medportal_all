@@ -10,8 +10,7 @@ use common\modules\ModuleRegistry;
 use Yii;
 
 /**
- * Единый список пунктов бокового меню кабинета мед.администратора: по нему строятся и меню PHP-кабинета (frontend/views/layouts/main.php),
- * и `menu` в GET /auth/me для SPA, поэтому состав и порядок пунктов в обоих кабинетах всегда одинаковы.
+ * Единый список пунктов бокового меню кабинета мед.администратора: по нему строятся и меню PHP-кабинета (frontend/views/layouts/main.php).
  * Пункт виден по праву входа в кабинет (accessMedadmin) и праву раздела из модуля (`patient.view`, `pacs.jobs`…), а также по настройкам сервера (например, «От пациентов» — только при включённом приёме).
  */
 final class MedadminMenu
@@ -83,11 +82,5 @@ final class MedadminMenu
         }
 
         return $out;
-    }
-
-    /** @return list<string> ключи пунктов для SPA (`menu` в /auth/me) */
-    public static function keys(): array
-    {
-        return array_map(static fn (array $i): string => $i['key'], self::items());
     }
 }

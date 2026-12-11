@@ -18,7 +18,7 @@ use Yii;
 /**
  * Действия мед.администратора с кабинетом пациента на портале: регистрация и удаление, телефон, статус, контакты для
  * уведомлений, выключатели SMS и email, временный пароль, ссылка для входа, снятие блокировки. Общий код страницы кабинета
- * (CabinetController) и API (/api/v1). Каждое действие пишет в журнал пациента и ставит команду в очередь на портал;
+ * (CabinetController). Каждое действие пишет в журнал пациента и ставит команду в очередь на портал;
  * возвращает сообщение об успехе или бросает CabinetActionException с понятной причиной.
  */
 final class CabinetActions
@@ -171,30 +171,6 @@ final class CabinetActions
         return $cabinet->activeEmails() === [] && $cabinet->emails() !== []
             ? Yii::t('medadmin', 'Адреса сохранены, но ни один не отмечен: письма приходить не будут.')
             : Yii::t('medadmin', 'Адреса для писем сохранены.');
-    }
-
-    /**
-     * Весь список адресов из API: [{email, enabled}] по порядку; у известных адресов источник сохраняется, новые — «внёс сотрудник».
-     *
-     * @param array<int,mixed> $rows
-     */
-    public static function replaceEmails(Patient $patient, array $rows): string
-    {
-        $cabinet = self::cabinet($patient);
-        $before = $cabinet->activeEmails();
-        $src = array_column($cabinet->emails(), 'src', 'email');
-        $list = [];
-        foreach ($rows as $row) {
-            $email = self::normalize(static fn () => PatientCabinet::normalizeEmail(is_array($row) && is_string($row['email'] ?? null) ? $row['email'] : ''));
-            if ($email === null) {
-                throw new CabinetActionException(Yii::t('medadmin', 'Email: введите корректный адрес, например name@example.com.'), 422);
-            }
-            $list[] = ['email' => $email, 'on' => !is_array($row) || !array_key_exists('enabled', $row) || (bool) $row['enabled'], 'src' => $src[$email] ?? PatientCabinet::EMAIL_MANUAL];
-        }
-        $cabinet->setEmails($list);
-        self::storeEmails($patient, $cabinet, $before);
-
-        return Yii::t('medadmin', 'Адреса для писем сохранены.');
     }
 
     /**

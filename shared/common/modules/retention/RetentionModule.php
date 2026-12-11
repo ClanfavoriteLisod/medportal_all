@@ -45,10 +45,6 @@ final class RetentionModule extends AppModule
                 'retention/index' => 'retention.view',
                 'retention/set-expiry' => 'retention.manage',
             ],
-            'api' => [
-                'retention/index' => 'retention.view',
-                'retention/expiry' => 'retention.manage',
-            ],
         ]]);
     }
 

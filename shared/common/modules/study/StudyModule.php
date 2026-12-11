@@ -55,17 +55,6 @@ final class StudyModule extends AppModule
                 'study/archive-rebuild' => 'study.archive',
                 'study/archive-delete' => 'study.archive-delete',
             ],
-            'api' => [
-                'studies/index' => 'study.view',
-                'studies/progress' => 'study.view',
-                'studies/booklet' => 'study.view',
-                'studies/decision' => 'study.decide',
-                'studies/notify' => 'study.notify',
-                'studies/booklet-email' => 'study.notify',
-                'studies/reupload' => 'study.archive',
-                'studies/rebuild' => 'study.archive',
-                'studies/archive-delete' => 'study.archive-delete',
-            ],
         ]]);
     }
 

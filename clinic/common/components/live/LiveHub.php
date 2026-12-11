@@ -178,7 +178,7 @@ final class LiveHub
         $origin = $headers['origin'] ?? null;
         $cors = [];
         if ($origin !== null) {
-            $normalized = \common\components\api\ApiTokens::originOf($origin);
+            $normalized = LiveTickets::originOf($origin);
             if ($normalized === null || !in_array($normalized, $this->origins, true)) {
                 $this->respond($id, 403, 'Forbidden');
 

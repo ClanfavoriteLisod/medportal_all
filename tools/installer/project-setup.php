@@ -118,6 +118,11 @@ if ($mode === 'live') {
         'frontend/modules/medadmin/controllers/GuideController.php', 'common/components/cabinet/BookletAttachment.php'] as $rel) {
         $remove[] = $rel;
     }
+    // API v1 для SPA убран (2026-12-11): модуль API, токены и вход через домен; API для внешних программ (patientapi) остаётся
+    foreach (['frontend/modules/api', 'common/components/api', 'common/models/ApiToken.php', 'common/models/ApiSsoCode.php', 'common/modules/api',
+        'docs/API.md', 'docs/API-SSO.md', 'docs/openapi.yaml'] as $rel) {
+        $remove[] = $rel;
+    }
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }

@@ -30,7 +30,7 @@ return [
         'loginThrottle' => ['class' => \common\components\security\LoginThrottle::class],
         'appName' => ['class' => \common\components\settings\AppName::class],
         'viewAs' => ['class' => \common\components\rbac\ViewAs::class],
-        // переводы: общий словарь ядра 'app', словарь кабинета 'medadmin' (ключ — русский текст, значение — перевод; тот же файл отдаёт SPA через API)
+        // переводы: общий словарь ядра 'app', словарь кабинета 'medadmin' (ключ — русский текст, значение — перевод)
         // и словарь 'portal' — всё, что видит пациент (портал, письма, SMS): uk-UA, en-US; русский — сам ключ
         'i18n' => [
             'translations' => [

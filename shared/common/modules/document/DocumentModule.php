@@ -56,19 +56,6 @@ final class DocumentModule extends AppModule
                 'document/detach' => 'document.attach',
                 'document/delete' => 'document.delete',
             ],
-            'api' => [
-                'documents/index' => 'document.view',
-                'documents/file' => 'document.view',
-                'documents/create' => 'document.upload',
-                'documents/replace' => 'document.upload',
-                'documents/reupload' => 'document.upload',
-                'documents/publish' => 'document.publish',
-                'documents/hide' => 'document.publish',
-                'documents/notify' => 'document.publish',
-                'documents/attach' => 'document.attach',
-                'documents/detach' => 'document.attach',
-                'documents/remove' => 'document.delete',
-            ],
         ]]);
     }
 

@@ -1,7 +1,7 @@
 # ТЗ: модульная система, группы доступа из AD, «Рабочее место», видео процедур
 
 Статус: согласовано 2026-12-01, реализация не начата. Разработка — в ветке `dev`. Core не меняем.
-SPA убран (2026-12-01); API v1 остаётся.
+SPA убран (2026-12-01), API v1 для него — 2026-12-11; API для внешних программ (`patientapi`) остаётся.
 
 ## 1. Цели
 1. Права выдаются **группами AD**: роль в системе называется так же, как группа AD (`G_Endoscopy_unit`), участники группы попадают в роль автоматически.
@@ -258,7 +258,7 @@ Backend → «Рабочие места»: список, «Создать», к�
 - Пользователь — в **одном** рабочем месте; отдельным сотрудникам IT даёт **личные дополнительные права** (3.2).
 - Медсёстрам добавлять видео **пока нельзя**; функционал для них — возможно позже (отдельная группа и права).
 - Интерфейсы — один модуль **«Рабочее место»**, экземпляры (название, код, группы, область данных, разделы, блоки) — **только из backend**. Кабинет мед.администратора — экземпляр **«Мед.администраторы»**.
-- **SPA убран**; API v1 остаётся.
+- **SPA убран**; API v1 убран 2026-12-11 (остался `patientapi` для внешних программ).
 - Таблицы БД — с префиксом модуля (раздел 10); интеграции (PACS, МИС, AD/LDAP, хранилища, SMS, почта, портал) — отдельные модули.
 
 ## 10. Имена таблиц
@@ -275,7 +275,7 @@ Backend → «Рабочие места»: список, «Создать», к�
 | `workplace` (новый) | — | `workplace`, `workplace_group` |
 | `pacs` | `pacs_server`, `pacs_receiver`, `pacs_download_job`, `pacs_study_size` | без изменений |
 | `mis` | `mis_import_state`, `mis_user`, `patient_mis_card` | …, `mis_patient_card` |
-| `api` | `api_token`, `api_nonce`, `api_command`, `api_sso_code` | без изменений |
+| `api` | `api_token`, `api_nonce`, `api_command`, `api_sso_code` | модуль убран 2026-12-11: `api_token`, `api_sso_code` удалены миграцией, `api_nonce` и `api_command` (портал) — у модуля `portal` |
 | `live` | `live_ticket` | без изменений |
 | `portal` | `portal_server`, `portal_event`, `portal_command`, `portal_activity`, `portal_share` | без изменений (`portal_share` — уточнить, не к `study` ли) |
 | `storage` | `storage_profile` | без изменений |
@@ -351,7 +351,7 @@ clinic/
 ├── frontend/modules/
 │   ├── workplace/                    модуль «Рабочее место»: SecuredController, HomeController, layout
 │   ├── medadmin/                     нынешний кабинет — до этапа 3а
-│   ├── api/v1/  patientapi/
+│   ├── patientapi/                   API для внешних программ (поиск пациентов, очередь загрузки в PACS)
 ├── backend/controllers/              ModuleController («Модули»), AccessGroupController («Группы доступа»),
 │                                     WorkplaceController («Рабочие места»), UserAccessController (личные права)
 └── console/                          миграции каркаса; BaseWorker + «модуль выключен → простой»

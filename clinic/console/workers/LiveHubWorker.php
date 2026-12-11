@@ -2,13 +2,12 @@
 
 namespace console\workers;
 
-use common\components\api\ApiTokens;
 use common\components\live\LiveHub;
 use common\components\live\LiveTickets;
 use Yii;
 
 /**
- * Воркер live-hub: хаб живых событий (SSE) для SPA и страниц мед.администратора — ход подготовки исследований и другие темы без постоянных
+ * Воркер live-hub: хаб живых событий (SSE) для страниц мед.администратора и backend — ход подготовки исследований и другие темы без постоянных
  * запросов браузера. Слушает 127.0.0.1:live.port; Apache проксирует на него адрес /live/ (docs/LIVE.md). Сам тянет данные из базы только пока на тему
  * кто-то подписан. Работает всегда, пока запущен воркер: отдельного выключателя нет.
  */
@@ -33,12 +32,11 @@ class LiveHubWorker extends BaseWorker
             $this->shutdown(); // порт сменили в настройках
         }
         if ($this->hub === null) {
-            $this->hub = new LiveHub('127.0.0.1', $port, ApiTokens::allowedOrigins());
+            $this->hub = new LiveHub('127.0.0.1', $port, []); // чужим сайтам поток не отдаётся (SPA с другого адреса убран вместе с API v1)
             $this->hub->listen();
             $this->port = $port;
             fwrite(STDOUT, sprintf("[%s] хаб слушает 127.0.0.1:%d\n", date('c'), $port));
         }
-        $this->hub->setOrigins(ApiTokens::allowedOrigins());
         if (time() - $this->purged > 3600) {
             $this->purged = time();
             LiveTickets::purge();

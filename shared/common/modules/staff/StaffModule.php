@@ -38,9 +38,6 @@ final class StaffModule extends AppModule
             'medadmin' => [
                 'inbox/*' => 'staff.inbox',
             ],
-            'api' => [
-                'inbox/*' => 'staff.inbox',
-            ],
         ]]);
     }
 

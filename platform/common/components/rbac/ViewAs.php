@@ -22,8 +22,6 @@ class ViewAs extends Component implements BootstrapInterface
 {
     public const SESSION_KEY = 'viewAsRole';
     public const POST_KEY = '_view_as';
-    /** Заголовок запроса API: роль, очами которой IT смотрит данные (SPA шлёт его, пока выбрана роль). */
-    public const HEADER = 'X-View-As';
 
     private static bool $resolved = false;
     private static ?string $role = null;
@@ -70,16 +68,6 @@ class ViewAs extends Component implements BootstrapInterface
             return null; // гость или пользователь ещё входит: не запоминаем, на следующей проверке вопрос повторится
         }
         self::$resolved = true; // до проверок: ниже вызываются права, повторно сюда заходить не нужно
-        if (strpos(Yii::$app->request->pathInfo, 'api/') === 0) {
-            // API: сессии нет, роль приходит заголовком каждого запроса; действует только у настоящего IT
-            $h = Yii::$app->request->headers->get(self::HEADER);
-            $h = is_string($h) ? trim($h) : '';
-            if ($h !== '' && $auth->getRole($h) !== null && $auth->realCheckAccess($uid, 'manageSystem')) {
-                self::$role = $h;
-            }
-
-            return self::$role;
-        }
         $role = Yii::$app->session->get(self::SESSION_KEY);
         if (is_string($role) && $role !== '' && $auth->getRole($role) !== null && $auth->realCheckAccess($uid, 'manageSystem')) {
             self::$role = $role;
@@ -103,27 +91,6 @@ class ViewAs extends Component implements BootstrapInterface
         }
 
         return isset(self::$sets[$role][$name]);
-    }
-
-    /**
-     * Для API: может ли сотрудник переключать роль (настоящий IT), какая роль выбрана и список ролей для выбора. У остальных — can=false.
-     *
-     * @return array{can:bool,active:?string,roles:array<int,array{name:string,description:string}>}
-     */
-    public static function apiState(int $userId): array
-    {
-        $auth = Yii::$app->authManager;
-        if (!$auth instanceof ViewAsAuthManager || !$auth->realCheckAccess($userId, 'manageSystem')) {
-            return ['can' => false, 'active' => null, 'roles' => []];
-        }
-        $roles = $auth->getRoles();
-        ksort($roles);
-        $list = [];
-        foreach ($roles as $name => $r) {
-            $list[] = ['name' => (string) $name, 'description' => (string) $r->description];
-        }
-
-        return ['can' => true, 'active' => self::activeRole($auth), 'roles' => $list];
     }
 
     /** HTML переключателя для шапки; у остальных пользователей — пустая строка. */
