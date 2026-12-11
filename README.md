@@ -13,8 +13,8 @@
 Основа — composer-пакет **medportal/core** ([medportal-core](https://github.com/ClanfavoriteLisod/medportal-core), бывшая библиотека `platform/`; история до 2026-12-11 — здесь, в `platform/`).
 Правится в `vendor/medportal/core` (git-клон, ставит `composer install` в корне, см. «PhpStorm»), коммиты — в medportal-core. Держим **без медицины**:
 только то, что нужно любому проекту (пользователи, RBAC, аудит, настройки, модули, группы доступа, LDAP, почта, воркеры, хранилища, админка).
-`platform/` — скелет приложения Yii2 advanced (environments, `*/web`, `init`, конфиги приложений, установщик Core), общий для клиники и портала.
-Предметное — в `shared/` (общее для клиники и портала), `clinic/` и `portal/` (только это приложение). Папки накладываются по тому же пути: platform → shared → clinic (или portal).
+`skeleton/` — скелет приложения Yii2 advanced (environments, `*/web`, `init`, конфиги приложений, установщик Core), общий для клиники и портала.
+Предметное — в `shared/` (общее для клиники и портала), `clinic/` и `portal/` (только это приложение). Папки накладываются по тому же пути: skeleton → shared → clinic (или portal).
 Приложение дополняет основу через `common/config/project.php`, `app-modules.php`, `audit-labels.php`, `frontend/config/modules.php`, `url-rules.php`, `controller-map.php`, тему видов (файл приложения по тому же пути, что вид основы) и компоненты-крючки, а не копиями классов основы. `build.sh` проверяет, что основа самостоятельна (`tools/apps/empty`).
 
 ## Структура
@@ -22,22 +22,20 @@
 | Путь | Что там |
 |---|---|
 | `vendor/medportal/core` | основа — пакет medportal/core (git-клон репозитория medportal-core; в git medportal_all не входит) |
-| `vendor/medportal/<имя>` | пакеты medportal (`netshare` — сетевые диски, только клиника): свои репозитории `medportal-<имя>`; что пакет добавляет в основу — его `medportal.php` |
-| `composer.json` (корень) | только для разработки: ставит основу и пакеты для IDE; в наборы не входит |
-| `platform/` | скелет приложения Yii2 advanced (environments, web, init, конфиги приложений, установщик Core) |
-| `shared/` | общее для клиники и портала (классы модулей, настройки, общие компоненты); поверх platform |
+| `vendor/medportal/<имя>` | пакеты medportal: `storage` (хранилища), `backup` (резервные копии и обновление) — клиника и портал; `netshare` (сетевые диски), `ldap` (вход через AD / LDAP и SSO) — только клиника. Свои репозитории `medportal-<имя>`; что пакет добавляет в основу — его `medportal.php` |
+| `composer.json` (корень) | только для разработки: ставит основу и пакеты git-клонами для правок и IDE; в наборы не входит |
+| `skeleton/` | скелет приложения Yii2 advanced (environments, `*/web`, `init`, конфиги приложений, установщик Core, `scripts/ops-runner.sh`) |
+| `shared/` | общее для клиники и портала (классы модулей, настройки, обмен с порталом, общие компоненты); поверх скелета |
 | `clinic/` | всё клиническое: код модулей (patient, study, document, cabinet, upload, pacs, mis, notify, sms, staff, …) и оболочка приложения; внутри — дерево приложения (`common/`, `backend/`, `frontend/`, `console/`), классы и namespace не зависят от папки |
 | `portal/` | то же для портала пациента |
-| `tools/apps/patient-portal/remove.txt` | файлы нижних папок (platform, shared), которых у портала нет |
+| `tools/build.sh`, `tools/deploy.sh` | проверки и сборка наборов; сборка и выкладка на сервер |
+| `tools/ide-setup.sh` | `composer install` в корне: основа и пакеты в `vendor/medportal/*`, Yii и прочие пакеты для PhpStorm |
+| `tools/installer/` | шаблон установщика `install-project.sh.tpl`, `project-setup.php` (ключи и обновление установленного проекта), `fix-permissions.sh`, `backup-db.sh` |
+| `tools/apps/<проект>/` | `installer.conf` (значения установщика), `scripts/` (README набора, `setup-data-disk.sh`, установщик портала для хостинга), у портала `remove.txt` |
 | `tools/apps/empty/` | основа без приложения: `build.sh` проверяет, что основа (medportal-core + скелет) самостоятельна |
-| `tools/apps/<проект>/installer.conf`, `tools/apps/<проект>/scripts/` | значения установщика; прочие файлы набора: README, `setup-data-disk.sh`, установщик портала для хостинга |
-| `installer/` | шаблон установщика `install-project.sh.tpl`, `project-setup.php` (ключи и обновление установленного проекта), `fix-permissions.sh` |
+| `tools/deploy/` | настройки окружений `dev.conf`, `prod.conf` для `deploy.sh`, служебные скрипты стенда |
+| `tools/*.py` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД), `core-check.py` (основа и пакеты самостоятельны), `venv.sh` (Python из `.venv`) |
 | `spec/` | ТЗ разработки (на сервер не ставится) |
-| `deploy/` | настройки окружений `dev.conf`, `prod.conf` для `deploy.sh` |
-| `build.sh` | проверки и сборка установщиков |
-| `tools/` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД), `platform-check.py` (основа самостоятельна), `venv.sh` (Python из `.venv`) |
-| `deploy.sh` | сборка и выкладка на сервер |
-| `ide-setup.sh` | `composer install` в корне: основа в `vendor/medportal/core` и пакеты для PhpStorm |
 | `STATE.md` | состояние проекта, правила, журнал |
 
 Внутри слоёв — обычная структура Yii2: `common/`, `backend/`, `frontend/` (модули `medadmin` и `patientapi`), `console/` (миграции, воркеры), `docs/`.
@@ -48,7 +46,7 @@
 bash tools/build.sh            # оба набора
 bash tools/build.sh clinic     # только клиника; portal — только портал; --no-zip — без архива
 ```
-Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash tools/build.sh`. Проверка основы (`platform/`: копия, схема настроек, `php -l`) запоминается в `dist/.platform-check-ok` и повторяется только после изменений в `platform/`; заново — `FORCE_CHECKS=1 bash tools/build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `tools/installer/install-project.sh.tpl`. В наборе: `app/` — дерево приложения целиком (platform + shared + проект, только файлы git), `tools/project-setup.php`, установщик.
+Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash tools/build.sh`. Проверка основы и пакетов (скелет + medportal-core + каждый пакет: ссылки на классы, схема настроек, `php -l`) запоминается в `dist/.core-check-ok` и повторяется только после их изменений; заново — `FORCE_CHECKS=1 bash tools/build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `tools/installer/install-project.sh.tpl`. В наборе: `app/` — дерево приложения целиком (skeleton + shared + проект, только файлы git) и пакеты medportal в `app/packages/medportal-<имя>` (из `vendor/medportal/<имя>`; на сервере composer ставит их ссылками в `vendor/`), `tools/project-setup.php`, установщик.
 
 Результат:
 - `dist/medportal-install.zip` — клиника;
@@ -100,7 +98,7 @@ python3 tools/gen-codes.py --check     # только проверить
   - повторы ключей;
   - неиспользуемые ключи (это только предупреждение).
 - **gen-codes**: тексты, которые пишутся в БД, хранятся кодами (`common/components/i18n/Tr.php`). Скрипт только дописывает новые коды, а выданные не меняет и не удаляет, потому что они уже лежат в БД. Сначала добавьте переводы: код строится из английского перевода.
-- **Шаблон установщика**: общие правки делаются в `shared/install-project.sh.tpl`, значения проекта — в `<проект>/installer.conf`.
+- **Шаблон установщика**: общие правки делаются в `tools/installer/install-project.sh.tpl`, значения проекта — в `tools/apps/<проект>/installer.conf`.
 
 ## Как вносить изменения
 

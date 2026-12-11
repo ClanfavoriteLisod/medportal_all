@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 /**
- * Модули приложения (spec/MODULES.md) — после модулей основы (platform: common/config/modules.php).
+ * Модули приложения (spec/MODULES.md) — после модулей основы (medportal/core: common/config/modules.php) и пакетов medportal (их medportal.php).
  * Порядок — порядок на странице backend «Модули» и в схеме настроек.
  * Новый модуль: класс common\modules\<id>\<Имя>Module (наследник AppModule) и строка здесь.
  */

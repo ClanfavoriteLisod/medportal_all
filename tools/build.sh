@@ -4,7 +4,7 @@
 #   ./tools/build.sh clinic                только клиника (или medportal-install)
 #   ./tools/build.sh portal                только портал (или patient-portal-install)
 #   ./tools/build.sh clinic --no-zip       без zip-архива (deploy.sh берёт каталог dist/<набор>, архив ему не нужен)
-# Проверка основы (medportal-core + platform/) запоминается и повторяется, только когда они изменились; FORCE_CHECKS=1 — проверить заново.
+# Проверка основы (medportal-core + skeleton/) запоминается и повторяется, только когда они изменились; FORCE_CHECKS=1 — проверить заново.
 #
 # Основа — composer-пакет medportal/core (свой репозиторий medportal-core). Берётся из vendor/medportal/core (git-клон, его ставит
 # composer install в корне репозитория) или из CORE_DIR=<каталог>. В набор кладётся как app/packages/medportal-core; composer.json
@@ -12,7 +12,7 @@
 #
 # Дерево приложения (app/ в наборе) собирается из трёх папок репозитория, каждая следующая перекрывает предыдущую по тому же пути
 # (внутри каждой — дерево приложения: common/, backend/, frontend/, console/, …):
-#   platform/                скелет приложения Yii2 advanced (environments, */web, init, yii, конфиги приложений, установщик Core)
+#   skeleton/                скелет приложения Yii2 advanced (environments, */web, init, yii, конфиги приложений, установщик Core)
 #   shared/                  общее для клиники и портала (классы модулей, настройки, общие компоненты)
 #   clinic/ или portal/      только это приложение (код модулей и оболочка приложения)
 # затем удаляются пути из tools/apps/<проект>/remove.txt (файлы нижних слоёв, которых у проекта нет).
@@ -21,7 +21,7 @@
 # Рядом с app/: установщик из tools/installer/install-project.sh.tpl со значениями из tools/apps/<проект>/installer.conf,
 # tools/project-setup.php (ключи при установке, обновление установленного проекта), tools/apps/<проект>/scripts/.
 # Перед сборкой — проверки tools/i18n-check.py, tools/gen-codes.py --check (SKIP_CHECKS=1 — без них) и самостоятельности
-# основы (tools/apps/empty = скелет platform/ + medportal-core: tools/platform-check.py, схема настроек, php -l).
+# основы (tools/apps/empty = скелет skeleton/ + medportal-core: tools/core-check.py, схема настроек, php -l).
 set -euo pipefail
 tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же build.sh)
 here="$(dirname "$tools")"                   # корень репозитория
@@ -101,7 +101,7 @@ copy_tree() { # каталог (в git: свой или вложенный ре�
 # Откуда брать пакет medportal-<имя>: основа — $core (CORE_DIR), остальные — vendor/medportal/<имя> (git-клоны, ставит composer install в корне).
 pkg_src() { case "$1" in medportal-core) echo "$core" ;; *) echo "$here/vendor/medportal/${1#medportal-}" ;; esac; }
 
-# Дерево приложения проекта: platform + shared + <сторона>, минус remove.txt.
+# Дерево приложения проекта: skeleton + shared + <сторона>, минус remove.txt.
 # Сторона приложения — папка в корне репозитория: клиника — clinic/, портал — portal/ (общее обеих — shared/).
 app_side() { case "$1" in tools/apps/clinic) echo clinic ;; tools/apps/patient-portal) echo portal ;; *) echo "" ;; esac; }
 
@@ -109,7 +109,7 @@ assemble() { # каталог_проекта каталог_назначения
   local dir="$1" dst="$2" rel side
   # основа: для проверки основы — прямо в дерево (под скелетом: его composer.json, README главнее); в наборе — ниже, как пакет
   [ "${3:-}" = inline ] && copy_tree "$core" "$dst" pkg
-  copy_layer platform "$dst"
+  copy_layer skeleton "$dst"
   # пустое приложение (tools/apps/empty) — только основа; у остальных поверх неё общее (shared/) и сторона приложения (clinic/ или portal/):
   # пути внутри — как в дереве приложения (common/…, frontend/…), поэтому классы и namespace не зависят от папки репозитория
   side="$(app_side "$dir")"
@@ -141,7 +141,7 @@ write_build_info() { # файл
   branch="$(git -C "$here" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
   commit="$(git -C "$here" rev-parse HEAD 2>/dev/null || echo '')"
   cdate="$(git -C "$here" log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M' 2>/dev/null || echo '')"
-  dirty="$(git -C "$here" status --porcelain --untracked-files=no -- platform shared clinic portal tools/apps tools/installer 2>/dev/null | wc -l | tr -d ' ')"
+  dirty="$(git -C "$here" status --porcelain --untracked-files=no -- skeleton shared clinic portal tools/apps tools/installer 2>/dev/null | wc -l | tr -d ' ')"
   local cbranch ccommit cdirty
   cbranch="$(git -C "$core" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
   ccommit="$(git -C "$core" rev-parse HEAD 2>/dev/null || echo '')"
@@ -198,31 +198,31 @@ build() { # имя_набора каталог_проекта
     echo "собран $here/dist/$name (zip не найден: архив не создан; для deploy.sh он не нужен)"
   fi
 }
-# Основа сама по себе (tools/apps/empty — скелет platform/ + medportal-core): классы, на которые ссылается код, есть в основе;
+# Основа сама по себе (tools/apps/empty — скелет skeleton/ + medportal-core): классы, на которые ссылается код, есть в основе;
 # схема настроек собирается без модулей приложения; php -l. Затащили в основу медицинский класс — сборка остановится.
-# Проверка долгая (копия основы + php -l по каждому файлу), поэтому результат запоминается: пока основа и platform/ не менялись
+# Проверка долгая (копия основы + php -l по каждому файлу), поэтому результат запоминается: пока основа и skeleton/ не менялись
 # (то же дерево в git и те же незакоммиченные правки), повторно не проверяем. Принудительно: FORCE_CHECKS=1 bash tools/build.sh
-platform_key() {
-  { git -C "$here" rev-parse HEAD:platform 2>/dev/null; git -C "$here" status --porcelain -- platform 2>/dev/null
-    git -C "$here" diff -- platform 2>/dev/null
+core_key() {
+  { git -C "$here" rev-parse HEAD:skeleton 2>/dev/null; git -C "$here" status --porcelain -- skeleton 2>/dev/null
+    git -C "$here" diff -- skeleton 2>/dev/null
     local p
     for p in "$core" "$here"/vendor/medportal/*/; do
       echo "$p"; git -C "$p" rev-parse HEAD 2>/dev/null; git -C "$p" status --porcelain 2>/dev/null; git -C "$p" diff 2>/dev/null
     done
   } | { sha1sum 2>/dev/null || shasum; } | cut -c1-40
 }
-check_platform() {
-  local key stamp="$here/dist/.platform-check-ok"
-  key="$(platform_key)"
+check_core() {
+  local key stamp="$here/dist/.core-check-ok"
+  key="$(core_key)"
   if [ "${FORCE_CHECKS:-0}" != 1 ] && [ -n "$key" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$key" ]; then
-    echo "проверка основы: medportal-core и platform/ не менялись с прошлой проверки — пропущена (FORCE_CHECKS=1 — проверить заново)"
+    echo "проверка основы: medportal-core и skeleton/ не менялись с прошлой проверки — пропущена (FORCE_CHECKS=1 — проверить заново)"
     return 0
   fi
   local tmp; tmp="$(mktemp -d)"
   assemble tools/apps/empty "$tmp" inline
   local ok=1
   if [ "${SKIP_CHECKS:-0}" != 1 ] && venv_python 2>/dev/null; then
-    "${PY[@]}" "$tools/platform-check.py" "$tmp" || ok=0
+    "${PY[@]}" "$tools/core-check.py" "$tmp" || ok=0
   fi
   if command -v php >/dev/null 2>&1; then
     echo "проверка основы: схема настроек и php -l (на Windows — минута-две)…"
@@ -238,17 +238,17 @@ check_platform() {
     copy_tree "$p" "$tmp" pkg
     echo "проверка пакета medportal/$name"
     if [ "${SKIP_CHECKS:-0}" != 1 ] && venv_python 2>/dev/null; then
-      "${PY[@]}" "$tools/platform-check.py" "$tmp" >/dev/null || { "${PY[@]}" "$tools/platform-check.py" "$tmp" >&2; ok=0; }
+      "${PY[@]}" "$tools/core-check.py" "$tmp" >/dev/null || { "${PY[@]}" "$tools/core-check.py" "$tmp" >&2; ok=0; }
     fi
     if command -v php >/dev/null 2>&1; then
       while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "пакет $name: синтаксическая ошибка $f" >&2; ok=0; }; done < <(find "$tmp/.pkg-$name" -name '*.php' -print0)
     fi
   done
   rm -rf "$tmp"
-  [ "$ok" = 1 ] || { rm -f "$stamp"; echo "сборка остановлена: основа (medportal-core + platform/) или пакет medportal не самостоятельны" >&2; exit 1; }
+  [ "$ok" = 1 ] || { rm -f "$stamp"; echo "сборка остановлена: основа (medportal-core + skeleton/) или пакет medportal не самостоятельны" >&2; exit 1; }
   [ -n "$key" ] && echo "$key" > "$stamp"
 }
-check_platform
+check_core
 
 for t in "${TARGETS[@]}"; do
   case "$t" in

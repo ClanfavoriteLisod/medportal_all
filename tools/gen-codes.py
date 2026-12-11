@@ -32,7 +32,7 @@ _PKG = os.path.join(ROOT, 'vendor', 'medportal')
 PACKAGE_DIRS = tuple(sorted(({os.path.abspath(CORE_DIR)} if os.path.isdir(CORE_DIR) else set())
                             | {os.path.abspath(os.path.join(_PKG, d)) for d in (os.listdir(_PKG) if os.path.isdir(_PKG) else [])
                                if d != 'core' and os.path.isfile(os.path.join(_PKG, d, 'composer.json'))}))
-PHP_DIRS = ('platform', 'shared', 'clinic', 'portal') + PACKAGE_DIRS
+PHP_DIRS = ('skeleton', 'shared', 'clinic', 'portal') + PACKAGE_DIRS
 SKIP_DIRS = {'node_modules', 'vendor', 'site', 'messages', 'third-party'}
 MAXLEN = 36
 STOP = set('a an the in to was were is are be been being of on at by for with has have had it its as '

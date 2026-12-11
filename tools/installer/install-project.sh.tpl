@@ -5,7 +5,7 @@
 # @@SCRIPT@@ — установка проекта «@@TITLE@@» на базе Yii2 Core.
 #
 # Рядом со скриптом лежат:
-#   app/            дерево приложения целиком (platform + shared + проект; собирает build.sh из репозитория)
+#   app/            дерево приложения целиком (skeleton + shared + проект и пакеты medportal в packages/; собирает build.sh из репозитория)
 #   tools/          project-setup.php (ключи при установке, перенос дерева на установленный проект), remove.txt
 #
 # Запуск от root:
