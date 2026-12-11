@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# deploy/load-portal-dump.sh — залить в тестовый портал (portal-dev, на сервере клиники) дамп базы портала с хостинга, чтобы проверить
-# обновление портала на настоящих данных и связать его с dev-клиникой. Код portal-dev не трогается: сначала ./deploy.sh portal-dev.
+# tools/deploy/load-portal-dump.sh — залить в тестовый портал (portal-dev, на сервере клиники) дамп базы портала с хостинга, чтобы проверить
+# обновление портала на настоящих данных и связать его с dev-клиникой. Код portal-dev не трогается: сначала ./tools/deploy.sh portal-dev.
 #
-#   scp deploy/load-portal-dump.sh portal.sql.gz params-local.php root@192.168.5.19:/root/
+#   scp tools/deploy/load-portal-dump.sh portal.sql.gz params-local.php root@192.168.5.19:/root/
 #   ssh -t root@192.168.5.19 bash /root/load-portal-dump.sh /root/portal.sql.gz /root/params-local.php --portal-url http://portal-dev.local
 #
 #   <дамп>             .sql или .sql.gz (mysqldump базы портала с хостинга)
@@ -46,7 +46,7 @@ DUMP="${ARGS[0]}"; HOSTING_PARAMS="${ARGS[1]}"
 [[ -f "$HOSTING_PARAMS" ]] || { echo "нет файла params-local.php хостинга: $HOSTING_PARAMS" >&2; exit 1; }
 P=/var/www/$PORTAL/public
 C=/var/www/$CLINIC/public
-[[ -f "$P/common/config/db.php" && -f "$P/yii" ]] || { echo "нет портала в $P (сначала ./deploy.sh $PORTAL --install)" >&2; exit 1; }
+[[ -f "$P/common/config/db.php" && -f "$P/yii" ]] || { echo "нет портала в $P (сначала ./tools/deploy.sh $PORTAL --install)" >&2; exit 1; }
 [[ -z "$URL" || -f "$C/common/config/db.php" ]] || { echo "нет клиники в $C (--clinic)" >&2; exit 1; }
 [[ -z "$URL" || "$URL" =~ ^https?://[^/[:space:]]+ ]] || { echo "--portal-url: http(s)://хост[:порт]" >&2; exit 1; }
 

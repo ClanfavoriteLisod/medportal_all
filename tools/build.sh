@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Сборка установщиков:
-#   ./build.sh                       оба набора: dist/medportal-install.zip (клиника) и dist/patient-portal-install.zip (портал)
-#   ./build.sh clinic                только клиника (или medportal-install)
-#   ./build.sh portal                только портал (или patient-portal-install)
-#   ./build.sh clinic --no-zip       без zip-архива (deploy.sh берёт каталог dist/<набор>, архив ему не нужен)
+#   ./tools/build.sh                       оба набора: dist/medportal-install.zip (клиника) и dist/patient-portal-install.zip (портал)
+#   ./tools/build.sh clinic                только клиника (или medportal-install)
+#   ./tools/build.sh portal                только портал (или patient-portal-install)
+#   ./tools/build.sh clinic --no-zip       без zip-архива (deploy.sh берёт каталог dist/<набор>, архив ему не нужен)
 # Проверка основы (platform/) запоминается и повторяется, только когда platform/ изменилась; FORCE_CHECKS=1 — проверить заново.
 #
 # Дерево приложения (app/ в наборе) собирается из четырёх папок репозитория, каждая следующая перекрывает предыдущую по тому же пути
@@ -11,15 +11,16 @@
 #   platform/                основа (бывший Yii2 Core, форк от тега core-fork-base; правится прямо здесь; без медицины)
 #   shared/                  общее для клиники и портала (классы модулей, настройки, общие компоненты)
 #   clinic/ или portal/      только это приложение (код модулей и оболочка приложения)
-# затем удаляются пути из apps/<проект>/remove.txt (файлы нижних слоёв, которых у проекта нет).
-# Упаковка проекта (установщик, скрипты, remove.txt) — в apps/<проект>/: installer.conf, scripts/.
+# затем удаляются пути из tools/apps/<проект>/remove.txt (файлы нижних слоёв, которых у проекта нет).
+# Упаковка проекта (установщик, скрипты, remove.txt) — в tools/apps/<проект>/: installer.conf, scripts/.
 # Берутся только файлы, отслеживаемые git (и новые, ещё не закоммиченные) — мусор рабочей копии в набор не попадает.
-# Рядом с app/: установщик из installer/install-project.sh.tpl со значениями из apps/<проект>/installer.conf,
-# tools/project-setup.php (ключи при установке, обновление установленного проекта), apps/<проект>/scripts/.
+# Рядом с app/: установщик из tools/installer/install-project.sh.tpl со значениями из tools/apps/<проект>/installer.conf,
+# tools/project-setup.php (ключи при установке, обновление установленного проекта), tools/apps/<проект>/scripts/.
 # Перед сборкой — проверки tools/i18n-check.py, tools/gen-codes.py --check (SKIP_CHECKS=1 — без них) и самостоятельности
-# основы (apps/empty = только platform: tools/platform-check.py, схема настроек, php -l).
+# основы (tools/apps/empty = только platform: tools/platform-check.py, схема настроек, php -l).
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"
+tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же build.sh)
+here="$(dirname "$tools")"                   # корень репозитория
 mkdir -p "$here/dist"
 
 TARGETS=() ZIP=1
@@ -37,22 +38,22 @@ done
 (( ${#TARGETS[@]} )) || TARGETS=(clinic portal)
 
 # Проверки перед сборкой: переводы (tools/i18n-check.py) и коды текстов БД (tools/gen-codes.py --check).
-# Ошибка останавливает сборку. Пропустить: SKIP_CHECKS=1 bash build.sh
+# Ошибка останавливает сборку. Пропустить: SKIP_CHECKS=1 bash tools/build.sh
 if [ "${SKIP_CHECKS:-0}" != 1 ]; then
   # shellcheck source=tools/venv.sh
-  source "$here/tools/venv.sh"   # Python из .venv проекта (создаётся при первом запуске)
+  source "$tools/venv.sh"   # Python из .venv проекта (создаётся при первом запуске)
   if venv_python; then
-    "${PY[@]}" "$here/tools/i18n-check.py" || { echo "сборка остановлена: исправьте переводы (подробно: python tools/i18n-check.py --unused)" >&2; exit 1; }
-    "${PY[@]}" "$here/tools/gen-codes.py" --check >/dev/null || { "${PY[@]}" "$here/tools/gen-codes.py" --check >&2; echo "сборка остановлена: у текстов Tr::src/Tr::fmt нет кодов — запустите python tools/gen-codes.py" >&2; exit 1; }
+    "${PY[@]}" "$tools/i18n-check.py" || { echo "сборка остановлена: исправьте переводы (подробно: python tools/i18n-check.py --unused)" >&2; exit 1; }
+    "${PY[@]}" "$tools/gen-codes.py" --check >/dev/null || { "${PY[@]}" "$tools/gen-codes.py" --check >&2; echo "сборка остановлена: у текстов Tr::src/Tr::fmt нет кодов — запустите python tools/gen-codes.py" >&2; exit 1; }
   else
     echo "внимание: Python 3 не найден — проверки переводов и кодов пропущены." >&2
     echo "  Установите: winget install -e --id Python.Python.3.12 (или python.org, «Add python.exe to PATH»), затем bash tools/venv.sh" >&2
   fi
 fi
 
-# Установщик проекта из общего шаблона: installer/install-project.sh.tpl + apps/<проект>/installer.conf (KEY=значение) → <набор>/<SCRIPT>.
+# Установщик проекта из общего шаблона: tools/installer/install-project.sh.tpl + tools/apps/<проект>/installer.conf (KEY=значение) → <набор>/<SCRIPT>.
 render_installer() { # каталог_проекта каталог_набора
-  local conf="$here/$1/installer.conf" tpl="$here/installer/install-project.sh.tpl" args=() k v script=""
+  local conf="$here/$1/installer.conf" tpl="$tools/installer/install-project.sh.tpl" args=() k v script=""
   [ -f "$conf" ] || return 0
   while IFS='=' read -r k v || [ -n "$k" ]; do
     k="${k%$'\r'}"; v="${v%$'\r'}"
@@ -82,12 +83,12 @@ copy_layer() { # каталог_слоя_в_репозитории катало�
 
 # Дерево приложения проекта: platform + shared + <сторона>, минус remove.txt.
 # Сторона приложения — папка в корне репозитория: клиника — clinic/, портал — portal/ (общее обеих — shared/).
-app_side() { case "$1" in apps/clinic) echo clinic ;; apps/patient-portal) echo portal ;; *) echo "" ;; esac; }
+app_side() { case "$1" in tools/apps/clinic) echo clinic ;; tools/apps/patient-portal) echo portal ;; *) echo "" ;; esac; }
 
 assemble() { # каталог_проекта каталог_назначения
   local dir="$1" dst="$2" rel side
   copy_layer platform "$dst"
-  # пустое приложение (apps/empty) — только основа; у остальных поверх неё общее (shared/) и сторона приложения (clinic/ или portal/):
+  # пустое приложение (tools/apps/empty) — только основа; у остальных поверх неё общее (shared/) и сторона приложения (clinic/ или portal/):
   # пути внутри — как в дереве приложения (common/…, frontend/…), поэтому классы и namespace не зависят от папки репозитория
   side="$(app_side "$dir")"
   if [ -n "$side" ]; then
@@ -109,7 +110,7 @@ write_build_info() { # файл
   branch="$(git -C "$here" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
   commit="$(git -C "$here" rev-parse HEAD 2>/dev/null || echo '')"
   cdate="$(git -C "$here" log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M' 2>/dev/null || echo '')"
-  dirty="$(git -C "$here" status --porcelain --untracked-files=no -- platform shared clinic portal apps installer 2>/dev/null | wc -l | tr -d ' ')"
+  dirty="$(git -C "$here" status --porcelain --untracked-files=no -- platform shared clinic portal tools/apps tools/installer 2>/dev/null | wc -l | tr -d ' ')"
   cat > "$1" <<PHP
 <?php
 // Создано build.sh: какая сборка установлена (шапка backend, php yii version). Не править вручную.
@@ -132,10 +133,10 @@ build() { # имя_набора каталог_проекта
   write_build_info "$out/app/common/config/build.php"
   cp -a "$here/$dir/scripts/." "$out/"
   render_installer "$dir" "$out"
-  cp -a "$here/installer/project-setup.php" "$out/tools/"
+  cp -a "$tools/installer/project-setup.php" "$out/tools/"
   [ -f "$here/$dir/remove.txt" ] && cp -a "$here/$dir/remove.txt" "$out/tools/remove.txt"
-  cp -a "$here/installer/fix-permissions.sh" "$out/"
-  cp -a "$here/installer/backup-db.sh" "$out/"
+  cp -a "$tools/installer/fix-permissions.sh" "$out/"
+  cp -a "$tools/installer/backup-db.sh" "$out/"
   find "$out" -name '*.sh' -exec chmod +x {} +
   if (( ! ZIP )); then
     echo "собран $here/dist/$name (без zip)"
@@ -146,10 +147,10 @@ build() { # имя_набора каталог_проекта
     echo "собран $here/dist/$name (zip не найден: архив не создан; для deploy.sh он не нужен)"
   fi
 }
-# Основа сама по себе (apps/empty — только platform): классы, на которые ссылается код, есть в platform/;
+# Основа сама по себе (tools/apps/empty — только platform): классы, на которые ссылается код, есть в platform/;
 # схема настроек собирается без модулей приложения; php -l. Затащили в основу медицинский класс — сборка остановится.
 # Проверка долгая (копия основы + php -l по каждому файлу), поэтому результат запоминается: пока platform/ не менялась
-# (то же дерево в git и те же незакоммиченные правки), повторно не проверяем. Принудительно: FORCE_CHECKS=1 bash build.sh
+# (то же дерево в git и те же незакоммиченные правки), повторно не проверяем. Принудительно: FORCE_CHECKS=1 bash tools/build.sh
 platform_key() {
   { git -C "$here" rev-parse HEAD:platform 2>/dev/null; git -C "$here" status --porcelain -- platform 2>/dev/null
     git -C "$here" diff -- platform 2>/dev/null; } | { sha1sum 2>/dev/null || shasum; } | cut -c1-40
@@ -162,10 +163,10 @@ check_platform() {
     return 0
   fi
   local tmp; tmp="$(mktemp -d)"
-  assemble apps/empty "$tmp"
+  assemble tools/apps/empty "$tmp"
   local ok=1
   if [ "${SKIP_CHECKS:-0}" != 1 ] && venv_python 2>/dev/null; then
-    "${PY[@]}" "$here/tools/platform-check.py" "$tmp" || ok=0
+    "${PY[@]}" "$tools/platform-check.py" "$tmp" || ok=0
   fi
   if command -v php >/dev/null 2>&1; then
     echo "проверка основы: схема настроек и php -l (на Windows — минута-две)…"
@@ -180,7 +181,7 @@ check_platform
 
 for t in "${TARGETS[@]}"; do
   case "$t" in
-    clinic) build medportal-install apps/clinic ;;
-    portal) build patient-portal-install apps/patient-portal ;;
+    clinic) build medportal-install tools/apps/clinic ;;
+    portal) build patient-portal-install tools/apps/patient-portal ;;
   esac
 done

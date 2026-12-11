@@ -1,31 +1,32 @@
 #!/usr/bin/env bash
-# deploy.sh — собрать клинику (или портал) и обновить на сервере одной командой. Окружение — файл deploy/<имя>.conf.
+# deploy.sh — собрать клинику (или портал) и обновить на сервере одной командой. Окружение — файл tools/deploy/<имя>.conf.
 #
-#   ./deploy.sh dev                  сборка + выкладка в тестовое окружение (deploy/dev.conf)
-#   ./deploy.sh portal-dev           тестовый портал пациента на том же сервере (deploy/portal-dev.conf: PACKAGE, INSTALLER)
-#   ./deploy.sh prod                 то же в основное окружение (deploy/prod.conf); спросит подтверждение
-#   ./deploy.sh dev --install        ПЕРВАЯ установка окружения (виртуальный хост, БД, воркеры) — интерактивно
-#   ./deploy.sh dev --dry-run        сухой прогон: проект на сервере не меняется
-#   ./deploy.sh prod --no-build      без пересборки (взять уже собранный dist/medportal-install)
-#   ./deploy.sh prod --yes           без вопроса подтверждения (для prod)
-#   ./deploy.sh prod --no-worker-restart  не перезапускать воркеры (идёт долгая задача: скачивание, сжатие, выгрузка);
+#   ./tools/deploy.sh dev                  сборка + выкладка в тестовое окружение (tools/deploy/dev.conf)
+#   ./tools/deploy.sh portal-dev           тестовый портал пациента на том же сервере (tools/deploy/portal-dev.conf: PACKAGE, INSTALLER)
+#   ./tools/deploy.sh prod                 то же в основное окружение (tools/deploy/prod.conf); спросит подтверждение
+#   ./tools/deploy.sh dev --install        ПЕРВАЯ установка окружения (виртуальный хост, БД, воркеры) — интерактивно
+#   ./tools/deploy.sh dev --dry-run        сухой прогон: проект на сервере не меняется
+#   ./tools/deploy.sh prod --no-build      без пересборки (взять уже собранный dist/medportal-install)
+#   ./tools/deploy.sh prod --yes           без вопроса подтверждения (для prod)
+#   ./tools/deploy.sh prod --no-worker-restart  не перезапускать воркеры (идёт долгая задача: скачивание, сжатие, выгрузка);
 #                                    они останутся на старом коде — команду для перезапуска установщик выведет в конце
 #   дополнительно переопределяют конфиг: --host H --user U --name N --remote-dir D --ssh-port P
 #
 # Что происходит:
-#   1. ./build.sh <PACKAGE> --no-zip собирает только нужный набор: dist/medportal-install (клиника) или dist/patient-portal-install (портал);
+#   1. ./tools/build.sh <PACKAGE> --no-zip собирает только нужный набор: dist/medportal-install (клиника) или dist/patient-portal-install (портал);
 #   2. набор передаётся на сервер в REMOTE_DIR: rsync передаёт только изменения (без rsync — tar по ssh целиком);
 #   3. на сервере штатный установщик: обновление уже установленного проекта (--skip-core): изменившиеся файлы, миграции,
 #      перезапуск работающих воркеров (кроме --no-worker-restart), reload Apache. С --install — полная первая установка (не скрывая вопросов установщика).
 # Нужны: ssh-доступ по ключу, bash, zip; желательно rsync. Правки только в репозитории; файлы на сервере по SFTP не правим.
 set -Eeuo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"
-ENV_="${1:-}"; [[ "$ENV_" =~ ^[a-z0-9-]+$ && -f "$here/deploy/$ENV_.conf" ]] || { sed -n 2,19p "$0"; echo; echo "Укажите окружение: имя файла deploy/<имя>.conf ($(cd "$here/deploy" && ls *.conf 2>/dev/null | sed 's/\.conf$//' | tr '\n' ' '))." >&2; exit 2; }
+tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же deploy.sh)
+here="$(dirname "$tools")"                   # корень репозитория (dist/ — в нём)
+ENV_="${1:-}"; [[ "$ENV_" =~ ^[a-z0-9-]+$ && -f "$tools/deploy/$ENV_.conf" ]] || { sed -n 2,19p "$0"; echo; echo "Укажите окружение: имя файла tools/deploy/<имя>.conf ($(cd "$tools/deploy" && ls *.conf 2>/dev/null | sed 's/\.conf$//' | tr '\n' ' '))." >&2; exit 2; }
 shift
-[[ -f "$here/deploy/$ENV_.conf" ]] || { echo "нет $here/deploy/$ENV_.conf" >&2; exit 1; }
+[[ -f "$tools/deploy/$ENV_.conf" ]] || { echo "нет $tools/deploy/$ENV_.conf" >&2; exit 1; }
 HOST="" SSH_USER=root SSH_PORT=22 NAME="" REMOTE_DIR="" INSTALL_ARGS="" PACKAGE=medportal-install INSTALLER=install-medportal.sh
 # shellcheck disable=SC1090
-source "$here/deploy/$ENV_.conf"
+source "$tools/deploy/$ENV_.conf"
 BUILD=1 DRY=0 INSTALL=0 YES=0 RESTART=1
 while (( $# )); do
     case "$1" in
@@ -52,7 +53,7 @@ echo "== окружение: $ENV_  ($SSH_USER@$HOST, проект $NAME, /var/w
 if [[ "$ENV_" == prod && $YES -eq 0 && $DRY -eq 0 ]]; then
     read -r -p "Обновить ОСНОВНУЮ клинику ($NAME)? Введите prod: " a; [[ "$a" == prod ]] || { echo "отменено"; exit 1; }
 fi
-(( BUILD )) && "$here/build.sh" "$PACKAGE" --no-zip   # только нужный набор, без zip
+(( BUILD )) && "$tools/build.sh" "$PACKAGE" --no-zip   # только нужный набор, без zip
 [[ -f "$SRC/$INSTALLER" ]] || { echo "нет $SRC: выполните без --no-build" >&2; exit 1; }
 "${SSH[@]}" true || { echo "нет ssh-доступа к $SSH_USER@$HOST (нужен вход по ключу)" >&2; exit 1; }
 

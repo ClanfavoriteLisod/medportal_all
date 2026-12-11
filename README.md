@@ -13,7 +13,7 @@
 Основа — `platform/` (бывший Yii2 Core, тег `core-fork-base`; `git diff core-fork-base -- platform/` — всё, что поменяли в ядре). Её правим прямо, но держим **без медицины**:
 только то, что нужно любому проекту (пользователи, RBAC, аудит, настройки, модули, группы доступа, LDAP, почта, воркеры).
 Предметное — в `shared/` (общее для клиники и портала), `clinic/` и `portal/` (только это приложение). Папки накладываются по тому же пути: platform → shared → clinic (или portal).
-Приложение дополняет основу через `common/config/project.php`, `app-modules.php`, `audit-labels.php`, `frontend/config/modules.php` и `url-rules.php`, а не копиями файлов основы. `build.sh` проверяет, что основа самостоятельна (`apps/empty`).
+Приложение дополняет основу через `common/config/project.php`, `app-modules.php`, `audit-labels.php`, `frontend/config/modules.php` и `url-rules.php`, а не копиями файлов основы. `build.sh` проверяет, что основа самостоятельна (`tools/apps/empty`).
 
 ## Структура
 
@@ -23,9 +23,9 @@
 | `shared/` | общее для клиники и портала (классы модулей, настройки, общие компоненты); поверх platform |
 | `clinic/` | всё клиническое: код модулей (patient, study, document, cabinet, upload, pacs, mis, notify, sms, staff, …) и оболочка приложения; внутри — дерево приложения (`common/`, `backend/`, `frontend/`, `console/`), классы и namespace не зависят от папки |
 | `portal/` | то же для портала пациента |
-| `apps/patient-portal/remove.txt` | файлы нижних папок (platform, shared), которых у портала нет |
-| `apps/empty/` | основа без приложения: `build.sh` проверяет, что `platform/` самостоятельна |
-| `apps/<проект>/installer.conf`, `apps/<проект>/scripts/` | значения установщика; прочие файлы набора: README, `setup-data-disk.sh`, установщик портала для хостинга |
+| `tools/apps/patient-portal/remove.txt` | файлы нижних папок (platform, shared), которых у портала нет |
+| `tools/apps/empty/` | основа без приложения: `build.sh` проверяет, что `platform/` самостоятельна |
+| `tools/apps/<проект>/installer.conf`, `tools/apps/<проект>/scripts/` | значения установщика; прочие файлы набора: README, `setup-data-disk.sh`, установщик портала для хостинга |
 | `installer/` | шаблон установщика `install-project.sh.tpl`, `project-setup.php` (ключи и обновление установленного проекта), `fix-permissions.sh` |
 | `spec/` | ТЗ разработки (на сервер не ставится) |
 | `deploy/` | настройки окружений `dev.conf`, `prod.conf` для `deploy.sh` |
@@ -40,10 +40,10 @@
 ## Сборка
 
 ```bash
-bash build.sh            # оба набора
-bash build.sh clinic     # только клиника; portal — только портал; --no-zip — без архива
+bash tools/build.sh            # оба набора
+bash tools/build.sh clinic     # только клиника; portal — только портал; --no-zip — без архива
 ```
-Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash build.sh`. Проверка основы (`platform/`: копия, схема настроек, `php -l`) запоминается в `dist/.platform-check-ok` и повторяется только после изменений в `platform/`; заново — `FORCE_CHECKS=1 bash build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `installer/install-project.sh.tpl`. В наборе: `app/` — дерево приложения целиком (platform + shared + проект, только файлы git), `tools/project-setup.php`, установщик.
+Перед сборкой запускаются проверки `tools/i18n-check.py` и `tools/gen-codes.py --check`, и при ошибке сборка останавливается. Пропустить их можно так: `SKIP_CHECKS=1 bash tools/build.sh`. Проверка основы (`platform/`: копия, схема настроек, `php -l`) запоминается в `dist/.platform-check-ok` и повторяется только после изменений в `platform/`; заново — `FORCE_CHECKS=1 bash tools/build.sh`. Установщики `install-medportal.sh` и `install-patient-portal.sh` собираются из шаблона `tools/installer/install-project.sh.tpl`. В наборе: `app/` — дерево приложения целиком (platform + shared + проект, только файлы git), `tools/project-setup.php`, установщик.
 
 Результат:
 - `dist/medportal-install.zip` — клиника;
@@ -55,11 +55,11 @@ bash build.sh clinic     # только клиника; portal — только 
 ## Выкладка на сервер
 
 ```bash
-./deploy.sh dev                # сборка + обновление тестового окружения
-./deploy.sh prod               # то же для основного (спросит подтверждение)
-./deploy.sh dev --install      # первая установка окружения
-./deploy.sh prod --no-worker-restart   # обновить, не перезапуская воркеры
-./deploy.sh --help             # все параметры
+./tools/deploy.sh dev                # сборка + обновление тестового окружения
+./tools/deploy.sh prod               # то же для основного (спросит подтверждение)
+./tools/deploy.sh dev --install      # первая установка окружения
+./tools/deploy.sh prod --no-worker-restart   # обновить, не перезапуская воркеры
+./tools/deploy.sh --help             # все параметры
 ```
 Скрипт запускает штатное обновление через установщик: изменившиеся файлы `app/`, миграции, перезапуск работающих воркеров, reload Apache. С `--no-worker-restart` воркеры не перезапускаются. Это нужно, когда идёт долгая задача (скачивание, сжатие, выгрузка) и прерывать её нельзя. Но тогда воркеры продолжают работать по старому коду, пока их не перезапустить; команду для этого установщик выведет в конце. Файлы на сервере вручную (по SFTP) не правим.
 
@@ -68,7 +68,7 @@ bash build.sh clinic     # только клиника; portal — только 
 ## PhpStorm
 
 ```bash
-./ide-setup.sh
+./tools/ide-setup.sh
 ```
 Код основы уже в репозитории (`platform/`); скрипт ставит пакеты composer в `.ide/vendor` (папка не коммитится) — добавьте её в Include Path, чтобы IDE видела классы Yii. Если IDE по-прежнему ругается на классы, один раз выполните File → Invalidate Caches → Invalidate and Restart.
 
@@ -115,7 +115,7 @@ git push -u origin max/<тема>
   - backend: обычный русский текст;
   - кабинет: `Yii::t('medadmin', …)` и перевод в `clinic/common/messages/{uk-UA,en-US}/medadmin.php`;
   - тексты в БД и событиях: через `Tr::src` и `codes.php`.
-- После изменений обязательно проверить: `php -l` для изменённых PHP-файлов, `python3 tools/i18n-check.py` и `bash build.sh`.
+- После изменений обязательно проверить: `php -l` для изменённых PHP-файлов, `python3 tools/i18n-check.py` и `bash tools/build.sh`.
 
 ## Документация
 

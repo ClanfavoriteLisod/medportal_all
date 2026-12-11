@@ -2,7 +2,7 @@
 """Проверка, что основа (platform/) самостоятельна: в дереве только из platform/ каждый класс проекта,
 на который ссылается код (use common\\…; \\common\\…::class; new \\backend\\…), есть в этом же дереве.
 
-    python tools/platform-check.py ДЕРЕВО      (build.sh собирает дерево apps/empty — только platform — и вызывает проверку)
+    python tools/platform-check.py ДЕРЕВО      (build.sh собирает дерево tools/apps/empty — только platform — и вызывает проверку)
 
 Ещё ловится неполное имя класса без use (`ViewScript::js`, `new Foo(`, `Foo::class`) в файле с namespace: по правилам PHP это класс
 того же пространства имён — его файл тоже должен быть в дереве.

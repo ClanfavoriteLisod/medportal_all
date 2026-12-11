@@ -2,7 +2,7 @@
   <configuration default="false" name="PortalDevDeploy" type="ShConfigurationType">
     <option name="SCRIPT_TEXT" value="" />
     <option name="INDEPENDENT_SCRIPT_PATH" value="true" />
-    <option name="SCRIPT_PATH" value="$PROJECT_DIR$/deploy.sh" />
+    <option name="SCRIPT_PATH" value="$PROJECT_DIR$/tools/deploy.sh" />
     <option name="SCRIPT_OPTIONS" value="portal-dev" />
     <option name="INDEPENDENT_SCRIPT_WORKING_DIRECTORY" value="true" />
     <option name="SCRIPT_WORKING_DIRECTORY" value="$PROJECT_DIR$" />

@@ -1,7 +1,7 @@
 # Переход клиники и портала на новую версию (модули, хранилища, LDAP и почта из backend)
 
 Версия из ветки `dev` (декабрь 2026) меняет структуру базы у клиники и у портала. Структуру меняют миграции — они идут сами в составе обычного
-обновления (`./deploy.sh prod` у клиники, `install-patient-portal-hosting.sh --update` на хостинге). Руками в базе ничего не делаем.
+обновления (`./tools/deploy.sh prod` у клиники, `install-patient-portal-hosting.sh --update` на хостинге). Руками в базе ничего не делаем.
 Обратных миграций для этого перехода нет: откат — только из резервной копии базы, поэтому без резервных копий не обновляем.
 
 ## Что меняется в базе
@@ -18,7 +18,7 @@
 
 ## 0. Репетиция (до дня обновления)
 
-Обновление уже проверено на копиях: клиника — `deploy/clone-prod-to-dev.sh` (dev на копии базы prod), портал — `deploy/load-portal-dump.sh`
+Обновление уже проверено на копиях: клиника — `tools/deploy/clone-prod-to-dev.sh` (dev на копии базы prod), портал — `tools/deploy/load-portal-dump.sh`
 (portal-dev на дампе хостинга). Если с момента репетиции на prod что-то меняли в настройках LDAP, почты или хранилищ — повторить репетицию.
 
 ## 1. Резервные копии
@@ -49,7 +49,7 @@
 
 Новый портал принимает команды и старой, и новой клиники, поэтому портал обновляется первым.
 
-1. На компьютере: `git checkout main && git pull && bash build.sh`.
+1. На компьютере: `git checkout main && git pull && bash tools/build.sh`.
 2. Залить на хостинг каталог `dist/patient-portal-install` (рядом `app/`, `tools/`, установщик).
 3. На хостинге, в этом каталоге:
    ```
@@ -61,7 +61,7 @@
 ## 4. Клиника
 
 ```
-./deploy.sh prod
+./tools/deploy.sh prod
 ```
 
 Посмотреть вывод миграций (полный — на сервере в `/tmp/medportal-migrate-*.log`): LDAP и почта перенесены, ошибок нет.
@@ -94,7 +94,7 @@ Backend клиники:
 ## Откат
 
 1. Залить резервные копии баз: `gunzip -c /var/backups/medportal/medportal-<дата>-before-modules.sql.gz | mysql clinic` (портал — так же на хостинге или через phpMyAdmin).
-2. Код: `git checkout before-modules`, затем `./deploy.sh prod` (клиника) и набор той же версии на хостинг (`--update`).
+2. Код: `git checkout before-modules`, затем `./tools/deploy.sh prod` (клиника) и набор той же версии на хостинг (`--update`).
 3. Вернуть настройки, если их меняли: `tar -xzf /var/backups/medportal/medportal-<дата>-before-modules-config.tar.gz -C /var/www/medportal/public`.
 
 ## Простой
