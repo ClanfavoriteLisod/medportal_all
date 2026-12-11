@@ -84,38 +84,44 @@ final class CabinetActions
      */
     public static function savePhone(Patient $patient, ?string $raw): string
     {
-        $cabinet = self::cabinet($patient);
-        $phone = self::normalize(static fn () => PatientCabinet::normalizePhone((string) $raw));
-        $old = $cabinet->phone;
-        $cabinet->updateAttributes(['phone' => $phone, 'updated_at' => time()]);
-        self::publishCabinet($patient, $cabinet);
-        PatientEvent::cabinet((int) $patient->id, 'phone', Tr::fmt('телефон кабинета: {old} → {new}', ['old' => ($old ?? '') !== '' ? $old : '—', 'new' => $phone !== '' && $phone !== null ? $phone : '—']));
-        if ($cabinet->password_at === null && PortalPassword::phoneOk($cabinet->phone)) {
-            try {
-                self::issuePassword($patient);
+        // изменение в базе и команда порталу (PortalOutbox, та же база) — одной транзакцией
+        return Yii::$app->db->transaction(static function () use ($patient, $raw): string {
+            $cabinet = self::cabinet($patient);
+            $phone = self::normalize(static fn () => PatientCabinet::normalizePhone((string) $raw));
+            $old = $cabinet->phone;
+            $cabinet->updateAttributes(['phone' => $phone, 'updated_at' => time()]);
+            self::publishCabinet($patient, $cabinet);
+            PatientEvent::cabinet((int) $patient->id, 'phone', Tr::fmt('телефон кабинета: {old} → {new}', ['old' => ($old ?? '') !== '' ? $old : '—', 'new' => $phone !== '' && $phone !== null ? $phone : '—']));
+            if ($cabinet->password_at === null && PortalPassword::phoneOk($cabinet->phone)) {
+                try {
+                    self::issuePassword($patient);
 
-                return Yii::t('medadmin', 'Телефон сохранён, пароль для входа выдан автоматически.');
-            } catch (CabinetActionException $e) {
-                return Yii::t('medadmin', 'Телефон сохранён. Пароль автоматически выдать не удалось: {error}', ['error' => $e->getMessage()]);
+                    return Yii::t('medadmin', 'Телефон сохранён, пароль для входа выдан автоматически.');
+                } catch (CabinetActionException $e) {
+                    return Yii::t('medadmin', 'Телефон сохранён. Пароль автоматически выдать не удалось: {error}', ['error' => $e->getMessage()]);
+                }
             }
-        }
 
-        return Yii::t('medadmin', 'Телефон сохранён.');
+            return Yii::t('medadmin', 'Телефон сохранён.');
+        });
     }
 
     /** Закрыть (blocked) или открыть (active) кабинет. */
     public static function setStatus(Patient $patient, string $status): string
     {
-        $cabinet = self::cabinet($patient);
-        $status = $status === PatientCabinet::BLOCKED ? PatientCabinet::BLOCKED : PatientCabinet::ACTIVE;
-        if ($status === PatientCabinet::BLOCKED && !(bool) Yii::$app->settings->get('cabinet.allow_block')) {
-            throw new CabinetActionException(Yii::t('medadmin', 'Закрывать кабинет запрещено настройкой модуля «Кабинет пациента».'), 409);
-        }
-        $cabinet->updateAttributes(['status' => $status, 'updated_at' => time()]);
-        self::publishCabinet($patient, $cabinet);
-        PatientEvent::cabinet((int) $patient->id, 'status', $status === PatientCabinet::BLOCKED ? Tr::src('кабинет закрыт') : Tr::src('кабинет открыт'));
+        // изменение в базе и команда порталу (PortalOutbox, та же база) — одной транзакцией
+        return Yii::$app->db->transaction(static function () use ($patient, $status): string {
+            $cabinet = self::cabinet($patient);
+            $status = $status === PatientCabinet::BLOCKED ? PatientCabinet::BLOCKED : PatientCabinet::ACTIVE;
+            if ($status === PatientCabinet::BLOCKED && !(bool) Yii::$app->settings->get('cabinet.allow_block')) {
+                throw new CabinetActionException(Yii::t('medadmin', 'Закрывать кабинет запрещено настройкой модуля «Кабинет пациента».'), 409);
+            }
+            $cabinet->updateAttributes(['status' => $status, 'updated_at' => time()]);
+            self::publishCabinet($patient, $cabinet);
+            PatientEvent::cabinet((int) $patient->id, 'status', $status === PatientCabinet::BLOCKED ? Tr::src('кабинет закрыт') : Tr::src('кабинет открыт'));
 
-        return $status === PatientCabinet::BLOCKED ? Yii::t('medadmin', 'Кабинет закрыт: пациент не сможет войти на портал.') : Yii::t('medadmin', 'Кабинет открыт.');
+            return $status === PatientCabinet::BLOCKED ? Yii::t('medadmin', 'Кабинет закрыт: пациент не сможет войти на портал.') : Yii::t('medadmin', 'Кабинет открыт.');
+        });
     }
 
     /**
@@ -343,80 +349,95 @@ final class CabinetActions
     /** Сохранить адреса кабинета, записать в журнал (было → стало) и, если список изменился, передать на портал. */
     private static function storeEmails(Patient $patient, PatientCabinet $cabinet, array $before, ?string $event = null): void
     {
-        $listChanged = $cabinet->isAttributeChanged('notify_emails', false) || $cabinet->isAttributeChanged('notify_email', false); // портал показывает пациенту весь список
-        $cabinet->updateAttributes(['notify_emails' => $cabinet->notify_emails, 'notify_email' => $cabinet->notify_email, 'updated_at' => time()]);
-        $after = $cabinet->activeEmails();
-        PatientEvent::cabinet((int) $patient->id, 'email', $event ?? Tr::fmt('адреса для писем: {old} → {new}', ['old' => $before !== [] ? implode(', ', $before) : '—', 'new' => $after !== [] ? implode(', ', $after) : '—']));
-        if ($listChanged) {
-            self::publishPatient($patient); // весь список адресов пациент видит на портале
-        }
+        // изменение в базе и команда порталу (PortalOutbox, та же база) — одной транзакцией
+        Yii::$app->db->transaction(static function () use ($patient, $cabinet, $before, $event): void {
+            $listChanged = $cabinet->isAttributeChanged('notify_emails', false) || $cabinet->isAttributeChanged('notify_email', false); // портал показывает пациенту весь список
+            $cabinet->updateAttributes(['notify_emails' => $cabinet->notify_emails, 'notify_email' => $cabinet->notify_email, 'updated_at' => time()]);
+            $after = $cabinet->activeEmails();
+            PatientEvent::cabinet((int) $patient->id, 'email', $event ?? Tr::fmt('адреса для писем: {old} → {new}', ['old' => $before !== [] ? implode(', ', $before) : '—', 'new' => $after !== [] ? implode(', ', $after) : '—']));
+            if ($listChanged) {
+                self::publishPatient($patient); // весь список адресов пациент видит на портале
+            }
+        });
     }
 
     /** Номер для SMS-уведомлений (отдельно от телефона-логина); пустое значение убирает номер. */
     public static function saveNotifyPhone(Patient $patient, ?string $raw): string
     {
-        $cabinet = self::cabinet($patient);
-        $phone = self::normalize(static fn () => PatientCabinet::normalizePhone((string) $raw));
-        $old = $cabinet->notify_phone;
-        $cabinet->updateAttributes(['notify_phone' => $phone, 'updated_at' => time()]);
-        PatientEvent::cabinet((int) $patient->id, 'notify_phone', 'номер для SMS: ' . (($old ?? '') !== '' ? $old : '—') . ' → ' . ($phone ?? '—'));
-        self::publishPatient($patient);
+        // изменение в базе и команда порталу (PortalOutbox, та же база) — одной транзакцией
+        return Yii::$app->db->transaction(static function () use ($patient, $raw): string {
+            $cabinet = self::cabinet($patient);
+            $phone = self::normalize(static fn () => PatientCabinet::normalizePhone((string) $raw));
+            $old = $cabinet->notify_phone;
+            $cabinet->updateAttributes(['notify_phone' => $phone, 'updated_at' => time()]);
+            PatientEvent::cabinet((int) $patient->id, 'notify_phone', 'номер для SMS: ' . (($old ?? '') !== '' ? $old : '—') . ' → ' . ($phone ?? '—'));
+            self::publishPatient($patient);
 
-        return $phone === null ? Yii::t('medadmin', 'Номер для SMS убран: SMS приходить не будут.') : Yii::t('medadmin', 'Номер для SMS сохранён.');
+            return $phone === null ? Yii::t('medadmin', 'Номер для SMS убран: SMS приходить не будут.') : Yii::t('medadmin', 'Номер для SMS сохранён.');
+        });
     }
 
     /** Индивидуальный выключатель SMS пациенту. */
     public static function toggleSms(Patient $patient, bool $enabled): string
     {
-        $patient->sms_enabled = $enabled ? 1 : 0;
-        $patient->updated_at = time();
-        $patient->save(false);
-        PatientEvent::cabinet((int) $patient->id, 'sms', $patient->sms_enabled ? Tr::src('SMS пациенту включены') : Tr::src('SMS пациенту выключены'));
-        self::publishPatient($patient);
+        // изменение в базе и команда порталу (PortalOutbox, та же база) — одной транзакцией
+        return Yii::$app->db->transaction(static function () use ($patient, $enabled): string {
+            $patient->sms_enabled = $enabled ? 1 : 0;
+            $patient->updated_at = time();
+            $patient->save(false);
+            PatientEvent::cabinet((int) $patient->id, 'sms', $patient->sms_enabled ? Tr::src('SMS пациенту включены') : Tr::src('SMS пациенту выключены'));
+            self::publishPatient($patient);
 
-        return $patient->sms_enabled ? Yii::t('medadmin', 'SMS пациенту включены.') : Yii::t('medadmin', 'SMS пациенту выключены.');
+            return $patient->sms_enabled ? Yii::t('medadmin', 'SMS пациенту включены.') : Yii::t('medadmin', 'SMS пациенту выключены.');
+        });
     }
 
     /** Выдать временный пароль (нужен телефон кабинета); хранится зашифрованным, на портал уходит только хеш. */
     public static function issuePassword(Patient $patient): string
     {
-        $cabinet = self::cabinet($patient);
-        if (!PortalPassword::phoneOk($cabinet->phone)) {
-            throw new CabinetActionException(Yii::t('medadmin', 'Для входа по паролю внесите телефон кабинета (логин — номер телефона). Без телефона доступен вход по ссылке.'));
-        }
-        self::requirePortal();
-        $password = PortalPassword::generate();
-        try {
-            PortalPublisher::credentials($patient, $cabinet, PortalPassword::hash($password), true);
-        } catch (\Throwable $e) {
-            Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
-            throw new CabinetActionException(Yii::t('medadmin', 'Не удалось поставить пароль в очередь на портал: {error}', ['error' => mb_strimwidth($e->getMessage(), 0, 200, '…')]), 502);
-        }
-        $now = time();
-        $cabinet->setTempPassword($password, $now);
-        $cabinet->updateAttributes(['password_enc' => $cabinet->password_enc, 'password_at' => $now, 'password_changed_at' => null, 'updated_at' => $now]);
-        PatientEvent::cabinet((int) $patient->id, 'password', Tr::src('выдан временный пароль для портала'));
+        // изменение в базе и команда порталу (PortalOutbox, та же база) — одной транзакцией
+        return Yii::$app->db->transaction(static function () use ($patient): string {
+            $cabinet = self::cabinet($patient);
+            if (!PortalPassword::phoneOk($cabinet->phone)) {
+                throw new CabinetActionException(Yii::t('medadmin', 'Для входа по паролю внесите телефон кабинета (логин — номер телефона). Без телефона доступен вход по ссылке.'));
+            }
+            self::requirePortal();
+            $password = PortalPassword::generate();
+            try {
+                PortalPublisher::credentials($patient, $cabinet, PortalPassword::hash($password), true);
+            } catch (\Throwable $e) {
+                Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
+                throw new CabinetActionException(Yii::t('medadmin', 'Не удалось поставить пароль в очередь на портал: {error}', ['error' => mb_strimwidth($e->getMessage(), 0, 200, '…')]), 502);
+            }
+            $now = time();
+            $cabinet->setTempPassword($password, $now);
+            $cabinet->updateAttributes(['password_enc' => $cabinet->password_enc, 'password_at' => $now, 'password_changed_at' => null, 'updated_at' => $now]);
+            PatientEvent::cabinet((int) $patient->id, 'password', Tr::src('выдан временный пароль для портала'));
 
-        return Yii::t('medadmin', 'Временный пароль выдан; он показан в блоке «Вход по паролю».');
+            return Yii::t('medadmin', 'Временный пароль выдан; он показан в блоке «Вход по паролю».');
+        });
     }
 
     /** Выдать ссылку для входа (заменяет прежнюю); ключ хранится зашифрованным, на портал уходит SHA-256. */
     public static function issueLink(Patient $patient, int $userId): string
     {
-        $cabinet = self::cabinet($patient);
-        self::requirePortal();
-        $key = AccessKey::generate();
-        try {
-            PortalPublisher::accessLink($patient, $cabinet, AccessKey::hash($key));
-        } catch (\Throwable $e) {
-            Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
-            throw new CabinetActionException(Yii::t('medadmin', 'Не удалось поставить ссылку в очередь на портал: {error}', ['error' => mb_strimwidth($e->getMessage(), 0, 200, '…')]), 502);
-        }
-        $cabinet->setLinkKey($key); // хранится зашифрованным: ссылка видна администратору всегда
-        $cabinet->updateAttributes(['link_at' => time(), 'link_src' => 'clinic', 'link_by' => $userId > 0 ? $userId : null, 'link_key_enc' => $cabinet->link_key_enc, 'updated_at' => time()]);
-        PatientEvent::cabinet((int) $patient->id, 'link_issue', Tr::src('выдана ссылка для входа на портал'));
+        // изменение в базе и команда порталу (PortalOutbox, та же база) — одной транзакцией
+        return Yii::$app->db->transaction(static function () use ($patient, $userId): string {
+            $cabinet = self::cabinet($patient);
+            self::requirePortal();
+            $key = AccessKey::generate();
+            try {
+                PortalPublisher::accessLink($patient, $cabinet, AccessKey::hash($key));
+            } catch (\Throwable $e) {
+                Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
+                throw new CabinetActionException(Yii::t('medadmin', 'Не удалось поставить ссылку в очередь на портал: {error}', ['error' => mb_strimwidth($e->getMessage(), 0, 200, '…')]), 502);
+            }
+            $cabinet->setLinkKey($key); // хранится зашифрованным: ссылка видна администратору всегда
+            $cabinet->updateAttributes(['link_at' => time(), 'link_src' => 'clinic', 'link_by' => $userId > 0 ? $userId : null, 'link_key_enc' => $cabinet->link_key_enc, 'updated_at' => time()]);
+            PatientEvent::cabinet((int) $patient->id, 'link_issue', Tr::src('выдана ссылка для входа на портал'));
 
-        return Yii::t('medadmin', 'Ссылка для входа создана; она на карточке ниже и будет там, пока её не заменят.');
+            return Yii::t('medadmin', 'Ссылка для входа создана; она на карточке ниже и будет там, пока её не заменят.');
+        });
     }
 
     /** Снять блокировку входа пациента на портале. */

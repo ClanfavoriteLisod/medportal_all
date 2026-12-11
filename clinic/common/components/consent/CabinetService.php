@@ -37,18 +37,21 @@ final class CabinetService
 {
     public static function register(Patient $patient, ?string $phone, int $userId): PatientCabinet
     {
-        $now = time();
-        $cabinet = new PatientCabinet(['patient_id' => $patient->id, 'phone' => $phone, 'status' => PatientCabinet::ACTIVE, 'registered_by' => $userId > 0 ? $userId : null, 'created_at' => $now, 'updated_at' => $now]);
-        $cabinet->save(false);
-        $patient->populateRelation('cabinet', $cabinet);
-        try {
-            PortalPublisher::cabinet($patient, $cabinet);
-        } catch (\Throwable $e) {
-            Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
-        }
-        \common\models\PatientEvent::cabinet((int) $patient->id, 'create', $phone !== null ? Tr::fmt('кабинет на портале зарегистрирован, телефон {phone}', ['phone' => $phone]) : Tr::src('кабинет на портале зарегистрирован'));
+        // кабинет, событие и команда порталу (PortalOutbox, та же база) — одной транзакцией
+        return Yii::$app->db->transaction(static function () use ($patient, $phone, $userId): PatientCabinet {
+            $now = time();
+            $cabinet = new PatientCabinet(['patient_id' => $patient->id, 'phone' => $phone, 'status' => PatientCabinet::ACTIVE, 'registered_by' => $userId > 0 ? $userId : null, 'created_at' => $now, 'updated_at' => $now]);
+            $cabinet->save(false);
+            $patient->populateRelation('cabinet', $cabinet);
+            try {
+                PortalPublisher::cabinet($patient, $cabinet);
+            } catch (\Throwable $e) {
+                Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
+            }
+            \common\models\PatientEvent::cabinet((int) $patient->id, 'create', $phone !== null ? Tr::fmt('кабинет на портале зарегистрирован, телефон {phone}', ['phone' => $phone]) : Tr::src('кабинет на портале зарегистрирован'));
 
-        return $cabinet;
+            return $cabinet;
+        });
     }
 
     /**
@@ -147,15 +150,23 @@ final class CabinetService
         \common\models\PortalShare::updateAll(['revoked_at' => $now], ['and', ['patient_id' => $pid], ['revoked_at' => null]]);
 
         // 5. Только теперь кабинет: команда на портал (он стирает пациента с кабинетом, исследованиями, документами, согласиями) и запись в клинике.
-        if (!PortalPublisher::cabinetDeleted($patient)) {
-            throw new \RuntimeException(Yii::t('medadmin', 'Портал не настроен: удаление кабинета на портале не поставлено в очередь. Файлы уже стёрты; повторите после настройки портала.'));
+        // команда порталу и удаление кабинета в клинике — одной транзакцией (файлы выше уже стёрты, их транзакция не касается)
+        $tx = Yii::$app->db->beginTransaction();
+        try {
+            if (!PortalPublisher::cabinetDeleted($patient)) {
+                throw new \RuntimeException(Yii::t('medadmin', 'Портал не настроен: удаление кабинета на портале не поставлено в очередь. Файлы уже стёрты; повторите после настройки портала.'));
+            }
+            $out['skipped'] = self::$skipped;
+            $cabinet->delete();
+            $patient->populateRelation('cabinet', null);
+            $patient->consent_hash = null;
+            $patient->consent_at = null;
+            $patient->save(false);
+            $tx->commit();
+        } catch (\Throwable $e) {
+            $tx->rollBack();
+            throw $e;
         }
-        $out['skipped'] = self::$skipped;
-        $cabinet->delete();
-        $patient->populateRelation('cabinet', null);
-        $patient->consent_hash = null;
-        $patient->consent_at = null;
-        $patient->save(false);
         \common\models\PatientEvent::cabinet($pid, 'delete', Tr::fmt('кабинет удалён; файлы стёрты из всех хранилищ: исследований {archives}, документов {documents}, файлов от пациента {uploads}; история и записи оставлены', ['archives' => $out['archives'], 'documents' => $out['documents'], 'uploads' => $out['uploads']]));
 
         return $out;
