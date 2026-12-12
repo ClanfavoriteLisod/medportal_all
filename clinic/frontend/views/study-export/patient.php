@@ -28,7 +28,7 @@ foreach (array_reverse($exports) as $e0) {
     <div class="card ma-head mb-3"><div class="card-body">
         <h1 class="mb-1"><?= Html::encode((string) $patient->fullname ?: ('#' . $patient->id)) ?></h1>
         <div class="text-muted">MOID <?= Html::encode((string) $patient->moid) ?><?= $patient->dob ? ' · ' . Yii::t('medadmin', 'Рождение') . ' ' . Html::encode($date((string) $patient->dob)) : '' ?>
-            · <?= Html::a(Yii::t('medadmin', 'Карточка пациента'), ['/patient/view', 'id' => $patient->id]) ?></div>
+            <?php if (\frontend\components\Cabinet::can('study/study-decision')): ?> · <?= Html::a(Yii::t('medadmin', 'Карточка пациента'), ['/patient/view', 'id' => $patient->id]) ?><?php endif; ?></div>
     </div></div>
 
     <?php foreach (['success' => 'success', 'danger' => 'danger'] as $k => $cls): ?>
