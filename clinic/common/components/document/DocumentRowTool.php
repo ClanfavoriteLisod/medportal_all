@@ -17,7 +17,7 @@ interface DocumentRowTool
     public const POINT = 'document.row-tool';
 
     /**
-     * @param object $ui общие куски разметки карточки (frontend\modules\medadmin\components\PatientViewHelper: formDialog и т. п.)
+     * @param object $ui общие куски разметки карточки (frontend\components\PatientViewHelper: formDialog и т. п.)
      * @return string разметка; '' — не показывать
      */
     public function render(View $view, PatientDocument $doc, Patient $patient, object $ui): string;

@@ -17,7 +17,7 @@ use yii\web\UserEvent;
  */
 class ClinicLoginRedirect extends Component implements BootstrapInterface
 {
-    public $target = '/medadmin';
+    public $target = '/';
 
     public function bootstrap($app)
     {

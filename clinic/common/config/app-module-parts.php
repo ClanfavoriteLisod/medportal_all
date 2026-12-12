@@ -12,7 +12,7 @@ return [
     'cabinet' => [
         'blocks' => [
                 'medadmin.patient' => [
-                    'portal' => [\frontend\modules\medadmin\blocks\PortalBlock::class, 40],
+                    'portal' => [\frontend\blocks\PortalBlock::class, 40],
                 ],
             ],
         'extensions' => [
@@ -24,7 +24,7 @@ return [
     'document' => [
         'blocks' => [
                 'medadmin.patient' => [
-                    'docs' => [\frontend\modules\medadmin\blocks\DocsBlock::class, 20],
+                    'docs' => [\frontend\blocks\DocsBlock::class, 20],
                 ],
             ],
     ],
@@ -37,59 +37,59 @@ return [
     ],
     'handout' => [
         'extensions' => [
-                'patient.card-extra' => ['handout' => \frontend\modules\medadmin\components\HandoutCardExtra::class],
+                'patient.card-extra' => ['handout' => \frontend\components\HandoutCardExtra::class],
             ],
     ],
     'misdoc' => [
         'extensions' => [
                 'document.source' => ['mis' => \common\components\misdoc\MisSource::class],
-                'document.add-tool' => ['misdoc' => \frontend\modules\medadmin\components\MisDocAddTool::class],
+                'document.add-tool' => ['misdoc' => \frontend\components\MisDocAddTool::class],
             ],
     ],
     'notify' => [
         'blocks' => [
                 'medadmin.patient' => [
-                    'notifications' => [\frontend\modules\medadmin\blocks\NotificationsBlock::class, 80],
+                    'notifications' => [\frontend\blocks\NotificationsBlock::class, 80],
                 ],
             ],
     ],
     'pacs' => [
         'blocks' => [
                 'medadmin.patient' => [
-                    'downloads' => [\frontend\modules\medadmin\blocks\DownloadsBlock::class, 50],
+                    'downloads' => [\frontend\blocks\DownloadsBlock::class, 50],
                 ],
             ],
     ],
     'patient' => [
         'blocks' => [
                 'medadmin.patient' => [
-                    'main' => [\frontend\modules\medadmin\blocks\MainBlock::class, 30],
-                    'activity' => [\frontend\modules\medadmin\blocks\ActivityBlock::class, 90],
+                    'main' => [\frontend\blocks\MainBlock::class, 30],
+                    'activity' => [\frontend\blocks\ActivityBlock::class, 90],
                 ],
             ],
     ],
     'study' => [
         'blocks' => [
                 'medadmin.patient' => [
-                    'studies' => [\frontend\modules\medadmin\blocks\StudiesBlock::class, 10],
+                    'studies' => [\frontend\blocks\StudiesBlock::class, 10],
                 ],
             ],
     ],
     'upload' => [
         'blocks' => [
                 'medadmin.patient' => [
-                    'uploads' => [\frontend\modules\medadmin\blocks\UploadsBlock::class, 60],
+                    'uploads' => [\frontend\blocks\UploadsBlock::class, 60],
                 ],
             ],
     ],
     'video' => [
         'blocks' => [
                 'medadmin.patient' => [
-                    'videos' => [\frontend\modules\medadmin\blocks\VideoBlock::class, 15],
+                    'videos' => [\frontend\blocks\VideoBlock::class, 15],
                 ],
             ],
         'extensions' => [
-                'document.row-tool' => ['video' => \frontend\modules\medadmin\components\VideoDocRowTool::class],
+                'document.row-tool' => ['video' => \frontend\components\VideoDocRowTool::class],
             ],
     ],
 ];

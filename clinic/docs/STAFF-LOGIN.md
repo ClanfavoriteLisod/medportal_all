@@ -9,7 +9,7 @@
 | Роль | Права | Куда ведёт |
 |---|---|---|
 | `admin` | `manageSystem`, `accessFrontend`, `accessMedadmin` | Backend (`/admin`): настройки, пользователи, роли, аудит |
-| `medadmin` | `accessFrontend`, `accessMedadmin` | кабинет мед.администратора `/medadmin` (после входа попадает туда сам) |
+| `medadmin` | `accessFrontend`, `accessMedadmin` | кабинет сотрудника (право `staff.cabinet`; после входа — сразу в первый раздел, `/patient`) |
 
 | `doctor` | `accessFrontend`, `accessDoctor` | модуль врачей — позже |
 | `user` | `accessFrontend` | общий Frontend ядра |

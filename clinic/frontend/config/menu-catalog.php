@@ -10,7 +10,7 @@ use common\modules\ModuleRegistry;
 
 $items = ['home' => []];
 foreach (ModuleRegistry::sections('workplace') as $key => $sec) {
-    $items[$key] = ['label' => $sec['label'], 'route' => 'medadmin/' . $sec['route']];
+    $items[$key] = ['label' => $sec['label'], 'route' => $sec['route']];
 }
 
 return ['main' => ['items' => $items]];

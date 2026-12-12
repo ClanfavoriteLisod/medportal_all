@@ -164,6 +164,11 @@ if ($mode === 'live') {
     // стили основы — в пакете medportal/core (assets/css, публикуются в web/assets; 2026-12-12)
     $remove[] = 'backend/web/css/core-admin.css';
     $remove[] = 'frontend/web/css/core-frontend.css';
+    // модуль «Рабочее место» убран, кабинет мед.администратора стал обычными контроллерами frontend (кабинет сотрудника, 2026-12-12)
+    foreach (['frontend/modules/medadmin', 'common/modules/workplace', 'common/models/Workplace.php', 'common/components/workplace',
+        'backend/controllers/WorkplaceController.php', 'backend/views/workplace'] as $rel) {
+        $remove[] = $rel;
+    }
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }

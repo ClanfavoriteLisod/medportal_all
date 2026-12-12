@@ -19,11 +19,11 @@ final class MedadminMenu
     /**
      * Пункты меню: разделы модулей (ModuleRegistry::sections('workplace')), видимые сотруднику.
      *
-     * @return list<array{key:string,label:string,route:string}> пункты в порядке показа (route — полный: `medadmin/<контроллер>/<действие>`)
+     * @return list<array{key:string,label:string,route:string}> пункты в порядке показа (route — `<контроллер>/<действие>`, страницы кабинета — контроллеры frontend)
      */
     public static function items(): array
     {
-        if (Yii::$app->user->isGuest || !Yii::$app->user->can('staff.cabinet')) {
+        if (Yii::$app->user->isGuest || !Yii::$app->user->can(\frontend\components\Cabinet::ENTRY)) {
             return [];
         }
         $out = [];
@@ -31,16 +31,16 @@ final class MedadminMenu
             if ($key === 'uploads' && !PatientUpload::sectionVisible()) {
                 continue;
             }
-            if (!ModuleRegistry::canRoute('medadmin', $sec['route'])) {
+            if (!\frontend\components\Cabinet::can($sec['route'])) {
                 continue;
             }
-            $out[] = ['key' => $key, 'label' => $sec['label'], 'route' => 'medadmin/' . $sec['route']];
+            $out[] = ['key' => $key, 'label' => $sec['label'], 'route' => $sec['route']];
         }
 
         return $out;
     }
 
-    /** Главная сотрудника: первый доступный пункт меню (`/medadmin/patient/index`, у эндоскописта — «Записи»); нет кабинета — null. */
+    /** Главная сотрудника: первый доступный пункт меню (`/patient/index`, у эндоскописта — «Записи»); нет кабинета — null. */
     public static function home(): ?string
     {
         $first = self::items()[0] ?? null;

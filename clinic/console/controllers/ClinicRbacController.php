@@ -11,7 +11,7 @@ use yii\console\ExitCode;
  *
  *   php yii clinic-rbac/init
  *
- *   право accessMedadmin — модуль мед.администратора (frontend/modules/medadmin)
+ *   право accessMedadmin — мед.администратор (вход в кабинет сотрудника — staff.cabinet, права модулей — ClinicGrants)
  *   право accessDoctor   — модуль врачей (на будущее, модуль пока не написан)
  *   роль  medadmin       — accessFrontend + accessMedadmin
  *   роль  doctor         — accessFrontend + accessDoctor

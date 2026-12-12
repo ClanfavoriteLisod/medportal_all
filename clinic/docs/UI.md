@@ -1,12 +1,12 @@
-# Интерфейс кабинета мед.администратора
+# Интерфейс кабинета сотрудника
 
-Кабинет — PHP-представления `frontend/modules/medadmin/views` (SPA и API v1 для него убраны: SPA — 2026-12-01, API — 2026-12-11).
+Кабинет — PHP-представления `frontend/views` (одно меню для всех отделений, пункты по правам; spec/MODULES.md, раздел 5) (SPA и API v1 для него убраны: SPA — 2026-12-01, API — 2026-12-11).
 
 ## Что общее
 
 | Что | Где | Как устроено |
 |---|---|---|
-| Стили кабинета | `frontend/modules/medadmin/assets/css/medadmin.css` | один файл, страница вставляет его сама |
+| Стили кабинета | `frontend/assets/css/medadmin.css` | один файл, страница вставляет его сама |
 | Bootstrap и стили Core | Bootstrap 5.3.8, `core-frontend.css` | `core-frontend.css` — копия файла из Core |
 | Сообщения | `.ma-toasts` + `.alert` | `assets/js/toasts.js` переносит flash-сообщения в плавающие карточки |
 | Язык и тексты | `common/messages/uk-UA/medadmin.php` | один словарь на сервере: ключ — русский текст, значение — украинский; страница берёт его через `Yii::t('medadmin', 'Ключ')`, JS — через `mt('Ключ')` |

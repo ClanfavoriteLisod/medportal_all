@@ -144,7 +144,7 @@ final class CabinetAuto
         if ($cache[$id] === null) {
             return [];
         }
-        \common\components\web\ViewScript::js($view, '@frontend/modules/medadmin/assets/js/cabinet-gate.js', ['cancel' => Yii::t('medadmin', 'Отмена')]);
+        \common\components\web\ViewScript::js($view, '@frontend/assets/js/cabinet-gate.js', ['cancel' => Yii::t('medadmin', 'Отмена')]);
 
         return ['data-cabinet-gate' => json_encode($cache[$id] + ['checked' => $onlyIfChecked], JSON_UNESCAPED_UNICODE)];
     }

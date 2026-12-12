@@ -193,7 +193,7 @@ final class VideoModule extends AppModule
 
 ### 5.3. Этапы
 1. **Сделано 2026-12-12:** видео — группы, «кто публикует» и списки у источника (5.2), право `video.view_all`, модуль «Рабочее место» убран (`m261212_200001`), одно меню по правам (`MedadminMenu::items()`, главная — `MedadminMenu::home()`), вход — `staff.cabinet`.
-2. Страницы кабинета из модуля `frontend/modules/medadmin` → `frontend/controllers` и `frontend/views`, перенаправление `/medadmin/…`; для мед.администратора внешне ничего не меняется.
+2. **Сделано 2026-12-12:** страницы кабинета из модуля `frontend/modules/medadmin` → `frontend/controllers` (базовый `StaffController`), `frontend/views`, `frontend/blocks`, `frontend/components` (`Cabinet::can()`), `frontend/assets`; адреса без префикса (`/patient/view`), перенаправления `/medadmin/…` нет (решение Максима: закладки у всех на «/»); правила внешней программы (`/patients/search`, `/patients.json`, `/queue/uploads…`) не менялись.
 3. Выгрузка исследований для описания (рентгенологи) — отдельное ТЗ: выбор нескольких исследований пациента, архив на FTP/SFTP, «Мои выгрузки».
 
 Прежнее содержание раздела (экземпляры рабочих мест, `WorkplaceRoutes`, этап 3а) — в истории git (до 2026-12-12).

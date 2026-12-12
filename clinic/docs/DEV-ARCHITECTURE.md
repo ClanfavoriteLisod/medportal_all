@@ -10,7 +10,7 @@
 ```
  ┌─────────────┐      ┌───────────────────── КЛИНИКА (medportal) ─────────────────────┐        ┌──────────────┐
  │ МИС         │ ───► │ воркеры (console)         БД клиники        Frontend/Backend │        │ ПОРТАЛ       │
- │ (ARIA,      │ чит. │  mis-import               patient…          /medadmin  (frontend)      │ пациента     │
+ │ (ARIA,      │ чит. │  mis-import               patient…          кабинет    (frontend)      │ пациента     │
  │ Doctor Eleks)│      │  pacs-* / archive-*       study_archive…    /admin     (backend)       │ (отдельный   │
  └─────────────┘      │  portal-sender ──────────────────────────────────────────────► команды │  проект      │
  ┌─────────────┐      │  portal-fetch  ◄────────────────────────────────────────────── события │  patient-    │
@@ -50,10 +50,10 @@
 |---|---|
 | `backend/assets` | `js/*.js`, `css/*.css` страниц админки (подключаются из view через `ViewScript`) |
 | `backend/controllers` | админка системного оператора (`/admin`): подразделения, PACS, портал, хранилища, настройки, воркеры, оформление, пользователи МИС. Все наследуют `SecuredController` (право `manageSystem`) |
-| `frontend/modules/medadmin/assets` | `js/patient-view.js` (карточка пациента, живое обновление блоков), `js/patient-index.js` (поиск) |
-| `frontend/modules/medadmin` | **кабинет мед.администратора** (`/medadmin/...`): пациенты (`PatientController` — список и карточка, `CabinetController` — кабинет пациента на портале, `StudyController` — исследования и архивы), документы, скачивания, присланное, сроки хранения |
+| `frontend/assets` | `js/patient-view.js` (карточка пациента, живое обновление блоков), `js/patient-index.js` (поиск), `css/medadmin.css` |
+| `frontend/controllers`, `frontend/views`, `frontend/blocks`, `frontend/components` | **кабинет сотрудника** (одно меню для всех отделений, пункты по правам; spec/MODULES.md, раздел 5): пациенты (`PatientController` — список и карточка, `CabinetController` — кабинет пациента на портале, `StudyController` — исследования и архивы), документы, видео, скачивания, присланное, сроки хранения, исследования в PACS; базовый — `StaffController` (право `staff.cabinet`), кнопки — `Cabinet::can()` |
 | `frontend/modules/patientapi` | внешний read-only API списка и поиска карточек (`/patients.json`, `/patients/search`) |
-| `frontend/controllers`, `frontend/config` | главная страница клиники, маршруты (`url-rules.php`), подключение модулей (`modules.php`) |
+| `frontend/config` | маршруты (`url-rules.php`), подключение модулей (`modules.php`), меню (`app-menu.php`) |
 | `common/components/*` | вся бизнес-логика (см. 2.2) |
 | `common/models` | ActiveRecord-модели таблиц клиники (см. 4) |
 | `common/mail` | шаблоны писем пациентам |
@@ -105,13 +105,13 @@ Controller / Worker  →  Service (components)  →  Model (ActiveRecord)  →  
 * Контроллер не содержит бизнес-логики сложнее проверки прав, разбора запроса и флеш-сообщения; всё остальное — в компоненте.
 * Компонент не знает про HTTP и сессию (пользователь передаётся параметром `$userId`).
 * Воркер — тонкая обёртка: выбрать работу из очереди и вызвать сервис.
-* Доступ — только в базовом `SecuredController` (в backend, frontend и в каждом модуле свой); `behaviors()` в дочерних контроллерах **не переопределяются**. Права: `manageSystem` (backend), `accessFrontend` + `accessMedadmin` (кабинет), роли заводит `php yii clinic-rbac/init`.
+* Доступ — только в базовом `SecuredController` (в backend, frontend и в каждом модуле свой); `behaviors()` в дочерних контроллерах **не переопределяются**. Права: `manageSystem` (backend), `accessFrontend` + `staff.cabinet` (кабинет сотрудника, базовый `StaffController`), разделы и кнопки — права модулей, роли заводит `php yii clinic-rbac/init`.
 * Каждый view начинается комментарием `// namespace backend\views\<папка>` или `// namespace frontend\views\...` — одноимённые файлы есть и в backend, и во frontend.
-* **JS и CSS не пишутся внутри view.** Скрипты лежат в `assets/js/<имя>.js`, стили — в `assets/css/<имя>.css` рядом с модулем (`backend/assets`, `frontend/modules/medadmin/assets`) и подключаются одной строкой: `ViewScript::js($this, '@backend/assets/js/pacs-index.js', [...данные...])` / `ViewScript::css(...)` (`common/components/web/ViewScript.php`). Данные из PHP (адреса, ИД, интервалы) передаются массивом третьего параметра и читаются в файле как `var cfg = (window.pageConfig || {})['имя-файла'] || {};` — подставлять PHP-переменные в текст скрипта нельзя. Файлы публикуются штатным assetManager (при невозможности публикации выводятся в страницу).
+* **JS и CSS не пишутся внутри view.** Скрипты лежат в `assets/js/<имя>.js`, стили — в `assets/css/<имя>.css` (`backend/assets`, `frontend/assets`) и подключаются одной строкой: `ViewScript::js($this, '@backend/assets/js/pacs-index.js', [...данные...])` / `ViewScript::css(...)` (`common/components/web/ViewScript.php`). Данные из PHP (адреса, ИД, интервалы) передаются массивом третьего параметра и читаются в файле как `var cfg = (window.pageConfig || {})['имя-файла'] || {};` — подставлять PHP-переменные в текст скрипта нельзя. Файлы публикуются штатным assetManager (при невозможности публикации выводятся в страницу).
 * **Размер.** Файл, который не помещается на экран (ориентир — 300–350 строк), делится по ответственности: контроллер — на контроллеры по темам (общее — в `PatientBaseController`), view — на части `_*.php` в той же папке (в `render` передаются только нужные переменные, каждая часть начинается с `@var`), сервис — на классы по этапам (`DocumentService` → `DocumentCloud`/`DocumentFiles`/`DocumentStatus`). Идентификаторы действий при делении сохраняются: на них завязан список `verbs` в `SecuredController`.
 * Тексты интерфейса — украинский; технические сообщения администратору и комментарии — русский.
 
-### Карточка пациента (`/medadmin/patient/view`)
+### Карточка пациента (`/patient/view`)
 
 `PatientController::actionView` собирает данные и отдаёт `views/patient/view.php`: он только считает общие переменные, выводит шапку и вкладки и подключает части.
 
@@ -124,7 +124,7 @@ Controller / Worker  →  Service (components)  →  Model (ActiveRecord)  →  
 | `_studies` | вкладка «Дослідження» | `_study` → `_study-info`, `_study-archive` (→ `_study-steps`), `_study-docs`, `_study-decision` |
 | `_activity` | вкладка «Активність» | — |
 
-Формы действий отправляют POST в `CabinetController` (`cabinet/…`, `portal-…`) и `StudyController` (`study/…`, `archive-…`), оба возвращают в карточку. Общие куски разметки (кнопка «історія», окно с формой, формы загрузки и прикрепления) — класс `frontend\modules\medadmin\components\PatientViewHelper`; экземпляр `$ui` создаётся в `view.php` и передаётся в части, которым он нужен.
+Формы действий отправляют POST в `CabinetController` (`cabinet/…`, `portal-…`) и `StudyController` (`study/…`, `archive-…`), оба возвращают в карточку. Общие куски разметки (кнопка «історія», окно с формой, формы загрузки и прикрепления) — класс `frontend\components\PatientViewHelper`; экземпляр `$ui` создаётся в `view.php` и передаётся в части, которым он нужен.
 
 ## 4. Данные (таблицы клиники)
 
@@ -193,7 +193,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 | Новая команда клиника → портал | метод в `PortalPublisher`, правило в `PortalCommand`, обработка в `CommandApplier` портала; строка в `docs/PORTAL-SYNC.md` (основа: `app/docs/`) |
 | Новый воркер | класс в `console/workers` (наследник `BaseWorker`, метод `tick()`), строка в `console/config/app-workers.php`, при необходимости настройка интервала; описать в `WORKERS.md` |
 | Новый шаг подготовки исследования | `StudyPipeline` (шаги, веса `WEIGHTS`, `activeStep`), воркер и статусы в `PacsDownloadJob`/`StudyArchive`, отображение в `views/patient/_study-steps.php` |
-| Новая страница мед.админа | контроллер в `frontend/modules/medadmin/controllers` (наследник `SecuredController`), view с комментарием `// namespace`, глаголы POST — в списке `SecuredController`; пункт меню |
+| Новая страница кабинета | контроллер в `frontend/controllers` (наследник `StaffController`), право действия — в `actions()` модуля (интерфейс `medadmin`), view с комментарием `// namespace`, глаголы POST — в списке `StaffController`; пункт меню — `sections()` модуля |
 | Новый источник МИС | класс-источник (`MisSourceInterface` / `BaseSource`) и строка в `MisTypes` |
 
 Порядок работы: правка в нужном слое (основа и пакеты `vendor/medportal/*`, `clinic`, `portal`) → `php -l` изменённых файлов → `./tools/build.sh` → проверка собранного `dist/medportal-install/app` → обновление на сервере (`./tools/deploy.sh dev`; повторно безопасно, миграции применяются `php yii migrate`).
