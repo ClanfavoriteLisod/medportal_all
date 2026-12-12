@@ -25,8 +25,8 @@ class PacsCompressService
      */
     public function run(PacsDownloadJob $job): string
     {
-        $format = (string) Yii::$app->settings->get('archive.recompress');
-        $codec = RecompressFormat::codec($format) ?? 'j2k';
+        $profile = PrepareProfile::of($job); // настройки сжатия — кабинета пациента или выгрузки для описания
+        $codec = $profile->codec();
         $job->status = PacsDownloadJob::COMPRESSING;
         $job->compress_attempts = (int) $job->compress_attempts + 1;
         $job->compress_started_at = time();
@@ -42,10 +42,10 @@ class PacsCompressService
             if ($jobDir === '' || !is_dir($dicomDir)) {
                 throw new PermanentFailure('Нет папки со скачанными файлами (' . $dicomDir . '): скачайте исследование заново.');
             }
-            if (RecompressFormat::enabled()) {
+            if ($profile->compress()) {
                 $log .= $this->compressPython($job, $dicomDir, $codec);
             } else {
-                $log .= "Сжатие снимков выключено (archive.recompress): этап пропущен.\n"; // выключили, пока задание ждало
+                $log .= "Сжатие снимков выключено в профиле «{$profile->id}»: этап пропущен.\n"; // выключили, пока задание ждало
             }
             if ($this->cancelled($job)) {
                 return PacsDownloadJob::CANCELLED;

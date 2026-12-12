@@ -73,6 +73,8 @@ abstract class StaffController extends SecuredController
             'publish' => ['post'],
             'hide' => ['post'],
             'delete' => ['post'],
+            'create' => ['post'],
+            'resend' => ['post'],
             'attach' => ['post'],
             'detach' => ['post'],
             'accept' => ['post'],

@@ -13,6 +13,7 @@ use yii\db\ActiveRecord;
  * @property string|null $modality модальности исследования (CT, MR\SR…)
  * @property string|null $study_datetime дата и время исследования
  * @property string $study_iuid
+ * @property string $profile профиль подготовки (PrepareProfile): portal — кабинет пациента, export — выгрузка для описания
  * @property string $status queued | running | downloaded | compressing | compressed | preparing | done | error | cancelled
  * @property int $attempts
  * @property int|null $retry_after
@@ -88,12 +89,13 @@ class PacsDownloadJob extends ActiveRecord
     }
 
     /**
-     * Ставит исследование в очередь. Если по нему уже есть задание «в очереди»/«скачивается»/«ждёт сжатия»/«сжимается»/«скачано» — второе не создаётся.
+     * Ставит исследование в очередь. Если по нему уже есть задание того же профиля «в очереди»/«скачивается»/«ждёт сжатия»/«сжимается»/«скачано» —
+     * второе не создаётся. Профиль (PrepareProfile): portal — кабинет пациента, export — выгрузка для описания.
      */
-    public static function enqueue(string $studyIuid, ?int $patientId, ?int $userId, ?int $serverId = null, ?array $study = null): self
+    public static function enqueue(string $studyIuid, ?int $patientId, ?int $userId, ?int $serverId = null, ?array $study = null, string $profile = \common\components\pacs\PrepareProfile::PORTAL): self
     {
-        $existing = static::find()->where(['study_iuid' => $studyIuid, 'status' => [self::QUEUED, self::RUNNING, self::DOWNLOADED, self::COMPRESSING, self::COMPRESSED, self::PREPARING, self::DONE]])->orderBy(['id' => SORT_DESC])->one();
-        if ($existing !== null && $existing->status === self::DONE && ($existing->dir === null || $existing->dir === '') && !StudyArchive::find()->where(['job_id' => $existing->id])->exists()) {
+        $existing = static::find()->where(['study_iuid' => $studyIuid, 'profile' => $profile, 'status' => [self::QUEUED, self::RUNNING, self::DOWNLOADED, self::COMPRESSING, self::COMPRESSED, self::PREPARING, self::DONE]])->orderBy(['id' => SORT_DESC])->one();
+        if ($existing !== null && $existing->status === self::DONE && ($existing->dir === null || $existing->dir === '') && ($profile !== \common\components\pacs\PrepareProfile::PORTAL || !StudyArchive::find()->where(['job_id' => $existing->id])->exists())) {
             // скачано, но файлов уже нет и архива нет (его убрали при отмене публикации): повторно использовать нечего — скачиваем заново
             $existing->status = self::CANCELLED;
             $existing->error = \common\components\i18n\Tr::src('подготовка архива отменена: публикация отменена');
@@ -103,7 +105,7 @@ class PacsDownloadJob extends ActiveRecord
         if ($existing !== null) {
             return $existing;
         }
-        $job = new static(['study_iuid' => $studyIuid, 'patient_id' => $patientId, 'status' => self::QUEUED, 'attempts' => 0, 'created_by' => $userId, 'created_at' => time(), 'pacs_server_id' => $serverId]);
+        $job = new static(['study_iuid' => $studyIuid, 'profile' => $profile, 'patient_id' => $patientId, 'status' => self::QUEUED, 'attempts' => 0, 'created_by' => $userId, 'created_at' => time(), 'pacs_server_id' => $serverId]);
         $job->fillStudyInfo($study);
         $job->save(false);
 
@@ -198,14 +200,14 @@ class PacsDownloadJob extends ActiveRecord
         $this->prepare_attempts = 0;
     }
 
-    /** Последние задания по исследованиям: study_iuid => задание. */
+    /** Последние задания кабинета пациента (профиль portal) по исследованиям: study_iuid => задание. */
     public static function latestFor(array $iuids): array
     {
         if ($iuids === []) {
             return [];
         }
         $out = [];
-        foreach (static::find()->where(['study_iuid' => array_values($iuids)])->orderBy(['id' => SORT_ASC])->all() as $j) {
+        foreach (static::find()->where(['study_iuid' => array_values($iuids), 'profile' => \common\components\pacs\PrepareProfile::PORTAL])->orderBy(['id' => SORT_ASC])->all() as $j) {
             $out[$j->study_iuid] = $j; // последнее по id перезапишет раннее
         }
 

@@ -13,7 +13,7 @@ $mis = static fn($v): string => preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{
 <div class="col-xl-3 col-md-6">
     <div class="pv-sub<?= ($st['dob_state'] ?? '') === 'diff' ? ' warn' : '' ?>">
         <div class="pv-cap"><?= Yii::t('medadmin', 'Исследование') ?></div>
-        <div class="pv-study-title"><?= Html::encode(trim((string)($st['mods_in_study'] ?? '') . ' ' . (string)($st['study_desc'] ?? '')) ?: Yii::t('medadmin', 'Исследование')) ?><?= $internalBadge ?></div>
+        <div class="pv-study-title"><?php if (\frontend\components\Cabinet::can('study-export/create')): ?><input type="checkbox" class="form-check-input me-2" name="iuids[]" form="pv-export-form" value="<?= Html::encode((string) $st['study_iuid']) ?>" title="<?= Html::encode(Yii::t('medadmin', 'Отметить для выгрузки для описания')) ?>"><?php endif; ?><?= Html::encode(trim((string)($st['mods_in_study'] ?? '') . ' ' . (string)($st['study_desc'] ?? '')) ?: Yii::t('medadmin', 'Исследование')) ?><?= $internalBadge ?></div>
         <dl class="pv-kv">
 
             <dt><?= Yii::t('medadmin', 'Дата исследования') ?></dt>

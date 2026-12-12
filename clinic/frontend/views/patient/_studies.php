@@ -44,6 +44,19 @@ use yii\helpers\Html;
                 <div class="col-xl-2 col-lg-6 d-flex align-items-center gap-2"><span class="small text-muted" data-flt-count></span><button type="button" class="btn btn-outline-secondary d-none" data-flt-reset><?= Yii::t('medadmin', 'Сбросить') ?></button></div>
             </div></div></div>
             <?php endif; ?>
+            <?php if (\frontend\components\Cabinet::can('study-export/create')): ?>
+            <div class="card mb-3" data-pv-keep><div class="card-body">
+                <?= Html::beginForm(['/study-export/create', 'patient' => $patient->id], 'post', ['id' => 'pv-export-form', 'class' => 'row g-2 align-items-end']) ?>
+                    <div class="col-12"><span class="pv-cap mb-0"><?= Yii::t('medadmin', 'Выгрузка для описания') ?></span>
+                        <div class="form-text"><?= Yii::t('medadmin', 'Отметьте исследования галочками: они соберутся в один архив, получатель получит письмо со ссылкой.') ?></div></div>
+                    <div class="col-lg-4"><label class="form-label small mb-1"><?= Yii::t('medadmin', 'Кому письмо') ?></label>
+                        <?= Html::dropDownList('recipient', (int) Yii::$app->user->id, \common\components\export\StudyExportService::recipients((int) Yii::$app->user->id), ['class' => 'form-select']) ?></div>
+                    <div class="col-lg-5"><label class="form-label small mb-1"><?= Yii::t('medadmin', 'Комментарий в письме') ?></label>
+                        <input type="text" name="comment" maxlength="500" class="form-control"></div>
+                    <div class="col-lg-3"><button type="submit" class="btn btn-primary w-100"><?= Yii::t('medadmin', 'Выгрузить для описания') ?></button></div>
+                <?= Html::endForm() ?>
+            </div></div>
+            <?php endif; ?>
             <div class="ma-rows">
             <?php foreach ($pacs['studies'] as $st): ?>
 <?= $this->render('_study', ['avail' => $avail, 'delivery' => $delivery, 'docs' => $docs, 'events' => $events, 'patient' => $patient, 'st' => $st, 'studyLabels' => $studyLabels, 'ui' => $ui]) ?>

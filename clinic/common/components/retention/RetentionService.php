@@ -198,7 +198,7 @@ class RetentionService
         if ($a->path !== null && is_file((string) $a->path)) {
             @unlink((string) $a->path);
         }
-        PacsDownloadJob::updateAll(['status' => PacsDownloadJob::CANCELLED, 'error' => Tr::store($why)], ['study_iuid' => $a->study_iuid, 'status' => PacsDownloadJob::DONE]);
+        PacsDownloadJob::updateAll(['status' => PacsDownloadJob::CANCELLED, 'error' => Tr::store($why)], ['study_iuid' => $a->study_iuid, 'profile' => 'portal', 'status' => PacsDownloadJob::DONE]);
         \common\models\PatientEvent::study((int) $a->patient_id, (string) $a->study_iuid, 'archive_delete', Tr::fmt('архив удалён: {why}', ['why' => $why]));
         $copy = clone $a;
         $a->remove($why);

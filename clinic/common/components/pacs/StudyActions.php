@@ -123,7 +123,7 @@ final class StudyActions
             throw new ActionException(Yii::t('medadmin', 'У исследования нет архива.'));
         }
         // скачанное исследование больше не существует на сервере: задание не должно оставаться «скачано» (повторное подтверждение создаст новое)
-        PacsDownloadJob::updateAll(['status' => PacsDownloadJob::CANCELLED, 'error' => Tr::store(Tr::src('архив удалён администратором'))], ['study_iuid' => $iuid, 'status' => PacsDownloadJob::DONE]);
+        PacsDownloadJob::updateAll(['status' => PacsDownloadJob::CANCELLED, 'error' => Tr::store(Tr::src('архив удалён администратором'))], ['study_iuid' => $iuid, 'profile' => 'portal', 'status' => PacsDownloadJob::DONE]);
         try {
             PortalPublisher::archiveRemoved($patient, $st);
         } catch (\Throwable $e) {

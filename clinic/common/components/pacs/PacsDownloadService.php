@@ -156,7 +156,9 @@ class PacsDownloadService
             $jobDir = self::jobDir(PacsServer::spoolDir(), (int) $job->id);
             $dir = $jobDir; // при сбое очищается (кроме сбоя упаковки: скачанное сохраняем, повтор не скачивает заново)
             $dicomDir = $jobDir . '/' . self::DICOM_SUBDIR;
-            ArchiveViewer::assertReady();
+            if (PrepareProfile::of($job)->viewer) {
+                ArchiveViewer::assertReady();
+            }
 
             $already = is_dir($dicomDir) && self::dirStats($dicomDir)['files'] === $expected;
             if ($already) {
@@ -191,7 +193,7 @@ class PacsDownloadService
                 $job->status = PacsDownloadJob::CANCELLED; // отменили, пока шло скачивание: отмена главнее результата
                 $job->discardFiles(); // скачанное не нужно (повтор после отмены качает заново)
                 $log .= "Задание отменено во время скачивания.\n";
-            } elseif (RecompressFormat::enabled()) {
+            } elseif (PrepareProfile::of($job)->compress()) {
                 $job->status = PacsDownloadJob::DOWNLOADED;
                 $job->compress_done = null;
                 $job->compress_total = null;
@@ -254,20 +256,21 @@ class PacsDownloadService
     }
 
     /**
-     * Упаковка скачанного (и, если включено, сжатого) исследования: DICOMDIR по файлам (настройка archive.make_dicomdir; можно пропустить), затем просмотрщик по настройке archive.viewer:
-     * браузерный (VIEWER.html и кадры) или никакого.
+     * Упаковка скачанного (и, если включено, сжатого) исследования по профилю задания (PrepareProfile): DICOMDIR по файлам (можно пропустить),
+     * затем браузерный просмотрщик (VIEWER.html и кадры) или никакого. Без профиля — профиль кабинета пациента (archive.*).
      * Вызывается воркером подготовки (pacs-prepare) после скачивания и сжатия. $onProgress(done, total): bool — ход подготовки кадров;
      * false — остановить (задание отменили). Возвращает журнал.
      */
-    public function pack(string $jobDir, ?callable $onProgress = null): string
+    public function pack(string $jobDir, ?callable $onProgress = null, ?PrepareProfile $profile = null): string
     {
-        if ((bool) \Yii::$app->settings->get('archive.make_dicomdir')) {
+        $profile ??= PrepareProfile::byId(PrepareProfile::PORTAL);
+        if ($profile->dicomdir) {
             $log = $this->makeDicomdir($jobDir);
         } else {
             @unlink($jobDir . '/DICOMDIR'); // остался от прежней подготовки при выключенной настройке — в архив не кладём
-            $log = "DICOMDIR пропущен: настройка archive.make_dicomdir выключена.\n";
+            $log = "DICOMDIR пропущен: выключен в настройках профиля «{$profile->id}».\n";
         }
-        if (ArchiveViewer::needsBrowser()) {
+        if ($profile->viewer) {
             $log .= (new ArchiveViewer())->build($jobDir, $jobDir . '/' . self::DICOM_SUBDIR, $onProgress);
         }
 

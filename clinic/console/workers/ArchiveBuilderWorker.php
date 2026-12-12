@@ -46,7 +46,7 @@ class ArchiveBuilderWorker extends BaseWorker
     {
         $len = (int) Yii::$app->settings->get('archive.password_length');
         $jobs = PacsDownloadJob::find()->alias('j')
-            ->where(['j.status' => PacsDownloadJob::DONE])
+            ->where(['j.status' => PacsDownloadJob::DONE, 'j.profile' => \common\components\pacs\PrepareProfile::PORTAL]) // выгрузку для описания упаковывает study-export
             ->andWhere(['not', ['j.dir' => null]])
             ->andWhere(['not exists', StudyArchive::find()->where('{{%study_archive}}.job_id = j.id')])
             ->orderBy(['j.id' => SORT_ASC])->limit(20)->all();

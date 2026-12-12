@@ -55,7 +55,7 @@ final class StudyDecision
             } catch (\Throwable $e) {
                 Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
             }
-            \common\models\PacsDownloadJob::updateAll(['status' => \common\models\PacsDownloadJob::CANCELLED], ['study_iuid' => $iuid, 'status' => [\common\models\PacsDownloadJob::QUEUED, \common\models\PacsDownloadJob::DOWNLOADED]]);
+            \common\models\PacsDownloadJob::updateAll(['status' => \common\models\PacsDownloadJob::CANCELLED], ['study_iuid' => $iuid, 'profile' => 'portal', 'status' => [\common\models\PacsDownloadJob::QUEUED, \common\models\PacsDownloadJob::DOWNLOADED]]);
             StudyPublication::cancelPublication($patient, $iuid);
             $result = ['success', Yii::t('medadmin', 'Решение снято: исследование снова не рассмотрено.')];
         } else {
@@ -88,7 +88,7 @@ final class StudyDecision
                 // approve запускает скачивание в фоне (ТЗ И-5): задание в очереди, его возьмёт воркер pacs-download
                 \common\models\PacsDownloadJob::enqueue($iuid, (int) $patient->id, $userId, isset($st['server_id']) ? (int) $st['server_id'] : null, $st);
             } else {
-                \common\models\PacsDownloadJob::updateAll(['status' => \common\models\PacsDownloadJob::CANCELLED], ['study_iuid' => $iuid, 'status' => [\common\models\PacsDownloadJob::QUEUED, \common\models\PacsDownloadJob::DOWNLOADED]]);
+                \common\models\PacsDownloadJob::updateAll(['status' => \common\models\PacsDownloadJob::CANCELLED], ['study_iuid' => $iuid, 'profile' => 'portal', 'status' => [\common\models\PacsDownloadJob::QUEUED, \common\models\PacsDownloadJob::DOWNLOADED]]);
                 StudyPublication::cancelPublication($patient, $iuid);
             }
             $cabinetNote = $decision === \common\models\PatientStudyApproval::APPROVED ? \common\components\cabinet\CabinetAuto::onPublish($patient, $userId) : null; // кабинет создаётся сам при публикации

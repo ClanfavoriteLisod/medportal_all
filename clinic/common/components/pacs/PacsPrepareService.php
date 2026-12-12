@@ -37,7 +37,10 @@ class PacsPrepareService
             if ($jobDir === '' || !is_dir($dicomDir)) {
                 throw new PermanentFailure('Нет папки со скачанными файлами (' . $dicomDir . '): скачайте исследование заново.');
             }
-            ArchiveViewer::assertReady();
+            $profile = PrepareProfile::of($job);
+            if ($profile->viewer) {
+                ArchiveViewer::assertReady();
+            }
 
             $last = 0;
             $checked = 0;
@@ -54,7 +57,7 @@ class PacsPrepareService
                 }
 
                 return true;
-            });
+            }, $profile);
             if ($this->cancelled($job)) {
                 return PacsDownloadJob::CANCELLED;
             }

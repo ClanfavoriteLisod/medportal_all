@@ -65,6 +65,9 @@ return [
     'video-upload' => [
         'class' => \console\workers\VideoUploadWorker::class,
     ],
+    'study-export' => [
+        'class' => \console\workers\StudyExportWorker::class,
+    ],
     'misdoc-sync' => [
         'class' => \console\workers\MisdocSyncWorker::class,
         'intervalSetting' => 'misdoc.interval',
