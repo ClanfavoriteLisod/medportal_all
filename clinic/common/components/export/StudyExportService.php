@@ -49,6 +49,9 @@ final class StudyExportService
         if (StorageRegistry::codeFor(self::PURPOSE) === null) {
             throw new ActionException(Yii::t('medadmin', 'Не настроено хранилище «Выгрузка для описания» (backend → Хранилища → Назначения).'));
         }
+        if (trim((string) Yii::$app->settings->get('study_export.link_url')) === '' || (string) Yii::$app->settings->get('study_export.link_secret') === '') {
+            throw new ActionException(Yii::t('medadmin', 'Не заданы адрес скрипта и ключ подписи ссылок (backend → Модули → Выгрузка для описания).'));
+        }
         $recipientId = $recipientId ?: $userId;
         $email = StaffContacts::email($recipientId);
         if ($email === null) {
@@ -245,7 +248,7 @@ final class StudyExportService
             $storage = StorageRegistry::forCode($code);
             $storage->putFile($name, $file);
             $days = max(1, (int) $settings->get('study_export.days'));
-            $link = $storage->presignDownload($name, $days * 86400);
+            $link = self::link($name);
             $e->updateAttributes([
                 'status' => StudyExport::SENT, 'name' => $name, 'storage_code' => $code, 'size' => $size, 'link' => $link,
                 'sent_at' => time(), 'expires_at' => time() + $days * 86400, 'error' => null, 'retry_after' => null,
@@ -273,6 +276,24 @@ final class StudyExportService
             @unlink($file);
             $e->updateAttributes(['log' => PacsDownloadService::limitLog(trim((string) $e->log . "\n" . date('c') . "\n" . $log))]);
         }
+    }
+
+    /** Подпись ссылки на архив: HMAC-SHA256 имени архива с ключом study_export.link_secret (тот же — в get-config.php скрипта DMZ). */
+    public static function sign(string $name, string $secret): string
+    {
+        return hash_hmac('sha256', $name, $secret);
+    }
+
+    /** Ссылка на архив через скрипт сервера DMZ: `<адрес>?f=<имя>&h=<подпись>`. */
+    public static function link(string $name): string
+    {
+        $url = trim((string) Yii::$app->settings->get('study_export.link_url'));
+        $secret = (string) Yii::$app->settings->get('study_export.link_secret');
+        if ($url === '' || $secret === '') {
+            throw new \RuntimeException('Не заданы адрес скрипта и ключ подписи ссылок (Модули → Выгрузка для описания).');
+        }
+
+        return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query(['f' => $name, 'h' => self::sign($name, $secret)]);
     }
 
     /** Письмо получателю: ссылка и список исследований (тема и текст — настройки study_export.mail_*). */

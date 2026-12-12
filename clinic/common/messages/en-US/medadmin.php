@@ -1495,7 +1495,6 @@ return [
     'Кому письмо' => 'Email to',
     'Комментарий в письме' => 'Comment in the email',
     'Выгрузить для описания' => 'Export for reporting',
-    'Отметить для выгрузки для описания' => 'Select for export for reporting',
     'Мои выгрузки' => 'My exports',
     'Выгрузки исследований для описания всех сотрудников, новые сверху.' => 'Study exports for reporting by all staff, newest first.',
     'Ваши выгрузки исследований для описания (и отправленные вам), новые сверху.' => 'Your study exports for reporting (and those sent to you), newest first.',
@@ -1511,4 +1510,8 @@ return [
     'файлы скачанного исследования уже удалены: «Повторить»' => 'the downloaded study files have already been deleted: "Retry"',
     'архив для описания выгружен, письмо — {to}' => 'archive for reporting uploaded, email to {to}',
     'выгрузка для описания: {n} иссл., письмо — {to}' => 'export for reporting: {n} studies, email to {to}',
+    'Выгружалось' => 'Exported',
+    'Выгрузки этого пациента' => 'This patient\'s exports',
+    'Карточка пациента' => 'Patient card',
+    'Не заданы адрес скрипта и ключ подписи ссылок (backend → Модули → Выгрузка для описания).' => 'The script address and link signing key are not set (backend → Modules → Export for reporting).',
 ];

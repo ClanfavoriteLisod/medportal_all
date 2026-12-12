@@ -27,7 +27,20 @@ class StudyExportController extends PatientBaseController
         return $this->render('index', ['provider' => new ActiveDataProvider(['query' => $q, 'pagination' => ['pageSize' => 50]]), 'all' => $all]);
     }
 
-    /** Из карточки пациента: POST iuids[], recipient, comment. */
+    /**
+     * Выгрузка для описания по пациенту: компактная таблица исследований PACS (по всем MOID пациента) с галочками, получатель, комментарий,
+     * прежние выгрузки пациента. Вид для рентгенолога: без блоков карточки (подтверждения, архивы, портал).
+     */
+    public function actionPatient(int $id)
+    {
+        $p = $this->findPatient($id);
+        $pacs = \common\components\pacs\PacsStudyFinder::forPatient($p, \common\models\PatientMisCard::find()->where(['patient_id' => $p->id])->all());
+        $exports = StudyExport::find()->where(['patient_id' => $p->id])->with(['items'])->orderBy(['id' => SORT_DESC])->limit(20)->all();
+
+        return $this->render('patient', ['patient' => $p, 'pacs' => $pacs, 'exports' => $exports, 'recipients' => StudyExportService::recipients((int) Yii::$app->user->id)]);
+    }
+
+    /** Со страницы выгрузки пациента: POST iuids[], recipient, comment. */
     public function actionCreate(int $patient)
     {
         $p = $this->findPatient($patient);
@@ -39,7 +52,7 @@ class StudyExportController extends PatientBaseController
             Yii::$app->session->setFlash('danger', $e->getMessage());
         }
 
-        return $this->redirect(['/patient/view', 'id' => $p->id, '#' => 'pv-studies']);
+        return $this->redirect(['patient', 'id' => $p->id]);
     }
 
     public function actionRetry(int $id)

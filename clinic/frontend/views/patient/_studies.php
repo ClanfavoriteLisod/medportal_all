@@ -18,6 +18,9 @@ use yii\helpers\Html;
         <h2 class="h6"><?= Yii::t('medadmin', 'Исследования в PACS') ?></h2>
         <div class="form-text mb-1"><?= Yii::t('medadmin', 'Пациент в кабинете видит только подтверждённые исследования (исследование целиком).') ?></div>
         <div class="form-text mb-2"><?= Yii::t('medadmin', 'Поиск по началу MOID:') ?> <?= Html::encode(implode(', ', array_map(static fn ($i) => $i . '…', $pacs['ids'])) ?: '—') ?> (12345, 12345-P, 12345a …)</div>
+        <?php if (\frontend\components\Cabinet::can('study-export/patient')): ?>
+            <?= Html::a(Yii::t('medadmin', 'Выгрузить для описания'), ['/study-export/patient', 'id' => $patient->id], ['class' => 'btn btn-sm btn-outline-primary']) ?>
+        <?php endif; ?>
         </div></div>
         <?php if (!$pacs['configured']): ?>
             <div class="card"><div class="card-body text-muted"><?= Yii::t('medadmin', 'Подключение к PACS не настроено (backend → Интеграции → PACS).') ?></div></div>
@@ -43,19 +46,6 @@ use yii\helpers\Html;
                     <select class="form-select" data-f="mod"><option value=""><?= Yii::t('medadmin', 'Все') ?></option><?php foreach (array_keys($mods) as $m1): ?><option value="<?= Html::encode($m1) ?>"><?= Html::encode($m1) ?></option><?php endforeach; ?></select></div>
                 <div class="col-xl-2 col-lg-6 d-flex align-items-center gap-2"><span class="small text-muted" data-flt-count></span><button type="button" class="btn btn-outline-secondary d-none" data-flt-reset><?= Yii::t('medadmin', 'Сбросить') ?></button></div>
             </div></div></div>
-            <?php endif; ?>
-            <?php if (\frontend\components\Cabinet::can('study-export/create')): ?>
-            <div class="card mb-3" data-pv-keep><div class="card-body">
-                <?= Html::beginForm(['/study-export/create', 'patient' => $patient->id], 'post', ['id' => 'pv-export-form', 'class' => 'row g-2 align-items-end']) ?>
-                    <div class="col-12"><span class="pv-cap mb-0"><?= Yii::t('medadmin', 'Выгрузка для описания') ?></span>
-                        <div class="form-text"><?= Yii::t('medadmin', 'Отметьте исследования галочками: они соберутся в один архив, получатель получит письмо со ссылкой.') ?></div></div>
-                    <div class="col-lg-4"><label class="form-label small mb-1"><?= Yii::t('medadmin', 'Кому письмо') ?></label>
-                        <?= Html::dropDownList('recipient', (int) Yii::$app->user->id, \common\components\export\StudyExportService::recipients((int) Yii::$app->user->id), ['class' => 'form-select']) ?></div>
-                    <div class="col-lg-5"><label class="form-label small mb-1"><?= Yii::t('medadmin', 'Комментарий в письме') ?></label>
-                        <input type="text" name="comment" maxlength="500" class="form-control"></div>
-                    <div class="col-lg-3"><button type="submit" class="btn btn-primary w-100"><?= Yii::t('medadmin', 'Выгрузить для описания') ?></button></div>
-                <?= Html::endForm() ?>
-            </div></div>
             <?php endif; ?>
             <div class="ma-rows">
             <?php foreach ($pacs['studies'] as $st): ?>
