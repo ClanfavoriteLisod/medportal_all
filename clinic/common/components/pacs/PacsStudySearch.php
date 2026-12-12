@@ -110,9 +110,10 @@ final class PacsStudySearch
      */
     private static function shown(string $patId, string $pid, string $show): bool
     {
-        $tail = Moid::tail($patId, $pid !== '' ? $pid : Moid::fromPacsId($patId));
+        $moid = $pid !== '' ? $pid : Moid::fromPacsId($patId);
+        $tail = Moid::tail($patId, $moid);
 
-        return $tail === null ? $pid === '' : Moid::shown($tail, $show);
+        return $tail === null ? $pid === '' : Moid::shown($tail, $moid, $show);
     }
 
     /** Запрос к одному серверу по фильтрам (без limit). */
@@ -195,7 +196,7 @@ final class PacsStudySearch
                 'pat_birthdate' => trim((string) $r['pat_birthdate']) ?: null,
                 'patient_id' => $base !== '' && isset($ids[$base]) ? (int) $ids[$base] : null, // пациент клиники, если нашёлся по MOID карточки
                 'moid_tail' => $tail,
-                'internal' => $tail !== '' && Moid::kind($tail) === Moid::INTERNAL, // 12345a: внутреннее исследование клиники
+                'internal' => $tail !== '' && Moid::kind($tail, $base) === Moid::INTERNAL, // 12345a: внутреннее исследование клиники
                 'added_by' => $sources[(string) $r['study_iuid']] ?? [],
                 'servers' => array_values(array_unique($r['servers'])),
             ];

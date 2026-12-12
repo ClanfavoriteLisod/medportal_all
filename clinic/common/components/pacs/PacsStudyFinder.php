@@ -40,23 +40,23 @@ class PacsStudyFinder
     }
 
     /**
-     * Хвост Patient ID после одного из MOID ('' — без хвоста), если исследование относится к пациенту и показывается по настройке; иначе null.
-     * Берётся самый длинный подходящий MOID.
+     * Какой из MOID пациента стоит в начале Patient ID и хвост после него ('' — без хвоста), если исследование показывается по настройке;
+     * иначе null. Берётся самый длинный подходящий MOID.
      *
      * @param string[] $moids
+     * @return array{moid:string,tail:string}|null
      */
-    public static function tailFor(string $patId, array $moids, ?string $show = null): ?string
+    public static function tailFor(string $patId, array $moids, ?string $show = null): ?array
     {
         $best = null;
-        $len = -1;
         foreach ($moids as $m) {
             $t = Moid::tail($patId, (string) $m);
-            if ($t !== null && strlen((string) $m) > $len) {
-                [$best, $len] = [$t, strlen((string) $m)];
+            if ($t !== null && ($best === null || strlen((string) $m) > strlen($best['moid']))) {
+                $best = ['moid' => (string) $m, 'tail' => $t];
             }
         }
 
-        return $best !== null && Moid::shown($best, $show) ? $best : null;
+        return $best !== null && Moid::shown($best['tail'], $best['moid'], $show) ? $best : null;
     }
 
     /**
@@ -126,12 +126,12 @@ class PacsStudyFinder
             }
             foreach ($rows as $r) {
                 // страховка: то же правило на стороне PHP (если сервер сравнил иначе из-за коллации); хвост — для пометки «внутреннее»
-                $tail = self::tailFor((string) $r['pat_id'], $bases, $show);
-                if ($tail === null) {
+                $hit = self::tailFor((string) $r['pat_id'], $bases, $show);
+                if ($hit === null) {
                     continue;
                 }
-                $r['moid_tail'] = $tail;
-                $r['moid_kind'] = Moid::kind($tail);
+                $r['moid_tail'] = $hit['tail'];
+                $r['moid_kind'] = Moid::kind($hit['tail'], $hit['moid']);
                 $iuid = (string) $r['study_iuid'];
                 if (!isset($byIuid[$iuid])) {
                     $r['server_id'] = (int) $srv->id;

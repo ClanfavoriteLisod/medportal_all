@@ -223,7 +223,6 @@ class PacsController extends Controller
     {
         try {
             $db = $this->db();
-            $suffix = Moid::externalSuffix();
             $show = Moid::show();
             $digits = static fn ($v) => preg_replace('/\D+/', '', (string) $v);
 
@@ -237,7 +236,7 @@ class PacsController extends Controller
                     $ours[$k] = $ours[$k] ?? $digits($r['dob']);
                 }
             }
-            $this->stdout('MOID в клинике: ' . count($ours) . "; хвост другой клиники «{$suffix}»; с хвостом показываются: {$show}\n");
+            $this->stdout('MOID в клинике: ' . count($ours) . "; с хвостом показываются: {$show}\n");
 
             $st = array_fill_keys(['rows', 'exact', 'external', 'internal', 'hidden', 'nomatch', 'dob_same', 'dob_diff', 'dob_missing'], 0);
             $samples = [];
@@ -250,10 +249,10 @@ class PacsController extends Controller
                     $st['exact']++;
                     $dob = $ours[$id];
                 } elseif ($base !== '' && isset($ours[$base]) && ($tail = Moid::tail($id, $base)) !== null) {
-                    $kind = Moid::kind($tail, $suffix);
+                    $kind = Moid::kind($tail, $base);
                     $st[$kind]++;
-                    $tails[$tail] = ($tails[$tail] ?? 0) + 1;
-                    if (!Moid::shown($tail, $show, $suffix)) {
+                    $tails[$tail][$kind] = ($tails[$tail][$kind] ?? 0) + 1;
+                    if (!Moid::shown($tail, $base, $show)) {
                         $st['hidden']++;
                     }
                     $dob = $ours[$base];
@@ -271,13 +270,21 @@ class PacsController extends Controller
             $this->rows([$st]);
             $this->stdout('  exact — ровно MOID; external/internal — MOID + хвост другой клиники / внутренний; hidden — из них скрыто настройкой.' . "\n");
             $this->stdout('  Не найдены, примеры Patient ID: ' . implode(', ', $samples) . "\n");
-            arsort($tails);
-            $this->stdout("\n== Хвосты после MOID (сколько строк) ==\n");
-            foreach (array_slice($tails, 0, 20, true) as $t => $n) {
-                $this->stdout(sprintf("  %-10s %7d  %s%s\n", $t, $n, Moid::kind((string) $t, $suffix) === Moid::EXTERNAL ? 'другая клиника' : 'внутреннее', Moid::shown((string) $t, $show, $suffix) ? '' : ' (скрыто настройкой)'));
+            // хвост и вид (у одного хвоста вид зависит от подразделения MOID: «-P» внешний только у главной клиники)
+            $flat = [];
+            foreach ($tails as $t => $byKind) {
+                foreach ($byKind as $k => $n) {
+                    $flat[] = [(string) $t, $k, $n];
+                }
             }
-            if (count($tails) > 20) {
-                $this->stdout('  … ещё ' . (count($tails) - 20) . " видов\n");
+            usort($flat, static fn (array $a, array $b): int => $b[2] <=> $a[2]);
+            $this->stdout("\n== Хвосты после MOID (сколько строк) ==\n");
+            foreach (array_slice($flat, 0, 20) as [$t, $k, $n]) {
+                $hidden = $show === Moid::SHOW_NONE || ($show === Moid::SHOW_EXTERNAL && $k === Moid::INTERNAL);
+                $this->stdout(sprintf("  %-10s %7d  %s%s\n", $t, $n, $k === Moid::EXTERNAL ? 'другая клиника' : 'внутреннее', $hidden ? ' (скрыто настройкой)' : ''));
+            }
+            if (count($flat) > 20) {
+                $this->stdout('  … ещё ' . (count($flat) - 20) . " видов\n");
             }
 
             $sub = (new Query())->select(['pat_id'])->from('patient')->groupBy('pat_id')->having('COUNT(DISTINCT pat_birthdate) > 1');

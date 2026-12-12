@@ -13,7 +13,8 @@ use yii\db\Expression;
  *
  * Patient ID исследования в PACS = MOID + необязательный хвост. Всё, что после MOID начинается не с цифры, — исследования этого
  * пациента (12345, 12345-P, 12345a, 12345aa, 12345-K); с цифры — другой пациент (123456). Хвост — не часть MOID:
- *  - внешний (`moid.external_suffix`, «-P») — исследование сделано в другой клинике, пациент принёс его;
+ *  - внешний — суффикс исследований других клиник подразделения, которому принадлежит MOID (branch.moid_external_suffix, задаётся
+ *    в подключении к МИС; есть только у главной клиники: 12345-P) — исследование сделано не у нас, пациент принёс его;
  *  - любой другой — внутреннее исследование клиники (12345a — КТ-симуляция и т. п.).
  * Какие исследования искать в PACS и показывать — настройка `moid.suffixed_studies` (действует везде, где исследования ищутся по MOID).
  */
@@ -29,10 +30,67 @@ final class Moid
     public const SHOW_EXTERNAL = 'external';
     public const SHOW_NONE = 'none';
 
-    /** Суффикс исследований другой клиники (moid.external_suffix, по умолчанию «-P»). */
-    public static function externalSuffix(): string
+    /** @var array<int,array{prefix:string,suffix:string,main:bool}>|null подразделения (кэш на минуту: воркеры работают долго) */
+    private static ?array $branches = null;
+
+    private static int $loadedAt = 0;
+
+    private static bool $fixed = false;
+
+    /**
+     * Подразделения для MOID: id => приставка, суффикс исследований других клиник, главная ли. Для тестов — задать вручную.
+     *
+     * @param array<int,array{prefix:string,suffix:string,main:bool}>|null $branches null — перечитать из базы
+     */
+    public static function setBranches(?array $branches): void
     {
-        return trim((string) (Yii::$app?->settings?->get('moid.external_suffix') ?? '-P'));
+        self::$branches = $branches;
+        self::$fixed = $branches !== null;
+    }
+
+    /** @return array<int,array{prefix:string,suffix:string,main:bool}> */
+    private static function branches(): array
+    {
+        if (self::$branches === null || (!self::$fixed && time() - self::$loadedAt > 60)) {
+            self::$loadedAt = time();
+            self::$branches = [];
+            $rows = (new \yii\db\Query())->select(['id', 'moid_prefix', 'moid_external_suffix', 'is_main'])->from('{{%branch}}')->orderBy(['is_main' => SORT_DESC, 'id' => SORT_ASC])->all();
+            foreach ($rows as $r) {
+                self::$branches[(int) $r['id']] = ['prefix' => trim((string) $r['moid_prefix']), 'suffix' => trim((string) $r['moid_external_suffix']), 'main' => (bool) $r['is_main']];
+            }
+        }
+
+        return self::$branches;
+    }
+
+    /** Подразделение, которому принадлежит MOID: по приставке; MOID из цифр — главная клиника без приставки. null — не узнали. */
+    public static function branchIdOf(string $moid): ?int
+    {
+        $prefixes = [];
+        $plain = null;
+        foreach (self::branches() as $id => $b) {
+            if ($b['prefix'] !== '') {
+                $prefixes[$id] = $b['prefix'];
+            } elseif ($plain === null || $b['main']) {
+                $plain ??= $id; // первая по порядку: главные идут первыми
+            }
+        }
+
+        return self::branchOf($moid, $prefixes, $plain);
+    }
+
+    /** Главная ли клиника это подразделение. */
+    public static function isMain(int $branchId): bool
+    {
+        return (self::branches()[$branchId]['main'] ?? false) === true;
+    }
+
+    /** Суффикс исследований других клиник для MOID — из подключения к МИС его подразделения («-P» у главной; у филиалов пусто). */
+    public static function externalSuffix(string $moid): string
+    {
+        $id = self::branchIdOf($moid);
+
+        return $id !== null ? self::branches()[$id]['suffix'] : '';
     }
 
     /** Какие исследования с хвостом искать и показывать (moid.suffixed_studies). */
@@ -64,22 +122,24 @@ final class Moid
         return self::tail($patId, $moid) !== null;
     }
 
-    /** Вид хвоста: plain | external (хвост — ровно суффикс другой клиники «-P») | internal (любой другой: a, aa, b …). */
-    public static function kind(string $tail, ?string $externalSuffix = null): string
+    /**
+     * Вид хвоста после MOID: plain | external (хвост — ровно суффикс других клиник подразделения этого MOID: 12345-P) | internal (любой другой).
+     */
+    public static function kind(string $tail, string $moid): string
     {
         $tail = trim($tail);
         if ($tail === '') {
             return self::PLAIN;
         }
-        $ext = $externalSuffix ?? self::externalSuffix();
+        $ext = self::externalSuffix($moid);
 
         return $ext !== '' && $tail === $ext ? self::EXTERNAL : self::INTERNAL;
     }
 
-    /** Показывать ли исследование с таким хвостом при настройке $show (по умолчанию — из настроек). */
-    public static function shown(string $tail, ?string $show = null, ?string $externalSuffix = null): bool
+    /** Показывать ли исследование MOID + хвост при настройке $show (по умолчанию — из настроек). */
+    public static function shown(string $tail, string $moid, ?string $show = null): bool
     {
-        $kind = self::kind($tail, $externalSuffix);
+        $kind = self::kind($tail, $moid);
 
         return match ($show ?? self::show()) {
             self::SHOW_NONE => $kind === self::PLAIN,
@@ -90,7 +150,7 @@ final class Moid
 
     /**
      * Условие по Patient ID в PACS для списка MOID с учётом настройки показа: начало MOID и следом не цифра (по индексу);
-     * «только внешний» — ровно MOID или MOID + «-P»; «без хвоста» — ровно MOID. Для Query::andWhere().
+     * «только внешний» — ровно MOID или MOID + суффикс его подразделения (12345-P); «без хвоста» — ровно MOID. Для Query::andWhere().
      * Строки всё равно перепроверяются в PHP ({@see tail()}, {@see shown()}): коллация сервера может сравнивать иначе.
      *
      * @param string[] $moids
@@ -103,9 +163,15 @@ final class Moid
         }
         $show ??= self::show();
         if ($show !== self::SHOW_ALL) {
-            $ext = $show === self::SHOW_EXTERNAL ? self::externalSuffix() : '';
+            $exact = $moids;
+            foreach ($show === self::SHOW_EXTERNAL ? $moids : [] as $m) {
+                $ext = self::externalSuffix($m);
+                if ($ext !== '') {
+                    $exact[] = $m . $ext;
+                }
+            }
 
-            return ['in', $column, $ext === '' ? $moids : array_merge($moids, array_map(static fn (string $m): string => $m . $ext, $moids))];
+            return ['in', $column, $exact];
         }
         $or = ['or'];
         foreach ($moids as $i => $m) {

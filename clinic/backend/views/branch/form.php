@@ -50,6 +50,7 @@ foreach (MisTypes::all() as $code => $type) {
             <div class="col-md-4"><?= $form->field($model, 'mis_username')->textInput(['maxlength' => true, 'autocomplete' => 'off']) ?></div>
             <div class="col-md-4"><?= SecretField::render($this, $form, $model, 'newPassword', 'branch', 'mis_password') ?></div>
             <div class="col-md-4"><?= $form->field($model, 'mis_charset')->dropDownList(MisTypes::charsets(), ['id' => 'branch-mis_charset']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'moid_external_suffix')->textInput(['maxlength' => true, 'placeholder' => 'например -P'])->hint('Хвост Patient ID в PACS для исследований, сделанных не в клинике (принесены пациентом): MOID + суффикс, 12345-P. Обычно задан только у главной клиники; у филиалов пусто.') ?></div>
             <div class="col-md-12"><?= $form->field($model, 'import_enabled')->checkbox()->hint('Воркер mis-import читает карточки этого подразделения.') ?></div>
         </div>
     </div></div>

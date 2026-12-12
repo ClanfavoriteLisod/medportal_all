@@ -9,7 +9,7 @@ use common\components\patient\Moid;
 /**
  * Происхождение исследования для срока хранения архива (О-5, Син-12): основная клиника, принесено пациентом или исследование филиала.
  * Определяется по Patient ID исследования в PACS: филиал — по карточке пациента, чей MOID стоит в начале Patient ID (её branch_id;
- * BK65432, BK65432a → карточка BK65432), а если такой карточки нет — по приставке MOID (branch.moid_prefix, за ней цифра); принесённое пациентом — по хвосту другой клиники (moid.external_suffix, «-P»), остальное — основная клиника.
+ * BK65432, BK65432a → карточка BK65432), а если такой карточки нет — по приставке MOID (branch.moid_prefix, за ней цифра); принесённое пациентом — по хвосту других клиник подразделения этого MOID (branch.moid_external_suffix: «-P» у главной), остальное — основная клиника.
  * Классификация — чистая функция, база нужна только forStudy().
  */
 final class StudyOrigin
@@ -25,30 +25,28 @@ final class StudyOrigin
     }
 
     /**
-     * @param array<int,string> $branchPrefixes приставки MOID филиалов (не главной клиники): id подразделения => приставка — если карточка не нашлась
-     * @param array<string,int> $cards карточки пациента: MOID => branch_id подразделения
-     * @param int[] $mainBranchIds подразделения главной клиники (их карточки — не филиал)
+     * @param array<string,int> $cards карточки пациента: MOID => branch_id подразделения (подразделения и их суффиксы — {@see Moid})
      * @return array{origin:string,branch_id:?int}
      */
-    public static function classify(?string $patId, string $suffix, array $branchPrefixes, array $cards = [], array $mainBranchIds = []): array
+    public static function classify(?string $patId, array $cards = []): array
     {
         $patId = trim((string) $patId);
+        $moid = null;
         $branchId = null;
-        $len = -1;
-        foreach ($cards as $moid => $bid) { // карточка, чей MOID стоит в начале Patient ID (самый длинный)
-            if (Moid::tail($patId, (string) $moid) !== null && strlen((string) $moid) > $len) {
-                [$branchId, $len] = [(int) $bid, strlen((string) $moid)];
+        foreach ($cards as $m => $bid) { // карточка, чей MOID стоит в начале Patient ID (самый длинный)
+            if (Moid::tail($patId, (string) $m) !== null && ($moid === null || strlen((string) $m) > strlen($moid))) {
+                [$moid, $branchId] = [(string) $m, (int) $bid];
             }
         }
-        if ($branchId !== null) {
-            $branchId = in_array($branchId, array_map('intval', $mainBranchIds), true) ? null : $branchId;
-        } elseif ($patId !== '') {
-            $branchId = Moid::branchOf(Moid::fromPacsId($patId), $branchPrefixes);
+        if ($moid === null) { // карточки нет — подразделение по приставке
+            $moid = Moid::fromPacsId($patId);
+            $branchId = $moid !== '' ? Moid::branchIdOf($moid) : null;
         }
-        if ($branchId !== null) {
+        if ($branchId !== null && !Moid::isMain($branchId)) {
             return ['origin' => self::BRANCH, 'branch_id' => $branchId];
         }
-        if ($suffix !== '' && $patId !== '' && str_ends_with($patId, $suffix)) {
+        $tail = $moid !== '' ? Moid::tail($patId, $moid) : null;
+        if ($tail !== null && Moid::kind($tail, $moid) === Moid::EXTERNAL) {
             return ['origin' => self::PATIENT, 'branch_id' => null];
         }
 
@@ -56,7 +54,7 @@ final class StudyOrigin
     }
 
     /**
-     * Происхождение исследования пациента: Patient ID берётся из решения мед.администратора (pacs_pat_id), карточки пациента и приставки филиалов — из базы.
+     * Происхождение исследования пациента: Patient ID берётся из решения мед.администратора (pacs_pat_id), карточки пациента — из базы.
      *
      * @return array{origin:string,branch_id:?int}
      */
@@ -67,10 +65,8 @@ final class StudyOrigin
         if ($patId === null || $patId === '') {
             return ['origin' => self::CLINIC, 'branch_id' => null];
         }
-        $prefixes = \common\models\Branch::find()->select('moid_prefix')->where(['is_main' => 0])->andWhere(['<>', 'moid_prefix', ''])->indexBy('id')->column();
-        $main = \common\models\Branch::find()->select('id')->where(['is_main' => 1])->column();
         $cards = \common\models\PatientMisCard::find()->select(['branch_id', 'moid'])->where(['patient_id' => $patientId])->indexBy('moid')->column();
 
-        return self::classify($patId, Moid::externalSuffix(), $prefixes, $cards, $main);
+        return self::classify($patId, $cards);
     }
 }

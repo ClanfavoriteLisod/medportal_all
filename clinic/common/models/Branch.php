@@ -16,6 +16,7 @@ use yii\db\ActiveRecord;
  * @property string $name
  * @property int $is_main главная клиника (у неё приоритет профиля пациента)
  * @property string $moid_prefix приставка MOID в этом подразделении: в МИС номер уже с ней (BK65432), здесь — чтобы узнавать филиал по MOID (у главной клиники обычно пусто)
+ * @property string $moid_external_suffix хвост Patient ID в PACS для исследований, сделанных не у нас (MOID + «-P»); задан только у главной клиники
  * @property string $mis_type none | doctoreleks | aria
  * @property string|null $mis_dsn строка подключения PDO (dblib:…, odbc:…)
  * @property string|null $mis_username
@@ -56,6 +57,9 @@ class Branch extends ActiveRecord
             ['moid_prefix', 'trim'],
             ['moid_prefix', 'string', 'max' => 16],
             ['moid_prefix', 'default', 'value' => ''],
+            ['moid_external_suffix', 'trim'],
+            ['moid_external_suffix', 'string', 'max' => 16],
+            ['moid_external_suffix', 'default', 'value' => ''],
             ['mis_type', 'in', 'range' => array_keys(MisTypes::labels())],
             [['mis_dsn', 'mis_username'], 'trim'],
             // обязателен только когда выбран тип МИС; условие дублируется для проверки в браузере (whenClient), иначе форма требует DSN всегда
@@ -79,6 +83,7 @@ class Branch extends ActiveRecord
             'name' => 'Название',
             'is_main' => 'Главная клиника',
             'moid_prefix' => 'Приставка MOID',
+            'moid_external_suffix' => 'Суффикс исследований других клиник',
             'mis_type' => 'Тип МИС',
             'mis_dsn' => 'Строка подключения (DSN)',
             'mis_username' => 'Пользователь МИС (только чтение)',

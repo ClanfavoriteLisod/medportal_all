@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace common\components\upload;
 
 use common\components\action\ActionException;
+use common\components\patient\Moid;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\PatientUpload;
@@ -31,7 +32,7 @@ final class UploadQueue
     }
 
     /**
-     * @param string $moid только этого пациента: ИД в МИС (первичный или карточки подразделения), с суффиксом «-P» или без; пусто — вся очередь
+     * @param string $moid только этого пациента: MOID (первичный или карточки подразделения), с суффиксом «-P» или без; пусто — вся очередь
      * @return list<array<string,mixed>> очередь: самые давно принятые первыми; закреплённые за программой — только при $withClaimed
      */
     public static function items(bool $withClaimed = false, string $moid = ''): array
@@ -40,9 +41,10 @@ final class UploadQueue
         $q = PatientUpload::find()->where(['status' => UploadStatus::ACCEPTED, 'kind' => UploadStatus::KIND_STUDY])->orderBy(['decided_at' => SORT_ASC, 'id' => SORT_ASC]);
         $moid = trim($moid);
         if ($moid !== '') {
-            $suffix = \common\components\patient\Moid::externalSuffix();
-            if ($suffix !== '' && str_ends_with($moid, $suffix)) {
-                $moid = substr($moid, 0, -strlen($suffix));
+            $base = Moid::fromPacsId($moid); // 12345-P → 12345, если «-P» — суффикс других клиник подразделения этого MOID
+            $suffix = $base !== '' ? Moid::externalSuffix($base) : '';
+            if ($suffix !== '' && $moid === $base . $suffix) {
+                $moid = $base;
             }
             $ids = Patient::find()->select('id')->where(['moid' => $moid, 'merged_into_id' => null])->column();
             $ids = array_merge($ids, \common\models\PatientMisCard::find()->select('patient_id')->where(['moid' => $moid])->column());
@@ -63,8 +65,7 @@ final class UploadQueue
     public static function item(PatientUpload $u): array
     {
         $patient = $u->patient_id > 0 ? Patient::findOne((int) $u->patient_id) : null;
-        $suffix = \common\components\patient\Moid::externalSuffix();
-        $moid = $patient !== null ? (string) $patient->moid : (string) $u->moid;
+        [$moid, $suffix] = self::target($patient, (string) $u->moid);
         $report = $u->report();
         $studies = [];
         foreach ((array) ($report['studies'] ?? []) as $s) {
@@ -87,7 +88,7 @@ final class UploadQueue
             'accepted_at' => $u->decided_at !== null ? (int) $u->decided_at : null,
             'patient' => [
                 'moid' => $moid,
-                'target_patient_id' => $moid . ($suffix !== '' && !str_ends_with($moid, $suffix) ? $suffix : ''), // Patient ID, под которым снимки кладут в PACS
+                'target_patient_id' => $moid . $suffix, // Patient ID, под которым снимки кладут в PACS
                 'fullname' => $patient !== null ? (string) $patient->fullname : null,
                 'dob' => $patient !== null ? $patient->dob : null,
             ],
@@ -181,5 +182,25 @@ final class UploadQueue
     private static function log(PatientUpload $u, string $text, string $client): void
     {
         PatientEvent::log((int) $u->patient_id, 'upload', (string) $u->id, 'queue', str_replace('{client}', $client, $text));
+    }
+
+    /**
+     * MOID и суффикс, под которыми принесённые исследования кладут в PACS: MOID карточки в подразделении, где задан суффикс других клиник
+     * (главная клиника: 12345 + «-P»); у персоны без такой карточки — первичный MOID без суффикса (у филиалов суффикса нет).
+     *
+     * @return array{0:string,1:string}
+     */
+    private static function target(?Patient $patient, string $fallback): array
+    {
+        $moid = $patient !== null ? (string) $patient->moid : trim($fallback);
+        $cards = $patient !== null ? \common\models\PatientMisCard::find()->select('moid')->where(['patient_id' => $patient->id])->orderBy(['id' => SORT_ASC])->column() : [];
+        foreach (array_merge([$moid], $cards) as $m) {
+            $ext = Moid::externalSuffix((string) $m);
+            if ($ext !== '') {
+                return [(string) $m, $ext];
+            }
+        }
+
+        return [$moid, ''];
     }
 }
