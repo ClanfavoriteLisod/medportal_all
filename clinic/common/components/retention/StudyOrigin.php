@@ -7,9 +7,10 @@ namespace common\components\retention;
 use common\components\patient\Moid;
 
 /**
- * Происхождение исследования для срока хранения архива (О-5, Син-12): основная клиника, принесено пациентом или исследование филиала.
- * Определяется по Patient ID исследования в PACS: филиал — по карточке пациента, чей MOID стоит в начале Patient ID (её branch_id;
- * BK65432, BK65432a → карточка BK65432), а если такой карточки нет — по приставке MOID (branch.moid_prefix, за ней цифра); принесённое пациентом — по хвосту других клиник подразделения этого MOID (branch.moid_external_suffix: «-P» у главной), остальное — основная клиника.
+ * Происхождение исследования для срока хранения архива (О-5, Син-12): основная клиника или принесено пациентом.
+ * У филиалов своих аппаратов нет: исследование под MOID филиала — ошибка отправки (по правилам клиники всё хранится под первичным MOID),
+ * оно считается исследованием основной клиники. Принесённое пациентом — хвост после MOID равен суффиксу других клиник подразделения
+ * этого MOID (branch.moid_external_suffix: «-P» у главной). BRANCH остаётся только для старых записей архивов.
  * Классификация — чистая функция, база нужна только forStudy().
  */
 final class StudyOrigin
@@ -25,26 +26,20 @@ final class StudyOrigin
     }
 
     /**
-     * @param array<string,int> $cards карточки пациента: MOID => branch_id подразделения (подразделения и их суффиксы — {@see Moid})
+     * @param string[] $moids MOID пациента (первичный и связанные): хвост считается после самого длинного подходящего
      * @return array{origin:string,branch_id:?int}
      */
-    public static function classify(?string $patId, array $cards = []): array
+    public static function classify(?string $patId, array $moids = []): array
     {
         $patId = trim((string) $patId);
         $moid = null;
-        $branchId = null;
-        foreach ($cards as $m => $bid) { // карточка, чей MOID стоит в начале Patient ID (самый длинный)
-            if (Moid::tail($patId, (string) $m) !== null && ($moid === null || strlen((string) $m) > strlen($moid))) {
-                [$moid, $branchId] = [(string) $m, (int) $bid];
+        foreach ($moids as $m) {
+            $m = trim((string) $m);
+            if ($m !== '' && Moid::tail($patId, $m) !== null && ($moid === null || strlen($m) > strlen($moid))) {
+                $moid = $m;
             }
         }
-        if ($moid === null) { // карточки нет — подразделение по приставке
-            $moid = Moid::fromPacsId($patId);
-            $branchId = $moid !== '' ? Moid::branchIdOf($moid) : null;
-        }
-        if ($branchId !== null && !Moid::isMain($branchId)) {
-            return ['origin' => self::BRANCH, 'branch_id' => $branchId];
-        }
+        $moid ??= Moid::fromPacsId($patId); // MOID пациента не нашёлся — начало Patient ID
         $tail = $moid !== '' ? Moid::tail($patId, $moid) : null;
         if ($tail !== null && Moid::kind($tail, $moid) === Moid::EXTERNAL) {
             return ['origin' => self::PATIENT, 'branch_id' => null];
@@ -54,7 +49,7 @@ final class StudyOrigin
     }
 
     /**
-     * Происхождение исследования пациента: Patient ID берётся из решения мед.администратора (pacs_pat_id), карточки пациента — из базы.
+     * Происхождение исследования пациента: Patient ID берётся из решения мед.администратора (pacs_pat_id), MOID пациента — из базы.
      *
      * @return array{origin:string,branch_id:?int}
      */
@@ -65,8 +60,9 @@ final class StudyOrigin
         if ($patId === null || $patId === '') {
             return ['origin' => self::CLINIC, 'branch_id' => null];
         }
-        $cards = \common\models\PatientMisCard::find()->select(['branch_id', 'moid'])->where(['patient_id' => $patientId])->indexBy('moid')->column();
+        $moids = \common\models\PatientMisCard::find()->select('moid')->where(['patient_id' => $patientId])->column();
+        $moids[] = (string) \common\models\Patient::find()->select('moid')->where(['id' => $patientId])->scalar();
 
-        return self::classify($patId, $cards);
+        return self::classify($patId, $moids);
     }
 }
