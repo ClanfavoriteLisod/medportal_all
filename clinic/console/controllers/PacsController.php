@@ -217,7 +217,8 @@ class PacsController extends Controller
      * Сверка Patient ID из PACS с пациентами клиники: какая доля находится по MOID (как есть или MOID + хвост), совпадают ли даты рождения,
      * какие хвосты после MOID встречаются (внешний «-P», внутренние 12345a …) и сколько из них скрыто настройкой moid.suffixed_studies,
      * и есть ли «коллизии» — один Patient ID у людей с разными датами рождения (тогда искать исследования только по ID нельзя).
-     * Ключи клиники: первичный MOID (patient.moid) и MOID карточек (patient_mis_card.moid, в филиале уже с приставкой).
+     * Ключи клиники: первичный MOID (patient.moid) и связанные — MOID карточек (patient_mis_card.moid, в филиале уже с приставкой) и их branch_moid;
+     * найденное не под первичным MOID (not_primary) — ошибка отправки в PACS.
      */
     public function actionMatch(): int
     {
@@ -226,20 +227,26 @@ class PacsController extends Controller
             $show = Moid::show();
             $digits = static fn ($v) => preg_replace('/\D+/', '', (string) $v);
 
+            // ключи — все связанные MOID (как ищет карточка пациента): первичный, MOID карточек и их branch_moid
             $ours = [];
+            $primary = [];
             foreach ((new Query())->select(['p.moid', 'c.dob'])->from(['p' => '{{%patient}}'])->innerJoin(['c' => '{{%patient_mis_card}}'], 'c.patient_id = p.id AND c.moid = p.moid')->where(['p.merged_into_id' => null])->each(2000) as $r) {
                 $ours[(string) $r['moid']] = $digits($r['dob']);
+                $primary[(string) $r['moid']] = true;
             }
-            foreach ((new Query())->select(['moid', 'dob'])->from('{{%patient_mis_card}}')->each(2000) as $r) {
-                $k = trim((string) $r['moid']);
-                if ($k !== '') {
-                    $ours[$k] = $ours[$k] ?? $digits($r['dob']);
+            foreach ((new Query())->select(['moid', 'branch_moid', 'dob'])->from('{{%patient_mis_card}}')->each(2000) as $r) {
+                foreach ([$r['moid'], $r['branch_moid']] as $k) {
+                    $k = trim((string) $k);
+                    if ($k !== '') {
+                        $ours[$k] = $ours[$k] ?? $digits($r['dob']);
+                    }
                 }
             }
-            $this->stdout('MOID в клинике: ' . count($ours) . "; с хвостом показываются: {$show}\n");
+            $this->stdout('MOID в клинике (первичные и связанные): ' . count($ours) . ', из них первичных ' . count($primary) . "; с хвостом показываются: {$show}\n");
 
-            $st = array_fill_keys(['rows', 'exact', 'external', 'internal', 'hidden', 'nomatch', 'dob_same', 'dob_diff', 'dob_missing'], 0);
+            $st = array_fill_keys(['rows', 'exact', 'external', 'internal', 'hidden', 'not_primary', 'nomatch', 'dob_same', 'dob_diff', 'dob_missing'], 0);
             $samples = [];
+            $notPrimary = [];
             $tails = [];
             foreach ((new Query())->select(['pat_id', 'pat_birthdate'])->from('patient')->each(5000, $db) as $r) {
                 $id = trim((string) $r['pat_id']);
@@ -248,6 +255,7 @@ class PacsController extends Controller
                 if (isset($ours[$id])) {
                     $st['exact']++;
                     $dob = $ours[$id];
+                    $base = $id;
                 } elseif ($base !== '' && isset($ours[$base]) && ($tail = Moid::tail($id, $base)) !== null) {
                     $kind = Moid::kind($tail, $base);
                     $st[$kind]++;
@@ -263,12 +271,19 @@ class PacsController extends Controller
                     }
                     continue;
                 }
+                if (!isset($primary[$base])) { // по правилам — под первичным MOID; под MOID филиала — ошибка отправки
+                    $st['not_primary']++;
+                    if (count($notPrimary) < 8) {
+                        $notPrimary[] = $id;
+                    }
+                }
                 $pd = $digits($r['pat_birthdate']);
                 $st[$pd === '' || $dob === '' ? 'dob_missing' : ($pd === $dob ? 'dob_same' : 'dob_diff')]++;
             }
             $this->stdout("\n== Сверка Patient ID (строк patient в PACS) ==\n");
             $this->rows([$st]);
-            $this->stdout('  exact — ровно MOID; external/internal — MOID + хвост другой клиники / внутренний; hidden — из них скрыто настройкой.' . "\n");
+            $this->stdout('  exact — ровно MOID; external/internal — MOID + хвост другой клиники / внутренний; hidden — из них скрыто настройкой; not_primary — не под первичным MOID (ошибка отправки).' . "\n");
+            $this->stdout('  Не под первичным MOID, примеры: ' . implode(', ', $notPrimary) . "\n");
             $this->stdout('  Не найдены, примеры Patient ID: ' . implode(', ', $samples) . "\n");
             // хвост и вид (у одного хвоста вид зависит от подразделения MOID: «-P» внешний только у главной клиники)
             $flat = [];

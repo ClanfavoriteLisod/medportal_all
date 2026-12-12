@@ -47,7 +47,8 @@ final class UploadQueue
                 $moid = $base;
             }
             $ids = Patient::find()->select('id')->where(['moid' => $moid, 'merged_into_id' => null])->column();
-            $ids = array_merge($ids, \common\models\PatientMisCard::find()->select('patient_id')->where(['moid' => $moid])->column());
+            // связанные MOID: карточка с этим MOID или карточка, у которой он указан как MOID в другом подразделении (branch_moid)
+            $ids = array_merge($ids, \common\models\PatientMisCard::find()->select('patient_id')->where(['or', ['moid' => $moid], ['branch_moid' => $moid]])->column());
             $q->andWhere(['patient_id' => array_values(array_unique(array_map('intval', $ids)))]);
         }
         foreach ($q->each(100) as $u) {
