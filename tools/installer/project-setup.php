@@ -155,6 +155,8 @@ if ($mode === 'live') {
     $remove[] = 'common/modules/sms';
     $remove[] = 'common/components/sms/SmsAddress.php';
     $remove[] = 'common/components/sms/SmsSender.php';
+    // шрифты МИС для PDF документов Doctor Eleks — в пакете medportal/mis (doctoreleks/fonts, 2026-12-12)
+    $remove[] = 'common/fonts';
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }
@@ -171,14 +173,32 @@ if ($mode === 'live') {
         pruneExtra($src, $target . '/packages/' . $pkgDir, 'packages/' . $pkgDir);
         // прежние копии кода пакета прямо в дереве приложения (до выноса в пакет основа и сетевые диски лежали в common/, backend/, …):
         // автозагрузчик Yii ищет сначала там, поэтому старая копия заслонила бы пакет. Файл пакета, которого нет в новом дереве app/, — удаляется.
+        // Каталоги PSR-4 пакета вроде doctoreleks/common/ (несколько каталогов на одно пространство common\) соответствуют common/ приложения.
+        $pkgJson = json_decode((string) @file_get_contents($src . '/composer.json'), true);
+        $roots = [];
+        foreach ((array) ($pkgJson['autoload']['psr-4'] ?? []) as $ns => $dirs) {
+            $appDir = str_replace('\\', '/', (string) $ns);
+            foreach ((array) $dirs as $d) {
+                $d = trim((string) $d, '/') . '/';
+                if ($d !== '/' && $d !== $appDir) {
+                    $roots[$d] = $appDir;
+                }
+            }
+        }
         $pit = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS));
         foreach ($pit as $file) {
             $rel = substr($file->getPathname(), strlen($src) + 1);
+            foreach ($roots as $d => $appDir) {
+                if (str_starts_with($rel, $d)) {
+                    $rel = $appDir . substr($rel, strlen($d));
+                    break;
+                }
+            }
             if ($file->isFile() && str_contains($rel, '/') && !is_file($app . '/' . $rel) && is_file($target . '/' . $rel)) {
                 removePath($target . '/' . $rel, $rel . ': удалён (теперь в пакете ' . $pkgDir . ')');
             }
         }
-        $name = (string) (json_decode((string) @file_get_contents($src . '/composer.json'), true)['name'] ?? '');
+        $name = (string) ($pkgJson['name'] ?? '');
         $vendorDir = $target . '/vendor/' . $name;
         if ($name !== '' && is_dir($vendorDir) && !is_link($vendorDir)) {
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($src, FilesystemIterator::SKIP_DOTS));

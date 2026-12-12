@@ -69,7 +69,7 @@
 
 | Каталог | Ответственность | Ключевые классы |
 |---|---|---|
-| `mis` | чтение карточек и сотрудников из МИС, превращение в «персон» | `MisImportService`, `PatientImporter`, `AriaSource`, `DoctorEleksSource`, `MisUserSyncService`, `PatientAdmins` |
+| `mis` | чтение карточек и сотрудников из МИС, превращение в «персон» | `MisImportService`, `PatientImporter`, `MisUserSyncService`, `PatientAdmins`; типы МИС и источники (Doctor Eleks — и документы, ARIA) — пакет medportal/mis |
 | `pacs` | поиск, скачивание, сжатие, подготовка, упаковка и выгрузка исследований | `PacsStudyFinder`, `PacsDownloadService`, `PacsCompressService`, `PacsPrepareService`, `ArchiveBuilderService`, `ArchiveUploadService`, `StudyPipeline` |
 | `cabinet` | действия мед.администратора с кабинетом пациента (`CabinetActions`: регистрация, телефон, статус, контакты, SMS/email, пароль, ссылка входа, разблокировка): общий код страницы кабинета и API; отказ — `CabinetActionException` |
 | `consent` | кабинет пациента и учёт согласий | `CabinetService`, `ConsentGate` |

@@ -36,7 +36,7 @@ final class MisDocService
         if ($doc === null) {
             throw new \RuntimeException(Yii::t('medadmin', 'Документ МИС не найден у этого пациента.'));
         }
-        $layout = $src->layout((int) $doc['version_id'])->apply(MisdocTemplate::findOne(['branch_id' => (int) $branch->id, 'template_id' => (int) $doc['template_id']]));
+        $layout = self::applyTemplate($src->layout((int) $doc['version_id']), MisdocTemplate::findOne(['branch_id' => (int) $branch->id, 'template_id' => (int) $doc['template_id']]));
         $warnings = [];
         [$doc['html'], $pname] = self::presentation((string) $doc['html'], $layout->presentation);
         if ($layout->presentation !== null && $pname !== $layout->presentation) {
@@ -503,5 +503,29 @@ final class MisDocService
         $item->status = mb_substr((string) ($m['status'] ?? ''), 0, 16);
         $item->forbidden = !empty($m['forbidden']) ? 1 : 0;
         $item->doc_date = $m['date'] ?? null;
+    }
+
+    /** Переопределения шаблона в модуле (MisdocTemplate; по умолчанию — «как в МИС») поверх оформления из МИС. */
+    public static function applyTemplate(DocLayout $l, ?MisdocTemplate $t): DocLayout
+    {
+        if ($t === null) {
+            return $l;
+        }
+        foreach (['header', 'footer'] as $k) {
+            $mode = (string) $t->{$k . '_mode'};
+            if ($mode === 'none') {
+                $l->{$k} = null;
+            } elseif ($mode === 'part' && (int) $t->{$k . '_id'} > 0) {
+                $l->{$k} = (int) $t->{$k . '_id'};
+            }
+        }
+        if ($t->page_numbers === 'on' || $t->page_numbers === 'off') {
+            $l->pageNumbers = $t->page_numbers === 'on';
+        }
+        if ($t->first_page === 'on' || $t->first_page === 'off') {
+            $l->firstPage = $t->first_page === 'on';
+        }
+
+        return $l;
     }
 }

@@ -237,6 +237,10 @@ check_core() {
     pkgs+=("$name")
     copy_tree "$p" "$tmp/.pkg-$name" pkg
     copy_tree "$p" "$tmp" pkg
+    # дополнительные каталоги PSR-4 пакета (doctoreleks/common/ → common\\) — туда, где их ищет проверка: в каталог пространства имён
+    while IFS='|' read -r pdir nsdir; do
+      [ -n "$pdir" ] && [ -d "$tmp/.pkg-$name/$pdir" ] && mkdir -p "$tmp/$nsdir" && cp -a "$tmp/.pkg-$name/$pdir/." "$tmp/$nsdir/"
+    done < <(php -r '$j = json_decode((string) file_get_contents($argv[1]), true) ?: []; foreach ((array) ($j["autoload"]["psr-4"] ?? []) as $ns => $ds) { $n = str_replace("\\", "/", $ns); foreach ((array) $ds as $d) { $d = trim($d, "/") . "/"; if ($d !== "/" && $d !== $n) echo $d, "|", $n, "\n"; } }' "$p/composer.json" 2>/dev/null)
   done
   if (( ${#pkgs[@]} )); then
     echo "проверка пакетов medportal: ${pkgs[*]}"
