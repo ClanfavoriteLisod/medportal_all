@@ -24,7 +24,6 @@ use yii\db\ActiveRecord;
  * @property string $mis_charset кодировка источника (CharsetFix)
  * @property int $import_enabled
  * @property int $active
- * @property int|null $archive_retention_days свой срок хранения архивов исследований подразделения, дней (пусто — по общей настройке филиалов, 0 — бессрочно)
  */
 class Branch extends ActiveRecord
 {
@@ -70,8 +69,6 @@ class Branch extends ActiveRecord
             ['mis_dsn', 'match', 'pattern' => '/^(dblib|odbc|sqlsrv|mysql|pgsql|sybase):/i', 'message' => 'Строка подключения должна начинаться с драйвера: dblib:, odbc: …'],
             ['mis_username', 'string', 'max' => 128],
             ['newPassword', 'string', 'max' => 200],
-            ['archive_retention_days', 'integer', 'min' => 0, 'max' => 36500],
-            ['archive_retention_days', 'default', 'value' => null],
             ['mis_charset', 'in', 'range' => array_keys(MisTypes::charsets())],
             ['is_main', 'validateSingleMain'],
         ];
@@ -91,7 +88,6 @@ class Branch extends ActiveRecord
             'mis_charset' => 'Кодировка источника',
             'import_enabled' => 'Импорт карточек включён',
             'active' => 'Подразделение активно',
-            'archive_retention_days' => 'Срок хранения архивов исследований, дней',
         ];
     }
 

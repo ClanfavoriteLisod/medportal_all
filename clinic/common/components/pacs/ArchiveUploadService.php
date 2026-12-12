@@ -35,13 +35,8 @@ class ArchiveUploadService
     public static function retentionDaysFor(StudyArchive $a): int
     {
         $s = Yii::$app->settings;
-        $branchDays = null;
-        if ($a->origin === \common\components\retention\StudyOrigin::BRANCH && $a->branch_id !== null) {
-            $v = \common\models\Branch::find()->select('archive_retention_days')->where(['id' => (int) $a->branch_id])->scalar();
-            $branchDays = $v === false || $v === null ? null : (int) $v;
-        }
 
-        return \common\components\retention\RetentionPolicy::archiveRetentionDays((string) $a->origin, $branchDays, [
+        return \common\components\retention\RetentionPolicy::archiveRetentionDays((string) $a->origin, [
             'storage_days' => (int) $s->get('storage.retention_days'),
             'external_mode' => (string) $s->get('storage.retention_external_mode'),
             'external_days' => (int) $s->get('storage.retention_external_days'),

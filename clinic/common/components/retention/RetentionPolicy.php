@@ -85,18 +85,17 @@ final class RetentionPolicy
     /**
      * Срок хранения архива исследования, дней (0 — бессрочно): общий (storage.retention_days) либо свой для исследований, принесённых пациентом,
      * и для исследований филиалов (storage.retention_external_*, storage.retention_branch_*; режим «same» — общий, «days» — свой, «unlimited» — бессрочно).
-     * У подразделения может быть собственный срок ($branchDays: NULL — по настройке филиалов, 0 — бессрочно).
      *
      * @param array{storage_days:int,external_mode:string,external_days:int,branch_mode:string,branch_days:int} $cfg
      */
-    public static function archiveRetentionDays(string $origin, ?int $branchDays, array $cfg): int
+    public static function archiveRetentionDays(string $origin, array $cfg): int
     {
         $common = max(0, $cfg['storage_days']);
         if ($origin === StudyOrigin::PATIENT) {
             return self::byMode($cfg['external_mode'], $cfg['external_days'], $common);
         }
         if ($origin === StudyOrigin::BRANCH) {
-            return $branchDays !== null ? max(0, $branchDays) : self::byMode($cfg['branch_mode'], $cfg['branch_days'], $common);
+            return self::byMode($cfg['branch_mode'], $cfg['branch_days'], $common);
         }
 
         return $common;
