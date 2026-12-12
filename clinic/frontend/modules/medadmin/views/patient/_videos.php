@@ -16,14 +16,12 @@ use yii\helpers\Url;
 /** @var array $docs документы пациента (PatientCard::docs: all, byStudy) */
 /** @var frontend\modules\medadmin\components\PatientViewHelper $ui общие куски разметки (диалоги) */
 
-$module = Module::current();
-$w = $module?->workplaceModel();
 $canAdd = Module::can('video/add');
 $canDelete = Module::can('video/delete');
 $canPublish = Module::can('video/publish');
 $canRetry = Module::can('video/retry');
 $userId = (int) Yii::$app->user->id;
-$sources = $canAdd ? VideoSource::forWorkplace($w) : [];
+$sources = $canAdd ? VideoSource::forUser($userId) : [];
 $fmt = Yii::$app->formatter;
 $docLinks = []; // id видео => id прикреплённых документов
 if ($records !== []) {
@@ -67,7 +65,6 @@ $canDocFile = Module::can('document/file');
                             <dt><?= Yii::t('medadmin', 'Дата записи') ?></dt><dd><?= $r->recorded_at ? $fmt->asDatetime($r->recorded_at, 'php:d.m.Y H:i') : '—' ?></dd>
                             <?php if ($r->duration): ?><dt><?= Yii::t('medadmin', 'Длительность') ?></dt><dd><?= gmdate($r->duration >= 3600 ? 'G:i:s' : 'i:s', (int) $r->duration) ?><?= $r->height ? ' · ' . (int) $r->height . 'p' : '' ?></dd><?php endif; ?>
                             <dt><?= Yii::t('medadmin', 'Врач') ?></dt><dd><?= Html::encode($r->doctor?->getDisplayName() ?? '—') ?></dd>
-                            <?php if ($r->workplace !== null): ?><dt><?= Yii::t('medadmin', 'Рабочее место') ?></dt><dd><?= Html::encode($r->workplace->title) ?></dd><?php endif; ?>
                             <dt><?= Yii::t('medadmin', 'Файл') ?></dt><dd class="small text-break"><?= Html::encode(($r->source?->title ?? '—') . ': ' . $r->source_path) ?> · <?= $fmt->asShortSize((int) $r->size, 1) ?></dd>
                             <?php if ((string) $r->comment !== ''): ?><dt><?= Yii::t('medadmin', 'Комментарий') ?></dt><dd><?= Html::encode((string) $r->comment) ?></dd><?php endif; ?>
                         </dl>
@@ -85,11 +82,11 @@ $canDocFile = Module::can('document/file');
                             <dt><?= Yii::t('medadmin', 'Привязано') ?></dt><dd><?= $fmt->asDatetime($r->created_at, 'php:d.m.Y H:i') ?><?= $r->creator !== null ? ', ' . Html::encode($r->creator->getDisplayName()) : '' ?></dd>
                             <?php if ($r->published_at): ?><dt><?= Yii::t('medadmin', 'Опубликовано') ?></dt><dd><?= $fmt->asDatetime($r->published_at, 'php:d.m.Y H:i') ?></dd><?php endif; ?>
                         </dl>
-                        <?php if ($r->status === VideoRecord::REVIEW && !($canPublish && VideoActions::canPublish($r, $w, $userId))): ?>
-                            <div class="small text-muted"><?= VideoPipeline::publishPolicy($r->workplace) === 'medadmin' ? Yii::t('medadmin', 'публикуют мед.администраторы') : Yii::t('medadmin', 'публикует другой сотрудник') ?></div>
+                        <?php if ($r->status === VideoRecord::REVIEW && !($canPublish && VideoActions::canPublish($r, $userId))): ?>
+                            <div class="small text-muted"><?= VideoPipeline::publishPolicy($r->source) === 'medadmin' ? Yii::t('medadmin', 'публикуют мед.администраторы') : Yii::t('medadmin', 'публикует другой сотрудник') ?></div>
                         <?php endif; ?>
                         <div class="pv-foot">
-                            <?php if ($canPublish && VideoActions::canPublish($r, $w, $userId)): ?>
+                            <?php if ($canPublish && VideoActions::canPublish($r, $userId)): ?>
                                 <?= Html::beginForm(['video/publish', 'id' => $r->id], 'post', ['class' => 'd-inline'] + \common\components\cabinet\CabinetAuto::formAttrs($this, $patient)) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
                             <?php elseif ($canPublish && $r->status === VideoRecord::PUBLISHED): ?>
                                 <?= Html::beginForm(['video/hide', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Скрыть'), ['class' => 'btn btn-outline-secondary btn-sm', 'data-confirm' => Yii::t('medadmin', 'Скрыть видео «{title}» от пациента?', ['title' => $r->title])]) ?><?= Html::endForm() ?>
@@ -161,18 +158,33 @@ $canDocFile = Module::can('document/file');
     </div>
 <?php if ($canAdd && $sources !== []):
     $last = (int) VideoRecord::find()->select('source_id')->where(['created_by' => $userId])->andWhere(['source_id' => array_map(static fn ($s) => $s->id, $sources)])->orderBy(['id' => SORT_DESC])->scalar();
-    $presets = \common\components\lists\Lists::strings('video.titles', $w?->listScope() ?? '') ?? [];
+    $source0 = null;
+    foreach ($sources as $s) {
+        if ((int) $s->id === ($last ?: (int) $sources[0]->id)) {
+            $source0 = $s;
+        }
+    }
+    $source0 ??= $sources[0];
+    // частые названия и врачи — свои у каждого источника (списки модуля «Списки»); окно меняет их при выборе папки
+    $bySource = [];
+    foreach ($sources as $s) {
+        $bySource[(int) $s->id] = ['presets' => \common\components\lists\Lists::strings('video.titles', $s->listScope()) ?? [], 'doctors' => VideoActions::doctors($s, $userId)];
+    }
+    $presets = $bySource[(int) $source0->id]['presets'];
     $docs = [];
     foreach (PatientDocument::find()->where(['patient_id' => $patient->id, 'deleted_at' => null])->orderBy(['doc_date' => SORT_DESC, 'id' => SORT_DESC])->limit(100)->all() as $d) {
         $docs[] = ['id' => (int) $d->id, 'label' => $d->getTypeLabel() . ' · ' . $fmt->asDate($d->doc_date, 'php:d.m.Y') . ' · ' . $d->filename];
     }
-    $doctors = VideoActions::doctors($w, $userId);
+    $doctors = $bySource[(int) $source0->id]['doctors'];
     \common\components\web\ViewScript::js($this, '@frontend/modules/medadmin/assets/js/video-add.js', [
         'browse' => Url::to(['video/browse', 'patientId' => $patient->id]),
         'preview' => Url::to(['video/preview']),
         'add' => Url::to(['video/add', 'patientId' => $patient->id]),
-        'sources' => array_map(static fn ($s) => ['id' => (int) $s->id, 'title' => $s->title], $sources),
-        'source' => $last ?: (int) $sources[0]->id,
+        'sources' => array_map(static fn ($s) => ['id' => (int) $s->id, 'title' => $s->title, 'presets' => $bySource[(int) $s->id]['presets'],
+            'doctors' => array_map(static fn ($id, $name) => ['id' => (int) $id, 'name' => $name], array_keys($bySource[(int) $s->id]['doctors']), $bySource[(int) $s->id]['doctors'])], $sources),
+        'source' => (int) $source0->id,
+        'me' => $userId,
+        'chooseDoctor' => Yii::t('medadmin', '— выберите врача —'),
     ]);
 ?>
 <div class="modal fade" id="video-add-modal" tabindex="-1" aria-hidden="true">

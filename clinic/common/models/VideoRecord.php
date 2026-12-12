@@ -17,7 +17,6 @@ use yii\db\ActiveRecord;
  * @property int $id
  * @property string $uid
  * @property int $patient_id
- * @property int|null $workplace_id рабочее место, где привязали (null — кабинет мед.администратора)
  * @property int|null $source_id
  * @property string $source_path путь файла относительно источника (последний известный)
  * @property int $size
@@ -57,7 +56,6 @@ use yii\db\ActiveRecord;
  *
  * @property-read Patient $patient
  * @property-read VideoSource|null $source
- * @property-read Workplace|null $workplace
  * @property-read User|null $doctor
  * @property-read User|null $creator
  */
@@ -98,11 +96,6 @@ class VideoRecord extends ActiveRecord
     public function getSource()
     {
         return $this->hasOne(VideoSource::class, ['id' => 'source_id']);
-    }
-
-    public function getWorkplace()
-    {
-        return $this->hasOne(Workplace::class, ['id' => 'workplace_id']);
     }
 
     public function getDoctor()

@@ -10,7 +10,6 @@ use common\components\storage\StorageCheck;
 use common\components\storage\StorageRegistry;
 use common\models\PatientEvent;
 use common\models\VideoRecord;
-use common\models\Workplace;
 use common\components\media\Ffmpeg;
 use common\components\media\MediaException;
 use Yii;
@@ -181,7 +180,7 @@ final class VideoPipeline
             $storage->putFile($posterKey, $poster, ['contentType' => 'image/jpeg']);
         }
         // «врач публикует сам», но кабинет удалён / пациент против портала — без ответа сотрудника не публикуется: «на проверке»
-        $publish = self::publishPolicy($r->workplace) === 'self' && ($r->patient === null || \common\components\cabinet\CabinetAuto::blockedState($r->patient) === null);
+        $publish = self::publishPolicy($r->source) === 'self' && ($r->patient === null || \common\components\cabinet\CabinetAuto::blockedState($r->patient) === null);
         $now = time();
         $r->updateAttributes([
             'storage_code' => $code, 'storage_key' => $key, 'poster_key' => $posterKey, 'local_path' => null,
@@ -220,10 +219,12 @@ final class VideoPipeline
         return VideoRecord::find()->where(['status' => VideoRecord::DELETED, 'purged_at' => null])->orderBy(['id' => SORT_ASC])->one();
     }
 
-    /** Кто публикует по настройке места: self — сразу, peer/medadmin — «на проверке». У кабинета мед.администратора — сразу. */
-    public static function publishPolicy(?Workplace $w): string
+    /** Кто публикует по настройке источника записи: self — сразу, peer/medadmin — «на проверке». Источник удалён — self. */
+    public static function publishPolicy(?VideoSource $s): string
     {
-        return $w === null ? 'self' : (string) $w->option('video.publish_policy');
+        $p = $s !== null ? (string) $s->publish_policy : 'self';
+
+        return isset(VideoSource::POLICIES[$p]) ? $p : 'self';
     }
 
     /**

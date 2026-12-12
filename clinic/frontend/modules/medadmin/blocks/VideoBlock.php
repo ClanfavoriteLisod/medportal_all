@@ -43,7 +43,7 @@ final class VideoBlock extends PatientBlock
     {
         $id = (int) $ctx->patient->id;
 
-        return $this->records[$id] ??= VideoRecord::alive()->andWhere(['patient_id' => $id])->with(['doctor', 'source', 'workplace', 'creator'])
+        return $this->records[$id] ??= VideoRecord::alive()->andWhere(['patient_id' => $id])->with(['doctor', 'source', 'creator'])
             ->orderBy(['recorded_at' => SORT_DESC, 'id' => SORT_DESC])->all();
     }
 }

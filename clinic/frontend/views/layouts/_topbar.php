@@ -6,9 +6,9 @@ use yii\helpers\Url;
 
 /** @var yii\web\View $this */
 
-// Колокольчик уведомлений сотрудника (кабинет или рабочее место) в шапке frontend (подключает layouts/main.php основы).
-$mount = \common\components\menu\MedadminMenu::currentMount(); // кабинет мед.администратора или рабочее место
-if ($mount === null || !Yii::$app->user->can('staff.inbox')) {
+// Колокольчик уведомлений сотрудника в шапке frontend (подключает layouts/main.php основы).
+$mount = 'medadmin'; // кабинет сотрудника
+if (!Yii::$app->user->can('staff.cabinet') || !Yii::$app->user->can('staff.inbox')) {
     return;
 }
 \common\components\web\ViewScript::css($this, '@frontend/modules/medadmin/assets/css/bell.css');

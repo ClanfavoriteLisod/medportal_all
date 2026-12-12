@@ -9,27 +9,27 @@ use yii\filters\AccessControl;
 
 /**
  * Базовый контроллер модуля medadmin: поверх общего правила Frontend (accessFrontend)
- * требует право accessMedadmin. Это единственное место правил доступа модуля — в контроллерах
+ * требует право staff.cabinet (вход в кабинет сотрудника). Это единственное место правил доступа модуля — в контроллерах
  * модуля behaviors() не переопределяем (так же, как в backend и frontend).
  */
 abstract class SecuredController extends FrontendSecuredController
 {
     /**
-     * Правила доступа модуля: поверх Frontend нужны вход и право `accessMedadmin` (вход в кабинет), а действию — ещё право модуля
+     * Правила доступа модуля: поверх Frontend нужны вход и право `staff.cabinet` (вход в кабинет), а действию — ещё право модуля
      * из AppModule::actions() (интерфейс `medadmin`, например `study/study-decision` → `study.decide`; права — галочками
-     * в backend → Группы доступа). Действие без права в модулях — по одному `accessMedadmin`. Изменяющие действия (`verbs`) — только POST.
+     * в backend → Группы доступа). Действие без права в модулях — по одному праву входа. Изменяющие действия (`verbs`) — только POST.
      */
     public function behaviors()
     {
         $behaviors = parent::behaviors();
-        // Общее правило Frontend пускает по accessFrontend; для модуля его сужаем до accessMedadmin и права действия.
+        // Общее правило Frontend пускает по accessFrontend; для модуля его сужаем до staff.cabinet и права действия.
         $behaviors['access'] = [
             'class' => AccessControl::class,
             'rules' => [
                 ['actions' => ['error'], 'allow' => true],
                 [
                     'allow' => true,
-                    'roles' => [$this->module->entryPermission()], // accessMedadmin или workplace.<код>
+                    'roles' => [$this->module->entryPermission()], // staff.cabinet — вход в кабинет сотрудника
                     'matchCallback' => static fn ($rule, $action): bool => ModuleRegistry::canRoute('medadmin', $action->controller->id . '/' . $action->id),
                 ],
             ],

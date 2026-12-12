@@ -10,27 +10,20 @@ use common\modules\ModuleRegistry;
 use Yii;
 
 /**
- * Единый список пунктов бокового меню кабинета мед.администратора: по нему строятся и меню PHP-кабинета (frontend/views/layouts/main.php).
- * Пункт виден по праву входа в кабинет (accessMedadmin) и праву раздела из модуля (`patient.view`, `pacs.jobs`…), а также по настройкам сервера (например, «От пациентов» — только при включённом приёме).
+ * Единое меню кабинета сотрудника (frontend/views/layouts/main.php): одно для всех отделений (spec/MODULES.md, раздел 5),
+ * пункт виден по праву входа в кабинет (staff.cabinet) и праву раздела из модуля (`patient.view`, `video.view`, `pacs.jobs`…),
+ * а также по настройкам сервера (например, «От пациентов» — только при включённом приёме).
  */
 final class MedadminMenu
 {
     /**
-     * Пункты меню кабинета или рабочего места: разделы модулей (ModuleRegistry::sections('workplace'));
-     * виден раздел, если есть право входа (accessMedadmin / workplace.<код>) и право действия раздела (`patient/index` → patient.view…).
+     * Пункты меню: разделы модулей (ModuleRegistry::sections('workplace')), видимые сотруднику.
      *
-     * @param string|null $workplace код рабочего места; null — модуль текущего запроса, вне кабинета — первое доступное сотруднику
-     * @return list<array{key:string,label:string,route:string}> пункты в порядке показа (route — полный: `<код>/<контроллер>/<действие>`)
+     * @return list<array{key:string,label:string,route:string}> пункты в порядке показа (route — полный: `medadmin/<контроллер>/<действие>`)
      */
-    public static function items(?string $workplace = null): array
+    public static function items(): array
     {
-        $user = Yii::$app->user;
-        $mount = $workplace ?? self::currentMount();
-        if ($mount === null) {
-            return [];
-        }
-        $w = $mount === 'medadmin' ? null : \common\models\Workplace::byCode($mount);
-        if (!$user->can($w !== null ? $w->permission() : 'accessMedadmin')) {
+        if (Yii::$app->user->isGuest || !Yii::$app->user->can('staff.cabinet')) {
             return [];
         }
         $out = [];
@@ -41,46 +34,17 @@ final class MedadminMenu
             if (!ModuleRegistry::canRoute('medadmin', $sec['route'])) {
                 continue;
             }
-            $out[] = ['key' => $key, 'label' => $sec['label'], 'route' => $mount . '/' . $sec['route']];
+            $out[] = ['key' => $key, 'label' => $sec['label'], 'route' => 'medadmin/' . $sec['route']];
         }
 
         return $out;
     }
 
-    /**
-     * Куда относится меню: модуль текущего запроса (кабинет или рабочее место), иначе первое доступное — кабинет мед.администратора,
-     * затем рабочие места по названию.
-     */
-    public static function currentMount(): ?string
+    /** Главная сотрудника: первый доступный пункт меню (`/medadmin/patient/index`, у эндоскописта — «Записи»); нет кабинета — null. */
+    public static function home(): ?string
     {
-        $m = \frontend\modules\medadmin\Module::current();
-        if ($m !== null) {
-            return $m->workplace ?? 'medadmin';
-        }
-        $all = self::mounts();
+        $first = self::items()[0] ?? null;
 
-        return $all !== [] ? array_key_first($all) : null;
-    }
-
-    /** @return array<string,string> доступные сотруднику кабинеты: код => название (для переключателя и входа) */
-    public static function mounts(): array
-    {
-        $user = Yii::$app->user;
-        if ($user->isGuest) {
-            return [];
-        }
-        $out = [];
-        if ($user->can('accessMedadmin')) {
-            $out['medadmin'] = Yii::t('medadmin', 'Мед.администраторы');
-        }
-        if (ModuleRegistry::isEnabled('workplace')) {
-            foreach (\common\models\Workplace::enabledAll() as $code => $w) {
-                if ($user->can($w->permission())) {
-                    $out[$code] = (string) $w->title;
-                }
-            }
-        }
-
-        return $out;
+        return $first !== null ? '/' . $first['route'] : null;
     }
 }

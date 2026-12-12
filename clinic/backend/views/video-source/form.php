@@ -2,20 +2,19 @@
 // namespace backend\views\video-source
 
 use common\models\VideoSource;
-use common\models\Workplace;
 use yii\bootstrap5\ActiveForm;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
 /** @var VideoSource $model */
-/** @var Workplace[] $workplaces */
+/** @var common\models\AccessGroup[] $groups группы доступа */
 /** @var array<int, string> $disks сетевые диски (модуль «Сетевые диски» выключен — пусто) */
 
 $this->title = $model->isNewRecord ? 'Новый источник видео' : 'Источник видео: ' . $model->title;
 $this->params['breadcrumbs'][] = ['label' => 'Модули', 'url' => ['/module/index']];
 $this->params['breadcrumbs'][] = ['label' => 'Видео процедур', 'url' => ['/module/view', 'id' => 'video']];
 $this->params['breadcrumbs'][] = $this->title;
-$selected = array_map('intval', (array) $model->workplaceIdsInput);
+$selected = array_map('intval', (array) $model->groupIdsInput);
 ?>
 <div class="video-source-form">
     <h1><?= Html::encode($this->title) ?></h1>
@@ -56,13 +55,22 @@ $selected = array_map('intval', (array) $model->workplaceIdsInput);
     </div></div>
 
     <div class="card mb-3"><div class="card-body">
-        <h2 class="h6">Каким рабочим местам виден</h2>
-        <div class="form-text mb-2">Ничего не отмечено — всем, у кого есть права видео.</div>
-        <?php foreach ($workplaces as $w): ?>
-            <label class="form-check"><?= Html::checkbox('VideoSource[workplaceIdsInput][]', in_array((int) $w->id, $selected, true), ['value' => $w->id, 'class' => 'form-check-input']) ?> <?= Html::encode($w->title) ?> <code class="small">/<?= Html::encode($w->code) ?></code></label>
+        <h2 class="h6">Отделение: кто пользуется источником</h2>
+        <div class="form-text mb-2">Группы доступа (группы AD), которые видят этот источник в «Додати відео» и его записи в «Записях». Ничего не отмечено — все, у кого есть право «Додати відео». Сотрудники с правом «Видео: все записи» (мед.администраторы) видят все источники.</div>
+        <?php foreach ($groups as $g): ?>
+            <label class="form-check"><?= Html::checkbox('VideoSource[groupIdsInput][]', in_array((int) $g->id, $selected, true), ['value' => $g->id, 'class' => 'form-check-input']) ?> <?= Html::encode($g->title) ?> <code class="small"><?= Html::encode($g->name) ?></code></label>
         <?php endforeach; ?>
-        <?php if ($workplaces === []): ?><p class="text-muted mb-0">Рабочих мест пока нет.</p><?php endif; ?>
+        <?php if ($groups === []): ?><p class="text-muted mb-0">Групп доступа пока нет.</p><?php endif; ?>
+        <div class="mt-3"><?= $form->field($model, 'publish_policy')->dropDownList(VideoSource::POLICIES)->hint('«Коллега» — другой сотрудник из групп источника, не тот, кто привязал, и не врач записи.') ?></div>
     </div></div>
+
+    <?php if (\common\components\lists\Lists::enabled() && !$model->isNewRecord && ($slots = \common\components\lists\Lists::slots('video', 'video_source')) !== []): ?>
+    <div class="card mb-3"><div class="card-body">
+        <h2 class="h6">Списки этого источника</h2>
+        <div class="form-text mb-2">Частые названия процедур и врачи в «Додати відео» при выборе этой папки. Один список можно выбрать у нескольких источников; правится в «Система → Списки».</div>
+        <?= $this->render('@backend/views/lists/_slots', ['slots' => $slots, 'scope' => $model->listScope()]) ?>
+    </div></div>
+    <?php endif; ?>
 
     <?= Html::submitButton('Сохранить', ['class' => 'btn btn-primary']) ?>
     <?= Html::a('Отмена', ['/module/view', 'id' => 'video'], ['class' => 'btn btn-link']) ?>

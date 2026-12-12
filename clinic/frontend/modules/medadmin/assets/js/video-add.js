@@ -1,7 +1,8 @@
 // Окно «Додати відео» (карточка пациента, вкладка «Видео»): файлы источника, предпросмотр с файлового сервера, привязка к пациенту.
 // Подключается из patient/_videos.php через ViewScript::js(). Параметры (PHP → window.pageConfig['video-add']):
 //   browse — адрес списка файлов (JSON; source, from, to, q); preview — адрес предпросмотра (source, path);
-//   add — адрес привязки (POST, JSON); sources — [{id, title}]; source — источник по умолчанию (последний использованный).
+//   add — адрес привязки (POST, JSON); sources — [{id, title, presets: [строки], doctors: [{id, name}]}] — частые названия и врачи у каждого
+//   источника свои (меняются при выборе папки); source — источник по умолчанию (последний использованный); me — id сотрудника; chooseDoctor — подсказка списка.
 (function () {
   var cfg = (window.pageConfig || {})['video-add'] || {};
   var tx = cfg.i18n || {};
@@ -80,7 +81,23 @@
   }
 
   function reload() { clearTimeout(timer); timer = setTimeout(load, 300); }
-  src.addEventListener('change', load);
+  // частые названия и врачи выбранного источника
+  function sourceLists() {
+    var s = (cfg.sources || []).filter(function (x) { return String(x.id) === src.value; })[0];
+    if (!s) { return; }
+    var dl = $('va-presets');
+    if (dl) { dl.innerHTML = ''; (s.presets || []).forEach(function (t) { var o = document.createElement('option'); o.value = t; dl.appendChild(o); }); }
+    var sel = form.querySelector('select[name="doctor"]');
+    if (sel) {
+      var was = sel.value, mine = (s.doctors || []).some(function (d) { return String(d.id) === String(cfg.me); });
+      sel.innerHTML = '';
+      if (!mine) { var p = document.createElement('option'); p.value = ''; p.textContent = cfg.chooseDoctor || ''; sel.appendChild(p); }
+      (s.doctors || []).forEach(function (d) { var o = document.createElement('option'); o.value = String(d.id); o.textContent = d.name; sel.appendChild(o); });
+      var keep = (s.doctors || []).some(function (d) { return String(d.id) === was; });
+      sel.value = keep ? was : (mine ? String(cfg.me) : '');
+    }
+  }
+  src.addEventListener('change', function () { sourceLists(); load(); });
   from.addEventListener('change', load);
   to.addEventListener('change', load);
   q.addEventListener('input', reload);

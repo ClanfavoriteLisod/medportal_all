@@ -8,7 +8,7 @@ use yii\base\Module as BaseModule;
  * Кабинет мед.администратора (раздел 3 ТЗ). Маршруты: /medadmin/<контроллер>/<действие>.
  * Идентификатор именно «medadmin», а не «admin»: путь /admin занят Backend (см. .htaccess ядра).
  *
- * Права: группа мед.администраторов (accessFrontend + accessMedadmin; роль — как группа AD, напр. G_PatAdministrator); правила — в SecuredController модуля.
+ * Права: вход — staff.cabinet (все отделения: мед.администраторы, эндоскопия…), разделы и кнопки — права модулей; правила — в SecuredController модуля.
  * Рядом позже появится модуль doctor со своим базовым контроллером и правом accessDoctor.
  */
 class Module extends BaseModule
@@ -17,22 +17,10 @@ class Module extends BaseModule
 
     public $defaultRoute = 'default';
 
-    /**
-     * Код рабочего места (spec/MODULES.md, раздел 5): тот же модуль подключается под адресом экземпляра (`/endoscopy/…`, WorkplaceRoutes);
-     * null — встроенный кабинет мед.администратора (`/medadmin`, право accessMedadmin).
-     */
-    public ?string $workplace = null;
-
-    /** Право входа: `workplace.<код>` у рабочего места, accessMedadmin у кабинета мед.администратора. */
+    /** Право входа в кабинет сотрудника (все отделения: мед.администраторы, эндоскопия…; spec/MODULES.md, раздел 5). */
     public function entryPermission(): string
     {
-        return $this->workplace !== null ? 'workplace.' . $this->workplace : 'accessMedadmin';
-    }
-
-    /** Настройки рабочего места (null — кабинет мед.администратора: все разделы и вкладки). */
-    public function workplaceModel(): ?\common\models\Workplace
-    {
-        return $this->workplace !== null ? \common\models\Workplace::byCode($this->workplace) : null;
+        return 'staff.cabinet';
     }
 
     /** Модуль текущего запроса, если это кабинет или рабочее место. */

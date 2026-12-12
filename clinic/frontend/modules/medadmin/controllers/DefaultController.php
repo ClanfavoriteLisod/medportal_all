@@ -12,10 +12,10 @@ class DefaultController extends SecuredController
 {
     public function actionIndex()
     {
-        if ($this->module->workplace !== null) { // рабочее место: сразу в первый раздел своего меню
-            $first = \common\components\menu\MedadminMenu::items($this->module->workplace)[0] ?? null;
-            if ($first !== null) {
-                return $this->redirect(['/' . $first['route']]);
+        if (!\Yii::$app->user->can('accessMedadmin')) { // не мед.администратор (эндоскопия…): сразу в первый раздел меню
+            $home = \common\components\menu\MedadminMenu::home();
+            if ($home !== null) {
+                return $this->redirect([$home]);
             }
         }
 

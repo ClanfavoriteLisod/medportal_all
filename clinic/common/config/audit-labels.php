@@ -15,7 +15,6 @@ return [
     'portal_server' => Yii::t('app', 'Подключение к порталу'),
     'patient_document' => Yii::t('app', 'Документ пациента'),
     'staff_contact' => Yii::t('app', 'Телефон сотрудника для пациентов'),
-    'workplace' => Yii::t('app', 'Рабочее место'),
     'video_source' => Yii::t('app', 'Источник видео'),
     'mis_document' => Yii::t('app', 'Документ МИС'),
 ];

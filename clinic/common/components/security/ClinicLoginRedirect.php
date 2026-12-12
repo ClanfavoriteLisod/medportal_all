@@ -99,11 +99,8 @@ class ClinicLoginRedirect extends Component implements BootstrapInterface
             }
             if (Yii::$app->authManager->checkAccess($event->identity->getId(), 'accessMedadmin')) {
                 $user->setReturnUrl([$this->target]);
-            } else {
-                $mount = \common\components\menu\MedadminMenu::currentMount(); // рабочее место сотрудника (по группе AD)
-                if ($mount !== null) {
-                    $user->setReturnUrl(['/' . $mount]);
-                }
+            } elseif (Yii::$app->authManager->checkAccess($event->identity->getId(), 'staff.cabinet')) {
+                $user->setReturnUrl(['/']); // главная сама ведёт в первый доступный раздел кабинета
             }
         });
     }

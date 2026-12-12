@@ -24,6 +24,7 @@ use yii\db\Query;
  * @property int $min_age_minutes файл моложе — ещё пишется, выбрать нельзя
  * @property string|null $name_patterns регулярные выражения (по одному в строке): время записи из пути файла
  * @property bool $enabled
+ * @property string $publish_policy кто публикует записи этого источника: self (врач сам) | peer (коллега из групп источника) | medadmin
  * @property int|null $checked_at
  * @property bool|null $check_ok
  * @property string|null $check_message
@@ -41,8 +42,10 @@ class VideoSource extends ActiveRecord
     public const LOCATION_DISK = 'disk';
     public const LOCATION_FOLDER = 'folder';
 
-    /** @var int[]|null рабочие места для формы (пусто — все) */
-    public $workplaceIdsInput;
+    public const POLICIES = ['self' => 'врач сам, сразу после подготовки', 'peer' => 'коллега из групп этого источника', 'medadmin' => 'мед.администраторы'];
+
+    /** @var int[]|null группы доступа для формы (пусто — все с правом «Додати відео») */
+    public $groupIdsInput;
 
     /** @var string|null где файлы (форма): disk | folder */
     public $location;
@@ -85,7 +88,9 @@ class VideoSource extends ActiveRecord
             ['name_patterns', 'string'],
             ['name_patterns', 'validatePatterns'],
             ['enabled', 'boolean'],
-            ['workplaceIdsInput', 'each', 'rule' => ['integer']],
+            ['groupIdsInput', 'each', 'rule' => ['integer']],
+            ['publish_policy', 'default', 'value' => 'self'],
+            ['publish_policy', 'in', 'range' => array_keys(self::POLICIES)],
         ];
     }
 
@@ -102,7 +107,8 @@ class VideoSource extends ActiveRecord
             'min_age_minutes' => 'Не брать файлы моложе, минут',
             'name_patterns' => 'Время записи из имени (регулярные выражения)',
             'enabled' => 'Включён',
-            'workplaceIdsInput' => 'Рабочие места',
+            'groupIdsInput' => 'Группы доступа',
+            'publish_policy' => 'Кто публикует видео пациенту',
         ];
     }
 
@@ -232,44 +238,73 @@ class VideoSource extends ActiveRecord
         return null;
     }
 
-    /** @return int[] рабочие места, которым виден источник; пусто — всем */
-    public function workplaceIds(): array
+    /** @return int[] id групп доступа источника (пусто — все с правом «Додати відео») */
+    public function groupIds(): array
     {
         if ($this->isNewRecord) {
             return [];
         }
 
-        return array_map('intval', (new Query())->select('workplace_id')->from('{{%video_source_workplace}}')->where(['source_id' => $this->id])->column(static::getDb()));
+        return array_map('intval', (new Query())->select('group_id')->from('{{%video_source_group}}')->where(['source_id' => $this->id])->column(static::getDb()));
+    }
+
+    /** @return string[] роли (имена групп доступа) источника */
+    public function groupRoles(): array
+    {
+        $ids = $this->groupIds();
+
+        return $ids === [] ? [] : array_map('strval', (new Query())->select('name')->from('{{%access_group}}')->where(['id' => $ids])->column(static::getDb()));
     }
 
     /** @param int[] $ids */
-    public function saveWorkplaces(array $ids): void
+    public function saveGroups(array $ids): void
     {
         $db = static::getDb();
-        $db->createCommand()->delete('{{%video_source_workplace}}', ['source_id' => $this->id])->execute();
+        $db->createCommand()->delete('{{%video_source_group}}', ['source_id' => $this->id])->execute();
         $ids = array_values(array_unique(array_map('intval', $ids)));
         if ($ids !== []) {
-            $ids = array_map('intval', Workplace::find()->select('id')->where(['id' => $ids])->column());
-            $db->createCommand()->batchInsert('{{%video_source_workplace}}', ['source_id', 'workplace_id'], array_map(fn ($id) => [$this->id, $id], $ids))->execute();
+            $ids = array_map('intval', (new Query())->select('id')->from('{{%access_group}}')->where(['id' => $ids])->column($db));
+            $db->createCommand()->batchInsert('{{%video_source_group}}', ['source_id', 'group_id'], array_map(fn ($id) => [$this->id, $id], $ids))->execute();
         }
     }
 
+    /** Область списков источника (модуль «Списки»): частые названия и врачи — Lists::strings('video.titles', $s->listScope()). */
+    public function listScope(): string
+    {
+        return 'video_source:' . $this->id;
+    }
+
+    /** Источник сотрудника: без групп, с его группой или у сотрудника право «все записи» (video.view_all — мед.администраторы). */
+    public function isForUser(int $userId): bool
+    {
+        if (Yii::$app->authManager->checkAccess($userId, 'video.view_all')) {
+            return true;
+        }
+        $roles = $this->groupRoles();
+        if ($roles === []) {
+            return true;
+        }
+
+        return array_intersect($roles, array_keys(Yii::$app->authManager->getRolesByUser($userId))) !== [];
+    }
+
     /**
-     * Включённые источники, видимые рабочему месту (null — кабинет мед.администратора: все).
+     * Включённые источники сотрудника (isForUser). Сотрудник в двух группах видит источники обеих.
      *
      * @return self[]
      */
-    public static function forWorkplace(?Workplace $w): array
+    public static function forUser(int $userId): array
     {
-        $q = self::find()->where(['enabled' => true])->orderBy(['title' => SORT_ASC]);
-        if ($w !== null) {
-            $q->andWhere(['or',
-                ['not exists', (new Query())->from('{{%video_source_workplace}} x')->where('x.source_id = {{%video_source}}.id')],
-                ['exists', (new Query())->from('{{%video_source_workplace}} x')->where('x.source_id = {{%video_source}}.id')->andWhere(['x.workplace_id' => $w->id])],
-            ]);
-        }
+        return array_values(array_filter(
+            self::find()->where(['enabled' => true])->orderBy(['title' => SORT_ASC])->all(),
+            static fn (self $s): bool => $s->isForUser($userId),
+        ));
+    }
 
-        return $q->all();
+    /** @return int[] id источников (включённых и нет), чьи записи видит сотрудник в «Записях» без права «все записи» */
+    public static function idsForUser(int $userId): array
+    {
+        return array_map(static fn (self $s): int => (int) $s->id, array_filter(self::find()->all(), static fn (self $s): bool => $s->isForUser($userId)));
     }
 
     /** @return string[] */

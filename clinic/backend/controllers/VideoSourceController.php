@@ -6,7 +6,6 @@ use common\components\video\VideoShare;
 use common\models\AuditLog;
 use common\models\NetShare;
 use common\models\VideoSource;
-use common\models\Workplace;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
@@ -53,16 +52,17 @@ class VideoSourceController extends SecuredController
     private function form(VideoSource $s)
     {
         $isNew = $s->isNewRecord;
-        $s->workplaceIdsInput = $s->workplaceIds();
+        $s->groupIdsInput = $s->groupIds();
         $s->location = $s->locationNow();
         $request = Yii::$app->request;
         if ($s->load($request->post())) {
-            $s->workplaceIdsInput = array_values(array_filter((array) ($request->post('VideoSource')['workplaceIdsInput'] ?? [])));
+            $s->groupIdsInput = array_values(array_filter((array) ($request->post('VideoSource')['groupIdsInput'] ?? [])));
             if ($s->validate()) {
                 $tx = Yii::$app->db->beginTransaction();
                 try {
                     $s->save(false);
-                    $s->saveWorkplaces($s->workplaceIdsInput);
+                    $s->saveGroups($s->groupIdsInput);
+                    \backend\controllers\ListsController::saveBindings((array) $request->post('lists', []), $s->listScope()); // частые названия, врачи
                     AuditLog::log('video_source', (string) $s->id, $isNew ? AuditLog::ACTION_CREATE : AuditLog::ACTION_UPDATE, ['title' => $s->title, 'path' => $s->path()]);
                     $tx->commit();
                 } catch (\Throwable $e) {
@@ -77,7 +77,7 @@ class VideoSourceController extends SecuredController
 
         return $this->render('form', [
             'model' => $s,
-            'workplaces' => Workplace::find()->orderBy(['title' => SORT_ASC])->all(),
+            'groups' => \common\models\AccessGroup::find()->orderBy(['title' => SORT_ASC])->all(),
             'disks' => VideoSource::disksAvailable() ? NetShare::options(false) : [],
         ]);
     }

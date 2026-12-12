@@ -12,7 +12,6 @@ use common\models\PatientDocument;
 use common\models\PatientEvent;
 use common\models\VideoRecord;
 use common\models\VideoSource;
-use common\models\Workplace;
 use Yii;
 
 /**
@@ -28,16 +27,16 @@ final class VideoActions
      * @return array{record: ?VideoRecord, confirm: ?string} confirm — файл уже привязан: текст вопроса (запись не создана, повторить с confirm)
      * @throws ActionException
      */
-    public static function add(Patient $patient, ?Workplace $workplace, array $in, int $userId): array
+    public static function add(Patient $patient, array $in, int $userId): array
     {
         $source = null;
-        foreach (VideoSource::forWorkplace($workplace) as $s) {
+        foreach (VideoSource::forUser($userId) as $s) {
             if ((int) $s->id === (int) $in['source_id']) {
                 $source = $s;
             }
         }
         if ($source === null) {
-            throw new ActionException(Yii::t('medadmin', 'Источник видео недоступен этому рабочему месту.'), 404);
+            throw new ActionException(Yii::t('medadmin', 'Источник видео вам недоступен.'), 404);
         }
         $full = VideoFiles::resolve($source, (string) $in['path']);
         if ($full === null) {
@@ -53,7 +52,7 @@ final class VideoActions
             throw new ActionException(Yii::t('medadmin', 'Укажите название (до 255 знаков).'), 422);
         }
         $doctor = (int) ($in['doctor_id'] ?? 0);
-        if (!isset(self::doctors($workplace, $userId)[$doctor])) {
+        if (!isset(self::doctors($source, $userId)[$doctor])) {
             throw new ActionException(Yii::t('medadmin', 'Выберите врача из списка.'), 422);
         }
         $fp = VideoFiles::fingerprint($full);
@@ -77,7 +76,6 @@ final class VideoActions
         $r = new VideoRecord([
             'uid' => bin2hex(random_bytes(16)),
             'patient_id' => $patient->id,
-            'workplace_id' => $workplace?->id,
             'source_id' => $source->id,
             'source_path' => $rel,
             'size' => (int) filesize($full),
@@ -120,29 +118,29 @@ final class VideoActions
     }
 
     /**
-     * Можно ли текущему сотруднику опубликовать запись (по настройке «Кто публикует» рабочего места, где её привязали):
-     * self — любой с правом video.publish; peer — не тот, кто привязал, и не врач записи; medadmin — только в кабинете мед.администратора.
+     * Можно ли сотруднику опубликовать запись (по настройке «Кто публикует» её источника; право video.publish проверяет контроллер):
+     * self — любой; peer — коллега из групп источника, не тот, кто привязал, и не врач записи; medadmin — мед.администраторы.
      */
-    public static function canPublish(VideoRecord $r, ?Workplace $current, int $userId): bool
+    public static function canPublish(VideoRecord $r, int $userId): bool
     {
         if (!in_array($r->status, [VideoRecord::REVIEW, VideoRecord::HIDDEN], true)) {
             return false;
         }
 
-        return match (VideoPipeline::publishPolicy($r->workplace)) {
-            'peer' => $userId !== (int) $r->created_by && $userId !== (int) $r->doctor_id,
-            'medadmin' => $current === null,
+        return match (VideoPipeline::publishPolicy($r->source)) {
+            'peer' => $userId !== (int) $r->created_by && $userId !== (int) $r->doctor_id && ($r->source === null || $r->source->isForUser($userId)),
+            'medadmin' => Yii::$app->authManager->checkAccess($userId, 'accessMedadmin'),
             default => true,
         };
     }
 
     /** Опубликовать: пациент увидит видео на портале (раздел «Відео»); при первой публикации — SMS и письмо. */
-    public static function publish(VideoRecord $r, ?Workplace $current, int $userId): string
+    public static function publish(VideoRecord $r, int $userId): string
     {
-        if (!self::canPublish($r, $current, $userId)) {
-            throw new ActionException(match (VideoPipeline::publishPolicy($r->workplace)) {
-                'peer' => Yii::t('medadmin', 'Публикует другой сотрудник рабочего места, не тот, кто привязал видео.'),
-                'medadmin' => Yii::t('medadmin', 'Видео этого рабочего места публикуют мед.администраторы.'),
+        if (!self::canPublish($r, $userId)) {
+            throw new ActionException(match (VideoPipeline::publishPolicy($r->source)) {
+                'peer' => Yii::t('medadmin', 'Публикует коллега из отделения этого источника видео, не тот, кто привязал видео.'),
+                'medadmin' => Yii::t('medadmin', 'Видео этого источника публикуют мед.администраторы.'),
                 default => Yii::t('medadmin', 'Опубликовать можно видео «на проверке» или скрытое.'),
             }, 409);
         }
@@ -263,18 +261,23 @@ final class VideoActions
     }
 
     /**
-     * Врачи для поля «Врач»: список `video.doctors` (модуль «Списки»: у рабочего места или по умолчанию);
-     * не задан — сотрудники с правом video.add (у рабочего места — ещё и с доступом к нему). Текущий — только если сам в списке.
+     * Врачи для поля «Врач»: список `video.doctors` (модуль «Списки»: у источника или по умолчанию);
+     * не задан — сотрудники с правом video.add (у источника с группами — ещё и участники этих групп). Текущий — только если сам в списке.
      *
      * @return array<int,string> id => имя
      */
-    public static function doctors(?Workplace $workplace, int $userId): array
+    public static function doctors(?VideoSource $source, int $userId): array
     {
-        $ids = \common\components\lists\Lists::ids('video.doctors', $workplace?->listScope() ?? '');
+        $ids = \common\components\lists\Lists::ids('video.doctors', $source?->listScope() ?? '');
         if ($ids === null) {
             $ids = \common\components\rbac\AccessGroups::roleUserIds('video.add');
-            if ($workplace !== null) {
-                $ids = array_intersect($ids, \common\components\rbac\AccessGroups::roleUserIds($workplace->permission()));
+            $roles = $source?->groupRoles() ?? [];
+            if ($roles !== []) {
+                $members = [];
+                foreach ($roles as $role) {
+                    $members = array_merge($members, array_map('intval', Yii::$app->authManager->getUserIdsByRole($role)));
+                }
+                $ids = array_intersect($ids, $members);
             }
         }
         if ($ids === []) {

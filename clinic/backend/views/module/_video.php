@@ -2,7 +2,6 @@
 // namespace backend\views\module
 
 use common\models\VideoSource;
-use common\models\Workplace;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
@@ -10,7 +9,7 @@ use yii\helpers\Html;
 /** @var bool $enabled */
 
 $sources = VideoSource::find()->orderBy(['title' => SORT_ASC])->all();
-$places = Workplace::find()->select(['title', 'id'])->indexBy('id')->column();
+$groupTitles = \common\models\AccessGroup::find()->select(['title', 'id'])->indexBy('id')->column();
 $check = Yii::$app->session->getFlash('video-check');
 $fmt = Yii::$app->formatter;
 $icon = ['ok' => '<span class="text-success">✓</span>', 'warn' => '<span class="text-warning">!</span>', 'fail' => '<span class="text-danger">✗</span>'];
@@ -30,13 +29,14 @@ $icon = ['ok' => '<span class="text-success">✓</span>', 'warn' => '<span class
             <p class="text-muted mb-0">Источников пока нет.</p>
         <?php else: ?>
             <table class="table table-sm align-middle mb-0">
-                <thead><tr><th>Название</th><th>Папка</th><th>Рабочие места</th><th>Проверка</th><th></th></tr></thead>
+                <thead><tr><th>Название</th><th>Папка</th><th>Группы</th><th>Публикует</th><th>Проверка</th><th></th></tr></thead>
                 <tbody>
-                <?php foreach ($sources as $s): $ids = $s->workplaceIds(); ?>
+                <?php foreach ($sources as $s): $ids = $s->groupIds(); ?>
                     <tr id="video-source-<?= $s->id ?>" class="<?= $s->enabled ? '' : 'text-muted' ?>">
                         <td><?= Html::encode($s->title) ?><?= $s->enabled ? '' : ' <span class="badge text-bg-secondary">выкл.</span>' ?></td>
                         <td class="small"><code><?= Html::encode($s->path() ?: '—') ?></code><?= $s->sourceLabel() !== '' ? '<br><span class="text-muted">' . Html::encode(($s->netshare_id !== null ? 'диск «' . ($s->netshare->title ?? '?') . '»: ' : '') . $s->sourceLabel()) . '</span>' : '' ?></td>
-                        <td class="small"><?= $ids === [] ? 'все' : Html::encode(implode(', ', array_map(static fn ($id) => $places[$id] ?? ('#' . $id), $ids))) ?></td>
+                        <td class="small"><?= $ids === [] ? 'все' : Html::encode(implode(', ', array_map(static fn ($id) => $groupTitles[$id] ?? ('#' . $id), $ids))) ?></td>
+                        <td class="small"><?= Html::encode(VideoSource::POLICIES[$s->publish_policy] ?? $s->publish_policy) ?></td>
                         <td class="small">
                             <?php if ($s->checked_at === null): ?>
                                 <span class="text-muted">не проверялся</span>
@@ -56,7 +56,7 @@ $icon = ['ok' => '<span class="text-success">✓</span>', 'warn' => '<span class
                         </td>
                     </tr>
                     <?php if (is_array($check) && ($check['id'] ?? null) === $s->id): ?>
-                        <tr><td colspan="5" class="bg-light small">
+                        <tr><td colspan="6" class="bg-light small">
                             <?php foreach ($check['lines'] as [$level, $text]): ?>
                                 <div><?= $icon[$level] ?? '' ?> <?= Html::encode($text) ?></div>
                             <?php endforeach; ?>

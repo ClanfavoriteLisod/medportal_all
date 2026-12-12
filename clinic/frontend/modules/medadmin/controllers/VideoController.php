@@ -19,14 +19,14 @@ use yii\web\Response;
  */
 class VideoController extends PatientBaseController
 {
-    /** Раздел «Записи»: последние записи рабочего места (или все — настройка места video.scope; у кабинета мед.администратора — все). */
+    /** Раздел «Записи»: записи источников групп сотрудника (с правом video.view_all — все). */
     public function actionIndex(string $status = '')
     {
-        $w = $this->module->workplaceModel();
-        $q = VideoRecord::alive()->with(['patient.cards', 'doctor', 'source', 'workplace'])->orderBy(['id' => SORT_DESC]);
-        $own = $w !== null && (string) $w->option('video.scope') !== 'all';
+        $uid = (int) Yii::$app->user->id;
+        $q = VideoRecord::alive()->with(['patient.cards', 'doctor', 'source'])->orderBy(['id' => SORT_DESC]);
+        $own = !Yii::$app->user->can('video.view_all');
         if ($own) {
-            $q->andWhere(['workplace_id' => $w->id]);
+            $q->andWhere(['source_id' => VideoSource::idsForUser($uid) ?: [0]]);
         }
         if ($status === 'work') {
             $q->andWhere(['status' => VideoRecord::ACTIVE]);
@@ -105,7 +105,7 @@ class VideoController extends PatientBaseController
         $at = trim((string) $req->post('recorded_at'));
         $ts = $at !== '' ? strtotime($at) : false;
         try {
-            $r = VideoActions::add($patient, $this->module->workplaceModel(), [
+            $r = VideoActions::add($patient, [
                 'source_id' => (int) $req->post('source'),
                 'path' => (string) $req->post('path'),
                 'title' => (string) $req->post('title'),
@@ -140,7 +140,7 @@ class VideoController extends PatientBaseController
     {
         $r = $this->findRecord($id);
 
-        return $this->doAction($r, fn () => VideoActions::publish($r, $this->module->workplaceModel(), (int) Yii::$app->user->id));
+        return $this->doAction($r, fn () => VideoActions::publish($r, (int) Yii::$app->user->id));
     }
 
     public function actionHide(int $id)
@@ -208,14 +208,14 @@ class VideoController extends PatientBaseController
         return $this->redirect(Yii::$app->request->referrer ?: ['patient/view', 'id' => $r->patient_id, '#' => 'videos']);
     }
 
-    /** Источник, доступный текущему рабочему месту. */
+    /** Источник, доступный сотруднику (его группы или право «все записи»). */
     private function findSource(int $id): VideoSource
     {
-        foreach (VideoSource::forWorkplace($this->module->workplaceModel()) as $s) {
+        foreach (VideoSource::forUser((int) Yii::$app->user->id) as $s) {
             if ((int) $s->id === $id) {
                 return $s;
             }
         }
-        throw new NotFoundHttpException(Yii::t('medadmin', 'Источник видео недоступен этому рабочему месту.'));
+        throw new NotFoundHttpException(Yii::t('medadmin', 'Источник видео вам недоступен.'));
     }
 }
