@@ -64,7 +64,7 @@ final class Moid
         return self::tail($patId, $moid) !== null;
     }
 
-    /** Вид хвоста: plain | external (хвост кончается суффиксом другой клиники: -P, a-P) | internal (любой другой). */
+    /** Вид хвоста: plain | external (хвост — ровно суффикс другой клиники «-P») | internal (любой другой: a, aa, b …). */
     public static function kind(string $tail, ?string $externalSuffix = null): string
     {
         $tail = trim($tail);
@@ -73,7 +73,7 @@ final class Moid
         }
         $ext = $externalSuffix ?? self::externalSuffix();
 
-        return $ext !== '' && str_ends_with($tail, $ext) ? self::EXTERNAL : self::INTERNAL;
+        return $ext !== '' && $tail === $ext ? self::EXTERNAL : self::INTERNAL;
     }
 
     /** Показывать ли исследование с таким хвостом при настройке $show (по умолчанию — из настроек). */
@@ -90,7 +90,7 @@ final class Moid
 
     /**
      * Условие по Patient ID в PACS для списка MOID с учётом настройки показа: начало MOID и следом не цифра (по индексу);
-     * «только внешний» — вдобавок ровно MOID или кончается суффиксом «-P»; «без хвоста» — ровно MOID. Для Query::andWhere().
+     * «только внешний» — ровно MOID или MOID + «-P»; «без хвоста» — ровно MOID. Для Query::andWhere().
      * Строки всё равно перепроверяются в PHP ({@see tail()}, {@see shown()}): коллация сервера может сравнивать иначе.
      *
      * @param string[] $moids
@@ -102,8 +102,10 @@ final class Moid
             return ['0=1'];
         }
         $show ??= self::show();
-        if ($show === self::SHOW_NONE) {
-            return ['in', $column, $moids];
+        if ($show !== self::SHOW_ALL) {
+            $ext = $show === self::SHOW_EXTERNAL ? self::externalSuffix() : '';
+
+            return ['in', $column, $ext === '' ? $moids : array_merge($moids, array_map(static fn (string $m): string => $m . $ext, $moids))];
         }
         $or = ['or'];
         foreach ($moids as $i => $m) {
@@ -114,12 +116,6 @@ final class Moid
                 // сразу после MOID — не цифра (позиция в символах)
                 new Expression("SUBSTRING($column, :{$param}{$i}, 1) NOT BETWEEN '0' AND '9'", [":{$param}{$i}" => mb_strlen($m) + 1]),
             ];
-        }
-        $ext = self::externalSuffix();
-        if ($show === self::SHOW_EXTERNAL) {
-            return $ext === ''
-                ? ['in', $column, $moids]
-                : ['and', $or, ['or', ['in', $column, $moids], ['like', $column, '%' . addcslashes($ext, '%_\\'), false]]];
         }
 
         return $or;
