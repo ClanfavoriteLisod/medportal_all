@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
-use common\components\email\EmailSender;
+use common\components\mail\MailAccounts;
 use common\models\Patient;
 use Yii;
 
@@ -81,7 +81,7 @@ final class CabinetMailTo
     {
         $app = trim((string) Yii::$app->settings->get('app.name'));
 
-        return EmailSender::cleanLine(($app !== '' ? '[' . $app . '] ' : '') . $title);
+        return MailAccounts::cleanLine(($app !== '' ? '[' . $app . '] ' : '') . $title);
     }
 
     /** Адрес вошедшего сотрудника (для «отправить мне»). @throws CabinetActionException адреса нет или не задан отправитель */

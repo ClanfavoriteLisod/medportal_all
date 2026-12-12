@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\notify;
 
+use common\components\mail\MailAccounts;
 use common\components\email\EmailSender;
 use common\models\StaffNotification;
 use common\models\UserProfile;
@@ -60,7 +61,7 @@ final class StaffMailer
                 } finally {
                     unset($mv->params['mailTitle'], $mv->params['mailFooter']);
                 }
-                $err = $ok ? null : 'Почтовый компонент не принял письмо' . (($why = EmailSender::mailLog($mark)) !== '' ? ': ' . $why : '');
+                $err = $ok ? null : 'Почтовый компонент не принял письмо' . (($why = MailAccounts::logSince($mark)) !== '' ? ': ' . $why : '');
             } catch (\Throwable $e) {
                 $ok = false;
                 $err = 'Почта: ' . mb_strimwidth($e->getMessage(), 0, 300, '…');
@@ -89,7 +90,7 @@ final class StaffMailer
         $r = StaffNotice::render($n->kind, $n->paramsArray());
         // в консольном воркере Yii::$app->name — значение по умолчанию («Yii2 Core»): название портала берём из настройки app.name
         $appName = trim((string) Yii::$app->settings->get('app.name')) ?: trim((string) Yii::$app->name);
-        $subject = EmailSender::cleanLine(($appName !== '' ? '[' . $appName . '] ' : '') . $r['title']);
+        $subject = MailAccounts::cleanLine(($appName !== '' ? '[' . $appName . '] ' : '') . $r['title']);
         $it = $n->audience === StaffNotification::IT;
         $url = trim((string) Yii::$app->settings->get($it ? 'notify.backend_url' : 'notify.medadmin_url'));
         $url = preg_match('~^https?://~i', $url) === 1 ? $url : '';

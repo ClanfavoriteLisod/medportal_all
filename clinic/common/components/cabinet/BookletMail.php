@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
-use common\components\email\EmailSender;
+use common\components\mail\MailAccounts;
 use common\components\handout\Handout;
 use common\components\handout\HandoutDoc;
 use common\components\handout\HandoutException;
@@ -211,7 +211,7 @@ final class BookletMail
                 $msg->attachContent($f['data'], ['fileName' => $f['name'], 'contentType' => $f['mime']]);
             }
             $ok = $msg->send();
-            $why = $ok ? '' : EmailSender::mailLog($mark);
+            $why = $ok ? '' : MailAccounts::logSince($mark);
         } catch (\Throwable $e) {
             $ok = false;
             $why = mb_strimwidth($e->getMessage(), 0, 300, '…');

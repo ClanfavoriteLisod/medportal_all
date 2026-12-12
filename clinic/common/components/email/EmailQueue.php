@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\email;
 
+use common\components\mail\MailAccounts;
 use common\models\PortalServer;
 use common\components\i18n\PortalLang;
 use common\components\i18n\PortalText;
@@ -67,7 +68,7 @@ final class EmailQueue
             $subject = PortalLang::t('Исследование', [], $lang);
             $text = 'буклет исследования с гостевой ссылкой (собирается при отправке)';
         } else {
-            $subject = EmailSender::cleanLine(self::fill(PortalText::setting('email.subject_video', $lang), $date, $expiresAt, 'video', $lang));
+            $subject = MailAccounts::cleanLine(self::fill(PortalText::setting('email.subject_video', $lang), $date, $expiresAt, 'video', $lang));
             $text = self::fill(PortalText::setting('email.text_video', $lang), $date, $expiresAt, 'video', $lang);
         }
         $portal = PortalServer::current(); // адрес портала по умолчанию (отдельной настройки для письма нет)

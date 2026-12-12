@@ -32,7 +32,7 @@ final class EmailSender
             self::useTemplates($mailer);
             // шаблоны писем — в @common/mail (patient-notice-html / patient-notice-text, оболочка layouts/html и layouts/text)
             $ok = $mailer->compose(['html' => 'patient-notice-html', 'text' => 'patient-notice-text'], ['paragraphs' => $paragraphs, 'url' => $url])
-                ->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject(self::cleanLine($subject))->send();
+                ->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject(\common\components\mail\MailAccounts::cleanLine($subject))->send();
         } catch (\Throwable $e) {
             Yii::$app->language = $prevLang;
 
@@ -41,7 +41,7 @@ final class EmailSender
 
         Yii::$app->language = $prevLang;
 
-        return ['ok' => (bool) $ok, 'error' => $ok ? null : (($why = self::mailLog($mark)) !== '' ? \common\components\i18n\Tr::fmt('Почтовый компонент не принял письмо: {why}', ['why' => $why]) : \common\components\i18n\Tr::src('Почтовый компонент не принял письмо (причину см. в логе приложения: runtime/logs).')), 'fileTransport' => $file];
+        return ['ok' => (bool) $ok, 'error' => $ok ? null : (($why = \common\components\mail\MailAccounts::logSince($mark)) !== '' ? \common\components\i18n\Tr::fmt('Почтовый компонент не принял письмо: {why}', ['why' => $why]) : \common\components\i18n\Tr::src('Почтовый компонент не принял письмо (причину см. в логе приложения: runtime/logs).')), 'fileTransport' => $file];
     }
 
     /**
@@ -68,31 +68,9 @@ final class EmailSender
         return [$paras, $url];
     }
 
-    /** Шаблоны писем лежат в @common/mail: если в настройках почты другой путь к шаблонам или не задана оболочка, подставляются эти. */
+    /** Шаблоны писем пациентам — в @common/mail приложения (patient-notice-html / patient-notice-text). */
     public static function useTemplates(\yii\mail\BaseMailer $mailer): void
     {
-        if (!is_file(Yii::getAlias($mailer->getViewPath()) . '/patient-notice-html.php')) {
-            $mailer->setViewPath('@common/mail');
-        }
-        if (empty($mailer->htmlLayout)) {
-            $mailer->htmlLayout = 'layouts/html';
-        }
-        if (empty($mailer->textLayout)) {
-            $mailer->textLayout = 'layouts/text';
-        }
-    }
-
-    /** Причина отказа, которую почтовый компонент записал в лог (отказ SMTP-сервера, ошибка входа, TLS): последнее предупреждение или ошибка почты после метки. */
-    public static function mailLog(int $from): string
-    {
-        return \common\components\mail\MailAccounts::logSince($from);
-    }
-
-    /** Строка без управляющих символов и переводов строк (тема письма). */
-    public static function cleanLine(string $s, int $max = 150): string
-    {
-        $t = trim(preg_replace('/\s+/u', ' ', preg_replace('/[\x00-\x1F\x7F]/u', ' ', $s) ?? '') ?? '');
-
-        return mb_strlen($t) > $max ? mb_substr($t, 0, $max - 1) . '…' : $t;
+        \common\components\mail\MailAccounts::useViews($mailer, 'patient-notice-html');
     }
 }
