@@ -13,8 +13,8 @@
 Основа — composer-пакет **medportal/core** ([medportal-core](https://github.com/ClanfavoriteLisod/medportal-core), бывшая библиотека `platform/`; история до 2026-12-11 — здесь, в `platform/`).
 Правится в `vendor/medportal/core` (git-клон, ставит `composer install` в корне, см. «PhpStorm»), коммиты — в medportal-core. Держим **без медицины**:
 только то, что нужно любому проекту (пользователи, RBAC, аудит, настройки, модули, группы доступа, LDAP, почта, воркеры, хранилища, админка).
-`skeleton/` — скелет приложения Yii2 advanced (environments, `*/web`, `init`, конфиги приложений, установщик Core), общий для клиники и портала.
-Предметное — `clinic/` и `portal/` (только это приложение) и пакет `medportal/common` (общее клиники и портала: модули продукта и их настройки, язык и тексты пациента, правила загрузок, инструкция). Приложение собирается так: skeleton → clinic (или portal), пакеты — в `packages/`.
+Программы основы (установщик `install.sh`, `scripts/ops-runner.sh`, `ops-fetch.php`, `switch-env.sh`, служба, `requirements.php`, `sso-failed.php`, общие документы `docs/`) — в `app/` пакета основы; сборка кладёт их в набор на прежние места.
+Приложения — `clinic/` и `portal/`: каждое — полное приложение Yii2 advanced (environments, `*/web`, `init`, конфиги; общий конфиг и параметры по умолчанию — от основы: `config/main-common.php`, `params-common.php`); общее клиники и портала — пакет `medportal/common` (общее клиники и портала: модули продукта и их настройки, язык и тексты пациента, правила загрузок, инструкция). Набор: программы основы + приложение, пакеты — в `packages/`.
 Приложение дополняет основу через `common/config/project.php`, `app-modules.php` (список модулей), `app-module-parts.php` (вкладки карточки и плагины модулей, которые знают классы приложения), `audit-labels.php`, `frontend/config/modules.php`, `url-rules.php`, `controller-map.php`, тему видов (файл приложения по тому же пути, что вид основы) и компоненты-крючки, а не копиями классов основы. `build.sh` проверяет, что основа самостоятельна (`tools/apps/empty`).
 
 ## Структура
@@ -24,7 +24,6 @@
 | `vendor/medportal/core` | основа — пакет medportal/core (git-клон репозитория medportal-core; в git medportal_all не входит) |
 | `vendor/medportal/<имя>` | пакеты medportal: `storage` (хранилища), `backup` (резервные копии и обновление) — клиника и портал; `portal-link` (связь клиника ↔ портал: контракт команд и событий, очередь, подпись, приём на портале) — клиника и портал; `netshare` (сетевые диски), `ldap` (вход через AD / LDAP и SSO), `mis` (адаптеры МИС), `pacs` (инструменты PACS), `live` (живые обновления, SSE), `dicomtools`, `archive`, `viewer`, `sms`, `templates` (конструктор документов) — только клиника; `common` — общее клиники и портала (модули продукта, настройки, тексты пациента). Свои репозитории `medportal-<имя>`; что пакет добавляет в основу — его `medportal.php` |
 | `composer.json` (корень) | только для разработки: ставит основу и пакеты git-клонами для правок и IDE; в наборы не входит |
-| `skeleton/` | скелет приложения Yii2 advanced (environments, `*/web`, `init`, конфиги приложений, установщик Core, `scripts/ops-runner.sh`) |
 | `clinic/` | всё клиническое: код модулей (patient, study, document, cabinet, upload, pacs, mis, notify, sms, staff, …) и оболочка приложения; внутри — дерево приложения (`common/`, `backend/`, `frontend/`, `console/`), классы и namespace не зависят от папки |
 | `portal/` | то же для портала пациента |
 | `tools/build.sh`, `tools/deploy.sh` | проверки и сборка наборов; сборка и выкладка на сервер |
@@ -132,7 +131,7 @@ git push -u origin max/<тема>
 | Вход сотрудников | [STAFF-LOGIN](clinic/docs/STAFF-LOGIN.md), [KERBEROS-SSO](clinic/docs/KERBEROS-SSO.md) |
 | Интеграции | [PACS-DICOM](clinic/docs/PACS-DICOM.md), [MIS-IMPORT](clinic/docs/MIS-IMPORT.md), [CLOUDFLARE-R2](clinic/docs/CLOUDFLARE-R2.md) |
 
-**Общее** (`skeleton/docs/`): [PORTAL-SYNC](skeleton/docs/PORTAL-SYNC.md), [AWS-S3](skeleton/docs/AWS-S3.md), [MARIADB](skeleton/docs/MARIADB.md), [DEV-MODE](skeleton/docs/DEV-MODE.md), [RENAME-PROJECT](skeleton/docs/RENAME-PROJECT.md).
+**Общее** (`docs/` в наборе; исходники — `app/docs/` пакета основы, `vendor/medportal/core/app/docs/`): PORTAL-SYNC, AWS-S3, MARIADB, DEV-MODE, RENAME-PROJECT, install, sso, add-site.
 
 **Портал** (`portal/docs/`): [PORTAL-INSTALL](portal/docs/PORTAL-INSTALL.md).
 

@@ -5,7 +5,7 @@
 
 ## 1. Общая картина
 
-Медпортал — это основа (composer-пакет medportal/core, репозиторий medportal-core; в разработке — `vendor/medportal/core`), скелет приложения `skeleton/` и слои `shared` и `clinic`. `build.sh` складывает скелет и слои в одно дерево `app/` набора, основу кладёт в `app/packages/medportal-core` (composer на сервере ставит её в `vendor/medportal/core`).
+Медпортал — это основа (composer-пакет medportal/core, репозиторий medportal-core; в разработке — `vendor/medportal/core`), пакеты medportal и приложение `clinic/` (полное приложение Yii2 advanced; общий конфиг — от основы). `build.sh` кладёт в дерево `app/` набора программы основы (`app/` пакета основы: `install.sh`, `scripts/`, `docs/`) и приложение, основу кладёт в `app/packages/medportal-core` (composer на сервере ставит её в `vendor/medportal/core`).
 
 ```
  ┌─────────────┐      ┌───────────────────── КЛИНИКА (medportal) ─────────────────────┐        ┌──────────────┐
@@ -38,7 +38,6 @@
 | Слой в репозитории | Что внутри | Попадает в |
 |---|---|---|
 | `vendor/medportal/core` | основа (пакет medportal/core): пользователи, RBAC, аудит, модули, настройки, хранилища, админка; без предметных вещей | оба проекта |
-| `skeleton/` | скелет приложения: environments, web, init, конфиги приложений | оба проекта |
 | `vendor/medportal/<имя>` | пакеты: `storage`, `backup` (оба проекта), `netshare`, `ldap` (клиника) | по `composer.json` приложения |
 | `vendor/medportal/common` | пакет medportal/common — общее клиники и портала: модули продукта и настройки, тексты пациента, проверки загрузок, инструкция | оба проекта |
 | `clinic/` | только клиника | `medportal-install.zip` |
@@ -191,13 +190,13 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 | Новая настройка | `settings.php` своего модуля (`common/modules/<id>/settings.php`; группа — в `settings-groups.php` основы или `config/settings-groups.php` пакета medportal/common); читать через `Yii::$app->settings->get('ключ')`. Если настройка нужна порталу — ключ с `portal` в имени уходит ему автоматически (`PortalPublisher::settingsPayload`) |
 | Новое поле у пациента/кабинета | миграция в `clinic/console/migrations` (и в портале, если поле уходит туда); docblock модели; `PortalPublisher::patientPayload` / `cabinetPayload`; валидация в `PortalCommand.php`; применение на портале в `CommandApplier` |
 | Новое событие портала → клинике | константа и список `TYPES` в `EventApi.php` пакета medportal/portal-link; обработка в `retention/PortalEvents.php` (`case`); подпись и группа в `models/PortalActivity.php` |
-| Новая команда клиника → портал | метод в `PortalPublisher`, правило в `PortalCommand`, обработка в `CommandApplier` портала; строка в `skeleton/docs/PORTAL-SYNC.md` |
+| Новая команда клиника → портал | метод в `PortalPublisher`, правило в `PortalCommand`, обработка в `CommandApplier` портала; строка в `docs/PORTAL-SYNC.md` (основа: `app/docs/`) |
 | Новый воркер | класс в `console/workers` (наследник `BaseWorker`, метод `tick()`), строка в `console/config/app-workers.php`, при необходимости настройка интервала; описать в `WORKERS.md` |
 | Новый шаг подготовки исследования | `StudyPipeline` (шаги, веса `WEIGHTS`, `activeStep`), воркер и статусы в `PacsDownloadJob`/`StudyArchive`, отображение в `views/patient/_study-steps.php` |
 | Новая страница мед.админа | контроллер в `frontend/modules/medadmin/controllers` (наследник `SecuredController`), view с комментарием `// namespace`, глаголы POST — в списке `SecuredController`; пункт меню |
 | Новый источник МИС | класс-источник (`MisSourceInterface` / `BaseSource`) и строка в `MisTypes` |
 
-Порядок работы: правка в нужном слое (основа и пакеты `vendor/medportal/*`, `skeleton`, `shared`, `clinic`) → `php -l` изменённых файлов → `./tools/build.sh` → проверка собранного `dist/medportal-install/app` → обновление на сервере (`./tools/deploy.sh dev`; повторно безопасно, миграции применяются `php yii migrate`).
+Порядок работы: правка в нужном слое (основа и пакеты `vendor/medportal/*`, `clinic`, `portal`) → `php -l` изменённых файлов → `./tools/build.sh` → проверка собранного `dist/medportal-install/app` → обновление на сервере (`./tools/deploy.sh dev`; повторно безопасно, миграции применяются `php yii migrate`).
 
 
 ## Ссылки для пациента без кабинета

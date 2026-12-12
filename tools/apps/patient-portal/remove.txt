@@ -1,3 +1,0 @@
-# Файлы нижних слоёв (skeleton, shared), которых в этом проекте нет: build.sh удаляет их из дерева.
-environments/dev/backend/web/index.php
-environments/prod/backend/web/index.php

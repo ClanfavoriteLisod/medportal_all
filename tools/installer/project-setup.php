@@ -2,7 +2,7 @@
 <?php
 /**
  * project-setup.php — то, что нельзя положить в git и делается при установке проекта: ключи и перенос дерева на сервер.
- * Само дерево приложения (skeleton + проект, пакеты medportal в packages/) собирает build.sh; правок файлов ядра здесь больше нет.
+ * Само дерево приложения (программы основы + приложение, пакеты medportal в packages/) собирает build.sh; правок файлов ядра здесь больше нет.
  *
  *   php project-setup.php --mode=tree --root=ДИР --project=clinic|patient-portal [--dry-run]
  *   php project-setup.php --mode=live --root=ДИР --app=ДИР --project=clinic|patient-portal [--remove=ФАЙЛ] [--list=ФАЙЛ] [--dry-run]
@@ -161,6 +161,9 @@ if ($mode === 'live') {
     // настройки модуля «Хранилища» — пакет medportal/storage (прежние копии модулей и словаря portal убирает общее правило выше)
     $remove[] = 'common/config/app-settings-groups.php';
     $remove[] = 'common/modules/storage/settings.php';
+    // стили основы — в пакете medportal/core (assets/css, публикуются в web/assets; 2026-12-12)
+    $remove[] = 'backend/web/css/core-admin.css';
+    $remove[] = 'frontend/web/css/core-frontend.css';
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }
