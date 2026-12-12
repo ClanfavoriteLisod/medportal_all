@@ -1,9 +1,0 @@
-{% if items|length == 1 %}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">
-  <table role="presentation" width="{{ b.mail_single_width }}" cellpadding="0" cellspacing="0" border="0" style="width:{{ b.mail_single_width }}px;max-width:100%;border-collapse:separate;"><tr><td valign="top">{{ items[0] }}</td></tr></table>
-</td></tr></table>
-{% elseif items|length > 1 %}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr>
-{% for it in items %}{% if not loop.first %}<td width="{{ b.mail_gap }}" style="width:{{ b.mail_gap }}px;min-width:{{ b.mail_gap }}px;font-size:0;line-height:0;">&nbsp;</td>{% endif %}<td valign="top" width="{{ (100 / items|length)|round }}%" style="width:{{ (100 / items|length)|round }}%;">{{ it }}</td>{% endfor %}
-</tr></table>
-{% endif %}

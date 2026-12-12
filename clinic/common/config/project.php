@@ -61,6 +61,7 @@ return [
         'storageHooks' => ['class' => \common\components\storage\ClinicStorageHooks::class],
         'viewScriptHooks' => ['class' => \common\components\web\ScriptI18nHooks::class], // переводы pt()/mt() для JS
         'portalLinkHooks' => ['class' => \common\components\sync\ClinicLinkHooks::class], // связь с порталом: контакты администраторов, пациенты без кабинета
+        'tplHooks' => ['class' => \common\components\handout\ClinicTplHooks::class], // конструктор документов: логотип и лист клиники
         'mailConfig' => ['class' => \common\components\mail\MailConfig::class],
     ]),
 ];

@@ -22,6 +22,7 @@
         "medportal/archive": "@dev",
         "medportal/viewer": "@dev",
         "medportal/sms": "@dev",
+        "medportal/templates": "@dev",
         "yiisoft/yii2-bootstrap5": "^2.0",
         "yiisoft/yii2-symfonymailer": "~2.0.3",
         "aws/aws-sdk-php": "^3.300",
@@ -43,6 +44,13 @@
         }
     },
     "repositories": [
+        {
+            "type": "path",
+            "url": "packages/medportal-templates",
+            "options": {
+                "symlink": true
+            }
+        },
         {
             "type": "path",
             "url": "packages/medportal-sms",
