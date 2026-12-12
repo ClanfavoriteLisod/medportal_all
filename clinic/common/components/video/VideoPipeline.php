@@ -11,7 +11,8 @@ use common\components\storage\StorageRegistry;
 use common\models\PatientEvent;
 use common\models\VideoRecord;
 use common\models\Workplace;
-use Symfony\Component\Process\Process;
+use common\components\media\Ffmpeg;
+use common\components\media\MediaException;
 use Yii;
 
 /**
@@ -131,41 +132,17 @@ final class VideoPipeline
         }
         $dir = dirname($src);
         $out = $dir . '/video.mp4';
-        $tmp = $dir . '/video.tmp.mp4';
-        @unlink($tmp);
         $s = Yii::$app->settings;
-        $maxH = max(240, (int) $s->get('video.max_height'));
-        // H.264 4:2:0 не выше предела — дорожка переносится как есть (из любого контейнера в MP4), иначе перекодирование
-        $copyVideo = $v['codec'] === 'h264' && in_array($v['pix_fmt'], ['yuv420p', 'yuvj420p'], true) && (int) $v['height'] <= $maxH;
-        $audio = !$r->mute && $info['audio'] !== null;
-        $copyAudio = $audio && $info['audio']['codec'] === 'aac';
-        $cmd = [self::bin('video.ffmpeg'), '-hide_banner', '-nostdin', '-y', '-i', $src, '-map', '0:v:0'];
-        if ($audio) {
-            $cmd = array_merge($cmd, ['-map', '0:a:0']);
-        }
-        $cmd = array_merge($cmd, $copyVideo ? ['-c:v', 'copy'] : [
-            '-c:v', 'libx264', '-preset', (string) $s->get('video.preset'), '-crf', (string) (int) $s->get('video.crf'),
-            '-vf', 'scale=-2:min(ih\\,' . $maxH . ')', '-pix_fmt', 'yuv420p', '-profile:v', 'high',
-        ]);
-        $cmd = array_merge($cmd, !$audio ? ['-an'] : ($copyAudio ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '128k', '-ac', '2']));
-        $cmd = array_merge($cmd, ['-sn', '-dn', '-map_metadata', '-1', '-movflags', '+faststart', '-f', 'mp4', $tmp]);
-        $duration = max(1.0, (float) $info['duration']);
-        self::exec($cmd, 6 * 3600, static function (string $line) use ($r, $duration): void {
-            if (preg_match('/time=(\d+):(\d+):(\d+(?:\.\d+)?)/', $line, $m)) {
-                $pct = (int) min(99, ((int) $m[1] * 3600 + (int) $m[2] * 60 + (float) $m[3]) / $duration * 100);
+        $ff = self::ffmpeg();
+        self::media(static fn () => $ff->toMp4($src, $out, (int) $s->get('video.max_height'), (string) $s->get('video.preset'), (int) $s->get('video.crf'), (bool) $r->mute, $info,
+            static function (int $pct) use ($r): void {
                 VideoRecord::updateAll(['progress' => $pct], ['id' => $r->id]);
-            }
-        });
-        if (!is_file($tmp) || filesize($tmp) === 0) {
-            throw new VideoFailure(Tr::src('ffmpeg не создал файл: запись повреждена или формат не поддерживается'));
-        }
-        rename($tmp, $out);
+            }));
         $ready = self::probe($out);
         // обложка: кадр на трети записи (не дальше 10 с), ширина 640
         $poster = $dir . '/poster.jpg';
-        $at = min(10.0, max(0.0, (float) $ready['duration'] / 3));
         try {
-            self::exec([self::bin('video.ffmpeg'), '-hide_banner', '-nostdin', '-y', '-ss', sprintf('%.2f', $at), '-i', $out, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', $poster], 300);
+            $ff->poster($out, $poster, min(10.0, max(0.0, (float) $ready['duration'] / 3)));
         } catch (\Throwable $e) {
             @unlink($poster); // без обложки видео всё равно показывается
             Yii::warning('Видео ' . $r->uid . ': обложка не получилась — ' . $e->getMessage(), 'video');
@@ -250,63 +227,31 @@ final class VideoPipeline
     }
 
     /**
-     * ffprobe: формат, длительность, первая видео- и звуковая дорожки.
+     * ffprobe (основа: common\components\media\Ffmpeg): формат, длительность, первая видео- и звуковая дорожки.
      *
      * @return array{format: string, duration: float, video: ?array{codec: string, width: int, height: int, pix_fmt: string}, audio: ?array{codec: string}}
      */
     public static function probe(string $file): array
     {
-        $json = self::exec([self::bin('video.ffprobe'), '-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', $file], 120);
-        $d = json_decode($json, true);
-        if (!is_array($d) || !isset($d['format'])) {
-            throw new VideoFailure(Tr::src('ffprobe не распознал файл: это не видео или файл повреждён'));
-        }
-        $video = $audio = null;
-        foreach ((array) ($d['streams'] ?? []) as $st) {
-            if ($video === null && ($st['codec_type'] ?? '') === 'video' && empty($st['disposition']['attached_pic'])) {
-                $video = ['codec' => (string) ($st['codec_name'] ?? ''), 'width' => (int) ($st['width'] ?? 0), 'height' => (int) ($st['height'] ?? 0), 'pix_fmt' => (string) ($st['pix_fmt'] ?? '')];
-            } elseif ($audio === null && ($st['codec_type'] ?? '') === 'audio') {
-                $audio = ['codec' => (string) ($st['codec_name'] ?? '')];
-            }
-        }
-
-        return ['format' => (string) ($d['format']['format_name'] ?? ''), 'duration' => (float) ($d['format']['duration'] ?? 0), 'video' => $video, 'audio' => $audio];
+        return self::media(static fn (): array => self::ffmpeg()->probe($file));
     }
 
-    private static function bin(string $setting): string
+    /** ffmpeg и ffprobe по настройкам модуля «Видео процедур» (video.ffmpeg, video.ffprobe). */
+    private static function ffmpeg(): Ffmpeg
     {
-        $v = (string) Yii::$app->settings->get($setting);
+        $s = Yii::$app->settings;
 
-        return preg_match('#^[A-Za-z0-9_./-]+$#', $v) ? $v : basename($setting === 'video.ffprobe' ? 'ffprobe' : 'ffmpeg');
+        return new Ffmpeg((string) $s->get('video.ffmpeg'), (string) $s->get('video.ffprobe'));
     }
 
-    /** Запуск программы (без оболочки), вывод stdout; stderr — построчно в $onErr. Код возврата не 0 — исключение. */
-    private static function exec(array $cmd, int $timeout, ?callable $onErr = null): string
+    /** Ошибка ffmpeg/ffprobe — ошибка записи (VideoFailure: без повторов), текст тот же. */
+    private static function media(callable $fn): mixed
     {
-        $p = new Process($cmd, null, null, null, $timeout);
-        $err = '';
         try {
-            $p->run(static function (string $type, string $buf) use (&$err, $onErr): void {
-                if ($type === Process::ERR) {
-                    $err = substr($err . $buf, -4000);
-                    if ($onErr !== null) {
-                        foreach (preg_split('/[\r\n]+/', $buf) as $line) {
-                            $onErr($line);
-                        }
-                    }
-                }
-            });
-        } catch (\Symfony\Component\Process\Exception\ProcessStartFailedException|\Symfony\Component\Process\Exception\RuntimeException $e) {
-            throw new VideoFailure(Tr::fmt('не удалось запустить {bin}: {msg} (установите ffmpeg: apt install ffmpeg)', ['bin' => $cmd[0], 'msg' => $e->getMessage()]));
+            return $fn();
+        } catch (MediaException $e) {
+            throw new VideoFailure($e->getMessage(), 0, $e);
         }
-        if (!$p->isSuccessful()) {
-            if ($p->getExitCode() === 127) {
-                throw new VideoFailure(Tr::fmt('программа {bin} не найдена (установите ffmpeg: apt install ffmpeg)', ['bin' => $cmd[0]]));
-            }
-            throw new VideoFailure(Tr::fmt('{bin} завершился с ошибкой: {msg}', ['bin' => basename($cmd[0]), 'msg' => mb_substr(trim($err), -600)]));
-        }
-
-        return $p->getOutput();
     }
 
     /** Копирование частями с ходом в процентах. */
