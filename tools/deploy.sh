@@ -5,6 +5,7 @@
 #   ./tools/deploy.sh portal-dev           тестовый портал пациента на том же сервере (tools/deploy/portal-dev.conf: PACKAGE, INSTALLER)
 #   ./tools/deploy.sh prod                 то же в основное окружение (tools/deploy/prod.conf); спросит подтверждение
 #   ./tools/deploy.sh dev --install        ПЕРВАЯ установка окружения (виртуальный хост, БД, воркеры) — интерактивно
+#   ./tools/deploy.sh dev --fast           быстро (dev): файлы, миграции, воркеры, кэш кода — без проверок Apache, прав, служб
 #   ./tools/deploy.sh dev --dry-run        сухой прогон: проект на сервере не меняется
 #   ./tools/deploy.sh prod --no-build      без пересборки (взять уже собранный dist/medportal-install)
 #   ./tools/deploy.sh prod --yes           без вопроса подтверждения (для prod)
@@ -17,17 +18,17 @@
 #   2. набор передаётся на сервер в REMOTE_DIR: rsync передаёт только изменения (без rsync — tar по ssh целиком);
 #   3. на сервере штатный установщик: обновление уже установленного проекта (--skip-core): изменившиеся файлы, миграции,
 #      перезапуск работающих воркеров (кроме --no-worker-restart), reload Apache. С --install — полная первая установка (не скрывая вопросов установщика).
-# Нужны: ssh-доступ по ключу, bash, zip; желательно rsync. Правки только в репозитории; файлы на сервере по SFTP не правим.
+# Нужны: ssh-доступ по ключу, bash, zip; желательно rsync. Правки только в репозитории: на dev их можно заливать сразу автозагрузкой PhpStorm (tools/phpstorm-deploy.sh), но источник — git.
 set -Eeuo pipefail
 tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же deploy.sh)
 here="$(dirname "$tools")"                   # корень репозитория (dist/ — в нём)
-ENV_="${1:-}"; [[ "$ENV_" =~ ^[a-z0-9-]+$ && -f "$tools/deploy/$ENV_.conf" ]] || { sed -n 2,19p "$0"; echo; echo "Укажите окружение: имя файла tools/deploy/<имя>.conf ($(cd "$tools/deploy" && ls *.conf 2>/dev/null | sed 's/\.conf$//' | tr '\n' ' '))." >&2; exit 2; }
+ENV_="${1:-}"; [[ "$ENV_" =~ ^[a-z0-9-]+$ && -f "$tools/deploy/$ENV_.conf" ]] || { sed -n 2,20p "$0"; echo; echo "Укажите окружение: имя файла tools/deploy/<имя>.conf ($(cd "$tools/deploy" && ls *.conf 2>/dev/null | sed 's/\.conf$//' | tr '\n' ' '))." >&2; exit 2; }
 shift
 [[ -f "$tools/deploy/$ENV_.conf" ]] || { echo "нет $tools/deploy/$ENV_.conf" >&2; exit 1; }
 HOST="" SSH_USER=root SSH_PORT=22 NAME="" REMOTE_DIR="" INSTALL_ARGS="" PACKAGE=medportal-install INSTALLER=install-medportal.sh
 # shellcheck disable=SC1090
 source "$tools/deploy/$ENV_.conf"
-BUILD=1 DRY=0 INSTALL=0 YES=0 RESTART=1
+BUILD=1 DRY=0 INSTALL=0 YES=0 RESTART=1 FAST=0
 while (( $# )); do
     case "$1" in
         --host) HOST="${2:?}"; shift 2 ;;
@@ -37,10 +38,11 @@ while (( $# )); do
         --ssh-port) SSH_PORT="${2:?}"; shift 2 ;;
         --no-build) BUILD=0; shift ;;
         --dry-run) DRY=1; shift ;;
+        --fast) FAST=1; shift ;;
         --install) INSTALL=1; shift ;;
         --yes|-y) YES=1; shift ;;
         --no-worker-restart) RESTART=0; shift ;;
-        -h|--help) sed -n 2,19p "$0"; exit 0 ;;
+        -h|--help) sed -n 2,20p "$0"; exit 0 ;;
         *) echo "неизвестный параметр: $1" >&2; exit 2 ;;
     esac
 done
@@ -50,6 +52,7 @@ SRC="$here/dist/$PACKAGE"
 SSH=(ssh -p "$SSH_PORT" -o ConnectTimeout=10 "$SSH_USER@$HOST")
 
 echo "== окружение: $ENV_  ($SSH_USER@$HOST, проект $NAME, /var/www/$NAME/public)$( ((RESTART)) || echo ', воркеры НЕ перезапускаются')"
+[[ "$ENV_" == prod && $FAST -eq 1 ]] && { echo "--fast — только для тестовых окружений, не для prod" >&2; exit 2; }
 if [[ "$ENV_" == prod && $YES -eq 0 && $DRY -eq 0 ]]; then
     read -r -p "Обновить ОСНОВНУЮ клинику ($NAME)? Введите prod: " a; [[ "$a" == prod ]] || { echo "отменено"; exit 1; }
 fi
@@ -70,6 +73,6 @@ if (( INSTALL )); then
     ssh -t -p "$SSH_PORT" "$SSH_USER@$HOST" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER --name '$NAME' $INSTALL_ARGS $( ((DRY)) && echo --dry-run )"
 else
     echo "== обновление на сервере"
-    "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER --skip-core --name '$NAME' --yes $( ((DRY)) && echo --dry-run ) $( ((RESTART)) || echo --no-worker-restart )"
+    "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER $( ((FAST)) && echo --fast || echo --skip-core ) --name '$NAME' --yes $( ((DRY)) && echo --dry-run ) $( ((RESTART)) || echo --no-worker-restart )"
 fi
 echo "== готово ($ENV_)"

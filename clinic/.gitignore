@@ -59,6 +59,3 @@ phpunit.phar
 /frontend/config/main-components.php
 /backend/web/.htaccess
 /frontend/web/.htaccess
-# tools/ide-setup.sh: composer для локального запуска (пакеты — ссылками на vendor/medportal/* корня)
-/composer-dev.json
-/composer-dev.lock

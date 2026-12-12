@@ -28,6 +28,8 @@
 #   --name ИМЯ              имя проекта = имя сайта (a-z, 0-9, дефис; по умолчанию @@NAME@@)
 #   --skip-core             проект уже установлен
 #   --no-service            не ставить шаблон unit-а systemd для воркеров
+#   --fast                  быстрое обновление (для dev, вместе с --skip-core): файлы, недостающие пакеты composer, миграции,
+#                           перезапуск работающих воркеров и сброс кэша кода (reload apache2); без проверки Apache, прав, служб, PACS, ffmpeg
 #   --no-worker-restart     не перезапускать работающие воркеры после обновления (они останутся на старом коде, пока
 #                           их не перезапустить: команду установщик выведет в конце); Apache всё равно перезагружается
 #   (параметр --db-mode create|existing: создать БД или взять готовую; если не задан — установщик спросит)
@@ -57,7 +59,7 @@ export DEF_DB_HOST="${@@ENV_PREFIX@@_DB_HOST:-localhost}" DEF_DB_PORT="${@@ENV_P
 export DEF_DB_USER="${@@ENV_PREFIX@@_DB_USER:-@@DB_USER@@}" DEF_DB_PASS="${@@ENV_PREFIX@@_DB_PASS:-}"
 
 DB_ADMIN_USER="${DB_ADMIN_USER:-}" DB_ADMIN_HOST="${DB_ADMIN_HOST:-}" DB_ADMIN_PORT="${DB_ADMIN_PORT:-}" DB_ADMIN_PASSWORD="${DB_ADMIN_PASSWORD:-}" DB_APP_HOST="${DB_APP_HOST:-}"
-NAME="" SKIP_CORE=0 DO_SERVICE=1 DO_RESTART=1 DO_COMPOSER=1 DRY_RUN=0 ASSUME_YES=0 HELP_CORE=0
+NAME="" SKIP_CORE=0 FAST=0 DO_SERVICE=1 DO_RESTART=1 DO_COMPOSER=1 DRY_RUN=0 ASSUME_YES=0 HELP_CORE=0
 CORE_ARGS=()
 
 if [[ -t 1 ]]; then C_B=$'\e[1m' C_G=$'\e[32m' C_Y=$'\e[33m' C_R=$'\e[31m' C_0=$'\e[0m'; else C_B="" C_G="" C_Y="" C_R="" C_0=""; fi
@@ -74,6 +76,7 @@ usage() { awk 'NR>1 && /^set -E/ {exit} NR>1 {sub(/^# ?/,""); print}' "${BASH_SO
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --skip-core) SKIP_CORE=1; shift ;;
+        --fast) SKIP_CORE=1; FAST=1; shift ;;
         --no-service) DO_SERVICE=0; shift ;;
         --no-worker-restart) DO_RESTART=0; shift ;;
         --no-composer-check) DO_COMPOSER=0; shift ;;
@@ -549,6 +552,24 @@ else
         PHP_BIN="$(command -v php)"; YII="$DOC_ROOT/yii"
         migrate_tolerant || true
     fi
+fi
+
+# ----------------------------------------------------------------------------- быстрое обновление (--fast): дальше только воркеры и кэш кода
+if (( FAST && ! DRY_RUN )); then
+    step "Быстрое обновление: права доступа, воркеры, кэш кода"
+    if [[ "$PROJECT" == clinic ]]; then
+        (cd "$DOC_ROOT" && runuser -u "$WEB_USER" -- "$PHP_BIN" "$YII" module/sync-permissions >/dev/null 2>&1) || warn "права модулей: sudo -u $WEB_USER php $YII module/sync-permissions"
+    fi
+    running="$(systemctl list-units --type=service --state=active --no-legend "${NAME}-worker@*" 2>/dev/null | awk '{print $1}')"
+    if [[ -n "$running" ]] && (( DO_RESTART )); then
+        # shellcheck disable=SC2086
+        systemctl restart $running && ok "перезапущены воркеры: $(echo $running | tr '\n' ' ')" || warn "воркеры не перезапущены: systemctl restart ${NAME}-worker@<имя>"
+    elif [[ -n "$running" ]]; then
+        warn "воркеры НЕ перезапущены (--no-worker-restart). Перезапустить: systemctl restart $(echo $running | tr '\n' ' ')"
+    fi
+    systemctl is-active --quiet apache2 2>/dev/null && { systemctl reload apache2 >/dev/null 2>&1 && ok "apache2: кэш кода PHP сброшен (reload)" || warn "apache2 не перезагружен"; }
+    ok "готово (быстрое обновление): $DOC_ROOT"
+    exit 0
 fi
 
 # ----------------------------------------------------------------------------- 3. доустановка
