@@ -185,22 +185,15 @@ final class UploadQueue
     }
 
     /**
-     * MOID и суффикс, под которыми принесённые исследования кладут в PACS: MOID карточки в подразделении, где задан суффикс других клиник
-     * (главная клиника: 12345 + «-P»); у персоны без такой карточки — первичный MOID без суффикса (у филиалов суффикса нет).
+     * MOID и суффикс, под которыми принесённые исследования кладут в PACS: по правилам клиники — первичный MOID персоны и суффикс других клиник
+     * его подразделения (главная: 12345-P; у филиалов суффикса нет).
      *
      * @return array{0:string,1:string}
      */
     private static function target(?Patient $patient, string $fallback): array
     {
-        $moid = $patient !== null ? (string) $patient->moid : trim($fallback);
-        $cards = $patient !== null ? \common\models\PatientMisCard::find()->select('moid')->where(['patient_id' => $patient->id])->orderBy(['id' => SORT_ASC])->column() : [];
-        foreach (array_merge([$moid], $cards) as $m) {
-            $ext = Moid::externalSuffix((string) $m);
-            if ($ext !== '') {
-                return [(string) $m, $ext];
-            }
-        }
+        $moid = $patient !== null ? trim((string) $patient->moid) : trim($fallback);
 
-        return [$moid, ''];
+        return [$moid, $moid !== '' ? Moid::externalSuffix($moid) : ''];
     }
 }

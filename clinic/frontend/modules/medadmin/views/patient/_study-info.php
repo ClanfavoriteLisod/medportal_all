@@ -9,6 +9,7 @@ use yii\helpers\Html;
 $mis = static fn($v): string => preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/', (string)$v, $m) ? $m[3] . '.' . $m[2] . '.' . $m[1] . (($m[4] ?? '') !== '' ? ' ' . $m[4] . ':' . $m[5] : '') : ((string)$v !== '' ? (string)$v : '—');
 ?>
 <?php $internalBadge = !empty($st['internal']) ? ' <span class="badge text-bg-info" title="' . Html::encode(Yii::t('medadmin', 'Внутреннее исследование клиники: хвост после MOID (например КТ-симуляция)')) . '">' . Html::encode(Yii::t('medadmin', 'внутреннее ({tail})', ['tail' => (string) ($st['moid_tail'] ?? '')])) . '</span>' : ''; ?>
+<?php $internalBadge .= !empty($st['not_primary']) ? ' <span class="badge text-bg-warning" title="' . Html::encode(Yii::t('medadmin', 'По правилам исследования хранятся в PACS под первичным MOID {moid}; это отправлено под MOID другого подразделения', ['moid' => (string) $patient->moid])) . '">' . Html::encode(Yii::t('medadmin', 'под MOID {moid}', ['moid' => (string) ($st['moid_base'] ?? '')])) . '</span>' : ''; ?>
 <div class="col-xl-3 col-md-6">
     <div class="pv-sub<?= ($st['dob_state'] ?? '') === 'diff' ? ' warn' : '' ?>">
         <div class="pv-cap"><?= Yii::t('medadmin', 'Исследование') ?></div>

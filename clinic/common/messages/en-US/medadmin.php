@@ -1477,4 +1477,6 @@ return [
     'Patient ID' => 'Patient ID',
     'внутреннее ({tail})' => 'internal ({tail})',
     'Внутреннее исследование клиники: хвост после MOID (например КТ-симуляция)' => 'Internal clinic study: a suffix after the MOID (e.g. CT simulation)',
+    'По правилам исследования хранятся в PACS под первичным MOID {moid}; это отправлено под MOID другого подразделения' => 'By the rules, studies are stored in PACS under the primary MOID {moid}; this one was sent under the MOID of another branch',
+    'под MOID {moid}' => 'under MOID {moid}',
 ];

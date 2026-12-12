@@ -14,14 +14,16 @@ use yii\db\Query;
 /**
  * Список исследований пациента из PACS (dcm4chee 2.x, только чтение; подключение — backend → Система → PACS).
  *
- * Ищем по MOID пациента: первичному (patient.moid) и MOID всех его карточек (в филиале MOID уже с приставкой: BK65432).
+ * По правилам клиники исследования в PACS хранятся под первичным MOID (patient.moid), но администраторы иногда отправляют их под MOID
+ * филиала. Поэтому ищем по всем связанным MOID: первичному, MOID всех карточек (в филиале уже с приставкой: BK65432) и branch_moid
+ * карточек (MOID в другом подразделении, даже если та карточка ещё не импортирована). Найденное не под первичным MOID помечается.
  * У исследований одного пациента Patient ID бывает с хвостом: 12345-P (сделано не у нас, пациент принёс), 12345a, 12345aa …
  * (внутренние исследования клиники). Правило и настройку показа (moid.suffixed_studies) задаёт {@see Moid}.
  */
 class PacsStudyFinder
 {
     /**
-     * MOID, по которым ищем: первичный MOID персоны и MOID карточек (как в МИС, с приставкой филиала), без повторов.
+     * MOID, по которым ищем: первичный MOID персоны и связанные (MOID карточек и их branch_moid, как в МИС, с приставкой филиала), без повторов.
      *
      * @param string[] $cardMoids
      * @return string[]
@@ -132,6 +134,7 @@ class PacsStudyFinder
                 }
                 $r['moid_tail'] = $hit['tail'];
                 $r['moid_kind'] = Moid::kind($hit['tail'], $hit['moid']);
+                $r['moid_base'] = $hit['moid'];
                 $iuid = (string) $r['study_iuid'];
                 if (!isset($byIuid[$iuid])) {
                     $r['server_id'] = (int) $srv->id;
@@ -264,11 +267,16 @@ class PacsStudyFinder
      *
      * @param PatientMisCard[] $cards
      * @param array<int,\common\models\Branch> $branches по id (не нужны: MOID карточки уже с приставкой; параметр оставлен для вызывающих)
-     * @return array{configured:bool,ids:string[],studies:array,error:?string,warnings:string[]} warnings — недоступные серверы (список неполный); studies[]: servers (на каких серверах есть: id и название), строки PACS + dob_state, moid_tail, moid_kind (plain|external|internal), external, internal, decision (approved|hidden|null), size
+     * @return array{configured:bool,ids:string[],studies:array,error:?string,warnings:string[]} warnings — недоступные серверы (список неполный); studies[]: servers (на каких серверах есть: id и название), строки PACS + dob_state, moid_tail, moid_base (под каким MOID найдено), moid_kind (plain|external|internal), external, internal, not_primary (не под первичным MOID), decision (approved|hidden|null), size
      */
     public static function forPatient(Patient $patient, array $cards, array $branches = []): array
     {
-        $ids = self::patientIds((string) $patient->moid, array_map(static fn (PatientMisCard $c): string => (string) $c->moid, $cards));
+        $linked = [];
+        foreach ($cards as $c) {
+            $linked[] = (string) $c->moid;
+            $linked[] = (string) $c->branch_moid;
+        }
+        $ids = self::patientIds((string) $patient->moid, $linked);
         $servers = [];
         foreach (PacsServer::actives() as $srv) {
             $servers[(int) $srv->id] = (string) $srv->name;
@@ -292,6 +300,8 @@ class PacsStudyFinder
                 $st['dob_state'] = self::dobState($patient->dob, $st['pat_birthdate'] ?? null);
                 $st['external'] = $st['moid_kind'] === Moid::EXTERNAL; // «-P»: сделано не у нас, принесено пациентом
                 $st['internal'] = $st['moid_kind'] === Moid::INTERNAL; // 12345a: внутреннее исследование клиники (КТ-симуляция и т. п.)
+                // по правилам — под первичным MOID; под MOID филиала — ошибка отправки, показываем
+                $st['not_primary'] = trim((string) $patient->moid) !== '' && $st['moid_base'] !== trim((string) $patient->moid);
             }
             unset($st);
             $decisions = \common\models\PatientStudyApproval::forPatient((int) $patient->id);
