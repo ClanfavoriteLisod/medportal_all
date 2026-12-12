@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # phpstorm-deploy.sh — автозагрузка PhpStorm на тестовый сервер: сохранил файл в репозитории — он уже на dev.
+# Обычно вызывается из ./tools/ide-setup.sh (общая настройка IDE); отдельно — чтобы только переписать соответствия.
 #
 #   ./tools/phpstorm-deploy.sh dev            записать .idea/deployment.xml (прежний — в .idea/deployment.xml.bak)
 #   ./tools/phpstorm-deploy.sh dev --print    только показать соответствия папок, ничего не записывать
