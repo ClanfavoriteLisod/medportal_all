@@ -38,7 +38,7 @@ foreach (MisTypes::all() as $code => $type) {
     <div class="card mb-3"><div class="card-body">
         <h2 class="h6">Хранение архивов исследований</h2>
         <div class="row g-3">
-            <div class="col-md-4"><?= $form->field($model, 'archive_retention_days')->textInput(['type' => 'number', 'min' => 0, 'placeholder' => 'как у всех филиалов'])->hint('Пусто — действует общая настройка «Срок хранения архивов исследований филиалов» (Система → Настройки); 0 — бессрочно. Применяется к новым выгрузкам.') ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'archive_retention_days')->textInput(['type' => 'number', 'min' => 0, 'placeholder' => 'как у всех филиалов'])->hint('Пусто — действует общая настройка «Срок хранения архивов исследований филиалов» (Система → Настройки); 0 — бессрочно. Применяется к новым выгрузкам и только если исследования под MOID филиала считаются исследованиями филиала (настройка «Как считать исследования под MOID филиала»).') ?></div>
         </div>
     </div></div>
 

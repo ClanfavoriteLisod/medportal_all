@@ -79,6 +79,12 @@ final class Moid
         return self::branchOf($moid, $prefixes, $plain);
     }
 
+    /** Главная ли клиника это подразделение. */
+    public static function isMain(int $branchId): bool
+    {
+        return (self::branches()[$branchId]['main'] ?? false) === true;
+    }
+
     /** Суффикс исследований других клиник для MOID — из подключения к МИС его подразделения («-P» у главной; у филиалов пусто). */
     public static function externalSuffix(string $moid): string
     {
