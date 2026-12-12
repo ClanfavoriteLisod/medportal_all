@@ -47,7 +47,7 @@ return [
                 ],
                 'portal*' => [
                     'class' => \yii\i18n\PhpMessageSource::class,
-                    'basePath' => '@common/messages',
+                    'basePath' => '@vendor/medportal/common/common/messages', // словарь пациента — пакет medportal/common
                     'sourceLanguage' => 'ru-RU',
                     'fileMap' => ['portal' => 'portal.php'],
                 ],

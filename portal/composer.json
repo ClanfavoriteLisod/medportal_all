@@ -10,6 +10,7 @@
         "ext-mbstring": "*",
         "yiisoft/yii2": "~2.0.54",
         "medportal/core": "@dev",
+        "medportal/common": "@dev",
         "medportal/storage": "@dev",
         "medportal/backup": "@dev",
         "medportal/portal-link": "@dev",
@@ -32,6 +33,13 @@
         }
     },
     "repositories": [
+        {
+            "type": "path",
+            "url": "packages/medportal-common",
+            "options": {
+                "symlink": true
+            }
+        },
         {
             "type": "path",
             "url": "packages/medportal-core",

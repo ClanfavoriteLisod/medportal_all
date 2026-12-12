@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 /**
  * Модули приложения (spec/MODULES.md) — после модулей основы (medportal/core: common/config/modules.php) и пакетов medportal (их medportal.php).
+ * Классы модулей — пакет medportal/common (общие с клиникой); части модулей, которые знают классы клиники, — app-module-parts.php клиники.
  * Порядок — порядок на странице backend «Модули» и в схеме настроек.
  * Новый модуль: класс common\modules\<id>\<Имя>Module (наследник AppModule) и строка здесь.
  */
@@ -25,5 +26,4 @@ return [
     \common\modules\mis\MisModule::class,
     \common\modules\misdoc\MisdocModule::class,
     \common\modules\portal\PortalModule::class,
-    \common\modules\workplace\WorkplaceModule::class,
 ];

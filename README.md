@@ -14,18 +14,17 @@
 Правится в `vendor/medportal/core` (git-клон, ставит `composer install` в корне, см. «PhpStorm»), коммиты — в medportal-core. Держим **без медицины**:
 только то, что нужно любому проекту (пользователи, RBAC, аудит, настройки, модули, группы доступа, LDAP, почта, воркеры, хранилища, админка).
 `skeleton/` — скелет приложения Yii2 advanced (environments, `*/web`, `init`, конфиги приложений, установщик Core), общий для клиники и портала.
-Предметное — в `shared/` (общее для клиники и портала), `clinic/` и `portal/` (только это приложение). Папки накладываются по тому же пути: skeleton → shared → clinic (или portal).
-Приложение дополняет основу через `common/config/project.php`, `app-modules.php`, `audit-labels.php`, `frontend/config/modules.php`, `url-rules.php`, `controller-map.php`, тему видов (файл приложения по тому же пути, что вид основы) и компоненты-крючки, а не копиями классов основы. `build.sh` проверяет, что основа самостоятельна (`tools/apps/empty`).
+Предметное — `clinic/` и `portal/` (только это приложение) и пакет `medportal/common` (общее клиники и портала: модули продукта и их настройки, язык и тексты пациента, правила загрузок, инструкция). Приложение собирается так: skeleton → clinic (или portal), пакеты — в `packages/`.
+Приложение дополняет основу через `common/config/project.php`, `app-modules.php` (список модулей), `app-module-parts.php` (вкладки карточки и плагины модулей, которые знают классы приложения), `audit-labels.php`, `frontend/config/modules.php`, `url-rules.php`, `controller-map.php`, тему видов (файл приложения по тому же пути, что вид основы) и компоненты-крючки, а не копиями классов основы. `build.sh` проверяет, что основа самостоятельна (`tools/apps/empty`).
 
 ## Структура
 
 | Путь | Что там |
 |---|---|
 | `vendor/medportal/core` | основа — пакет medportal/core (git-клон репозитория medportal-core; в git medportal_all не входит) |
-| `vendor/medportal/<имя>` | пакеты medportal: `storage` (хранилища), `backup` (резервные копии и обновление) — клиника и портал; `portal-link` (связь клиника ↔ портал: контракт команд и событий, очередь, подпись, приём на портале) — клиника и портал; `netshare` (сетевые диски), `ldap` (вход через AD / LDAP и SSO), `mis` (адаптеры МИС), `pacs` (инструменты PACS), `live` (живые обновления, SSE) — только клиника. Свои репозитории `medportal-<имя>`; что пакет добавляет в основу — его `medportal.php` |
+| `vendor/medportal/<имя>` | пакеты medportal: `storage` (хранилища), `backup` (резервные копии и обновление) — клиника и портал; `portal-link` (связь клиника ↔ портал: контракт команд и событий, очередь, подпись, приём на портале) — клиника и портал; `netshare` (сетевые диски), `ldap` (вход через AD / LDAP и SSO), `mis` (адаптеры МИС), `pacs` (инструменты PACS), `live` (живые обновления, SSE), `dicomtools`, `archive`, `viewer`, `sms`, `templates` (конструктор документов) — только клиника; `common` — общее клиники и портала (модули продукта, настройки, тексты пациента). Свои репозитории `medportal-<имя>`; что пакет добавляет в основу — его `medportal.php` |
 | `composer.json` (корень) | только для разработки: ставит основу и пакеты git-клонами для правок и IDE; в наборы не входит |
 | `skeleton/` | скелет приложения Yii2 advanced (environments, `*/web`, `init`, конфиги приложений, установщик Core, `scripts/ops-runner.sh`) |
-| `shared/` | общее для клиники и портала (классы модулей, настройки, обмен с порталом, общие компоненты); поверх скелета |
 | `clinic/` | всё клиническое: код модулей (patient, study, document, cabinet, upload, pacs, mis, notify, sms, staff, …) и оболочка приложения; внутри — дерево приложения (`common/`, `backend/`, `frontend/`, `console/`), классы и namespace не зависят от папки |
 | `portal/` | то же для портала пациента |
 | `tools/build.sh`, `tools/deploy.sh` | проверки и сборка наборов; сборка и выкладка на сервер |
@@ -133,7 +132,7 @@ git push -u origin max/<тема>
 | Вход сотрудников | [STAFF-LOGIN](clinic/docs/STAFF-LOGIN.md), [KERBEROS-SSO](clinic/docs/KERBEROS-SSO.md) |
 | Интеграции | [PACS-DICOM](clinic/docs/PACS-DICOM.md), [MIS-IMPORT](clinic/docs/MIS-IMPORT.md), [CLOUDFLARE-R2](clinic/docs/CLOUDFLARE-R2.md) |
 
-**Общее** (`shared/docs/`): [PORTAL-SYNC](shared/docs/PORTAL-SYNC.md), [AWS-S3](shared/docs/AWS-S3.md), [MARIADB](shared/docs/MARIADB.md), [DEV-MODE](shared/docs/DEV-MODE.md), [RENAME-PROJECT](shared/docs/RENAME-PROJECT.md).
+**Общее** (`skeleton/docs/`): [PORTAL-SYNC](skeleton/docs/PORTAL-SYNC.md), [AWS-S3](skeleton/docs/AWS-S3.md), [MARIADB](skeleton/docs/MARIADB.md), [DEV-MODE](skeleton/docs/DEV-MODE.md), [RENAME-PROJECT](skeleton/docs/RENAME-PROJECT.md).
 
 **Портал** (`portal/docs/`): [PORTAL-INSTALL](portal/docs/PORTAL-INSTALL.md).
 

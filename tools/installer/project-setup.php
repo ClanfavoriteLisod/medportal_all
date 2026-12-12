@@ -2,7 +2,7 @@
 <?php
 /**
  * project-setup.php — то, что нельзя положить в git и делается при установке проекта: ключи и перенос дерева на сервер.
- * Само дерево приложения (skeleton + shared + проект, пакеты medportal в packages/) собирает build.sh; правок файлов ядра здесь больше нет.
+ * Само дерево приложения (skeleton + проект, пакеты medportal в packages/) собирает build.sh; правок файлов ядра здесь больше нет.
  *
  *   php project-setup.php --mode=tree --root=ДИР --project=clinic|patient-portal [--dry-run]
  *   php project-setup.php --mode=live --root=ДИР --app=ДИР --project=clinic|patient-portal [--remove=ФАЙЛ] [--list=ФАЙЛ] [--dry-run]
@@ -157,6 +157,10 @@ if ($mode === 'live') {
     $remove[] = 'common/components/sms/SmsSender.php';
     // шрифты МИС для PDF документов Doctor Eleks — в пакете medportal/mis (doctoreleks/fonts, 2026-12-12)
     $remove[] = 'common/fonts';
+    // папки shared больше нет (2026-12-12): общее клиники и портала — пакет medportal/common; группы настроек — его medportal.php,
+    // настройки модуля «Хранилища» — пакет medportal/storage (прежние копии модулей и словаря portal убирает общее правило выше)
+    $remove[] = 'common/config/app-settings-groups.php';
+    $remove[] = 'common/modules/storage/settings.php';
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }

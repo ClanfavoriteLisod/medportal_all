@@ -11,6 +11,7 @@
         "ext-mbstring": "*",
         "yiisoft/yii2": "~2.0.54",
         "medportal/core": "dev-lisod/packages",
+        "medportal/common": "dev-lisod/packages",
         "medportal/storage": "dev-lisod/packages",
         "medportal/backup": "dev-lisod/packages",
         "medportal/portal-link": "dev-lisod/packages",
@@ -39,6 +40,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/ClanfavoriteLisod/medportal-core"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-common"
         },
         {
             "type": "vcs",

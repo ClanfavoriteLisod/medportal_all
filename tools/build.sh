@@ -13,7 +13,7 @@
 # Дерево приложения (app/ в наборе) собирается из трёх папок репозитория, каждая следующая перекрывает предыдущую по тому же пути
 # (внутри каждой — дерево приложения: common/, backend/, frontend/, console/, …):
 #   skeleton/                скелет приложения Yii2 advanced (environments, */web, init, yii, конфиги приложений, установщик Core)
-#   shared/                  общее для клиники и портала (классы модулей, настройки, общие компоненты)
+#   (общее клиники и портала — пакет medportal/common: vendor/medportal/common)
 #   clinic/ или portal/      только это приложение (код модулей и оболочка приложения)
 # затем удаляются пути из tools/apps/<проект>/remove.txt (файлы нижних слоёв, которых у проекта нет).
 # Упаковка проекта (установщик, скрипты, remove.txt) — в tools/apps/<проект>/: installer.conf, scripts/.
@@ -101,8 +101,8 @@ copy_tree() { # каталог (в git: свой или вложенный ре�
 # Откуда брать пакет medportal-<имя>: основа — $core (CORE_DIR), остальные — vendor/medportal/<имя> (git-клоны, ставит composer install в корне).
 pkg_src() { case "$1" in medportal-core) echo "$core" ;; *) echo "$here/vendor/medportal/${1#medportal-}" ;; esac; }
 
-# Дерево приложения проекта: skeleton + shared + <сторона>, минус remove.txt.
-# Сторона приложения — папка в корне репозитория: клиника — clinic/, портал — portal/ (общее обеих — shared/).
+# Дерево приложения проекта: skeleton + <сторона>, минус remove.txt.
+# Сторона приложения — папка в корне репозитория: клиника — clinic/, портал — portal/ (общее обеих — пакет medportal/common).
 app_side() { case "$1" in tools/apps/clinic) echo clinic ;; tools/apps/patient-portal) echo portal ;; *) echo "" ;; esac; }
 
 assemble() { # каталог_проекта каталог_назначения [inline — основу положить прямо в дерево, для проверки]
@@ -110,11 +110,10 @@ assemble() { # каталог_проекта каталог_назначения
   # основа: для проверки основы — прямо в дерево (под скелетом: его composer.json, README главнее); в наборе — ниже, как пакет
   [ "${3:-}" = inline ] && copy_tree "$core" "$dst" pkg
   copy_layer skeleton "$dst"
-  # пустое приложение (tools/apps/empty) — только основа; у остальных поверх неё общее (shared/) и сторона приложения (clinic/ или portal/):
+  # пустое приложение (tools/apps/empty) — только основа; у остальных поверх неё сторона приложения (clinic/ или portal/):
   # пути внутри — как в дереве приложения (common/…, frontend/…), поэтому классы и namespace не зависят от папки репозитория
   side="$(app_side "$dir")"
   if [ -n "$side" ]; then
-    copy_layer shared "$dst"
     copy_layer "$side" "$dst"
   fi
   # пакеты medportal из composer.json приложения (репозитории path "packages/medportal-<имя>") — в packages/, composer поставит их в vendor/
@@ -141,7 +140,7 @@ write_build_info() { # файл
   branch="$(git -C "$here" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
   commit="$(git -C "$here" rev-parse HEAD 2>/dev/null || echo '')"
   cdate="$(git -C "$here" log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M' 2>/dev/null || echo '')"
-  dirty="$(git -C "$here" status --porcelain --untracked-files=no -- skeleton shared clinic portal tools/apps tools/installer 2>/dev/null | wc -l | tr -d ' ')"
+  dirty="$(git -C "$here" status --porcelain --untracked-files=no -- skeleton clinic portal tools/apps tools/installer 2>/dev/null | wc -l | tr -d ' ')"
   local cbranch ccommit cdirty
   cbranch="$(git -C "$core" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
   ccommit="$(git -C "$core" rev-parse HEAD 2>/dev/null || echo '')"

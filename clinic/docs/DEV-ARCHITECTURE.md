@@ -40,7 +40,7 @@
 | `vendor/medportal/core` | основа (пакет medportal/core): пользователи, RBAC, аудит, модули, настройки, хранилища, админка; без предметных вещей | оба проекта |
 | `skeleton/` | скелет приложения: environments, web, init, конфиги приложений | оба проекта |
 | `vendor/medportal/<имя>` | пакеты: `storage`, `backup` (оба проекта), `netshare`, `ldap` (клиника) | по `composer.json` приложения |
-| `shared/` | общее для клиники и портала: настройки, модули, хранилища, подпись/протокол синхронизации, проверки загрузок | оба проекта |
+| `vendor/medportal/common` | пакет medportal/common — общее клиники и портала: модули продукта и настройки, тексты пациента, проверки загрузок, инструкция | оба проекта |
 | `clinic/` | только клиника | `medportal-install.zip` |
 | `portal/` | только портал (`tools/apps/patient-portal/remove.txt` — чего у портала нет) | `patient-portal-install.zip` |
 | `installer/` | шаблон установщика, `project-setup.php` (ключи при установке, обновление установленного проекта) | оба набора |
@@ -144,7 +144,7 @@ Controller / Worker  →  Service (components)  →  Model (ActiveRecord)  →  
 | Журналы | `patient_event`, `worker_state` | журнал по объектам пациента (исследование, документ, кабинет, отправка); состояние воркеров |
 | Общие | `setting`, `storage_profile`, `storage_access`, `storage_assignment`, `login_attempt` | настройки, хранилища, их доступы и назначения, попытки входа |
 
-Миграции лежат в `console/migrations` (клиника) и `shared/console/migrations` (общие). Правило: миграция проверяет, есть ли колонка/таблица, прежде чем создавать; значения по умолчанию существующих строк не трогает без необходимости.
+Миграции лежат в `console/migrations` (клиника) и миграции пакетов (`console/migrations` каждого пакета; общие хранилищ — medportal/storage). Правило: миграция проверяет, есть ли колонка/таблица, прежде чем создавать; значения по умолчанию существующих строк не трогает без необходимости.
 
 ## 5. Ключевые потоки данных
 
@@ -188,10 +188,10 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 
 | Задача | Где править |
 |---|---|
-| Новая настройка | `settings.php` своего модуля (`common/modules/<id>/settings.php`; группа — в `settings-groups.php` основы или `app-settings-groups.php`); читать через `Yii::$app->settings->get('ключ')`. Если настройка нужна порталу — ключ с `portal` в имени уходит ему автоматически (`PortalPublisher::settingsPayload`) |
-| Новое поле у пациента/кабинета | миграция в `clinic/console/migrations` (и в портале, если поле уходит туда); docblock модели; `PortalPublisher::patientPayload` / `cabinetPayload`; валидация в `shared/.../sync/PortalCommand.php`; применение на портале в `CommandApplier` |
-| Новое событие портала → клинике | константа и список `TYPES` в `shared/.../sync/EventApi.php`; обработка в `retention/PortalEvents.php` (`case`); подпись и группа в `models/PortalActivity.php` |
-| Новая команда клиника → портал | метод в `PortalPublisher`, правило в `PortalCommand`, обработка в `CommandApplier` портала; строка в `shared/docs/PORTAL-SYNC.md` |
+| Новая настройка | `settings.php` своего модуля (`common/modules/<id>/settings.php`; группа — в `settings-groups.php` основы или `config/settings-groups.php` пакета medportal/common); читать через `Yii::$app->settings->get('ключ')`. Если настройка нужна порталу — ключ с `portal` в имени уходит ему автоматически (`PortalPublisher::settingsPayload`) |
+| Новое поле у пациента/кабинета | миграция в `clinic/console/migrations` (и в портале, если поле уходит туда); docblock модели; `PortalPublisher::patientPayload` / `cabinetPayload`; валидация в `PortalCommand.php`; применение на портале в `CommandApplier` |
+| Новое событие портала → клинике | константа и список `TYPES` в `EventApi.php` пакета medportal/portal-link; обработка в `retention/PortalEvents.php` (`case`); подпись и группа в `models/PortalActivity.php` |
+| Новая команда клиника → портал | метод в `PortalPublisher`, правило в `PortalCommand`, обработка в `CommandApplier` портала; строка в `skeleton/docs/PORTAL-SYNC.md` |
 | Новый воркер | класс в `console/workers` (наследник `BaseWorker`, метод `tick()`), строка в `console/config/app-workers.php`, при необходимости настройка интервала; описать в `WORKERS.md` |
 | Новый шаг подготовки исследования | `StudyPipeline` (шаги, веса `WEIGHTS`, `activeStep`), воркер и статусы в `PacsDownloadJob`/`StudyArchive`, отображение в `views/patient/_study-steps.php` |
 | Новая страница мед.админа | контроллер в `frontend/modules/medadmin/controllers` (наследник `SecuredController`), view с комментарием `// namespace`, глаголы POST — в списке `SecuredController`; пункт меню |
