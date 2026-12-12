@@ -18,7 +18,7 @@ $this->title = Yii::t('medadmin', 'Кабинет мед.администрат�
         <?php foreach ($branches as $branch): ?>
             <li>
                 <?= Html::encode($branch->name) ?> (<?= $branch->is_main ? Yii::t('medadmin', 'главная') . ', ' : '' ?>
-                <?= Yii::t('medadmin', 'МИС: {type}', ['type' => Html::encode($branch->misTypeLabel)]) ?><?= $branch->patient_id_prefix !== '' ? ', ' . Yii::t('medadmin', 'префикс ИД «{prefix}»', ['prefix' => Html::encode($branch->patient_id_prefix)]) : '' ?>)
+                <?= Yii::t('medadmin', 'МИС: {type}', ['type' => Html::encode($branch->misTypeLabel)]) ?><?= $branch->moid_prefix !== '' ? ', ' . Yii::t('medadmin', 'приставка MOID «{prefix}»', ['prefix' => Html::encode($branch->moid_prefix)]) : '' ?>)
             </li>
         <?php endforeach; ?>
     </ul>

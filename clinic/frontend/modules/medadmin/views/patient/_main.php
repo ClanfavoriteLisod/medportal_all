@@ -20,7 +20,7 @@ use yii\helpers\Html;
             <div class="card mb-3"><div class="card-body">
                 <h2 class="h6"><?= Yii::t('medadmin', 'Данные пациента') ?></h2>
                 <dl class="row mb-0">
-                    <dt class="col-sm-4"><?= Yii::t('medadmin', 'ИД') ?></dt><dd class="col-sm-8"><code><?= Html::encode($patient->moid) ?></code></dd>
+                    <dt class="col-sm-4"><?= Yii::t('medadmin', 'MOID') ?></dt><dd class="col-sm-8"><code><?= Html::encode($patient->moid) ?></code></dd>
                     <dt class="col-sm-4"><?= Yii::t('medadmin', 'Дата рождения') ?></dt><dd class="col-sm-8"><?= Html::encode($patient->dob !== null ? date('d.m.Y', (int) strtotime((string) $patient->dob)) : '—') ?></dd>
                     <dt class="col-sm-4"><?= Yii::t('medadmin', 'Пол') ?></dt><dd class="col-sm-8"><?= Html::encode($patient->sex ?? '—') ?></dd>
                     <dt class="col-sm-4"><?= Yii::t('medadmin', 'Адрес') ?></dt><dd class="col-sm-8"><?= Html::encode(implode(', ', array_filter([$primaryCard->country ?? null, $primaryCard->county ?? null, $primaryCard->city ?? null])) ?: '—') ?></dd>
@@ -66,12 +66,12 @@ use yii\helpers\Html;
             <div class="card"><div class="card-body p-0">
                 <h2 class="h6 p-3 mb-0"><?= Yii::t('medadmin', 'Карточки в МИС') ?></h2>
                 <table class="table table-sm mb-0">
-                    <thead><tr><th class="ps-3"><?= Yii::t('medadmin', 'Подразделение') ?></th><th><?= Yii::t('medadmin', 'ИД в МИС') ?></th><th><?= Yii::t('medadmin', 'Связь') ?></th><th><?= Yii::t('medadmin', 'Данные карточки') ?></th><th><?= Yii::t('medadmin', 'Изменено в МИС') ?></th><th class="pe-3"></th></tr></thead>
+                    <thead><tr><th class="ps-3"><?= Yii::t('medadmin', 'Подразделение') ?></th><th><?= Yii::t('medadmin', 'MOID') ?></th><th><?= Yii::t('medadmin', 'Связь') ?></th><th><?= Yii::t('medadmin', 'Данные карточки') ?></th><th><?= Yii::t('medadmin', 'Изменено в МИС') ?></th><th class="pe-3"></th></tr></thead>
                     <tbody>
                     <?php foreach ($cards as $c): ?>
                         <tr>
                             <td class="ps-3"><?= Html::encode($branches[$c->branch_id]->name ?? $c->branch_id) ?></td>
-                            <td><code><?= Html::encode($c->mis_moid) ?></code></td>
+                            <td><code><?= Html::encode($c->moid) ?></code></td>
                             <td><?= $c->branch_moid !== null ? '<code>' . Html::encode($c->branch_moid) . '</code>' : '<span class="text-muted">' . Yii::t('medadmin', 'первичная') . '</span>' ?></td>
                             <td class="small"><?= Html::encode(\common\components\mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
                             <td class="small"><?= Html::encode(substr((string) $c->dlc, 0, 19)) ?></td>

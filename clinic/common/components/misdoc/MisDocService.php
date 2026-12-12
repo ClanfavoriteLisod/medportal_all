@@ -186,7 +186,7 @@ final class MisDocService
     public static function docFileName(?Patient $patient, array $m, int $docId, int $branchId = 0): string
     {
         $misPt = (string) ($m['patient'] ?? '');
-        $card = $misPt !== '' && $branchId > 0 ? (string) (PatientMisCard::find()->select('mis_moid')->where(['branch_id' => $branchId, 'mis_pt_id' => $misPt])->scalar() ?: '') : '';
+        $card = $misPt !== '' && $branchId > 0 ? (string) (PatientMisCard::find()->select('moid')->where(['branch_id' => $branchId, 'mis_pt_id' => $misPt])->scalar() ?: '') : '';
         $tpl = trim((string) (Yii::$app->settings->get('misdoc.file_name') ?? '')) ?: '{title} {date}';
         $date = ($t = strtotime((string) ($m['date'] ?? ''))) !== false && ($m['date'] ?? '') !== '' ? date('d.m.Y', $t) : '';
         $name = strtr($tpl, ['{title}' => (string) ($m['title'] ?? ''), '{date}' => $date, '{doc_id}' => (string) $docId,

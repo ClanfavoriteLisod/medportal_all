@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace common\components\pacs;
 
+use common\components\patient\Moid;
 use common\models\PacsServer;
-use common\models\Patient;
+use common\models\PatientMisCard;
 use Yii;
 use yii\db\Expression;
 use yii\db\Query;
 
 /**
- * Поиск исследований прямо в PACS по фильтрам (страница «Исследования в PACS»): ФИО, ИД, дата исследования, дата добавления в PACS, модальность.
+ * Поиск исследований прямо в PACS по фильтрам (страница «Исследования в PACS»): ФИО, MOID, дата исследования, дата добавления в PACS, модальность.
+ * Исследования с хвостом после MOID показываются по настройке moid.suffixed_studies ({@see Moid}), внутренние помечаются.
  * Только чтение, по всем включённым серверам; одно исследование (тот же StudyInstanceUID) на нескольких серверах показывается один раз.
  * Недоступный сервер не ломает поиск: его причина попадает в $errors, результат строится по остальным; недоступны все — исключение.
  */
@@ -69,6 +71,7 @@ final class PacsStudySearch
         }
         $need = $page * self::PER_PAGE + 1; // +1 — понять, есть ли следующая страница
         $byIuid = [];
+        $show = Moid::show();
         foreach ($servers as $srv) {
             try {
                 $q = self::query($f, $srv);
@@ -78,6 +81,9 @@ final class PacsStudySearch
                 continue;
             }
             foreach ($rows as $r) {
+                if (!self::shown((string) $r['pat_id'], $f['pid'], $show)) {
+                    continue;
+                }
                 $iuid = (string) $r['study_iuid'];
                 if (!isset($byIuid[$iuid])) {
                     $r['servers'] = [(string) $srv->name];
@@ -98,6 +104,17 @@ final class PacsStudySearch
         return ['rows' => self::decorate($slice, self::sources($slice)), 'has_more' => count($all) > $page * self::PER_PAGE, 'page' => $page];
     }
 
+    /**
+     * Показывать ли строку по настройке moid.suffixed_studies. Хвост считается после введённого MOID, а без фильтра — после MOID в начале
+     * Patient ID (буквы приставки и цифры номера). Patient ID не вида MOID (ANON, TEST) не скрываются.
+     */
+    private static function shown(string $patId, string $pid, string $show): bool
+    {
+        $tail = Moid::tail($patId, $pid !== '' ? $pid : Moid::fromPacsId($patId));
+
+        return $tail === null ? $pid === '' : Moid::shown($tail, $show);
+    }
+
     /** Запрос к одному серверу по фильтрам (без limit). */
     private static function query(array $f, PacsServer $srv): ?Query
     {
@@ -115,9 +132,8 @@ final class PacsStudySearch
             }
         }
         if ($f['pid'] !== '') {
-            // как везде в клинике: ИД — это основа, после неё (12345, 12345-P, 12345a) не должно идти цифры, иначе нашлись бы чужие 123456
-            $pq->andWhere(['like', 'p.pat_id', addcslashes($f['pid'], '%_\\') . '%', false])
-                ->andWhere(new Expression("SUBSTRING(p.pat_id, :pn, 1) NOT BETWEEN '0' AND '9'", [':pn' => mb_strlen($f['pid']) + 1]));
+            // как везде в клинике: после MOID (12345, 12345-P, 12345a) не должно идти цифры, иначе нашлись бы чужие 123456; хвосты — по настройке
+            $pq->andWhere(Moid::pacsCondition('p.pat_id', [$f['pid']], null, 'pn'));
         }
         if ($f['name'] !== '' || $f['pid'] !== '') {
             $keys = PacsSchema::patientKeys($srv, $pq);
@@ -144,7 +160,7 @@ final class PacsStudySearch
     }
 
     /**
-     * Приводит строки к виду для показа и находит карточки пациентов клиники по ИД (основа до суффикса «-P», «a»).
+     * Приводит строки к виду для показа и находит пациентов клиники по MOID карточек (MOID — начало Patient ID до хвоста «-P», «a»; у филиала с приставкой).
      *
      * @param list<array<string,mixed>> $rows
      * @param array<string,list<string>> $sources StudyInstanceUID => кем добавлено
@@ -154,14 +170,17 @@ final class PacsStudySearch
     {
         $bases = [];
         foreach ($rows as $r) {
-            if (preg_match('/^\d+/', (string) $r['pat_id'], $m) === 1) {
-                $bases[$m[0]] = true;
+            $b = Moid::fromPacsId((string) $r['pat_id']);
+            if ($b !== '') {
+                $bases[$b] = true;
             }
         }
-        $ids = $bases === [] ? [] : Patient::find()->select(['id', 'moid'])->where(['moid' => array_map('strval', array_keys($bases))])->indexBy('moid')->column();
+        $ids = $bases === [] ? [] : PatientMisCard::find()->select(['patient_id', 'moid'])->where(['moid' => array_map('strval', array_keys($bases))])->orderBy(['id' => SORT_ASC])->asArray()->all();
+        $ids = array_column(array_reverse($ids), 'patient_id', 'moid'); // при повторе MOID — первая карточка
         $out = [];
         foreach ($rows as $r) {
-            $base = preg_match('/^\d+/', (string) $r['pat_id'], $m) === 1 ? $m[0] : '';
+            $base = Moid::fromPacsId((string) $r['pat_id']);
+            $tail = $base !== '' ? (string) Moid::tail((string) $r['pat_id'], $base) : '';
             $out[] = [
                 'study_iuid' => (string) $r['study_iuid'],
                 'study_datetime' => $r['study_datetime'] ?: null,
@@ -174,7 +193,9 @@ final class PacsStudySearch
                 'pat_id' => (string) $r['pat_id'],
                 'pat_name' => trim(preg_replace('/\s+/', ' ', str_replace('^', ' ', (string) $r['pat_name']))),
                 'pat_birthdate' => trim((string) $r['pat_birthdate']) ?: null,
-                'patient_id' => $base !== '' && isset($ids[$base]) ? (int) $ids[$base] : null, // карточка пациента клиники, если нашлась
+                'patient_id' => $base !== '' && isset($ids[$base]) ? (int) $ids[$base] : null, // пациент клиники, если нашёлся по MOID карточки
+                'moid_tail' => $tail,
+                'internal' => $tail !== '' && Moid::kind($tail) === Moid::INTERNAL, // 12345a: внутреннее исследование клиники
                 'added_by' => $sources[(string) $r['study_iuid']] ?? [],
                 'servers' => array_values(array_unique($r['servers'])),
             ];

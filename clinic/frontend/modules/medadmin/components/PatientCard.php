@@ -63,7 +63,7 @@ final class PatientCard
     {
         return $this->once('primaryCard', function () {
             foreach ($this->cards() as $c) {
-                if ((string) $c->mis_moid === (string) $this->patient->moid) {
+                if ((string) $c->moid === (string) $this->patient->moid) {
                     return $c;
                 }
             }

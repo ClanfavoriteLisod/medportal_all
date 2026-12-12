@@ -9,6 +9,7 @@ use yii\db\Connection;
 use yii\db\Expression;
 use yii\db\Query;
 use common\components\pacs\PacsSchema;
+use common\components\patient\Moid;
 
 /**
  * Разведка базы PACS (dcm4chee 2.x): версия, таблицы, колонки, примеры строк, формат Patient ID, исследования пациента.
@@ -213,41 +214,48 @@ class PacsController extends Controller
     }
 
     /**
-     * Сверка Patient ID из PACS с пациентами клиники: какая доля находится по ИД (как есть и без суффикса «-P»), совпадают ли даты рождения,
+     * Сверка Patient ID из PACS с пациентами клиники: какая доля находится по MOID (как есть или MOID + хвост), совпадают ли даты рождения,
+     * какие хвосты после MOID встречаются (внешний «-P», внутренние 12345a …) и сколько из них скрыто настройкой moid.suffixed_studies,
      * и есть ли «коллизии» — один Patient ID у людей с разными датами рождения (тогда искать исследования только по ID нельзя).
-     * Ключи клиники: ИД персоны (patient.moid) и приставка подразделения + ИД карточки (patient_mis_card.mis_moid).
+     * Ключи клиники: первичный MOID (patient.moid) и MOID карточек (patient_mis_card.moid, в филиале уже с приставкой).
      */
     public function actionMatch(): int
     {
         try {
             $db = $this->db();
-            $suffix = (string) (Yii::$app->settings->get('patient_id.other_clinic_suffix') ?: '-P');
+            $suffix = Moid::externalSuffix();
+            $show = Moid::show();
             $digits = static fn ($v) => preg_replace('/\D+/', '', (string) $v);
 
             $ours = [];
-            foreach ((new Query())->select(['p.moid', 'c.dob'])->from(['p' => '{{%patient}}'])->innerJoin(['c' => '{{%patient_mis_card}}'], 'c.patient_id = p.id AND c.mis_moid = p.moid')->where(['p.merged_into_id' => null])->each(2000) as $r) {
+            foreach ((new Query())->select(['p.moid', 'c.dob'])->from(['p' => '{{%patient}}'])->innerJoin(['c' => '{{%patient_mis_card}}'], 'c.patient_id = p.id AND c.moid = p.moid')->where(['p.merged_into_id' => null])->each(2000) as $r) {
                 $ours[(string) $r['moid']] = $digits($r['dob']);
             }
-            $prefix = (new Query())->select(['patient_id_prefix'])->from('{{%branch}}')->indexBy('id')->column();
-            foreach ((new Query())->select(['branch_id', 'mis_moid', 'dob'])->from('{{%patient_mis_card}}')->each(2000) as $r) {
-                $k = (string) ($prefix[$r['branch_id']] ?? '') . $r['mis_moid'];
-                $ours[$k] = $ours[$k] ?? $digits($r['dob']);
+            foreach ((new Query())->select(['moid', 'dob'])->from('{{%patient_mis_card}}')->each(2000) as $r) {
+                $k = trim((string) $r['moid']);
+                if ($k !== '') {
+                    $ours[$k] = $ours[$k] ?? $digits($r['dob']);
+                }
             }
-            $this->stdout('Ключей в клинике: ' . count($ours) . "; суффикс «{$suffix}»\n");
+            $this->stdout('MOID в клинике: ' . count($ours) . "; хвост другой клиники «{$suffix}»; с хвостом показываются: {$show}\n");
 
-            $st = array_fill_keys(['rows', 'plain', 'suffixed', 'other', 'exact', 'stripped', 'nomatch', 'dob_same', 'dob_diff', 'dob_missing'], 0);
+            $st = array_fill_keys(['rows', 'exact', 'external', 'internal', 'hidden', 'nomatch', 'dob_same', 'dob_diff', 'dob_missing'], 0);
             $samples = [];
+            $tails = [];
             foreach ((new Query())->select(['pat_id', 'pat_birthdate'])->from('patient')->each(5000, $db) as $r) {
                 $id = trim((string) $r['pat_id']);
                 $st['rows']++;
-                $suf = $suffix !== '' && str_ends_with($id, $suffix);
-                $base = $suf ? substr($id, 0, -strlen($suffix)) : $id;
-                $st[$suf ? 'suffixed' : (ctype_digit($id) ? 'plain' : 'other')]++;
+                $base = Moid::fromPacsId($id);
                 if (isset($ours[$id])) {
                     $st['exact']++;
                     $dob = $ours[$id];
-                } elseif ($suf && isset($ours[$base])) {
-                    $st['stripped']++;
+                } elseif ($base !== '' && isset($ours[$base]) && ($tail = Moid::tail($id, $base)) !== null) {
+                    $kind = Moid::kind($tail, $suffix);
+                    $st[$kind]++;
+                    $tails[$tail] = ($tails[$tail] ?? 0) + 1;
+                    if (!Moid::shown($tail, $show, $suffix)) {
+                        $st['hidden']++;
+                    }
                     $dob = $ours[$base];
                 } else {
                     $st['nomatch']++;
@@ -261,7 +269,16 @@ class PacsController extends Controller
             }
             $this->stdout("\n== Сверка Patient ID (строк patient в PACS) ==\n");
             $this->rows([$st]);
-            $this->stdout('  Не найдены, примеры ИД: ' . implode(', ', $samples) . "\n");
+            $this->stdout('  exact — ровно MOID; external/internal — MOID + хвост другой клиники / внутренний; hidden — из них скрыто настройкой.' . "\n");
+            $this->stdout('  Не найдены, примеры Patient ID: ' . implode(', ', $samples) . "\n");
+            arsort($tails);
+            $this->stdout("\n== Хвосты после MOID (сколько строк) ==\n");
+            foreach (array_slice($tails, 0, 20, true) as $t => $n) {
+                $this->stdout(sprintf("  %-10s %7d  %s%s\n", $t, $n, Moid::kind((string) $t, $suffix) === Moid::EXTERNAL ? 'другая клиника' : 'внутреннее', Moid::shown((string) $t, $show, $suffix) ? '' : ' (скрыто настройкой)'));
+            }
+            if (count($tails) > 20) {
+                $this->stdout('  … ещё ' . (count($tails) - 20) . " видов\n");
+            }
 
             $sub = (new Query())->select(['pat_id'])->from('patient')->groupBy('pat_id')->having('COUNT(DISTINCT pat_birthdate) > 1');
             $this->stdout("\n== Коллизии: один Patient ID, разные даты рождения ==\n  Таких ID: " . (new Query())->from(['t' => $sub])->count('*', $db) . "\n  Примеры:\n");

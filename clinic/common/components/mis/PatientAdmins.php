@@ -83,7 +83,7 @@ final class PatientAdmins
         $ids = [];
         foreach ($cards as $c) {
             if (isset($viewerBranches[(int) $c->branch_id])) {
-                $ids[] = ['id' => (string) $c->mis_moid, 'branch_id' => (int) $c->branch_id];
+                $ids[] = ['id' => (string) $c->moid, 'branch_id' => (int) $c->branch_id];
             }
         }
 

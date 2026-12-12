@@ -30,13 +30,13 @@ $f = $filter;
         <div class="col-md-3">
             <label class="form-label" for="q"><?= Yii::t('medadmin', 'Поиск') ?></label>
             <div class="position-relative" id="q-wrap" data-url="<?= Html::encode(Url::to(['suggest'])) ?>" data-recent-url="<?= Html::encode(Url::to(['recent'])) ?>">
-                <?= Html::textInput('q', $f['q'], ['id' => 'q', 'class' => 'form-control', 'placeholder' => Yii::t('medadmin', 'ФИО, часть ИД, телефон'), 'autocomplete' => 'off', 'role' => 'combobox', 'aria-expanded' => 'false', 'aria-controls' => 'q-list']) ?>
+                <?= Html::textInput('q', $f['q'], ['id' => 'q', 'class' => 'form-control', 'placeholder' => Yii::t('medadmin', 'ФИО, часть MOID, телефон'), 'autocomplete' => 'off', 'role' => 'combobox', 'aria-expanded' => 'false', 'aria-controls' => 'q-list']) ?>
                 <div id="q-list" class="list-group position-absolute shadow w-100 mt-1" style="z-index: 1050; min-width: 26rem; max-height: 22rem; overflow-y: auto" role="listbox" hidden></div>
             </div>
         </div>
         <div class="col-md-2">
             <label class="form-label" for="admin"><?= Yii::t('medadmin', 'Чьи пациенты') ?></label>
-            <?= Html::dropDownList('admin', $f['admin'], ['mine' => Yii::t('medadmin', 'Мои'), 'none' => Yii::t('medadmin', 'Без администратора в МИС'), 'all' => Yii::t('medadmin', 'Все')], ['id' => 'admin', 'class' => 'form-select', 'title' => Yii::t('medadmin', 'При поиске по ФИО, ИД или телефону не учитывается: ищем среди всех пациентов')]) ?>
+            <?= Html::dropDownList('admin', $f['admin'], ['mine' => Yii::t('medadmin', 'Мои'), 'none' => Yii::t('medadmin', 'Без администратора в МИС'), 'all' => Yii::t('medadmin', 'Все')], ['id' => 'admin', 'class' => 'form-select', 'title' => Yii::t('medadmin', 'При поиске по ФИО, MOID или телефону не учитывается: ищем среди всех пациентов')]) ?>
         </div>
         <div class="col-md-2">
             <label class="form-label" for="adminId"><?= Yii::t('medadmin', 'Администратор') ?></label>
@@ -59,7 +59,7 @@ $f = $filter;
     <div class="text-muted small mb-2"><?= Yii::t('medadmin', 'Найдено:') ?> <?= (int) $provider->getTotalCount() ?></div>
     <div class="table-responsive"><table class="table table-sm align-middle">
         <thead>
-        <tr><th><?= Yii::t('medadmin', 'ИД') ?></th><th><?= Yii::t('medadmin', 'ФИО') ?></th><th><?= Yii::t('medadmin', 'Дата рождения') ?></th><th><?= Yii::t('medadmin', 'Портал') ?></th><th><?= Yii::t('medadmin', 'Первичный') ?></th><th><?= Yii::t('medadmin', 'Администратор') ?></th><th><?= Yii::t('medadmin', 'Пометки') ?></th></tr>
+        <tr><th><?= Yii::t('medadmin', 'MOID') ?></th><th><?= Yii::t('medadmin', 'ФИО') ?></th><th><?= Yii::t('medadmin', 'Дата рождения') ?></th><th><?= Yii::t('medadmin', 'Портал') ?></th><th><?= Yii::t('medadmin', 'Первичный') ?></th><th><?= Yii::t('medadmin', 'Администратор') ?></th><th><?= Yii::t('medadmin', 'Пометки') ?></th></tr>
         </thead>
         <tbody>
         <?php foreach ($provider->getModels() as $p): /** @var common\models\Patient $p */ ?>

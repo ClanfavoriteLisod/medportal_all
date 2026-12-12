@@ -17,7 +17,7 @@ use yii\helpers\Html;
     <div class="card ma-intro mb-3"><div class="card-body">
         <h2 class="h6"><?= Yii::t('medadmin', 'Исследования в PACS') ?></h2>
         <div class="form-text mb-1"><?= Yii::t('medadmin', 'Пациент в кабинете видит только подтверждённые исследования (исследование целиком).') ?></div>
-        <div class="form-text mb-2"><?= Yii::t('medadmin', 'Поиск по началу ИД:') ?> <?= Html::encode(implode(', ', array_map(static fn ($i) => $i . '…', $pacs['ids'])) ?: '—') ?> (12345, 12345-P, 12345a …)</div>
+        <div class="form-text mb-2"><?= Yii::t('medadmin', 'Поиск по началу MOID:') ?> <?= Html::encode(implode(', ', array_map(static fn ($i) => $i . '…', $pacs['ids'])) ?: '—') ?> (12345, 12345-P, 12345a …)</div>
         </div></div>
         <?php if (!$pacs['configured']): ?>
             <div class="card"><div class="card-body text-muted"><?= Yii::t('medadmin', 'Подключение к PACS не настроено (backend → Интеграции → PACS).') ?></div></div>

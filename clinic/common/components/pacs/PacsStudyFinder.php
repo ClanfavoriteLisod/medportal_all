@@ -4,58 +4,59 @@ declare(strict_types=1);
 
 namespace common\components\pacs;
 
+use common\components\patient\Moid;
 use common\models\Patient;
 use common\models\PacsServer;
 use common\models\PatientMisCard;
 use Yii;
-use yii\db\Expression;
 use yii\db\Query;
 
 /**
  * Список исследований пациента из PACS (dcm4chee 2.x, только чтение; подключение — backend → Система → PACS).
  *
- * Ищем по ИД самого пациента. У исследований одного пациента Patient ID бывает с разными окончаниями: 12345, 12345-P
- * («-P» — исследование сделано не у нас, пациент принёс его на диске или прислал), 12345a, 12345aa … Поэтому ищем по началу ИД
- * (LIKE '12345%'), но после основы не должно идти цифры: иначе нашлись бы чужие 123456, 1234567. Для карточек в филиалах основа —
- * приставка подразделения + ИД в МИС.
+ * Ищем по MOID пациента: первичному (patient.moid) и MOID всех его карточек (в филиале MOID уже с приставкой: BK65432).
+ * У исследований одного пациента Patient ID бывает с хвостом: 12345-P (сделано не у нас, пациент принёс), 12345a, 12345aa …
+ * (внутренние исследования клиники). Правило и настройку показа (moid.suffixed_studies) задаёт {@see Moid}.
  */
 class PacsStudyFinder
 {
     /**
-     * Основы Patient ID, от которых ищем по началу.
+     * MOID, по которым ищем: первичный MOID персоны и MOID карточек (как в МИС, с приставкой филиала), без повторов.
      *
-     * @param string $moid ИД пациента (главная клиника)
-     * @param array<int,array{prefix:string,moid:string}> $cards карточки в подразделениях: приставка подразделения и ИД в МИС
+     * @param string[] $cardMoids
      * @return string[]
      */
-    public static function patientIds(string $moid, array $cards): array
+    public static function patientIds(string $moid, array $cardMoids): array
     {
-        $bases = [trim($moid)];
-        foreach ($cards as $c) {
-            if (trim((string) ($c['moid'] ?? '')) !== '') { // приставка без ИД — не идентификатор
-                $bases[] = trim((string) ($c['prefix'] ?? '')) . trim((string) $c['moid']);
-            }
-        }
         $out = [];
-        foreach ($bases as $b) {
-            if ($b !== '') {
-                $out[$b] = true;
+        foreach (array_merge([$moid], $cardMoids) as $m) {
+            $m = trim((string) $m);
+            if ($m !== '') {
+                $out[$m] = true;
             }
         }
 
         return array_map('strval', array_keys($out));
     }
 
-    /** Относится ли Patient ID из PACS к основе: начинается с неё, и дальше не цифра (12345, 12345-P, 12345a — да; 123456 — нет). */
-    public static function matchesBase(string $patId, string $base): bool
+    /**
+     * Хвост Patient ID после одного из MOID ('' — без хвоста), если исследование относится к пациенту и показывается по настройке; иначе null.
+     * Берётся самый длинный подходящий MOID.
+     *
+     * @param string[] $moids
+     */
+    public static function tailFor(string $patId, array $moids, ?string $show = null): ?string
     {
-        $patId = trim($patId);
-        if ($base === '' || !str_starts_with($patId, $base)) {
-            return false;
+        $best = null;
+        $len = -1;
+        foreach ($moids as $m) {
+            $t = Moid::tail($patId, (string) $m);
+            if ($t !== null && strlen((string) $m) > $len) {
+                [$best, $len] = [$t, strlen((string) $m)];
+            }
         }
-        $next = substr($patId, strlen($base), 1);
 
-        return $next === '' || !ctype_digit($next);
+        return $best !== null && Moid::shown($best, $show) ? $best : null;
     }
 
     /**
@@ -110,16 +111,8 @@ class PacsStudyFinder
         if ($bases === []) {
             return [];
         }
-        $or = ['or'];
-        foreach (array_values($bases) as $i => $base) {
-            $or[] = [
-                'and',
-                // начало ИД (по индексу); % и _ внутри самого ИД экранируем, сам шаблон — без повторного экранирования
-                ['like', 'p.pat_id', addcslashes($base, '%_\\') . '%', false],
-                // сразу после основы — не цифра (позиции в символах)
-                new Expression("SUBSTRING(p.pat_id, :n{$i}, 1) NOT BETWEEN '0' AND '9'", [":n{$i}" => mb_strlen($base) + 1]),
-            ];
-        }
+        $show = Moid::show();
+        $or = Moid::pacsCondition('p.pat_id', $bases, $show, 'n');
         $servers = PacsServer::actives();
         $byIuid = [];
         foreach ($servers as $srv) {
@@ -132,17 +125,13 @@ class PacsStudyFinder
                 continue;
             }
             foreach ($rows as $r) {
-                // страховка: то же правило на стороне PHP (если сервер сравнил иначе из-за коллации)
-                $ok = false;
-                foreach ($bases as $b) {
-                    if (self::matchesBase((string) $r['pat_id'], $b)) {
-                        $ok = true;
-                        break;
-                    }
-                }
-                if (!$ok) {
+                // страховка: то же правило на стороне PHP (если сервер сравнил иначе из-за коллации); хвост — для пометки «внутреннее»
+                $tail = self::tailFor((string) $r['pat_id'], $bases, $show);
+                if ($tail === null) {
                     continue;
                 }
+                $r['moid_tail'] = $tail;
+                $r['moid_kind'] = Moid::kind($tail);
                 $iuid = (string) $r['study_iuid'];
                 if (!isset($byIuid[$iuid])) {
                     $r['server_id'] = (int) $srv->id;
@@ -274,17 +263,12 @@ class PacsStudyFinder
      * Для карточки пациента: ИД поиска, исследования или текст ошибки (страница не должна падать, если PACS недоступен).
      *
      * @param PatientMisCard[] $cards
-     * @param array<int,\common\models\Branch> $branches по id
-     * @return array{configured:bool,ids:string[],studies:array,error:?string,warnings:string[]} warnings — недоступные серверы (список неполный); studies[]: servers (на каких серверах есть: id и название), строки PACS + dob_state, external, decision (approved|hidden|null), size
+     * @param array<int,\common\models\Branch> $branches по id (не нужны: MOID карточки уже с приставкой; параметр оставлен для вызывающих)
+     * @return array{configured:bool,ids:string[],studies:array,error:?string,warnings:string[]} warnings — недоступные серверы (список неполный); studies[]: servers (на каких серверах есть: id и название), строки PACS + dob_state, moid_tail, moid_kind (plain|external|internal), external, internal, decision (approved|hidden|null), size
      */
-    public static function forPatient(Patient $patient, array $cards, array $branches): array
+    public static function forPatient(Patient $patient, array $cards, array $branches = []): array
     {
-        $suffix = (string) Yii::$app->settings->get('patient_id.other_clinic_suffix');
-        $list = [];
-        foreach ($cards as $c) {
-            $list[] = ['prefix' => (string) (isset($branches[$c->branch_id]) ? $branches[$c->branch_id]->patient_id_prefix : ''), 'moid' => (string) $c->mis_moid];
-        }
-        $ids = self::patientIds((string) $patient->moid, $list);
+        $ids = self::patientIds((string) $patient->moid, array_map(static fn (PatientMisCard $c): string => (string) $c->moid, $cards));
         $servers = [];
         foreach (PacsServer::actives() as $srv) {
             $servers[(int) $srv->id] = (string) $srv->name;
@@ -306,7 +290,8 @@ class PacsStudyFinder
                 $st['servers'] = array_map(static fn (int $id): array => ['id' => $id, 'name' => $servers[$id] ?? (string) $id], $st['servers']);
                 $st['server_name'] = $servers[(int) $st['server_id']] ?? '';
                 $st['dob_state'] = self::dobState($patient->dob, $st['pat_birthdate'] ?? null);
-                $st['external'] = $suffix !== '' && str_ends_with(trim((string) $st['pat_id']), $suffix); // «-P»: сделано не у нас, принесено пациентом
+                $st['external'] = $st['moid_kind'] === Moid::EXTERNAL; // «-P»: сделано не у нас, принесено пациентом
+                $st['internal'] = $st['moid_kind'] === Moid::INTERNAL; // 12345a: внутреннее исследование клиники (КТ-симуляция и т. п.)
             }
             unset($st);
             $decisions = \common\models\PatientStudyApproval::forPatient((int) $patient->id);

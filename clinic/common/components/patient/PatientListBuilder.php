@@ -71,7 +71,7 @@ final class PatientListBuilder
         $lastId = null;
         while (true) {
             $query = PatientMisCard::find()
-                ->select(['id', 'branch_id', 'mis_moid', 'branch_moid', 'fullname', 'dob'])
+                ->select(['id', 'branch_id', 'moid', 'branch_moid', 'fullname', 'dob'])
                 ->orderBy(['id' => SORT_DESC])
                 ->limit(self::CHUNK)
                 ->asArray();
@@ -86,7 +86,7 @@ final class PatientListBuilder
             foreach ($cards as $c) {
                 $branchMoid = trim((string) $c['branch_moid']);
                 $parts[] = json_encode([
-                    'moid' => (string) $c['mis_moid'],
+                    'moid' => (string) $c['moid'],
                     'dob' => $c['dob'],
                     'fullname' => $c['fullname'],
                     'branch_moid' => $branchMoid === '' ? null : $branchMoid,

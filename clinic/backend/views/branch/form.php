@@ -27,7 +27,7 @@ foreach (MisTypes::all() as $code => $type) {
         <h2 class="h6">Подразделение</h2>
         <div class="row g-3">
             <div class="col-md-6"><?= $form->field($model, 'name')->textInput(['maxlength' => true]) ?></div>
-            <div class="col-md-3"><?= $form->field($model, 'patient_id_prefix')->textInput(['maxlength' => true, 'placeholder' => 'например BK'])->hint('Приставка ИД пациентов этой клиники. У главной обычно пусто.') ?></div>
+            <div class="col-md-3"><?= $form->field($model, 'moid_prefix')->textInput(['maxlength' => true, 'placeholder' => 'например BK'])->hint('Приставка MOID пациентов этого подразделения. В МИС номер хранится уже с ней (BK65432); здесь она нужна, чтобы узнавать филиал по MOID. У главной обычно пусто.') ?></div>
             <div class="col-md-3 pt-4">
                 <?= $form->field($model, 'is_main')->checkbox()->hint('Приоритет профиля пациента; главная — одна.') ?>
                 <?= $form->field($model, 'active')->checkbox() ?>

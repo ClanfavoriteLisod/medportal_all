@@ -11,8 +11,8 @@ use yii\db\ActiveRecord;
  * @property int $patient_id
  * @property int $branch_id
  * @property string $mis_pt_id
- * @property string $mis_moid
- * @property string|null $branch_moid ИД первичной карточки, как указано в МИС этого подразделения; пусто — эта карточка первичная
+ * @property string $moid MOID карточки, как в МИС подразделения (у филиала уже с приставкой: BK65432)
+ * @property string|null $branch_moid MOID в другом подразделении (связь с первичной карточкой), как указано в МИС этого подразделения; пусто — эта карточка первичная
  * @property string|null $fullname собственные данные карточки (в каждом подразделении свои)
  * @property string|null $dob
  * @property string|null $sex

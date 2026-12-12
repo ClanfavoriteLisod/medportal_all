@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace common\components\retention;
 
-use common\components\pacs\PacsStudyFinder;
+use common\components\patient\Moid;
 
 /**
  * Происхождение исследования для срока хранения архива (О-5, Син-12): основная клиника, принесено пациентом или исследование филиала.
- * Определяется по Patient ID исследования в PACS: у филиала он «приставка подразделения + номер», у принесённого пациентом — с суффиксом
- * (patient_id.other_clinic_suffix, «-P»), остальное — основная клиника. Классификация — чистая функция, база нужна только forArchive().
+ * Определяется по Patient ID исследования в PACS: филиал узнаём по приставке MOID (branch.moid_prefix, за ней цифра: BK65432, BK65432a),
+ * принесённое пациентом — по хвосту другой клиники (moid.external_suffix, «-P»), остальное — основная клиника.
+ * Классификация — чистая функция, база нужна только forStudy().
  */
 final class StudyOrigin
 {
@@ -24,16 +25,15 @@ final class StudyOrigin
     }
 
     /**
-     * @param array<int,string> $branchBases основы Patient ID карточек пациента в филиалах: id подразделения => приставка + ИД в МИС
+     * @param array<int,string> $branchPrefixes приставки MOID филиалов (не главной клиники): id подразделения => приставка
      * @return array{origin:string,branch_id:?int}
      */
-    public static function classify(?string $patId, string $suffix, array $branchBases): array
+    public static function classify(?string $patId, string $suffix, array $branchPrefixes): array
     {
         $patId = trim((string) $patId);
-        foreach ($branchBases as $branchId => $base) {
-            if ($base !== '' && PacsStudyFinder::matchesBase($patId, $base)) {
-                return ['origin' => self::BRANCH, 'branch_id' => (int) $branchId];
-            }
+        $branchId = $patId === '' ? null : Moid::branchOf(Moid::fromPacsId($patId), $branchPrefixes);
+        if ($branchId !== null) {
+            return ['origin' => self::BRANCH, 'branch_id' => $branchId];
         }
         if ($suffix !== '' && $patId !== '' && str_ends_with($patId, $suffix)) {
             return ['origin' => self::PATIENT, 'branch_id' => null];
@@ -43,7 +43,7 @@ final class StudyOrigin
     }
 
     /**
-     * Происхождение исследования пациента: Patient ID берётся из решения мед.администратора (pacs_pat_id), карточки в филиалах — из базы.
+     * Происхождение исследования пациента: Patient ID берётся из решения мед.администратора (pacs_pat_id), приставки филиалов — из базы.
      *
      * @return array{origin:string,branch_id:?int}
      */
@@ -54,15 +54,8 @@ final class StudyOrigin
         if ($patId === null || $patId === '') {
             return ['origin' => self::CLINIC, 'branch_id' => null];
         }
-        $branches = \common\models\Branch::find()->where(['is_main' => 0])->indexBy('id')->all();
-        $bases = [];
-        foreach (\common\models\PatientMisCard::find()->where(['patient_id' => $patientId])->all() as $c) {
-            $b = $branches[$c->branch_id] ?? null;
-            if ($b !== null && trim((string) $c->mis_moid) !== '') {
-                $bases[(int) $c->branch_id] = trim((string) $b->patient_id_prefix) . trim((string) $c->mis_moid);
-            }
-        }
+        $prefixes = \common\models\Branch::find()->select('moid_prefix')->where(['is_main' => 0])->andWhere(['<>', 'moid_prefix', ''])->indexBy('id')->column();
 
-        return self::classify($patId, (string) \Yii::$app->settings->get('patient_id.other_clinic_suffix'), $bases);
+        return self::classify($patId, Moid::externalSuffix(), $prefixes);
     }
 }

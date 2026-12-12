@@ -8,10 +8,11 @@ use yii\helpers\Html;
 /** @var array $st исследование из PACS (строка $pacs['studies']) */
 $mis = static fn($v): string => preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/', (string)$v, $m) ? $m[3] . '.' . $m[2] . '.' . $m[1] . (($m[4] ?? '') !== '' ? ' ' . $m[4] . ':' . $m[5] : '') : ((string)$v !== '' ? (string)$v : '—');
 ?>
+<?php $internalBadge = !empty($st['internal']) ? ' <span class="badge text-bg-info" title="' . Html::encode(Yii::t('medadmin', 'Внутреннее исследование клиники: хвост после MOID (например КТ-симуляция)')) . '">' . Html::encode(Yii::t('medadmin', 'внутреннее ({tail})', ['tail' => (string) ($st['moid_tail'] ?? '')])) . '</span>' : ''; ?>
 <div class="col-xl-3 col-md-6">
     <div class="pv-sub<?= ($st['dob_state'] ?? '') === 'diff' ? ' warn' : '' ?>">
         <div class="pv-cap"><?= Yii::t('medadmin', 'Исследование') ?></div>
-        <div class="pv-study-title"><?= Html::encode(trim((string)($st['mods_in_study'] ?? '') . ' ' . (string)($st['study_desc'] ?? '')) ?: Yii::t('medadmin', 'Исследование')) ?></div>
+        <div class="pv-study-title"><?= Html::encode(trim((string)($st['mods_in_study'] ?? '') . ' ' . (string)($st['study_desc'] ?? '')) ?: Yii::t('medadmin', 'Исследование')) ?><?= $internalBadge ?></div>
         <dl class="pv-kv">
 
             <dt><?= Yii::t('medadmin', 'Дата исследования') ?></dt>
@@ -25,9 +26,9 @@ $mis = static fn($v): string => preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{
             <?php if (!empty($st['institution'])): ?>
                 <dt><?= Yii::t('medadmin', 'Учреждение') ?></dt>
                 <dd><?= Html::encode(implode('; ', $st['institution'])) ?></dd><?php endif; ?>
-            <dt><?= Yii::t('medadmin', 'ИД в PACS') ?></dt>
+            <dt><?= Yii::t('medadmin', 'Patient ID в PACS') ?></dt>
             <dd>
-                <code><?= Html::encode($st['pat_id']) ?></code><?= !empty($st['external']) ? ' <span class="badge text-bg-secondary" title="' . Yii::t('medadmin', 'Сделано не в нашей клинике: принесено пациентом на диске или прислано') . '">' . Yii::t('medadmin', 'чужое') . '</span>' : '' ?>
+                <code><?= Html::encode($st['pat_id']) ?></code><?= !empty($st['external']) ? ' <span class="badge text-bg-secondary" title="' . Yii::t('medadmin', 'Сделано не в нашей клинике: принесено пациентом на диске или прислано') . '">' . Yii::t('medadmin', 'чужое') . '</span>' : '' ?><?= $internalBadge ?>
             </dd>
             <dt><?= Yii::t('medadmin', 'ФИО в PACS') ?></dt>
             <dd>

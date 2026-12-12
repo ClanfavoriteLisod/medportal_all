@@ -18,8 +18,8 @@ interface PatientRepositoryInterface
     /** Персона, у которой есть карточка со связью (branch_moid) на этот ИД — «чья связанная карточка эта». */
     public function findPatientByBranchMoid(string $moid): ?array;
 
-    /** Любая карточка МИС с таким собственным ИД (mis_moid) — для проверки взаимной связи. */
-    public function findCardByMisMoid(string $misMoid): ?array;
+    /** Любая карточка МИС с таким собственным ИД (moid) — для проверки взаимной связи. */
+    public function findCardByMisMoid(string $cardMoid): ?array;
 
     public function findPatient(int $id): ?array;
 

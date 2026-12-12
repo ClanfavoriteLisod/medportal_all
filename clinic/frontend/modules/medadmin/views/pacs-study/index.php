@@ -21,7 +21,7 @@ $dt = static fn (?string $v): string => $v ? date('d.m.Y H:i', (int) strtotime($
 <div class="medadmin-pacs-study-index ma-page">
     <div class="card ma-head mb-3"><div class="card-body">
         <h1><?= Html::encode($this->title) ?></h1>
-        <p class="text-muted mb-0"><?= Yii::t('medadmin', 'Поиск исследований прямо в PACS. ИД ищется по началу (12345 найдёт и 12345-P). ФИО можно вводить кириллицей: ищется и латиницей (Скляренко найдёт SKLYARENKO), достаточно части фамилии и имени. Без фильтров показываются последние исследования.') ?></p>
+        <p class="text-muted mb-0"><?= Yii::t('medadmin', 'Поиск исследований прямо в PACS. MOID ищется по началу (12345 найдёт и 12345-P, 12345a — какие хвосты показывать, задаёт настройка). ФИО можно вводить кириллицей: ищется и латиницей (Скляренко найдёт SKLYARENKO), достаточно части фамилии и имени. Без фильтров показываются последние исследования.') ?></p>
     </div></div>
 
     <?= Html::beginForm(['index'], 'get', ['class' => 'card card-body mb-3']) ?>
@@ -31,7 +31,7 @@ $dt = static fn (?string $v): string => $v ? date('d.m.Y H:i', (int) strtotime($
             <?= Html::textInput('name', $f['name'], ['id' => 'name', 'class' => 'form-control', 'placeholder' => Yii::t('medadmin', 'Фамилия Имя'), 'autocomplete' => 'off']) ?>
         </div>
         <div class="col-md-2">
-            <label class="form-label" for="pid"><?= Yii::t('medadmin', 'ИД') ?></label>
+            <label class="form-label" for="pid"><?= Yii::t('medadmin', 'MOID') ?></label>
             <?= Html::textInput('pid', $f['pid'], ['id' => 'pid', 'class' => 'form-control', 'autocomplete' => 'off']) ?>
         </div>
         <div class="col-md-2">
@@ -70,7 +70,7 @@ $dt = static fn (?string $v): string => $v ? date('d.m.Y H:i', (int) strtotime($
         <div class="card"><div class="card-body">
             <div class="table-responsive"><table class="table table-sm align-middle">
                 <thead><tr>
-                    <th><?= Yii::t('medadmin', 'Дата исследования') ?></th><th><?= Yii::t('medadmin', 'Добавлено в PACS') ?></th><th><?= Yii::t('medadmin', 'Кем добавлено') ?></th><th><?= Yii::t('medadmin', 'ИД') ?></th><th><?= Yii::t('medadmin', 'ФИО') ?></th>
+                    <th><?= Yii::t('medadmin', 'Дата исследования') ?></th><th><?= Yii::t('medadmin', 'Добавлено в PACS') ?></th><th><?= Yii::t('medadmin', 'Кем добавлено') ?></th><th><?= Yii::t('medadmin', 'Patient ID') ?></th><th><?= Yii::t('medadmin', 'ФИО') ?></th>
                     <th><?= Yii::t('medadmin', 'Дата рождения') ?></th><th><?= Yii::t('medadmin', 'Модальность') ?></th><th><?= Yii::t('medadmin', 'Описание') ?></th><th><?= Yii::t('medadmin', 'Серии / снимки') ?></th><th><?= Yii::t('medadmin', 'PACS') ?></th>
                 </tr></thead>
                 <tbody>
@@ -79,7 +79,7 @@ $dt = static fn (?string $v): string => $v ? date('d.m.Y H:i', (int) strtotime($
                         <td class="text-nowrap"><?= Html::encode($dt($r['study_datetime'])) ?></td>
                         <td class="text-nowrap"><?= Html::encode($dt($r['created_time'])) ?></td>
                         <td class="small"><?= Html::encode($r['added_by'] === [] ? '—' : implode(', ', $r['added_by'])) ?></td>
-                        <td><code><?= Html::encode($r['pat_id']) ?></code></td>
+                        <td><code><?= Html::encode($r['pat_id']) ?></code><?= !empty($r['internal']) ? ' <span class="badge text-bg-info" title="' . Html::encode(Yii::t('medadmin', 'Внутреннее исследование клиники: хвост после MOID (например КТ-симуляция)')) . '">' . Html::encode(Yii::t('medadmin', 'внутреннее ({tail})', ['tail' => (string) $r['moid_tail']])) . '</span>' : '' ?></td>
                         <td><?= $r['patient_id'] !== null ? Html::a(Html::encode($r['pat_name'] ?: '—'), ['patient/view', 'id' => $r['patient_id']]) : Html::encode($r['pat_name'] ?: '—') ?></td>
                         <td class="text-nowrap"><?= Html::encode($r['pat_birthdate'] ?? '—') ?></td>
                         <td><?= Html::encode($r['modality'] ?? '—') ?></td>

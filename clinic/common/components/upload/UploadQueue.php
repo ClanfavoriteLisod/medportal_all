@@ -40,12 +40,12 @@ final class UploadQueue
         $q = PatientUpload::find()->where(['status' => UploadStatus::ACCEPTED, 'kind' => UploadStatus::KIND_STUDY])->orderBy(['decided_at' => SORT_ASC, 'id' => SORT_ASC]);
         $moid = trim($moid);
         if ($moid !== '') {
-            $suffix = (string) Yii::$app->settings->get('patient_id.other_clinic_suffix');
+            $suffix = \common\components\patient\Moid::externalSuffix();
             if ($suffix !== '' && str_ends_with($moid, $suffix)) {
                 $moid = substr($moid, 0, -strlen($suffix));
             }
             $ids = Patient::find()->select('id')->where(['moid' => $moid, 'merged_into_id' => null])->column();
-            $ids = array_merge($ids, \common\models\PatientMisCard::find()->select('patient_id')->where(['mis_moid' => $moid])->column());
+            $ids = array_merge($ids, \common\models\PatientMisCard::find()->select('patient_id')->where(['moid' => $moid])->column());
             $q->andWhere(['patient_id' => array_values(array_unique(array_map('intval', $ids)))]);
         }
         foreach ($q->each(100) as $u) {
@@ -63,7 +63,7 @@ final class UploadQueue
     public static function item(PatientUpload $u): array
     {
         $patient = $u->patient_id > 0 ? Patient::findOne((int) $u->patient_id) : null;
-        $suffix = (string) Yii::$app->settings->get('patient_id.other_clinic_suffix');
+        $suffix = \common\components\patient\Moid::externalSuffix();
         $moid = $patient !== null ? (string) $patient->moid : (string) $u->moid;
         $report = $u->report();
         $studies = [];

@@ -29,7 +29,7 @@ final class PatientSearch
     {
         $str = static fn (string $k): string => trim((string) ($get[$k] ?? ''));
 
-        $base = PatientMisCard::find()->select(['id', 'branch_id', 'mis_moid', 'branch_moid', 'fullname', 'dob'])->asArray();
+        $base = PatientMisCard::find()->select(['id', 'branch_id', 'moid', 'branch_moid', 'fullname', 'dob'])->asArray();
         $filters = 0;
         $q = $str('q');
         if ($q !== '') {
@@ -41,7 +41,7 @@ final class PatientSearch
             $base->andWhere(['like', 'fullname', $v]);
             $filters++;
         }
-        foreach (['moid' => 'mis_moid', 'branch_moid' => 'branch_moid'] as $param => $column) {
+        foreach (['moid' => 'moid', 'branch_moid' => 'branch_moid'] as $param => $column) {
             if (($v = $str($param)) !== '') {
                 $base->andWhere([$column => $v]);
                 $filters++;
@@ -80,7 +80,7 @@ final class PatientSearch
         foreach ($rows as $c) {
             $b = trim((string) $c['branch_moid']);
             $items[] = [
-                'moid' => (string) $c['mis_moid'],
+                'moid' => (string) $c['moid'],
                 'dob' => $c['dob'],
                 'fullname' => $c['fullname'],
                 'branch_moid' => $b === '' ? null : $b,
@@ -112,7 +112,7 @@ final class PatientSearch
 
             return [array_slice(array_values($found), $offset, $limit), $total];
         }
-        $contains = ['or', ['like', 'fullname', $q], ['like', 'mis_moid', $q], ['like', 'branch_moid', $q]];
+        $contains = ['or', ['like', 'fullname', $q], ['like', 'moid', $q], ['like', 'branch_moid', $q]];
         $rows = (clone $base)->andWhere($contains)->orderBy(['id' => SORT_DESC])->limit($limit)->offset($offset)->all();
 
         return [$rows, $withTotal ? (int) (clone $base)->andWhere($contains)->count() : null];
@@ -129,7 +129,7 @@ final class PatientSearch
             return array_merge(['or'], $prefix);
         }
 
-        return ['or', ['like', 'fullname', $q], ['like', 'mis_moid', $q], ['like', 'branch_moid', $q]];
+        return ['or', ['like', 'fullname', $q], ['like', 'moid', $q], ['like', 'branch_moid', $q]];
     }
 
     /** Условия «начинается с» по индексированным полям карточки (и цифровой части ИД, если $q — число и столбцы есть). */
@@ -138,11 +138,11 @@ final class PatientSearch
         $esc = addcslashes($q, '%_\\');
         $prefix = [
             ['like', 'fullname', $esc . '%', false],
-            ['like', 'mis_moid', $esc . '%', false],
+            ['like', 'moid', $esc . '%', false],
             ['like', 'branch_moid', $esc . '%', false],
         ];
-        if (ctype_digit($q) && PatientMisCard::getTableSchema()->getColumn('mis_moid_digits') !== null) {
-            $prefix[] = ['like', 'mis_moid_digits', $esc . '%', false];
+        if (ctype_digit($q) && PatientMisCard::getTableSchema()->getColumn('moid_digits') !== null) {
+            $prefix[] = ['like', 'moid_digits', $esc . '%', false];
             $prefix[] = ['like', 'branch_moid_digits', $esc . '%', false];
         }
 

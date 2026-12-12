@@ -15,7 +15,7 @@ use yii\db\ActiveRecord;
  * @property int $id
  * @property string $name
  * @property int $is_main главная клиника (у неё приоритет профиля пациента)
- * @property string $patient_id_prefix приставка ИД пациента в этом подразделении (у главной клиники обычно пусто)
+ * @property string $moid_prefix приставка MOID в этом подразделении: в МИС номер уже с ней (BK65432), здесь — чтобы узнавать филиал по MOID (у главной клиники обычно пусто)
  * @property string $mis_type none | doctoreleks | aria
  * @property string|null $mis_dsn строка подключения PDO (dblib:…, odbc:…)
  * @property string|null $mis_username
@@ -53,9 +53,9 @@ class Branch extends ActiveRecord
             [['name'], 'required'],
             [['name'], 'string', 'max' => 128],
             [['is_main', 'active', 'import_enabled'], 'boolean'],
-            ['patient_id_prefix', 'trim'],
-            ['patient_id_prefix', 'string', 'max' => 16],
-            ['patient_id_prefix', 'default', 'value' => ''],
+            ['moid_prefix', 'trim'],
+            ['moid_prefix', 'string', 'max' => 16],
+            ['moid_prefix', 'default', 'value' => ''],
             ['mis_type', 'in', 'range' => array_keys(MisTypes::labels())],
             [['mis_dsn', 'mis_username'], 'trim'],
             // обязателен только когда выбран тип МИС; условие дублируется для проверки в браузере (whenClient), иначе форма требует DSN всегда
@@ -78,7 +78,7 @@ class Branch extends ActiveRecord
         return [
             'name' => 'Название',
             'is_main' => 'Главная клиника',
-            'patient_id_prefix' => 'Приставка ИД пациента',
+            'moid_prefix' => 'Приставка MOID',
             'mis_type' => 'Тип МИС',
             'mis_dsn' => 'Строка подключения (DSN)',
             'mis_username' => 'Пользователь МИС (только чтение)',

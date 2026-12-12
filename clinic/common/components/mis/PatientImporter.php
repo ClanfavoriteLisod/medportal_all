@@ -63,19 +63,19 @@ final class PatientImporter
     private function importOne(PatientRecord $r, array &$stats): void
     {
         $isMain = in_array($r->branchId, $this->mainBranchIds, true);
-        $misMoid = trim($r->misMoid);
-        if ($misMoid === '') {
+        $cardMoid = trim($r->misMoid);
+        if ($cardMoid === '') {
             throw new \RuntimeException('пустой ИД пациента в МИС');
         }
         $linked = $r->branchMoid === null || trim($r->branchMoid) === '' ? null : trim($r->branchMoid);
         // Первичная запись — та, у которой указан только её ИД (связи нет). Запись со связью в своей клинике не первичная:
         // ИД персоны — ИД, на который она ссылается. Это не зависит от того, главная это клиника или филиал.
         // Взаимная связь (обе записи ссылаются друг на друга) — исключение: тогда ИД персоны — ИД главной клиники.
-        $personMoid = $linked ?? $misMoid;
+        $personMoid = $linked ?? $cardMoid;
         if ($linked !== null) {
             $other = $this->repo->findCardByMisMoid($linked);
-            if ($other !== null && trim((string) ($other['branch_moid'] ?? '')) === $misMoid) {
-                $personMoid = $isMain ? $misMoid : $linked;
+            if ($other !== null && trim((string) ($other['branch_moid'] ?? '')) === $cardMoid) {
+                $personMoid = $isMain ? $cardMoid : $linked;
             }
         }
 
@@ -88,7 +88,7 @@ final class PatientImporter
         $cardPatient = $card === null ? null : $this->repo->findPatient((int) $card['patient_id']);
         $target = $this->repo->findPatientByMoid($personMoid);
         // связь может быть записана только на другой стороне: тогда её персона — та, чья карточка ссылается на мой ИД
-        $ref = $this->repo->findPatientByBranchMoid($misMoid);
+        $ref = $this->repo->findPatientByBranchMoid($cardMoid);
 
         $authoritative = $linked !== null || $ref !== null;
         if (!$authoritative) {
@@ -118,7 +118,7 @@ final class PatientImporter
         $this->repo->saveCard($patientId, [
             'branch_id' => $r->branchId,
             'mis_pt_id' => $r->misPtId,
-            'mis_moid' => $misMoid,
+            'moid' => $cardMoid,
             'branch_moid' => $linked,
             'fullname' => $r->fullname !== '' ? $r->fullname : null,
             'dob' => $r->dob,
@@ -185,8 +185,8 @@ final class PatientImporter
         $rank = function (array $c) use ($pointed, $patient): array {
             return [
                 trim((string) ($c['branch_moid'] ?? '')) === '' ? 0 : 1,
-                isset($pointed[(string) $c['mis_moid']]) ? 0 : 1,
-                (string) $c['mis_moid'] === (string) $patient['moid'] ? 0 : 1,
+                isset($pointed[(string) $c['moid']]) ? 0 : 1,
+                (string) $c['moid'] === (string) $patient['moid'] ? 0 : 1,
                 in_array((int) $c['branch_id'], $this->mainBranchIds, true) ? 0 : 1,
                 (int) $c['branch_id'],
             ];
@@ -195,11 +195,11 @@ final class PatientImporter
             return $rank($a) <=> $rank($b);
         });
         $primary = $cards[0];
-        $own = (string) $primary['mis_moid'];
+        $own = (string) $primary['moid'];
         $target = trim((string) ($primary['branch_moid'] ?? ''));
         $known = false;
         foreach ($cards as $c) {
-            $known = $known || (string) $c['mis_moid'] === $target;
+            $known = $known || (string) $c['moid'] === $target;
         }
         $moid = ($target === '' || $known) ? $own : $target;
 
@@ -236,7 +236,7 @@ final class PatientImporter
     {
         usort($cards, static function (array $a, array $b) use ($moid, $mainBranchIds): int {
             $key = static fn (array $c): array => [
-                (string) $c['mis_moid'] === $moid ? 0 : 1,
+                (string) $c['moid'] === $moid ? 0 : 1,
                 in_array((int) $c['branch_id'], $mainBranchIds, true) ? 0 : 1,
                 (int) $c['branch_id'],
             ];

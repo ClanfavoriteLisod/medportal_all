@@ -11,7 +11,7 @@ use yii\helpers\Html;
     <div class="card pv-header mb-3" id="pv-header"><div class="card-body">
         <h1><?= Html::encode($this->title) ?></h1>
         <div class="pv-chips">
-            <span class="pv-chip"><span class="pv-chip-k"><?= Yii::t('medadmin', 'ИД') ?></span> <code><?= Html::encode($patient->moid) ?></code></span>
+            <span class="pv-chip"><span class="pv-chip-k"><?= Yii::t('medadmin', 'MOID') ?></span> <code><?= Html::encode($patient->moid) ?></code></span>
             <?php if ($patient->dob): ?><span class="pv-chip"><span class="pv-chip-k"><?= Yii::t('medadmin', 'Рождение') ?></span> <?= Html::encode(preg_match('/^(\d{4})-(\d{2})-(\d{2})/', (string) $patient->dob, $dm) ? $dm[3] . '.' . $dm[2] . '.' . $dm[1] : $patient->dob) ?></span><?php endif; ?>
             <?php if ($patient->sex): ?><span class="pv-chip"><span class="pv-chip-k"><?= Yii::t('medadmin', 'Пол') ?></span> <?= Html::encode($patient->sex) ?></span><?php endif; ?>
             <?php if ($primaryCard !== null): ?><span class="pv-chip"><span class="pv-chip-k"><?= Yii::t('medadmin', 'Первичный') ?></span> <?= Html::encode($branches[$primaryCard->branch_id]->name ?? '#' . $primaryCard->branch_id) ?></span><?php endif; ?>

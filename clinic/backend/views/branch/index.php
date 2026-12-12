@@ -16,7 +16,7 @@ $this->params['breadcrumbs'][] = $this->title;
         <?= Html::a('Добавить подразделение', ['create'], ['class' => 'btn btn-primary']) ?>
     </div>
     <p class="text-muted">
-        Главная клиника и филиалы. У каждого — приставка ИД пациентов и подключение к своей МИС (тип, строка подключения,
+        Главная клиника и филиалы. У каждого — приставка MOID пациентов и подключение к своей МИС (тип, строка подключения,
         пользователь для чтения, пароль). Данные подключения хранятся в базе, пароль — зашифрованным. Импорт карточек
         выполняет воркер <code>mis-import</code> по всем активным подразделениям с включённым импортом.
     </p>
@@ -32,7 +32,7 @@ $this->params['breadcrumbs'][] = $this->title;
             <table class="table table-striped table-sm mb-0">
                 <thead>
                 <tr>
-                    <th class="ps-3">ID</th><th>Название</th><th>Приставка ИД</th><th>МИС</th><th>Импорт</th><th>Последний запуск</th><th class="pe-3"></th>
+                    <th class="ps-3">ID</th><th>Название</th><th>Приставка MOID</th><th>МИС</th><th>Импорт</th><th>Последний запуск</th><th class="pe-3"></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -44,7 +44,7 @@ $this->params['breadcrumbs'][] = $this->title;
                             <?= $b->is_main ? '<span class="badge text-bg-primary">главная</span>' : '' ?>
                             <?= $b->active ? '' : '<span class="badge text-bg-secondary">выключено</span>' ?>
                         </td>
-                        <td><?= $b->patient_id_prefix !== '' ? '<code>' . Html::encode($b->patient_id_prefix) . '</code>' : '—' ?></td>
+                        <td><?= $b->moid_prefix !== '' ? '<code>' . Html::encode($b->moid_prefix) . '</code>' : '—' ?></td>
                         <td><?= Html::encode($b->misTypeLabel) ?><?= $b->mis_type !== 'none' && !$b->hasMisSource() ? ' <span class="text-warning">(нет подключения)</span>' : '' ?></td>
                         <td><?= $b->mis_type === 'none' ? '—' : ($b->import_enabled ? 'вкл' : 'выкл') ?></td>
                         <td class="small">

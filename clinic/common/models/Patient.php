@@ -9,7 +9,7 @@ use yii\db\ActiveRecord;
  * на портале, согласие, SMS и журнал. Никаких данных из МИС в таблице нет: только ИД и служебные поля. Подробности — в миграциях.
  *
  * @property int $id
- * @property string $moid первичный ИД: ИД первичной карточки (mis_moid карточки без branch_moid)
+ * @property string $moid первичный MOID: MOID первичной карточки (карточки без branch_moid)
  * @property int|null $merged_into_id персона слита в другую (остаётся для ссылок из других таблиц)
  * @property string|null $sort_name ФИО для сортировки списка (из карточки «лица»; ведёт импорт)
  * @property int $any_deceased 1, если умерший отмечен в любой карточке (для фильтра списка; ведёт импорт)
@@ -30,7 +30,7 @@ use yii\db\ActiveRecord;
  * @property-read int $is_test 1, если тестовый в любой карточке
  *
  * @property-read PatientMisCard[] $cards
- * @property-read PatientMisCard|null $primaryCard первичная карточка: ИД карточки (mis_moid) совпадает с moid персоны
+ * @property-read PatientMisCard|null $primaryCard первичная карточка: MOID карточки совпадает с moid персоны
  * @property-read PatientCabinet|null $cabinet кабинет на портале (телефон, доступ); нет — пациент не зарегистрирован на портале
  */
 class Patient extends ActiveRecord
@@ -46,7 +46,7 @@ class Patient extends ActiveRecord
     }
 
     /**
-     * Карточки в порядке «лица»: первичная (её ИД = moid персоны), затем главная клиника, затем по номеру подразделения.
+     * Карточки в порядке «лица»: первичная (её MOID = moid персоны), затем главная клиника, затем по номеру подразделения.
      * @return PatientMisCard[]
      */
     public function displayCards(): array
@@ -54,8 +54,8 @@ class Patient extends ActiveRecord
         $cards = array_values($this->cards);
         $main = array_flip(Branch::mainIds());
         usort($cards, function (PatientMisCard $a, PatientMisCard $b) use ($main) {
-            $ka = [(string) $a->mis_moid === (string) $this->moid ? 0 : 1, isset($main[(int) $a->branch_id]) ? 0 : 1, (int) $a->branch_id];
-            $kb = [(string) $b->mis_moid === (string) $this->moid ? 0 : 1, isset($main[(int) $b->branch_id]) ? 0 : 1, (int) $b->branch_id];
+            $ka = [(string) $a->moid === (string) $this->moid ? 0 : 1, isset($main[(int) $a->branch_id]) ? 0 : 1, (int) $a->branch_id];
+            $kb = [(string) $b->moid === (string) $this->moid ? 0 : 1, isset($main[(int) $b->branch_id]) ? 0 : 1, (int) $b->branch_id];
 
             return $ka <=> $kb;
         });
@@ -145,7 +145,7 @@ class Patient extends ActiveRecord
             return new \yii\db\Expression('{{%patient}}.sort_name ASC');
         }
 
-        return new \yii\db\Expression('(SELECT c.fullname FROM {{%patient_mis_card}} c WHERE c.patient_id = {{%patient}}.id ORDER BY (c.mis_moid = {{%patient}}.moid) DESC, c.branch_id ASC LIMIT 1) ASC');
+        return new \yii\db\Expression('(SELECT c.fullname FROM {{%patient_mis_card}} c WHERE c.patient_id = {{%patient}}.id ORDER BY (c.moid = {{%patient}}.moid) DESC, c.branch_id ASC LIMIT 1) ASC');
     }
 
     /** Условие «умерший отмечен хотя бы в одной карточке». */
@@ -180,7 +180,7 @@ class Patient extends ActiveRecord
 
     public function getPrimaryCard()
     {
-        return $this->hasOne(PatientMisCard::class, ['patient_id' => 'id'])->andOnCondition('{{%patient_mis_card}}.mis_moid = {{%patient}}.moid');
+        return $this->hasOne(PatientMisCard::class, ['patient_id' => 'id'])->andOnCondition('{{%patient_mis_card}}.moid = {{%patient}}.moid');
     }
 
     public function getCabinet()

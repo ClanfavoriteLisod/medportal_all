@@ -184,7 +184,7 @@ $tabUrl = static fn (string $t) => ['index', 'branch' => $current?->id, 'tab' =>
                 $items = MisdocItem::find()->where(['id' => array_filter(array_map(static fn ($l) => $l->item_id, $logs))])->indexBy('id')->all();
                 $cards = [];
                 foreach (\common\models\PatientMisCard::find()->where(['branch_id' => (int) $current->id, 'mis_pt_id' => array_values(array_filter(array_map(static fn ($i) => $i->mis_patient, $items)))])->all() as $c) {
-                    $cards[(string) $c->mis_pt_id] = (string) $c->mis_moid;
+                    $cards[(string) $c->mis_pt_id] = (string) $c->moid;
                 }
                 $users = \yii\helpers\ArrayHelper::map(\common\models\User::find()->where(['id' => array_filter(array_map(static fn ($l) => $l->user_id, $logs))])->all(), 'id', 'username');
                 ?>

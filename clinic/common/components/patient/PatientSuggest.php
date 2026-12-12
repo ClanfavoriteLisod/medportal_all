@@ -40,9 +40,9 @@ final class PatientSuggest
             if ($text === '' || mb_stripos($text, $q) === false) {
                 $why = null;
                 foreach ($p->cards as $c) {
-                    if ($c->mis_moid !== null && mb_stripos((string) $c->mis_moid, $q) !== false) {
+                    if ($c->moid !== null && mb_stripos((string) $c->moid, $q) !== false) {
                         $why = Yii::t('medadmin', 'ID карточки{branch}', ['branch' => count($p->cards) > 1 ? ' (' . ($branchNames[$c->branch_id] ?? '#' . $c->branch_id) . ')' : '']);
-                        $text = (string) $c->mis_moid;
+                        $text = (string) $c->moid;
                         break;
                     }
                 }

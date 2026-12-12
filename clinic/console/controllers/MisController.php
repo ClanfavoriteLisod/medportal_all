@@ -90,7 +90,7 @@ class MisController extends Controller
         $this->stdout("{$branch->name} ({$branch->misTypeLabel}): прочитано строк {$page->rawCount}\n");
         foreach ($page->records as $r) {
             $this->stdout(sprintf(
-                "  ключ МИС %s | ИД %s | связь %s | %s | %s | пол %s | админ %s | изменён %s | жив %s | тест %s\n",
+                "  ключ МИС %s | MOID %s | связь %s | %s | %s | пол %s | админ %s | изменён %s | жив %s | тест %s\n",
                 $r->misPtId, $r->misMoid, $r->branchMoid ?? '—', $r->fullname, $r->dob ?? '—', $r->sex ?? '—', $r->adminMisId ?? '—', $r->dlc, $r->alive ? 'да' : 'нет', $r->isTest ? 'да' : 'нет'
             ));
         }
@@ -184,7 +184,7 @@ class MisController extends Controller
     public function actionBranches(): int
     {
         foreach (Branch::find()->orderBy('id')->all() as $b) {
-            $this->stdout(sprintf("%d %-24s %s%s | МИС: %s | приставка ИД: %s | импорт: %s%s\n", $b->id, $b->name, $b->is_main ? 'главная' : 'филиал', $b->active ? '' : ' (выключено)', $b->misTypeLabel, $b->patient_id_prefix ?: '—', $b->import_enabled ? 'вкл' : 'выкл', $b->hasMisSource() ? '' : ' (источник не настроен)'));
+            $this->stdout(sprintf("%d %-24s %s%s | МИС: %s | приставка MOID: %s | импорт: %s%s\n", $b->id, $b->name, $b->is_main ? 'главная' : 'филиал', $b->active ? '' : ' (выключено)', $b->misTypeLabel, $b->moid_prefix ?: '—', $b->import_enabled ? 'вкл' : 'выкл', $b->hasMisSource() ? '' : ' (источник не настроен)'));
         }
 
         return ExitCode::OK;

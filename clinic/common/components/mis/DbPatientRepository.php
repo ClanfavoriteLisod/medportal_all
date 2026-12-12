@@ -33,9 +33,9 @@ final class DbPatientRepository implements PatientRepositoryInterface
         return $row === false ? null : $row;
     }
 
-    public function findCardByMisMoid(string $misMoid): ?array
+    public function findCardByMisMoid(string $cardMoid): ?array
     {
-        $row = (new Query())->from('{{%patient_mis_card}}')->where(['mis_moid' => $misMoid])->orderBy('id')->one($this->db);
+        $row = (new Query())->from('{{%patient_mis_card}}')->where(['moid' => $cardMoid])->orderBy('id')->one($this->db);
 
         return $row === false ? null : $row;
     }
