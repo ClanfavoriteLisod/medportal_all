@@ -50,3 +50,15 @@ phpunit.phar
 /backend/web/index.php
 /backend/web/index-test.php
 /backend/web/robots.txt
+
+# создаёт php init (environments/*): локальные настройки и точки входа — не в git и не в набор
+/common/config/db.php
+/common/config/debug.php
+/common/config/main-components.php
+/backend/config/main-components.php
+/frontend/config/main-components.php
+/backend/web/.htaccess
+/frontend/web/.htaccess
+# tools/ide-setup.sh: composer для локального запуска (пакеты — ссылками на vendor/medportal/* корня)
+/composer-dev.json
+/composer-dev.lock

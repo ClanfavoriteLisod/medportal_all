@@ -11,7 +11,7 @@
 ## Главное правило
 
 Основа — composer-пакет **medportal/core** ([medportal-core](https://github.com/ClanfavoriteLisod/medportal-core), бывшая библиотека `platform/`; история до 2026-12-11 — здесь, в `platform/`).
-Правится в `vendor/medportal/core` (git-клон, ставит `composer install` в корне, см. «PhpStorm»), коммиты — в medportal-core. Держим **без медицины**:
+Правится в `vendor/medportal/core` (git-клон, ставит `./tools/ide-setup.sh`, см. «PhpStorm и локальный запуск»), коммиты — в medportal-core. Держим **без медицины**:
 только то, что нужно любому проекту (пользователи, RBAC, аудит, настройки, модули, группы доступа, LDAP, почта, воркеры, хранилища, админка).
 Программы основы (установщик `install.sh`, `scripts/ops-runner.sh`, `ops-fetch.php`, `switch-env.sh`, служба, `requirements.php`, `sso-failed.php`, общие документы `docs/`) — в `app/` пакета основы; сборка кладёт их в набор на прежние места.
 Приложения — `clinic/` и `portal/`: каждое — полное приложение Yii2 advanced (environments, `*/web`, `init`, конфиги; общий конфиг и параметры по умолчанию — от основы: `config/main-common.php`, `params-common.php`); общее клиники и портала — пакет `medportal/common` (общее клиники и портала: модули продукта и их настройки, язык и тексты пациента, правила загрузок, инструкция). Набор: программы основы + приложение, пакеты — в `packages/`.
@@ -27,7 +27,7 @@
 | `clinic/` | всё клиническое: код модулей (patient, study, document, cabinet, upload, pacs, mis, notify, sms, staff, …) и оболочка приложения; внутри — дерево приложения (`common/`, `backend/`, `frontend/`, `console/`), классы и namespace не зависят от папки |
 | `portal/` | то же для портала пациента |
 | `tools/build.sh`, `tools/deploy.sh` | проверки и сборка наборов; сборка и выкладка на сервер |
-| `tools/ide-setup.sh` | `composer install` в корне: основа и пакеты в `vendor/medportal/*`, Yii и прочие пакеты для PhpStorm |
+| `tools/ide-setup.sh`, `dev-db.sh`, `dev-router.php` | рабочая копия для PhpStorm и локального запуска: пакеты в `vendor/medportal/*`, `vendor/` у `clinic/` и `portal/`, локальная база, встроенный сервер |
 | `tools/installer/` | шаблон установщика `install-project.sh.tpl`, `project-setup.php` (ключи и обновление установленного проекта), `fix-permissions.sh`, `backup-db.sh` |
 | `tools/apps/<проект>/` | `installer.conf` (значения установщика), `scripts/` (README набора, `setup-data-disk.sh`, установщик портала для хостинга), у портала `remove.txt` |
 | `tools/apps/empty/` | основа без приложения: `build.sh` проверяет, что основа (medportal-core + скелет) самостоятельна |
@@ -66,12 +66,17 @@ bash tools/build.sh clinic     # только клиника; portal — тол�
 
 Установка с нуля описана в `clinic/docs/CLINIC-INSTALL.md` и `portal/docs/PORTAL-INSTALL.md`.
 
-## PhpStorm
+## PhpStorm и локальный запуск
 
 ```bash
-./tools/ide-setup.sh
+./tools/ide-setup.sh            # корень + clinic + portal (clinic | portal | --root — только одно)
+./tools/dev-db.sh clinic        # после настройки базы: миграции, роли, администратор
+cd clinic && php -S 127.0.0.1:8080 ../tools/dev-router.php   # http://127.0.0.1:8080/ — frontend, /admin/ — backend
 ```
-Скрипт выполняет `composer install` в корне репозитория: основа ставится git-клоном в `vendor/medportal/core` (её правят там и коммитят в medportal-core; без неё `build.sh` не соберёт наборы), Yii и прочие пакеты — в `vendor/` (не коммитится). medportal-core закрытый: composer спросит токен GitHub (`composer config -g github-oauth.github.com <токен>`). В наборе установки основа лежит в `app/packages/medportal-core`, composer на сервере подключает её ссылкой в `vendor/medportal/core` — доступ к GitHub серверу не нужен. Если IDE по-прежнему ругается на классы, один раз выполните File → Invalidate Caches → Invalidate and Restart.
+- **Корень**: `composer install` — основа и пакеты git-клонами в `vendor/medportal/<имя>` (правят там и коммитят в `medportal-<имя>`; без них `build.sh` не соберёт наборы). Репозитории закрытые: composer спросит токен GitHub (`composer config -g github-oauth.github.com <токен>`).
+- **Приложения** `clinic/` и `portal/` — полные приложения Yii2, открываются в PhpStorm отдельно (File → Open → папка). У каждого свой `vendor/`: скрипт пишет `composer-dev.json` из `composer.json` приложения, пакеты medportal — ссылками на клоны корня (правка в пакете видна сразу; на Windows — junction, без прав администратора), затем `php init --env=Development` (только если локальных настроек ещё нет). База — `<приложение>/common/config/db.php`.
+- Запуск — встроенный сервер PHP с `tools/dev-router.php` (как корневой `.htaccess` на сервере: `/admin/…` — backend). В PhpStorm — конфигурации `IdeSetup`, `BuildAll`, `ClinicServe`, `PortalServe` (`.run/`, видны при открытом корне репозитория).
+- `vendor/`, `composer-dev.*`, локальные настройки (`php init`) — не в git и не в наборах. В наборе установки пакеты лежат в `app/packages/medportal-<имя>`, composer на сервере подключает их ссылками — доступ к GitHub серверу не нужен. Если IDE ругается на классы — File → Invalidate Caches → Invalidate and Restart.
 
 ## Инструменты
 

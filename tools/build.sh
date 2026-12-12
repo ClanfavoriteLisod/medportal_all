@@ -13,7 +13,7 @@
 # Дерево приложения (app/ в наборе): программы основы (app/ пакета medportal-core: install.sh, requirements.php, sso-failed.php,
 # scripts/, docs/), поверх — приложение целиком: clinic/ или portal/ — полные приложения Yii2 advanced (environments, */web, init,
 # конфиги; общий конфиг — от основы, config/main-common.php); общее клиники и портала — пакет medportal/common.
-# Пакеты medportal — в packages/. Если есть tools/apps/<проект>/remove.txt — эти пути удаляются из дерева.
+# Пакеты medportal — в packages/.
 # Упаковка проекта (установщик, скрипты) — в tools/apps/<проект>/: installer.conf, scripts/.
 # Берутся только файлы, отслеживаемые git (и новые, ещё не закоммиченные) — мусор рабочей копии в набор не попадает.
 # Рядом с app/: установщик из tools/installer/install-project.sh.tpl со значениями из tools/apps/<проект>/installer.conf,
@@ -99,7 +99,7 @@ copy_tree() { # каталог (в git: свой или вложенный ре�
 # Откуда брать пакет medportal-<имя>: основа — $core (CORE_DIR), остальные — vendor/medportal/<имя> (git-клоны, ставит composer install в корне).
 pkg_src() { case "$1" in medportal-core) echo "$core" ;; *) echo "$here/vendor/medportal/${1#medportal-}" ;; esac; }
 
-# Дерево приложения проекта: программы основы (medportal-core/app) + приложение (<сторона>), минус remove.txt (если есть).
+# Дерево приложения проекта: программы основы (medportal-core/app) + приложение (<сторона>).
 # Сторона приложения — папка в корне репозитория: клиника — clinic/, портал — portal/ (общее обеих — пакет medportal/common).
 app_side() { case "$1" in tools/apps/clinic) echo clinic ;; tools/apps/patient-portal) echo portal ;; *) echo "" ;; esac; }
 
@@ -124,13 +124,6 @@ assemble() { # каталог_проекта каталог_назначения
       [ -f "$src/composer.json" ] || { echo "нет пакета $pkgdir ($src): выполните composer install в корне репозитория" >&2; exit 1; }
       copy_tree "$src" "$dst/packages/$pkgdir" pkg
     done
-  fi
-  if [ -f "$here/$dir/remove.txt" ]; then
-    while IFS= read -r rel || [ -n "$rel" ]; do
-      rel="${rel%$'\r'}"
-      [[ -z "$rel" || "$rel" == \#* || "$rel" == *..* ]] && continue
-      rm -f -- "$dst/$rel"
-    done < "$here/$dir/remove.txt"
   fi
 }
 
@@ -184,7 +177,6 @@ build() { # имя_набора каталог_проекта
   cp -a "$here/$dir/scripts/." "$out/"
   render_installer "$dir" "$out"
   cp -a "$tools/installer/project-setup.php" "$out/tools/"
-  [ -f "$here/$dir/remove.txt" ] && cp -a "$here/$dir/remove.txt" "$out/tools/remove.txt"
   cp -a "$tools/installer/fix-permissions.sh" "$out/"
   cp -a "$tools/installer/backup-db.sh" "$out/"
   find "$out" -name '*.sh' -exec chmod +x {} +
