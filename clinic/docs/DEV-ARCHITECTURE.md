@@ -77,7 +77,7 @@
 | `sync` | всё, что клиника сообщает порталу | `PortalPublisher`, `PortalSender`, `PortalClient`, `PortalPassword` |
 | `retention` | сроки хранения и события портала | `RetentionService`, `RetentionPolicy`, `RetentionAdmin` (списки и ручной срок для страницы и API), `StudyOrigin`, `PortalEvents` |
 | `upload` | приём отправок пациентов; решения медадмина | `UploadIntake`, `UploadProcessor`, `UploadActions` (принять, отклонить, вернуть, «Перенесено», убрать — для страницы и API) |
-| `sms`, `email` | постановка в очередь и отправка уведомлений | `SmsQueue`, `SmsSender`, `EmailQueue`, `EmailSender` |
+| `sms`, `email` | постановка в очередь и отправка уведомлений | `SmsQueue`, `EmailQueue`, `EmailSender`; отправка SMS (`SmsSender`, `SmsAddress`) и модуль «SMS» — пакет medportal/sms |
 | `patient` | список/поиск карточек для внешнего API | `PatientListBuilder`, `PatientSearch`, `PatientApiAccess` |
 | `worker` | данные для страницы «Воркеры и очереди» | `WorkerState`, `WorkerOverview`, `WorkerJobList`, `WorkerJobs` |
 | `security` | редирект сотрудников в свой кабинет после входа | `ClinicLoginRedirect` |

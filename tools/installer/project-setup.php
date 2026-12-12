@@ -151,6 +151,10 @@ if ($mode === 'live') {
     // архивы окружения dicomtools-env-*.tar.gz в third-party/ остаются на месте
     $remove[] = 'third-party/python';
     $remove[] = 'third-party/viewer';
+    // модуль «SMS» и отправка SMS — пакет medportal/sms (2026-12-12, только клиника); на портале прежние файлы просто убираются
+    $remove[] = 'common/modules/sms';
+    $remove[] = 'common/components/sms/SmsAddress.php';
+    $remove[] = 'common/components/sms/SmsSender.php';
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }
