@@ -68,6 +68,8 @@ bash tools/build.sh clinic     # только клиника; portal — тол�
 
 ## PhpStorm и правки на dev
 
+С чего начать на новом ПК (программы, ключи SSH, токен, PhpStorm, первый коммит) — [DEV-START.md](DEV-START.md).
+
 ```bash
 ./tools/ide-setup.sh              # общая настройка IDE: composer install (пакеты git-клонами в vendor/medportal/*) + автозагрузка на dev (.idea/deployment.xml)
 ./tools/deploy.sh dev --fast      # файлы + миграции + воркеры + кэш кода (без проверок Apache, прав, служб)
