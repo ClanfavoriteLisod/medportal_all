@@ -14,7 +14,7 @@ use yii\helpers\Html;
 <?= $this->render('_study-steps', ['pipe' => $pipe, 'pipeErr' => $pipeErr]) ?>
                             <?php if ($ar !== null): ?>
                                 <?php
-                                // то же, что показывает SPA: подпись состояния архива, размер, срок, открытия и действия
+                                // подпись состояния архива, размер, срок, открытия и действия
                                 $deleted = $ar->retention_state === 'deleted';
                                 if ($deleted) {
                                     $tone = 'secondary';

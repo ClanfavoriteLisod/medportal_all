@@ -182,12 +182,6 @@ class PacsDownloadJob extends ActiveRecord
         return (int) $this->compress_attempts > 0 ? self::DOWNLOADED : null;
     }
 
-    /** Ошибка или отмена случились после скачивания и скачанные файлы на месте: качать заново не нужно. */
-    public function canRetryCompress(): bool
-    {
-        return $this->resumeStatus() !== null;
-    }
-
     /** Удалить с диска скачанные файлы задания (при отмене они не нужны) и забыть папку: повтор после отмены качает исследование заново. Не сохраняет. */
     public function discardFiles(): void
     {

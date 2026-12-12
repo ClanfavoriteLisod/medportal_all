@@ -20,7 +20,7 @@ $mis = static fn($v): string => preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{
             <dd><?= Html::encode($mis($st['study_datetime'] ?? null)) ?></dd>
             <dt><?= Yii::t('medadmin', 'Добавлено в PACS') ?></dt>
             <dd><?= Html::encode($mis($st['created_time'] ?? null)) ?></dd>
-            <?php // «Кем добавлено» и «Сервер PACS» — только IT (manageSystem); в SPA так же (auth.isSystem()) ?>
+            <?php // «Кем добавлено» и «Сервер PACS» — только IT (manageSystem) ?>
             <?php if (!empty($st['added_by']) && Yii::$app->user->can('manageSystem')): ?>
                 <dt><?= Yii::t('medadmin', 'Кем добавлено') ?></dt>
                 <dd><?= Html::encode(implode(', ', $st['added_by'])) ?></dd><?php endif; ?>

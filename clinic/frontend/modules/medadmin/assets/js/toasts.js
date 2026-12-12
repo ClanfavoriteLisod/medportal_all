@@ -1,5 +1,5 @@
 // Всплывающие сообщения кабинета: flash-сообщения макета (success, warning, info, error) и danger-сообщения страниц показываются так же,
-// как в SPA — плавающими карточками в правом нижнем углу (стили .ma-toasts — в общем medadmin.css). Успех исчезает через 5 с, ошибка — через 9 с.
+// плавающими карточками в правом нижнем углу (стили .ma-toasts — в общем medadmin.css). Успех исчезает через 5 с, ошибка — через 9 с.
 (function () {
   'use strict';
   var alerts = document.querySelectorAll('.fe-main > .alert, .ma-flash');

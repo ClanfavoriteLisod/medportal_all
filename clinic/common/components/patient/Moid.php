@@ -116,12 +116,6 @@ final class Moid
         return $tail === '' || !ctype_digit($tail[0]) ? $tail : null;
     }
 
-    /** Относится ли Patient ID к MOID (12345, 12345-P, 12345a — да; 123456 — нет). Без учёта настройки показа. */
-    public static function matches(string $patId, string $moid): bool
-    {
-        return self::tail($patId, $moid) !== null;
-    }
-
     /**
      * Вид хвоста после MOID: plain | external (хвост — ровно суффикс других клиник подразделения этого MOID: 12345-P) | internal (любой другой).
      */
@@ -185,12 +179,6 @@ final class Moid
         }
 
         return $or;
-    }
-
-    /** Цифровая часть MOID (BK65432 → 65432): поиск по номеру без приставки. */
-    public static function digits(string $moid): string
-    {
-        return (string) preg_replace('/\D+/', '', $moid);
     }
 
     /**
