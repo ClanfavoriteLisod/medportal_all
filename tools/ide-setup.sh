@@ -32,6 +32,18 @@ composer install --no-interaction --no-progress --no-scripts --ignore-platform-r
     || { echo "composer install не удался: без vendor/medportal/* сборка не пойдёт, а IDE не увидит классы" >&2; exit 1; }
 [ -d vendor/medportal/core/.git ] || echo "внимание: vendor/medportal/core поставлен не git-клоном — для правок основы: composer reinstall medportal/core --prefer-source" >&2
 rm -rf .ide   # прежний вариант (vendor в .ide/) больше не нужен
+echo "== пакеты на ветке main (composer оставляет клоны на коммите без ветки)"
+for d in vendor/medportal/*/; do
+    d="${d%/}"
+    [ -d "$d/.git" ] || continue
+    git -C "$d" symbolic-ref -q HEAD >/dev/null && continue          # уже на ветке — не трогаем
+    git -C "$d" fetch -q origin main 2>/dev/null || true
+    if [ "$(git -C "$d" rev-parse HEAD)" = "$(git -C "$d" rev-parse -q --verify origin/main 2>/dev/null)" ]; then
+        git -C "$d" checkout -q -B main origin/main && echo "  ${d##*/}: main"
+    else
+        echo "  ${d##*/}: коммит $(git -C "$d" rev-parse --short HEAD) не совпадает с main — оставлен как есть" >&2
+    fi
+done
 echo "== репозитории git для PhpStorm (.idea/vcs.xml)"
 mkdir -p .idea
 [ -f .idea/vcs.xml ] && cp .idea/vcs.xml .idea/vcs.xml.bak
