@@ -51,7 +51,7 @@
 | --- | --- |
 | task_id, n | задача и порядковый номер шага в шаблоне (1, 2, 3…) |
 | item_id | исследование задачи (`task_item`) — у шагов «по исследованию»; у общих шагов пусто |
-| kind | вид шага: `pacs_download`, `dicom_compress`, `dicom_prepare`, `pack`, `upload`, `mail`, `portal`, `video_copy`, `video_transcode`… |
+| kind | вид шага: `pacs.download`, `dicom.compress`, `archive.pack`, `export.ftp`, `video.transcode`… (раздел 7) |
 | status | `wait` (ждёт предыдущий), `queued` (можно брать), `running`, `done`, `error`, `skipped`, `cancelled` |
 | units_done, units_total | ход (файлов, кадров, байт); процент = done / total |
 | attempts, retry_after | повторы этого шага |
