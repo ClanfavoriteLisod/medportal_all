@@ -32,6 +32,7 @@ jobs:
         env:
           TOKEN: ${{ secrets.MEDPORTAL_CORE_TOKEN }}
         run: |
+          [ -n "$TOKEN" ] || { echo "::error::Нет секрета MEDPORTAL_CORE_TOKEN (medportal_all → Settings → Secrets and variables → Actions): ключ GitHub только на чтение репозиториев medportal-*"; exit 1; }
           php -r '$l = json_decode((string) @file_get_contents("composer.lock"), true); $refs = []; foreach ($l["packages"] ?? [] as $p) { $refs[$p["name"]] = $p["source"]["reference"] ?? ""; } $c = json_decode(file_get_contents("composer.json"), true); foreach ($c["require"] as $n => $v) { if (str_starts_with($n, "medportal/")) { echo $n, " ", $refs[$n] ?? preg_replace("~^dev-~", "", $v), "\n"; } }' > /tmp/pkgs
           while read -r name ref; do
             short="${name#medportal/}"; dir="vendor/medportal/$short"
