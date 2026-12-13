@@ -61,7 +61,7 @@ prod-сервер — тот же адрес (192.168.5.19): ключ на нё�
 cd /c/Projects            # любая папка без пробелов и кириллицы в пути
 git clone git@github.com:ClanfavoriteLisod/medportal_all.git
 cd medportal_all
-git checkout lisod/packages   # текущая ветка переработки на пакеты (после слияния — dev)
+git checkout dev              # рабочая ветка medportal_all (пакеты — на main)
 ./tools/ide-setup.sh
 ```
 
@@ -125,7 +125,7 @@ git push
 ## 8. Работа каждый день
 
 1. **Обновиться:** Git → Update Project (Ctrl+T) — подтягивает medportal_all и все пакеты. Не `composer update`: при незакоммиченных правках в пакете он предложит их выбросить.
-2. **Ветка под задачу:** `max/<тема>` от свежей рабочей ветки (сейчас `lisod/packages`, после слияния — `dev`). С «Execute branch operations on all roots» ветка создаётся сразу везде — имя одно во всех репозиториях. `main` не трогаем.
+2. **Ветка под задачу:** `max/<тема>` — в medportal_all от `dev`, в пакетах от `main`. С «Execute branch operations on all roots» ветка создаётся сразу везде — имя одно во всех репозиториях. `main` medportal_all не трогаем (выпуск — tools/release.sh).
 3. **Правка:** код клиники — `clinic/`, портала — `portal/`, основа и пакеты — `vendor/medportal/<имя>` (где что лежит — README.md). Сохранили — файл уже на dev, обновите страницу.
 4. **Чего автозагрузка не делает:**
    - новая миграция → `./tools/remote.sh dev migrate` (DevMigrate);
