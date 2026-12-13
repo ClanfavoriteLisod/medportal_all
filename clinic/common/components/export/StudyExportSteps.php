@@ -78,7 +78,7 @@ final class StudyExportSteps
         $packFail = $failed && str_starts_with($err, StudyExportService::ERR_PACK);
         $retry = $e->status === StudyExport::QUEUED ? Yii::t('medadmin', 'повтор после сбоя') : '';
         $steps[] = [Yii::t('medadmin', 'Архив'), match (true) {
-            $packed => 'done',
+            $packed || $upFail => 'done', // сбой при выгрузке — архив уже был собран
             $e->status === StudyExport::PACKING => 'active',
             $packFail && $e->status === StudyExport::ERROR => 'error',
             default => 'wait',

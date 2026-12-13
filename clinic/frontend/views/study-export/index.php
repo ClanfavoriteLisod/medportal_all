@@ -40,8 +40,7 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
                     <td class="small text-nowrap"><?= $fmt->asDatetime($e->created_at, 'php:d.m.Y H:i') ?><?php if ($all && $e->creator !== null): ?><div class="text-muted"><?= Html::encode($e->creator->getDisplayName()) ?></div><?php endif; ?></td>
                     <td><?= $e->patient !== null ? Html::a(Html::encode((string) $e->patient->fullname ?: ('#' . $e->patient_id)), ['/patient/view', 'id' => $e->patient_id, '#' => 'pv-export']) : '#' . (int) $e->patient_id ?>
                         <div class="small text-muted">MOID <?= Html::encode((string) $e->patient?->moid) ?></div></td>
-                    <td class="small"><?php foreach ($e->items as $it): ?><div><?= Html::encode($it->line()) ?></div><?php endforeach; ?>
-                        <?php if ($e->comment): ?><div class="text-muted fst-italic"><?= Html::encode($e->comment) ?></div><?php endif; ?></td>
+                    <td><?= $this->render('_studies', ['e' => $e]) ?></td>
                     <td class="small"><?= Html::encode((string) $e->recipient_email) ?>
                         <?php if ($e->mail_status === 'failed'): ?><div class="text-danger" title="<?= Html::encode((string) $e->mail_error) ?>"><?= Yii::t('medadmin', 'письмо не отправлено') ?></div><?php endif; ?></td>
                     <td style="min-width:16rem"><?php if (in_array($e->status, [StudyExport::QUEUED, StudyExport::PACKING, StudyExport::UPLOADING, StudyExport::ERROR], true) || $e->mail_status === 'failed'): ?>
@@ -56,13 +55,7 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
                         <?= Html::a(Yii::t('medadmin', 'скачать'), $e->link, ['target' => '_blank', 'rel' => 'noopener']) ?> · <?= sprintf('%.1f', (int) $e->size / 1048576) ?> <?= Yii::t('medadmin', 'МБ') ?>
                         <div class="text-muted"><?= Yii::t('medadmin', 'до {date}', ['date' => $fmt->asDatetime((int) $e->expires_at, 'php:d.m.Y H:i')]) ?></div>
                     <?php endif; ?></td>
-                    <td class="text-end text-nowrap">
-                        <?php if ($e->status === StudyExport::ERROR): ?><?= Html::a(Yii::t('medadmin', 'Повторить'), ['retry', 'id' => $e->id], ['class' => 'btn btn-sm btn-outline-primary', 'data-method' => 'post']) ?><?php endif; ?>
-                        <?php if ($e->status === StudyExport::SENT): ?>
-                            <?= Html::a(Yii::t('medadmin', 'Письмо ещё раз'), ['resend', 'id' => $e->id], ['class' => 'btn btn-sm btn-outline-secondary', 'data-method' => 'post']) ?>
-                            <?= Html::a(Yii::t('medadmin', 'Удалить с сервера'), ['delete', 'id' => $e->id], ['class' => 'btn btn-sm btn-outline-danger', 'data-method' => 'post', 'data-confirm' => Yii::t('medadmin', 'Удалить архив с сервера? Ссылка перестанет работать.')]) ?>
-                        <?php endif; ?>
-                    </td>
+                    <td class="text-end text-nowrap"><?= $this->render('_actions', ['e' => $e]) ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>

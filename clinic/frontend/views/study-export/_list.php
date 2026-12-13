@@ -78,13 +78,14 @@ foreach (array_reverse($exports) as $e0) {
             <tbody data-pv-block="export-<?= (int) $e->id ?>">
             <tr>
                 <td class="small text-nowrap"><?= $fmt->asDatetime((int) $e->created_at, 'php:d.m.Y H:i') ?></td>
-                <td class="small"><?= Html::encode(implode('; ', array_map(static fn ($it) => $it->line(), $e->items))) ?></td>
+                <td><?= $this->render('@frontend/views/study-export/_studies', ['e' => $e]) ?></td>
                 <td class="small"><?= Html::encode((string) $e->recipient_email) ?></td>
                 <td><span class="badge text-bg-<?= ['sent' => 'success', 'error' => 'danger', 'expired' => 'secondary', 'deleted' => 'secondary'][$e->status] ?? 'info' ?>"><?= Html::encode($e->statusLabel()) ?></span></td>
                 <td class="small"><?= $e->status === StudyExport::SENT && $e->link ? Html::a(Yii::t('medadmin', 'скачать'), $e->link, ['target' => '_blank', 'rel' => 'noopener']) : '' ?></td>
+                <td class="text-end text-nowrap"><?= $this->render('@frontend/views/study-export/_actions', ['e' => $e, 'back' => 'patient']) ?></td>
             </tr>
             <?php if (in_array($e->status, [StudyExport::QUEUED, StudyExport::PACKING, StudyExport::UPLOADING, StudyExport::ERROR], true) || $e->mail_status === 'failed'): ?>
-            <tr><td></td><td colspan="4"><?= $this->render('@frontend/views/patient/_study-steps', [
+            <tr><td></td><td colspan="5"><?= $this->render('@frontend/views/patient/_study-steps', [
                 'pipe' => $pipe, 'pipeErr' => \common\components\export\StudyExportSteps::error($e),
                 'title' => Yii::t('medadmin', 'Ход выгрузки: скачивание из PACS, сжатие, архив, на сервер, письмо'),
             ]) ?></td></tr>

@@ -51,19 +51,20 @@ class StudyExportController extends PatientBaseController
             StudyExportService::retry($e);
         }
 
-        return $this->redirect(['index']);
+        return $this->back($e ?? null);
     }
 
     public function actionResend(int $id)
     {
+        $x = $this->findExport($id);
         try {
-            StudyExportService::resend($this->findExport($id));
+            StudyExportService::resend($x);
             Yii::$app->session->setFlash('success', Yii::t('medadmin', 'Письмо отправлено ещё раз.'));
         } catch (ActionException $e) {
             Yii::$app->session->setFlash('danger', $e->getMessage());
         }
 
-        return $this->redirect(['index']);
+        return $this->back($x);
     }
 
     /** Удалить архив с сервера сейчас. */
@@ -78,6 +79,16 @@ class StudyExportController extends PatientBaseController
             } catch (\Throwable $ex) {
                 Yii::$app->session->setFlash('danger', Yii::t('medadmin', 'Не удалось удалить архив с сервера: {error}', ['error' => $ex->getMessage()]));
             }
+        }
+
+        return $this->back($e ?? null);
+    }
+
+    /** Назад туда, откуда нажали: карточка пациента (back=patient, вкладка «Выгрузка для описания») или «Мои выгрузки». */
+    private function back(?StudyExport $e)
+    {
+        if ($e !== null && Yii::$app->request->get('back') === 'patient') {
+            return $this->redirect(['/patient/view', 'id' => $e->patient_id, '#' => 'pv-export']);
         }
 
         return $this->redirect(['index']);
