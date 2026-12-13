@@ -70,5 +70,5 @@ ViewScript::js($this, '@frontend/assets/js/live.js');
 if (\frontend\components\Cabinet::can('study-export/create')) {
     ViewScript::js($this, '@frontend/assets/js/study-export.js'); // вкладка «Выгрузка для описания»: галочки
 }
-ViewScript::js($this, '@frontend/assets/js/patient-view.js', ['pid' => $pid, 'firstTab' => $firstTab, 'fastMs' => $fastMs, 'slowMs' => $slowMs, 'liveUrl' => \yii\helpers\Url::to(['live/ticket']), 'blockUrl' => \yii\helpers\Url::to(['patient/study-block']), 'feedUrl' => \yii\helpers\Url::to(['patient/feed'])]);
+ViewScript::js($this, '@frontend/assets/js/patient-view.js', ['pid' => $pid, 'firstTab' => $firstTab, 'fastMs' => $fastMs, 'slowMs' => $slowMs, 'liveUrl' => \yii\helpers\Url::to(['patient/live-ticket']), 'blockUrl' => \yii\helpers\Url::to(['patient/study-block']), 'feedUrl' => \yii\helpers\Url::to(['patient/feed'])]);
 ?>

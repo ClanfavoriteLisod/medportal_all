@@ -37,6 +37,7 @@ abstract class StaffController extends SecuredController
         // изменяющие действия кабинета — только POST (общий verbs Frontend остаётся как есть)
         $behaviors['verbs']['actions'] = array_merge($behaviors['verbs']['actions'] ?? [], [
             'ticket' => ['post'],
+            'live-ticket' => ['post'],
             'read' => ['post'],
             'read-all' => ['post'],
             'prefs' => ['post'],

@@ -238,4 +238,30 @@ class PatientController extends PatientBaseController
     {
         return \common\models\MedadminPersonal::adminNames();
     }
+
+    /**
+     * Живые обновления карточки: POST /patient/live-ticket (темы в теле) → JSON {ticket, path, expires_in}.
+     * Не /live/ticket: всё под /live/ Apache отдаёт хабу живых обновлений (docs/LIVE.md), до приложения запрос не дошёл бы.
+     */
+    public function actionLiveTicket()
+    {
+        $response = Yii::$app->response;
+        $response->format = \yii\web\Response::FORMAT_JSON;
+        $response->headers->set('Cache-Control', 'no-store');
+        $topics = Yii::$app->request->post('topics');
+        if (!is_array($topics)) {
+            $response->statusCode = 422;
+
+            return ['enabled' => true, 'error' => Yii::t('medadmin', 'Нужен список topics.')];
+        }
+        try {
+            $ticket = \common\components\live\LiveTickets::issue(Yii::$app->user->identity, $topics, null);
+        } catch (\InvalidArgumentException $e) {
+            $response->statusCode = 422;
+
+            return ['enabled' => true, 'error' => $e->getMessage()];
+        }
+
+        return ['enabled' => true, 'ticket' => $ticket, 'path' => \common\components\live\LiveTickets::STREAM_PATH, 'expires_in' => \common\components\live\LiveTickets::TTL];
+    }
 }
