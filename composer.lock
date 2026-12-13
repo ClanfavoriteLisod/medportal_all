@@ -1215,24 +1215,25 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-dicomtools.git",
-                "reference": "a2527b5e60ebe9e3adbe320582c03e110530a800"
+                "reference": "9011178faf80fb16065dadf5b599d2c51c0bd613"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-dicomtools/zipball/a2527b5e60ebe9e3adbe320582c03e110530a800",
-                "reference": "a2527b5e60ebe9e3adbe320582c03e110530a800",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-dicomtools/zipball/9011178faf80fb16065dadf5b599d2c51c0bd613",
+                "reference": "9011178faf80fb16065dadf5b599d2c51c0bd613",
                 "shasum": ""
             },
+            "default-branch": true,
             "type": "library",
             "license": [
                 "proprietary"
             ],
             "description": "dicomtools — DICOM-утилиты на Python для medportal (скачивание из PACS: DICOMweb и C-MOVE; сжатие без потерь; кадры для просмотрщика; DICOMDIR; самопроверка). Не PHP: composer только доставляет исходники в vendor/medportal/dicomtools (в наборе — packages/medportal-dicomtools); запуск — python -m dicomtools из изолированного окружения (scripts/setup-dicomtools.sh клиники).",
             "support": {
-                "source": "https://github.com/ClanfavoriteLisod/medportal-dicomtools/tree/lisod/packages",
+                "source": "https://github.com/ClanfavoriteLisod/medportal-dicomtools/tree/main",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-dicomtools/issues"
             },
-            "time": "2026-12-12T17:05:37+00:00"
+            "time": "2026-12-13T16:34:19+00:00"
         },
         {
             "name": "medportal/ldap",
