@@ -63,8 +63,8 @@ $title ??= Yii::t('medadmin', 'Ход подготовки: загрузка и�
                                                             </div>
                                                         <?php endif; ?>
                                                         <?php foreach ($pipe['subs'][$si] ?? [] as $sub): // ход по исследованиям — маленькая полоса у каждого ?>
-                                                            <div class="pv-sub">
-                                                                <div class="pv-sub-line"><span><?= Html::encode($sub['label']) ?></span><span><?= $sub['state'] === 'done' ? '✓' : ($sub['state'] === 'error' ? '✗' : ($sub['state'] === 'active' ? (int) $sub['percent'] . '%' : Yii::t('medadmin', 'ожидает'))) ?></span></div>
+                                                            <div class="pv-isub">
+                                                                <div class="pv-isub-line"><span><?= Html::encode($sub['label']) ?></span><span><?= $sub['state'] === 'done' ? '✓' : ($sub['state'] === 'error' ? '✗' : ($sub['state'] === 'active' ? (int) $sub['percent'] . '%' : Yii::t('medadmin', 'ожидает'))) ?></span></div>
                                                                 <div class="progress pv-bar pv-bar-sub"><div class="progress-bar <?= $sub['state'] === 'done' ? 'bg-success' : ($sub['state'] === 'error' ? 'bg-danger' : 'bg-success progress-bar-striped progress-bar-animated') ?>" style="width: <?= $sub['state'] === 'wait' ? 0 : max((int) $sub['percent'], 2) ?>%"></div></div>
                                                             </div>
                                                         <?php endforeach; ?>

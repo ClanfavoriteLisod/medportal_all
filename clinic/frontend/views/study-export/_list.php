@@ -73,7 +73,8 @@ foreach (array_reverse($exports) as $e0) {
     <?php if ($exports !== []): ?>
     <div class="card"><div class="card-body">
         <h2 class="h6"><?= Yii::t('medadmin', 'Выгрузки этого пациента') ?></h2>
-        <table class="table table-sm align-middle mb-0">
+        <div class="table-responsive"><table class="table table-sm align-middle mb-0 se-table">
+        <colgroup><col style="width:9rem"><col style="width:34%"><col style="width:18%"><col style="width:8rem"><col style="width:7rem"><col style="width:17rem"></colgroup>
         <?php foreach ($exports as $e): $pipe = \common\components\export\StudyExportSteps::of($e); ?>
             <tbody data-pv-block="export-<?= (int) $e->id ?>">
             <tr>
@@ -82,16 +83,16 @@ foreach (array_reverse($exports) as $e0) {
                 <td class="small"><?= Html::encode((string) $e->recipient_email) ?></td>
                 <td><span class="badge text-bg-<?= ['sent' => 'success', 'error' => 'danger', 'expired' => 'secondary', 'deleted' => 'secondary'][$e->status] ?? 'info' ?>"><?= Html::encode($e->statusLabel()) ?></span></td>
                 <td class="small"><?= $e->status === StudyExport::SENT && $e->link ? Html::a(Yii::t('medadmin', 'скачать'), $e->link, ['target' => '_blank', 'rel' => 'noopener']) : '' ?></td>
-                <td class="text-end text-nowrap"><?= $this->render('@frontend/views/study-export/_actions', ['e' => $e, 'back' => 'patient']) ?></td>
+                <td class="text-end"><?= $this->render('@frontend/views/study-export/_actions', ['e' => $e, 'back' => 'patient']) ?></td>
             </tr>
             <?php if (in_array($e->status, [StudyExport::QUEUED, StudyExport::PACKING, StudyExport::UPLOADING, StudyExport::ERROR], true) || $e->mail_status === 'failed'): ?>
-            <tr><td></td><td colspan="5"><?= $this->render('@frontend/views/patient/_study-steps', [
+            <tr class="se-progress"><td></td><td colspan="5"><?= $this->render('@frontend/views/patient/_study-steps', [
                 'pipe' => $pipe, 'pipeErr' => \common\components\export\StudyExportSteps::error($e),
                 'title' => Yii::t('medadmin', 'Ход выгрузки: скачивание из PACS, сжатие, архив, на сервер, письмо'),
             ]) ?></td></tr>
             <?php endif; ?>
             </tbody>
         <?php endforeach; ?>
-        </table>
+        </table></div>
     </div></div>
     <?php endif; ?>

@@ -32,7 +32,7 @@
       (st.items || []).forEach(function (x) { // ход по исследованиям — маленькая полоса у каждого
         var mark = x.state === 'done' ? '✓' : x.state === 'error' ? '✗' : x.state === 'active' ? (x.percent || 0) + '%' : mt('ожидает');
         var cls = x.state === 'done' ? 'bg-success' : x.state === 'error' ? 'bg-danger' : 'bg-success progress-bar-striped progress-bar-animated';
-        h += '<div class="pv-sub"><div class="pv-sub-line"><span>' + esc(x.label) + '</span><span>' + esc(mark) + '</span></div>' +
+        h += '<div class="pv-isub"><div class="pv-isub-line"><span>' + esc(x.label) + '</span><span>' + esc(mark) + '</span></div>' +
           '<div class="progress pv-bar pv-bar-sub"><div class="progress-bar ' + cls + '" style="width: ' + (x.state === 'wait' ? 0 : Math.max(x.percent || 0, 2)) + '%"></div></div></div>';
       });
       h += '</div></li>';

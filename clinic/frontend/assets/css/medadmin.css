@@ -111,9 +111,13 @@ html[data-bs-theme="dark"] .fe-content-card:has(> .ma-page) { background: transp
 .pv-bar { height: .6rem; border-radius: 999px; font-size: .72rem; }
 .pv-barcap { display: flex; justify-content: space-between; gap: .5rem; font-size: .76rem; color: var(--ma-muted); margin-bottom: .15rem; }
 .pv-bar .progress-bar { transition: width .6s ease; }
-.pv-sub { margin: .3rem 0 0 .1rem; }
-.pv-sub-line { display: flex; justify-content: space-between; gap: .5rem; font-size: .7rem; color: var(--ma-muted); line-height: 1.2; }
-.pv-sub-line span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-isub { margin: .3rem 0 0 .1rem; }
+.pv-isub-line { display: flex; justify-content: space-between; gap: .5rem; font-size: .7rem; color: var(--ma-muted); line-height: 1.2; }
+.pv-isub-line span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* выгрузки: столбцы фиксированной ширины — ход и раскрытый список исследований не двигают таблицу */
+.se-table { table-layout: fixed; min-width: 900px; }
+.se-table td { overflow-wrap: anywhere; }
+.se-table .se-progress > td { border-top: 0; padding-top: 0; }
 .pv-bar-sub { height: .3rem; }
 .pv-steps { padding: 0; }
 .pv-step { display: flex; gap: .5rem; align-items: flex-start; padding: .2rem 0; font-size: .82rem; }

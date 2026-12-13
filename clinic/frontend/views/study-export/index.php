@@ -29,36 +29,36 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
     <?php if ($provider->getTotalCount() === 0): ?>
         <p class="text-muted mb-0"><?= Yii::t('medadmin', 'Выгрузок нет.') ?></p>
     <?php else: ?>
-        <div class="table-responsive"><table class="table table-sm align-middle">
+        <div class="table-responsive"><table class="table table-sm align-middle se-table">
+            <colgroup><col style="width:9rem"><col style="width:17%"><col style="width:28%"><col style="width:15%"><col style="width:8rem"><col style="width:10rem"><col style="width:17rem"></colgroup>
             <thead><tr>
                 <th><?= Yii::t('medadmin', 'Создано') ?></th><th><?= Yii::t('medadmin', 'Пациент') ?></th><th><?= Yii::t('medadmin', 'Исследования') ?></th>
                 <th><?= Yii::t('medadmin', 'Кому') ?></th><th><?= Yii::t('medadmin', 'Статус') ?></th><th><?= Yii::t('medadmin', 'Ссылка') ?></th><th></th>
             </tr></thead>
-            <tbody>
             <?php foreach ($provider->getModels() as $e): /** @var StudyExport $e */ ?>
-                <tr data-pv-block="export-<?= (int) $e->id ?>">
+            <tbody data-pv-block="export-<?= (int) $e->id ?>">
+                <tr>
                     <td class="small text-nowrap"><?= $fmt->asDatetime($e->created_at, 'php:d.m.Y H:i') ?><?php if ($all && $e->creator !== null): ?><div class="text-muted"><?= Html::encode($e->creator->getDisplayName()) ?></div><?php endif; ?></td>
                     <td><?= $e->patient !== null ? Html::a(Html::encode((string) $e->patient->fullname ?: ('#' . $e->patient_id)), ['/patient/view', 'id' => $e->patient_id, '#' => 'pv-export']) : '#' . (int) $e->patient_id ?>
                         <div class="small text-muted">MOID <?= Html::encode((string) $e->patient?->moid) ?></div></td>
                     <td><?= $this->render('_studies', ['e' => $e]) ?></td>
                     <td class="small"><?= Html::encode((string) $e->recipient_email) ?>
                         <?php if ($e->mail_status === 'failed'): ?><div class="text-danger" title="<?= Html::encode((string) $e->mail_error) ?>"><?= Yii::t('medadmin', 'письмо не отправлено') ?></div><?php endif; ?></td>
-                    <td style="min-width:16rem"><?php if (in_array($e->status, [StudyExport::QUEUED, StudyExport::PACKING, StudyExport::UPLOADING, StudyExport::ERROR], true) || $e->mail_status === 'failed'): ?>
-                        <?= $this->render('@frontend/views/patient/_study-steps', [
-                            'pipe' => \common\components\export\StudyExportSteps::of($e), 'pipeErr' => \common\components\export\StudyExportSteps::error($e),
-                            'title' => Yii::t('medadmin', 'Ход выгрузки: скачивание из PACS, сжатие, архив, на сервер, письмо'),
-                        ]) ?>
-                    <?php else: ?>
-                        <span class="badge text-bg-<?= $badge[$e->status] ?? 'info' ?>"><?= Html::encode($e->statusLabel()) ?></span>
-                    <?php endif; ?></td>
+                    <td><span class="badge text-bg-<?= $badge[$e->status] ?? 'info' ?>"><?= Html::encode($e->statusLabel()) ?></span></td>
                     <td class="small"><?php if ($e->status === StudyExport::SENT && $e->link): ?>
                         <?= Html::a(Yii::t('medadmin', 'скачать'), $e->link, ['target' => '_blank', 'rel' => 'noopener']) ?> · <?= sprintf('%.1f', (int) $e->size / 1048576) ?> <?= Yii::t('medadmin', 'МБ') ?>
                         <div class="text-muted"><?= Yii::t('medadmin', 'до {date}', ['date' => $fmt->asDatetime((int) $e->expires_at, 'php:d.m.Y H:i')]) ?></div>
                     <?php endif; ?></td>
-                    <td class="text-end text-nowrap"><?= $this->render('_actions', ['e' => $e]) ?></td>
+                    <td class="text-end"><?= $this->render('_actions', ['e' => $e]) ?></td>
                 </tr>
-            <?php endforeach; ?>
+                <?php if (in_array($e->status, [StudyExport::QUEUED, StudyExport::PACKING, StudyExport::UPLOADING, StudyExport::ERROR], true) || $e->mail_status === 'failed'): // ход — отдельной строкой во всю ширину: столбцы не меняют ширину ?>
+                <tr class="se-progress"><td></td><td colspan="6"><?= $this->render('@frontend/views/patient/_study-steps', [
+                    'pipe' => \common\components\export\StudyExportSteps::of($e), 'pipeErr' => \common\components\export\StudyExportSteps::error($e),
+                    'title' => Yii::t('medadmin', 'Ход выгрузки: скачивание из PACS, сжатие, архив, на сервер, письмо'),
+                ]) ?></td></tr>
+                <?php endif; ?>
             </tbody>
+            <?php endforeach; ?>
         </table></div>
         <?= LinkPager::widget(['pagination' => $provider->pagination]) ?>
     <?php endif; ?>
