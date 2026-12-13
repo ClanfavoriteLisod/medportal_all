@@ -33,10 +33,10 @@ final class ExportTopic implements LiveTopic
             $out[(string) $e->id] = [
                 'data' => [
                     'block' => 'export-' . $e->id,
-                    'rev' => md5(json_encode([$e->status, $e->error, $e->mail_status, $e->name, $e->removed_at, array_column($pipe['steps'], 1)])),
+                    'rev' => md5(json_encode([$e->status, $e->error, $e->mail_status, $e->name, $e->removed_at, array_column($pipe['steps'], 1), array_map(static fn (array $l) => array_column($l, 'state'), StudyExportSteps::perStudy($e))])),
                     'pipeline' => Steps::payload($pipe, StudyExportSteps::error($e)),
                 ],
-                'active' => $e->busy(),
+                'active' => StudyExportSteps::active($e),
             ];
         }
 

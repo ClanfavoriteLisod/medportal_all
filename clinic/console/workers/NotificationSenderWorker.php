@@ -26,6 +26,13 @@ class NotificationSenderWorker extends BaseWorker
     /** Один проход: для каждого включённого канала берёт сообщения, которым пора уйти, и отправляет их. */
     public function tick(): void
     {
+        // письма сотрудникам по шагам задач (выгрузка рентгенологу): не ждут окна и не выключаются выключателем писем пациентам
+        foreach (Notification::dueTask() as $n) {
+            if ($this->stopping()) {
+                return;
+            }
+            $this->deliver($n);
+        }
         foreach (self::SWITCHES as $channel => $setting) {
             if (!(bool) Yii::$app->settings->get($setting)) {
                 continue; // канал выключен глобально: очередь ждёт
@@ -45,7 +52,9 @@ class NotificationSenderWorker extends BaseWorker
     private function deliver(Notification $n): void
     {
         $sms = $n->channel === Notification::SMS;
-        if ($sms) {
+        if ($n->kind === Notification::TASK) { // письмо сотруднику — шаг задачи: письмо собирает вид шага (TaskMail)
+            $r = \common\components\notify\TaskMail::deliver($n);
+        } elseif ($sms) {
             $r = SmsSender::send((string) $n->address, (string) $n->text);
         } elseif (str_starts_with((string) $n->kind, 'ready')) { // исследование готово — письмом уходит буклет исследования с гостевой ссылкой (шаблон — модуль «Кабинет пациента»)
             $r = \common\components\cabinet\BookletMail::studyNotice($n)
@@ -57,10 +66,16 @@ class NotificationSenderWorker extends BaseWorker
         if ($r['ok']) {
             $n->markSent($r['fileTransport'] ? 'ВНИМАНИЕ: почта пишет письма в файл (useFileTransport=true) — наружу не отправлено.' : null);
             fwrite(STDOUT, sprintf("[%s] %s: пациент %d%s%s\n", date('c'), $label, $n->patient_id, $sms ? ', ' . $r['address'] : '', $r['fileTransport'] ? ' (файловый транспорт — не отправлено)' : ''));
+            if (($step = $n->taskStepId()) !== null) {
+                \common\components\notify\TaskMail::result($step, true, null, $r['fileTransport'] ? 'Почта пишет письма в файл (useFileTransport) — наружу не отправлено.' : '');
+            }
 
             return;
         }
         $final = $n->markAttemptFailed((string) $r['error']);
+        if ($final && ($step = $n->taskStepId()) !== null) {
+            \common\components\notify\TaskMail::result($step, false, (string) $r['error']);
+        }
         fwrite(STDERR, sprintf("[%s] %s: пациент %d — %s%s\n", date('c'), $label, $n->patient_id, $r['error'], $final ? ' (попытки исчерпаны)' : ''));
     }
 }

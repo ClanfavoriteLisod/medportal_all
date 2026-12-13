@@ -229,6 +229,44 @@ class PacsDownloadService
      */
     private function downloadWithPython(PacsDownloadJob $job, PacsServer $server, PacsReceiver $receiver, array $study, string $dicomDir, int &$expected, int $timeout, string $engine): string
     {
+        $warning = null;
+        try {
+            $log = $this->fetchInto(
+                $server, $receiver, $study, $dicomDir, $expected, $timeout, $engine,
+                static function (int $got, int $bytes) use ($job): void {
+                    PacsDownloadJob::updateAll(['files_got' => $got, 'bytes' => $bytes], ['id' => $job->id]);
+                },
+                static fn (): bool => (string) PacsDownloadJob::find()->select('status')->where(['id' => $job->id])->scalar() === PacsDownloadJob::CANCELLED,
+                $warning
+            );
+        } finally {
+            if (is_dir($dicomDir)) {
+                $stats = \common\components\files\Dirs::stats($dicomDir);
+                $job->files_got = $stats['files'];
+                $job->bytes = $stats['bytes'];
+            }
+        }
+        if ($warning !== null) {
+            $job->warning = $warning;
+        }
+        $job->files_expected = $expected;
+
+        return $log;
+    }
+
+    /**
+     * Скачать исследование в папку (без задания): движок сервера (python — C-MOVE на приёмник, dicomweb — WADO-RS), сверка числа снимков.
+     * Общий код для задания скачивания (PacsDownloadJob) и шага задачи pacs.download. Ход — $onProgress(получено, байт) раз в 2 с;
+     * $isCancelled() — проверка раз в 2 с, true — утилита останавливается. $expected — принятое число снимков (может уточниться),
+     * $warning — пояснение, если не хватает только служебных объектов (SR/PR). Исключения: PermanentFailure, CountPending, RuntimeException.
+     *
+     * @param array<string,mixed> $study
+     * @param callable(int,int):void $onProgress
+     * @param callable():bool $isCancelled
+     * @return string журнал (команда и вывод)
+     */
+    public function fetchInto(PacsServer $server, PacsReceiver $receiver, array $study, string $dicomDir, int &$expected, int $timeout, string $engine, callable $onProgress, callable $isCancelled, ?string &$warning = null): string
+    {
         $settings = Yii::$app->settings;
         $root = PacsServer::projectRoot();
         $python = PyDicom::python((string) $settings->get('pacs.python_path'), $root);
@@ -262,7 +300,7 @@ class PacsDownloadService
         $process = new Process($argv, PyDicom::sourceDir($root), $env, null, $timeout + 120);
         $last = 0;
         try {
-            $process->start(function (string $type, string $buf) use ($job, &$last): void {
+            $process->start(function (string $type, string $buf) use ($onProgress, &$last): void {
                 if ($type !== Process::OUT) {
                     return;
                 }
@@ -270,7 +308,7 @@ class PacsDownloadService
                     $e = PyDicom::parseLine($line);
                     if ($e !== null && $e['event'] === 'progress' && time() - $last >= 2) {
                         $last = time();
-                        PacsDownloadJob::updateAll(['files_got' => (int) $e['got'], 'bytes' => (int) $e['bytes']], ['id' => $job->id]);
+                        $onProgress((int) $e['got'], (int) $e['bytes']);
                     }
                 }
             });
@@ -281,7 +319,7 @@ class PacsDownloadService
                 $process->checkTimeout();
                 if (time() - $checkedAt >= 2) {
                     $checkedAt = time();
-                    if ((string) PacsDownloadJob::find()->select('status')->where(['id' => $job->id])->scalar() === PacsDownloadJob::CANCELLED) {
+                    if ($isCancelled()) {
                         $process->stop(5);
                         throw new \RuntimeException('Задание отменено: скачивание остановлено.');
                     }
@@ -302,21 +340,16 @@ class PacsDownloadService
             throw new \RuntimeException($sum['error']);
         }
         $stats = \common\components\files\Dirs::stats($dicomDir);
-        $job->files_got = $stats['files'];
-        $job->bytes = $stats['bytes'];
         if (!$process->isSuccessful()) {
             throw new \RuntimeException('Python-утилита завершилась с ошибкой (код ' . $process->getExitCode() . ').');
         }
         if ($stats['files'] < $expected && ($warning = self::missingServiceObjects($server, (int) $study['pk'], $dicomDir, $log)) !== null) {
             // не хватает только служебных объектов (SR/PR/KO): PACS их не отдаёт, а снимки получены целиком — исследование принимается с предупреждением
-            $job->warning = $warning;
             $expected = $stats['files'];
-            $job->files_expected = $expected;
 
             return $log;
         }
         $expected = $this->reconcileCount((string) $study['study_iuid'], $stats['files'], $expected, $log, $server);
-        $job->files_expected = $expected;
 
         return $log;
     }

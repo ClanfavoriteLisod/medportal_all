@@ -7,7 +7,7 @@
 | Репозиторий | Где на ПК | Что в нём |
 | --- | --- | --- |
 | `medportal_all` | корень проекта | приложения клиники (`clinic/`) и портала (`portal/`), скрипты `tools/`, `composer.json` и `composer.lock` |
-| `medportal-<имя>` (15 пакетов: core, common, storage, pacs, mis …) | `vendor/medportal/<имя>` | основа и общие части; каждый пакет — отдельный git-клон |
+| `medportal-<имя>` (16 пакетов: core, common, storage, pacs, mis, tasks …) | `vendor/medportal/<имя>` | основа и общие части; каждый пакет — отдельный git-клон |
 
 `composer.lock` в medportal_all — главный файл связи: в нём записан **точный коммит каждого пакета**. Что попадёт на сервер, решает он, а не то, на какой ветке стоит пакет.
 

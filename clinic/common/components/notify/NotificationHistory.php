@@ -29,7 +29,7 @@ final class NotificationHistory
      */
     public static function forPatient(int $patientId, int $limit = 200): array
     {
-        $rows = (new Query())->from('{{%notification}}')->where(['patient_id' => $patientId])->orderBy(['id' => SORT_DESC])->limit($limit)->all();
+        $rows = (new Query())->from('{{%notification}}')->where(['patient_id' => $patientId])->andWhere(['<>', 'kind', \common\models\Notification::TASK])->orderBy(['id' => SORT_DESC])->limit($limit)->all();
         $labels = EventText::labels($patientId, array_column($rows, 'ref_uid'));
         $status = self::statusLabels();
         $out = [];

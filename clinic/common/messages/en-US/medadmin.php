@@ -1532,4 +1532,8 @@ return [
     'воркер {name} не работает — обратитесь в IT' => 'worker {name} is not running — contact IT',
     'ждёт воркер {name}' => 'waiting for worker {name}',
     'Исследований: {n}' => 'Studies: {n}',
+    'Задача выгрузки уже не в ошибке или удалена.' => 'The export task is no longer failed or was deleted.',
+    'в очереди писем' => 'in the mail queue',
+    'Просмотрщик' => 'Viewer',
+    'DICOMDIR' => 'DICOMDIR',
 ];

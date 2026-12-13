@@ -778,6 +778,23 @@ elif [[ -f "$UNIT_SRC" && -d /etc/systemd/system ]]; then
             && ok "воркеры sms-sender и email-sender заменены одним: ${NAME}-worker@notification-sender" \
             || warn "включите воркер вручную: systemctl enable --now ${NAME}-worker@notification-sender"
     fi
+    # Выгрузка для описания делается задачами (spec/TASKS.md): если выгрузка используется (включён воркер study-export — он же удаляет архивы по сроку
+    # и доделывает выгрузки, начатые по-старому), включаем воркеры очередей её шагов. Имена — из реестра (php yii worker/list): очереди без шагов не включаются.
+    if systemctl is-enabled --quiet "${NAME}-worker@study-export" 2>/dev/null; then
+        known="$(as_web "$PHP_BIN" "$YII" worker/list 2>/dev/null)"
+        task_units=""
+        for w in task-pacs task-compress task-prepare task-archive task-ftp; do
+            if grep -qx "$w" <<<"$known" && ! systemctl is-enabled --quiet "${NAME}-worker@${w}" 2>/dev/null; then
+                task_units="$task_units ${NAME}-worker@${w}"
+            fi
+        done
+        if [[ -n "$task_units" ]]; then
+            # shellcheck disable=SC2086
+            systemctl enable --now $task_units >/dev/null 2>&1 \
+                && ok "включены воркеры задач выгрузки для описания:$task_units" \
+                || warn "включите воркеры задач вручную: systemctl enable --now$task_units"
+        fi
+    fi
     running="$(systemctl list-units --type=service --state=active --no-legend "${NAME}-worker@*" 2>/dev/null | awk '{print $1}')"
     if [[ -n "$running" ]] && (( ! DO_RESTART )); then
         warn "воркеры НЕ перезапущены (--no-worker-restart) и работают по старому коду. Перезапустить: systemctl restart $(echo $running | tr '\n' ' ')"
@@ -811,6 +828,7 @@ if [[ "$PROJECT" == "clinic" ]]; then
     fi
     info "Воркеры видео (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@video-copy ${NAME}-worker@video-prepare ${NAME}-worker@video-upload"
     info "Воркер «Документы из МИС» (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@misdoc-sync"
+    info "Выгрузка для описания (задачи): systemctl enable --now ${NAME}-worker@study-export ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-ftp"
 fi
 
 # Документы из МИС: PDF через Chromium (настройка модуля «Чем создавать PDF» = Chromium); без него — dompdf

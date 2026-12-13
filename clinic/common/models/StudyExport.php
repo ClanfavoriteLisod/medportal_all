@@ -11,6 +11,7 @@ use yii\db\ActiveRecord;
  *
  * @property int $id
  * @property int $patient_id
+ * @property int|null $task_id задача, которой сделана выгрузка (пакет medportal/tasks); пусто — прежний путь (задания скачивания)
  * @property int|null $created_by
  * @property int|null $recipient_id кому письмо
  * @property string|null $recipient_email
@@ -59,6 +60,12 @@ class StudyExport extends ActiveRecord
     public function getItems()
     {
         return $this->hasMany(StudyExportItem::class, ['export_id' => 'id'])->orderBy(['study_date' => SORT_DESC, 'id' => SORT_ASC]);
+    }
+
+    /** Задача выгрузки (новый путь); null — прежний путь или задачу уже убрала уборка. */
+    public function task(): ?Task
+    {
+        return $this->task_id && class_exists(Task::class) ? Task::findOne((int) $this->task_id) : null;
     }
 
     public function getCreator()

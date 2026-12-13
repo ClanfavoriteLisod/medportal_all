@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace common\components\export;
 
+use common\components\tasks\TaskProgress;
+use common\components\tasks\TaskRegistry;
 use common\components\worker\Steps;
 use common\components\worker\WorkerState;
 use common\models\PacsDownloadJob;
 use common\models\StudyExport;
+use common\models\Task;
+use common\models\TaskStepRecord;
 use Yii;
 
 /**
@@ -18,8 +22,15 @@ final class StudyExportSteps
 {
     private const AFTER_DOWNLOAD = [PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSING, PacsDownloadJob::COMPRESSED, PacsDownloadJob::PREPARING, PacsDownloadJob::DONE];
 
+    /** Вес шага задачи в общей полосе (нормируется по включённым шагам). */
+    private const TASK_WEIGHTS = ['pacs.download' => 35, 'dicom.compress' => 20, 'dicom.dicomdir' => 3, 'dicom.viewer' => 12, 'export.pack' => 10, 'export.ftp' => 17, 'export.mail' => 3];
+
     public static function of(StudyExport $e): array
     {
+        $task = $e->task();
+        if ($task !== null) {
+            return self::ofTask($e, $task);
+        }
         $jobs = array_map(static fn ($it) => $it->job, $e->items);
         $n = count($jobs);
         $sent = in_array($e->status, [StudyExport::SENT, StudyExport::EXPIRED, StudyExport::DELETED], true) && $e->name !== null;
@@ -106,6 +117,75 @@ final class StudyExportSteps
         }, $e->mail_status === 'sent' ? (string) $e->recipient_email : ''];
 
         return Steps::summarize($steps, [35, 25, 15, 20, 5], $pct, Yii::t('medadmin', 'готово: письмо со ссылкой отправлено'));
+    }
+
+    /**
+     * Ход выгрузки задачей (spec/TASKS.md): строки шагов задачи — по одной на шаг шаблона; шаги исследований сводятся («1 из 2 иссл.»),
+     * процент — по числу снимков исследований.
+     */
+    private static function ofTask(StudyExport $e, Task $task): array
+    {
+        $groups = TaskProgress::groups($task);
+        $steps = [];
+        $pct = [];
+        $weights = [];
+        foreach ($groups as $i => $g) {
+            $note = $g['per'] === 'item' && $g['count'] > 1 ? Yii::t('medadmin', '{k} из {n} иссл.', ['k' => $g['done'], 'n' => $g['count']]) : '';
+            if ($g['state'] === 'active') {
+                $extra = $g['retrying'] ? Yii::t('medadmin', 'повтор после сбоя') : $g['note'];
+                $note = trim($note . ($note !== '' && $extra !== '' ? ' · ' : '') . $extra);
+                $pct[$i] = $g['percent'];
+            } elseif ($g['state'] === 'wait' && $g['queued'] && $task->status === Task::ACTIVE) {
+                $queue = TaskRegistry::step($g['kind']);
+                $wn = $queue === null || TaskRegistry::queueOf($queue) === TaskStepRecord::HANDOFF ? '' : WorkerState::waitNote('task-' . $queue->queue());
+                $note = trim($note . ($note !== '' && $wn !== '' ? ' · ' : '') . ($g['note'] !== '' ? $g['note'] : $wn));
+            } elseif ($g['kind'] === 'export.mail' && $g['state'] === 'done') {
+                $note = (string) $e->recipient_email;
+            }
+            if ($g['kind'] === 'export.mail' && $g['state'] !== 'done' && $g['state'] !== 'error' && $task->status === Task::ACTIVE
+                && TaskStepRecord::find()->where(['task_id' => $task->id, 'kind' => 'export.mail', 'status' => TaskStepRecord::RUNNING])->exists()) {
+                $steps[] = [$g['title'], 'active', Yii::t('medadmin', 'в очереди писем')];
+                $weights[] = self::TASK_WEIGHTS[$g['kind']] ?? 5;
+                continue;
+            }
+            $steps[] = [$g['title'], $g['state'], $note];
+            $weights[] = self::TASK_WEIGHTS[$g['kind']] ?? 5;
+        }
+        $sum = array_sum($weights) ?: 1;
+        $weights = array_map(static fn (int $w): float => 100 * $w / $sum, $weights);
+
+        return Steps::summarize($steps, $weights, $pct, Yii::t('medadmin', 'готово: письмо со ссылкой отправлено'));
+    }
+
+    /**
+     * Шаги каждого исследования выгрузки задачей — для раскрывающегося списка исследований: study_iuid => [название, состояние, процент].
+     *
+     * @return array<string,list<array{title:string,state:string,percent:?int,error:?string}>>
+     */
+    public static function perStudy(StudyExport $e): array
+    {
+        $task = $e->task();
+        if ($task === null) {
+            return [];
+        }
+        $steps = $task->steps;
+        $out = [];
+        foreach ($task->items as $item) {
+            $out[(string) $item->study_iuid] = TaskProgress::itemSteps($item, $steps);
+        }
+
+        return $out;
+    }
+
+    /** Выгрузка ещё в работе (для живых обновлений): своя запись или задача. */
+    public static function active(StudyExport $e): bool
+    {
+        if ($e->busy()) {
+            return true;
+        }
+        $task = $e->task();
+
+        return $task !== null && $task->status === Task::ACTIVE;
     }
 
     /** Причина ошибки для показа под шагами. */

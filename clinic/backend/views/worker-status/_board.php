@@ -65,7 +65,7 @@ $tone = [
                     <?php foreach ($queues[$name]['receivers'] as $rc): ?>
                         <span class="badge text-bg-<?= !$rc['active'] ? 'secondary' : ($rc['job'] !== null ? 'primary' : 'success') ?> fw-normal me-1">
                             <?= Html::encode($rc['name']) ?> —
-                            <?= !$rc['active'] ? 'выключен' : ($rc['job'] !== null ? 'занят заданием #' . (int) $rc['job'] . ($rc['since'] ? ', ' . WorkerState::agoTag((int) $rc['since'], $now, true) : '') : 'свободен') ?>
+                            <?= !$rc['active'] ? 'выключен' : ($rc['job'] !== null ? ((int) $rc['job'] < 0 ? 'занят шагом задачи (шаг #' . -(int) $rc['job'] . ')' : 'занят заданием #' . (int) $rc['job']) . ($rc['since'] ? ', ' . WorkerState::agoTag((int) $rc['since'], $now, true) : '') : 'свободен') ?>
                         </span>
                     <?php endforeach; ?>
                 </div>

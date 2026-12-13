@@ -120,7 +120,7 @@ class PacsPrepareService
     }
 
     /** DICOMDIR средствами Python (dicomtools dicomdir), ссылки в нём относительные к папке задания. @return string журнал */
-    private function makeDicomdir(string $jobDir): string
+    public function makeDicomdir(string $jobDir): string
     {
         $root = PacsServer::projectRoot();
         $python = PyDicom::python((string) Yii::$app->settings->get('pacs.python_path'), $root);

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7b7698496801447b380bd4e86c798f44",
+    "content-hash": "29d185ca8728de4688954ed877894ed7",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "a2378042cc42c2649d260e984a128e02ff4f2a43"
+                "reference": "5a44e4abac71501eb2982379787b29f314fb04a9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/a2378042cc42c2649d260e984a128e02ff4f2a43",
-                "reference": "a2378042cc42c2649d260e984a128e02ff4f2a43",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/5a44e4abac71501eb2982379787b29f314fb04a9",
+                "reference": "5a44e4abac71501eb2982379787b29f314fb04a9",
                 "shasum": ""
             },
             "require": {
@@ -1144,6 +1144,7 @@
                 "medportal/storage": "*",
                 "php": ">=8.2"
             },
+            "default-branch": true,
             "type": "library",
             "autoload": {
                 "psr-4": {
@@ -1156,10 +1157,10 @@
             ],
             "description": "Общее клиники и портала пациента medportal: модули продукта и их настройки (список модулей у каждого приложения свой), язык и тексты пациента (словарь portal, коды текстов БД), правила загрузок от пациентов, инструкция для пациента, логотип портала, выдача файлов LocalStorage по подписанной ссылке.",
             "support": {
-                "source": "https://github.com/ClanfavoriteLisod/medportal-common/tree/lisod/packages",
+                "source": "https://github.com/ClanfavoriteLisod/medportal-common/tree/main",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-common/issues"
             },
-            "time": "2026-12-13T08:26:01+00:00"
+            "time": "2026-12-13T12:50:52+00:00"
         },
         {
             "name": "medportal/core",
@@ -1167,12 +1168,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-core.git",
-                "reference": "c17456114bd07c15f13ecf0d0e26b1897de3e44b"
+                "reference": "a89a1f8f27bc21d6b251bf3c16f4299c4b5548a0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-core/zipball/c17456114bd07c15f13ecf0d0e26b1897de3e44b",
-                "reference": "c17456114bd07c15f13ecf0d0e26b1897de3e44b",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-core/zipball/a89a1f8f27bc21d6b251bf3c16f4299c4b5548a0",
+                "reference": "a89a1f8f27bc21d6b251bf3c16f4299c4b5548a0",
                 "shasum": ""
             },
             "require": {
@@ -1203,10 +1204,10 @@
             ],
             "description": "Основа medportal (бывшая platform/): система модулей, настройки, права и группы доступа, секреты, аудит, переводы, воркеры, хранилища, резервные копии и обновление, админка IT (backend). Без медицины.",
             "support": {
-                "source": "https://github.com/ClanfavoriteLisod/medportal-core/tree/lisod/packages",
+                "source": "https://github.com/ClanfavoriteLisod/medportal-core/tree/main",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-core/issues"
             },
-            "time": "2026-12-13T08:25:59+00:00"
+            "time": "2026-12-13T15:00:06+00:00"
         },
         {
             "name": "medportal/dicomtools",
@@ -1278,18 +1279,19 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-live.git",
-                "reference": "ac262f2aa3aea06376b7946bec2af824e9df0675"
+                "reference": "b581095eb0c7bd213ea35f8a83733317a890586c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-live/zipball/ac262f2aa3aea06376b7946bec2af824e9df0675",
-                "reference": "ac262f2aa3aea06376b7946bec2af824e9df0675",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-live/zipball/b581095eb0c7bd213ea35f8a83733317a890586c",
+                "reference": "b581095eb0c7bd213ea35f8a83733317a890586c",
                 "shasum": ""
             },
             "require": {
                 "medportal/core": "*",
                 "php": ">=8.2"
             },
+            "default-branch": true,
             "type": "library",
             "autoload": {
                 "psr-4": {
@@ -1302,10 +1304,10 @@
             ],
             "description": "Живые обновления medportal (SSE): хаб событий (воркер live-hub, неблокирующий HTTP-сервер на 127.0.0.1 за Apache ProxyPass), одноразовые билеты подключения, реестр тем. Темы (что показывать) объявляет приложение.",
             "support": {
-                "source": "https://github.com/ClanfavoriteLisod/medportal-live/tree/lisod/packages",
+                "source": "https://github.com/ClanfavoriteLisod/medportal-live/tree/main",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-live/issues"
             },
-            "time": "2026-12-13T09:07:56+00:00"
+            "time": "2026-12-13T12:50:50+00:00"
         },
         {
             "name": "medportal/mis",
@@ -1500,12 +1502,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-storage.git",
-                "reference": "8cca5cb52ff8f341ab8198c530f744ce8a37fd67"
+                "reference": "2e8e620ad205b7860188a25352e66536f1c4cb69"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-storage/zipball/8cca5cb52ff8f341ab8198c530f744ce8a37fd67",
-                "reference": "8cca5cb52ff8f341ab8198c530f744ce8a37fd67",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-storage/zipball/2e8e620ad205b7860188a25352e66536f1c4cb69",
+                "reference": "2e8e620ad205b7860188a25352e66536f1c4cb69",
                 "shasum": ""
             },
             "require": {
@@ -1513,6 +1515,7 @@
                 "medportal/core": "*",
                 "php": ">=8.2"
             },
+            "default-branch": true,
             "type": "library",
             "autoload": {
                 "psr-4": {
@@ -1526,10 +1529,47 @@
             ],
             "description": "Хранилища файлов medportal: профили (локальный диск, S3 и совместимые — R2 и др.), доступы (ключи), назначения (для чего какое хранилище), диск данных, рабочие каталоги; страница backend «Хранилища», консоль storage/*.",
             "support": {
-                "source": "https://github.com/ClanfavoriteLisod/medportal-storage/tree/lisod/packages",
+                "source": "https://github.com/ClanfavoriteLisod/medportal-storage/tree/main",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-storage/issues"
             },
-            "time": "2026-12-13T08:48:17+00:00"
+            "time": "2026-12-13T12:52:03+00:00"
+        },
+        {
+            "name": "medportal/tasks",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:ClanfavoriteLisod/medportal-tasks.git",
+                "reference": "f765d34f47ed79fbbc7ebd0bd878e893cd457357"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-tasks/zipball/f765d34f47ed79fbbc7ebd0bd878e893cd457357",
+                "reference": "f765d34f47ed79fbbc7ebd0bd878e893cd457357",
+                "shasum": ""
+            },
+            "require": {
+                "medportal/core": "*",
+                "php": ">=8.2"
+            },
+            "default-branch": true,
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "common\\": "common/",
+                    "backend\\": "backend/",
+                    "console\\": "console/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "Задачи и шаги обработки medportal (spec/TASKS.md): таблицы task, task_item, task_step, движок (взять шаг, шаг закончен, повторы, отмена, зависшие шаги, уборка), один воркер на очередь (task-<очередь>), модуль «Задачи» и страницы backend. Шаблоны задач и виды шагов объявляют модули (точки task.template и task.step).",
+            "support": {
+                "source": "https://github.com/ClanfavoriteLisod/medportal-tasks/tree/main",
+                "issues": "https://github.com/ClanfavoriteLisod/medportal-tasks/issues"
+            },
+            "time": "2026-12-13T15:00:04+00:00"
         },
         {
             "name": "medportal/templates",
@@ -3907,6 +3947,7 @@
         "medportal/portal-link": 20,
         "medportal/sms": 20,
         "medportal/storage": 20,
+        "medportal/tasks": 20,
         "medportal/templates": 20,
         "medportal/viewer": 20
     },

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace common\components\export;
 
 use common\components\action\ActionException;
+use common\components\export\steps\StudyExportTemplate;
+use common\components\tasks\TaskEngine;
+use common\components\tasks\TaskRegistry;
 use common\components\i18n\Tr;
 use common\components\notify\StaffContacts;
 use common\components\pacs\PacsDownloadService;
@@ -18,6 +21,7 @@ use common\models\PatientEvent;
 use common\models\PatientMisCard;
 use common\models\StudyExport;
 use common\models\StudyExportItem;
+use common\models\Task;
 use common\models\User;
 use Yii;
 
@@ -69,6 +73,9 @@ final class StudyExportService
             }
             $rows[] = $byIuid[$iuid];
         }
+        if (self::viaTasks()) {
+            return self::createTask($patient, $rows, $userId, $recipientId, $email, $comment);
+        }
         $tx = Yii::$app->db->beginTransaction();
         try {
             $e = new StudyExport([
@@ -86,6 +93,58 @@ final class StudyExportService
                     'description' => mb_substr(trim((string) ($st['study_desc'] ?? '')), 0, 255) ?: null,
                 ]))->save(false);
             }
+            $tx->commit();
+        } catch (\Throwable $ex) {
+            $tx->rollBack();
+            throw $ex;
+        }
+        PatientEvent::log((int) $patient->id, 'export', (string) $e->id, 'create', Tr::fmt('выгрузка для описания: {n} иссл., письмо — {to}', ['n' => count($rows), 'to' => $email]));
+
+        return $e;
+    }
+
+    /** Выгрузки делаются задачами (пакет medportal/tasks и шаблон study_export подключены). Иначе — прежний путь (задания скачивания). */
+    public static function viaTasks(): bool
+    {
+        return class_exists(TaskEngine::class) && TaskRegistry::template(StudyExportTemplate::KIND) !== null;
+    }
+
+    /**
+     * Выгрузка задачей (spec/TASKS.md): запись выгрузки (результат) и задача «Выгрузка исследований для рентгенолога» с исследованиями.
+     *
+     * @param list<array<string,mixed>> $rows строки PACS отмеченных исследований
+     */
+    private static function createTask(Patient $patient, array $rows, int $userId, int $recipientId, string $email, string $comment): StudyExport
+    {
+        $tx = Yii::$app->db->beginTransaction();
+        try {
+            $e = new StudyExport([
+                'patient_id' => $patient->id, 'created_by' => $userId, 'recipient_id' => $recipientId, 'recipient_email' => $email,
+                'comment' => mb_substr(trim($comment), 0, 500) ?: null, 'status' => StudyExport::QUEUED, 'attempts' => 0, 'created_at' => time(),
+            ]);
+            $e->save(false);
+            $items = [];
+            $labels = [];
+            foreach ($rows as $st) {
+                $it = new StudyExportItem([
+                    'export_id' => $e->id, 'study_iuid' => (string) $st['study_iuid'], 'server_id' => isset($st['server_id']) ? (int) $st['server_id'] : null,
+                    'job_id' => null, 'pat_id' => mb_substr((string) ($st['pat_id'] ?? ''), 0, 64) ?: null,
+                    'study_date' => mb_substr((string) ($st['study_datetime'] ?? ''), 0, 32) ?: null,
+                    'modality' => mb_substr(trim((string) ($st['mods_in_study'] ?? '')), 0, 64) ?: null,
+                    'description' => mb_substr(trim((string) ($st['study_desc'] ?? '')), 0, 255) ?: null,
+                ]);
+                $it->save(false);
+                $labels[] = $it->line();
+                $items[] = [
+                    'study_iuid' => (string) $st['study_iuid'], 'pacs_server_id' => isset($st['server_id']) ? (int) $st['server_id'] : null,
+                    'units' => isset($st['num_instances']) ? (int) $st['num_instances'] : null, 'label' => $it->line(),
+                ];
+            }
+            $task = TaskEngine::create(StudyExportTemplate::KIND, [
+                'patient_id' => (int) $patient->id, 'created_by' => $userId, 'ref_type' => 'study_export', 'ref_id' => (int) $e->id,
+                'title' => mb_strimwidth(implode(', ', $labels), 0, 255, '…'),
+            ], $items);
+            $e->updateAttributes(['task_id' => (int) $task->id]);
             $tx->commit();
         } catch (\Throwable $ex) {
             $tx->rollBack();
@@ -117,9 +176,18 @@ final class StudyExportService
         return $out;
     }
 
-    /** Повторить выгрузку с ошибкой (задания скачивания с ошибкой — заново). */
+    /** Повторить выгрузку с ошибкой (задача — шаги с ошибкой; прежний путь — задания скачивания с ошибкой заново). */
     public static function retry(StudyExport $e): void
     {
+        if ($e->task_id) {
+            $task = $e->task();
+            if ($task === null || $task->status !== Task::ERROR) {
+                throw new ActionException(Yii::t('medadmin', 'Задача выгрузки уже не в ошибке или удалена.'));
+            }
+            TaskEngine::retry($task);
+
+            return;
+        }
         foreach ($e->items as $it) {
             $job = $it->job;
             if ($job === null || in_array($job->status, [PacsDownloadJob::ERROR, PacsDownloadJob::CANCELLED], true) || ($job->status === PacsDownloadJob::DONE && !self::hasFiles($job))) {
@@ -133,9 +201,13 @@ final class StudyExportService
         $e->updateAttributes(['status' => StudyExport::QUEUED, 'attempts' => 0, 'retry_after' => null, 'error' => null]);
     }
 
-    /** Удалить архив с сервера сейчас (вручную). */
+    /** Удалить архив с сервера сейчас (вручную). Задача в работе — отменяется. */
     public static function remove(StudyExport $e, string $status = StudyExport::DELETED): void
     {
+        $task = $e->task();
+        if ($task !== null && !$task->finished()) {
+            TaskEngine::cancel($task, 'Выгрузку удалили.');
+        }
         if ($e->name !== null && $e->name !== '' && $e->removed_at === null) {
             StorageRegistry::forCode($e->storage_code)->delete((string) $e->name);
         }
@@ -148,6 +220,12 @@ final class StudyExportService
     {
         if ($e->status !== StudyExport::SENT || $e->link === null) {
             throw new ActionException(Yii::t('medadmin', 'Архив ещё не выгружен или уже удалён.'));
+        }
+        $task = $e->task();
+        if ($task !== null && $task->status === Task::ERROR) { // письмо задачи не ушло — повторить шаг письма (очередь уведомлений)
+            TaskEngine::retry($task);
+
+            return;
         }
         StudyExportMail::send($e);
     }
@@ -167,7 +245,7 @@ final class StudyExportService
                 return "выгрузка {$old->id}: не удалось удалить по сроку — {$ex->getMessage()} (повтор через час)";
             }
         }
-        foreach (StudyExport::find()->where(['status' => StudyExport::QUEUED])->andWhere(['or', ['retry_after' => null], ['<=', 'retry_after', time()]])->orderBy(['id' => SORT_ASC])->limit(20)->all() as $e) {
+        foreach (StudyExport::find()->where(['status' => StudyExport::QUEUED, 'task_id' => null])->andWhere(['or', ['retry_after' => null], ['<=', 'retry_after', time()]])->orderBy(['id' => SORT_ASC])->limit(20)->all() as $e) {
             $state = self::jobsState($e);
             if ($state === 'wait') {
                 continue;

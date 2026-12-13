@@ -19,6 +19,7 @@
         "medportal/mis": "@dev",
         "medportal/pacs": "@dev",
         "medportal/live": "@dev",
+        "medportal/tasks": "@dev",
         "medportal/dicomtools": "@dev",
         "medportal/archive": "@dev",
         "medportal/viewer": "@dev",
@@ -97,6 +98,13 @@
         {
             "type": "path",
             "url": "packages/medportal-live",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-tasks",
             "options": {
                 "symlink": true
             }

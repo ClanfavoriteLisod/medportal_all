@@ -61,6 +61,43 @@ final class StudyExportArchive
         return $a;
     }
 
+    /**
+     * Архив выгрузки из папок исследований задачи (шаг export.pack, spec/TASKS.md): папка на исследование (жёсткие ссылки), упаковка без пароля в $outDir.
+     * Имя архива — как у прежнего пути (MOID, дата-время, случайные знаки).
+     *
+     * @param list<array{0:string,1:StudyExportItem}> $dirs [папка исследования (с DICOM), строка выгрузки] по порядку
+     * @param callable(int):void|null $onProgress проценты упаковки
+     * @return array{file:string,name:string,size:int,log:string}
+     */
+    public static function packDirs(StudyExport $e, array $dirs, string $outDir, string $fmt, ?callable $onProgress = null): array
+    {
+        $fmt = $fmt === '7z' ? '7z' : 'zip';
+        $name = self::archiveName($e->patient, $fmt);
+        $stage = rtrim($outDir, '/') . '/stage';
+        $file = rtrim($outDir, '/') . '/' . $name;
+        foreach (glob(rtrim($outDir, '/') . '/*.{zip,7z}', GLOB_BRACE) ?: [] as $old) {
+            @unlink($old); // архив прошлой попытки
+        }
+        Dirs::remove($stage);
+        $s = Yii::$app->settings;
+        try {
+            if (!@mkdir($stage, 0775, true) && !is_dir($stage)) {
+                throw new \RuntimeException('Не удалось создать папку ' . $stage);
+            }
+            foreach (array_values($dirs) as $i => [$dir, $it]) {
+                Dirs::linkTree($dir, $stage . '/' . self::folderName($it, $i + 1));
+            }
+            $bin = SevenZip::binary((string) $s->get('archive.7z_path')) ?? throw new \RuntimeException('Не найден 7-Zip (7zz, 7z или 7za).');
+            $packer = new ArchivePacker($bin, max(60, 60 * (int) $s->get('archive.timeout_min')));
+            $log = $packer->packAs($stage, $file, $fmt, 1, 0, '', 'aes256', $onProgress);
+        } finally {
+            Dirs::remove($stage);
+        }
+        $size = (int) filesize($file);
+
+        return ['file' => $file, 'name' => $name, 'size' => $size, 'log' => $log . sprintf("Архив %s: %d иссл., %.1f МБ.\n", $name, count($dirs), $size / 1048576)];
+    }
+
     /** Убрать временные папку и файл архива. */
     public function cleanup(): void
     {

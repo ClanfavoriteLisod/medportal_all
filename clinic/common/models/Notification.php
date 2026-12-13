@@ -48,6 +48,12 @@ class Notification extends ActiveRecord
     /** Сколько попыток отправки делается, прежде чем сообщение получит статус «не удалось». */
     public const MAX_ATTEMPTS = 5;
 
+    /**
+     * Письмо сотруднику — шаг задачи (TaskMailStep, spec/TASKS.md, раздел 7): ref_uid = «task_step:<id>:<попытка>». Не ждёт окна рассылки пациентам
+     * и не выключается выключателем писем пациентам (email.enabled); в истории уведомлений пациента не показывается.
+     */
+    public const TASK = 'task';
+
     public static function tableName()
     {
         return '{{%notification}}';
@@ -93,8 +99,25 @@ class Notification extends ActiveRecord
      */
     public static function due(string $channel, int $limit = 10): array
     {
-        return static::ofChannel($channel)->andWhere(['status' => self::QUEUED])
+        return static::ofChannel($channel)->andWhere(['status' => self::QUEUED])->andWhere(['<>', 'kind', self::TASK])
             ->andWhere(['or', ['retry_after' => null], ['<=', 'retry_after', time()]])->orderBy(['id' => SORT_ASC])->limit($limit)->all();
+    }
+
+    /**
+     * Письма сотрудникам по шагам задач, которым пора уйти (без окна и выключателя рассылки пациентам).
+     *
+     * @return static[]
+     */
+    public static function dueTask(int $limit = 10): array
+    {
+        return static::find()->where(['kind' => self::TASK, 'status' => self::QUEUED])
+            ->andWhere(['or', ['retry_after' => null], ['<=', 'retry_after', time()]])->orderBy(['id' => SORT_ASC])->limit($limit)->all();
+    }
+
+    /** id шага задачи письма сотруднику (ref_uid «task_step:<id>:…»); не такое письмо — null. */
+    public function taskStepId(): ?int
+    {
+        return $this->kind === self::TASK && preg_match('/^task_step:(\d+)/', (string) $this->ref_uid, $m) === 1 ? (int) $m[1] : null;
     }
 
     /** Сколько сообщений канала в каждом статусе: status => число. @return array<string,int> */
@@ -130,7 +153,10 @@ class Notification extends ActiveRecord
     /** Оператор отменил сообщение в очереди. */
     public function cancel(): void
     {
-        static::updateAll(['status' => self::FAILED, 'error' => \common\components\i18n\Tr::store(\common\components\i18n\Tr::src('Отменено оператором'))], ['id' => $this->id, 'status' => self::QUEUED]);
+        $done = static::updateAll(['status' => self::FAILED, 'error' => \common\components\i18n\Tr::store(\common\components\i18n\Tr::src('Отменено оператором'))], ['id' => $this->id, 'status' => self::QUEUED]);
+        if ($done === 1 && ($step = $this->taskStepId()) !== null) {
+            \common\components\notify\TaskMail::result($step, false, 'письмо отменено оператором');
+        }
     }
 
     /** Оператор вернул неотправленное сообщение в очередь: счётчик попыток сбрасывается. */

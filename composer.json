@@ -20,6 +20,7 @@
         "medportal/mis": "dev-main",
         "medportal/pacs": "dev-main",
         "medportal/live": "dev-main",
+        "medportal/tasks": "dev-main",
         "medportal/dicomtools": "dev-main",
         "medportal/archive": "dev-main",
         "medportal/viewer": "dev-main",
@@ -48,6 +49,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/ClanfavoriteLisod/medportal-live"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-tasks"
         },
         {
             "type": "vcs",

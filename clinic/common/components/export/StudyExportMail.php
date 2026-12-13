@@ -22,7 +22,19 @@ final class StudyExportMail
 {
     public static function send(StudyExport $e): void
     {
+        self::deliver($e);
+    }
+
+    /**
+     * Отправить письмо сейчас. $markFailure = false — неудачу в выгрузку не писать (письмо шага задачи: повторит воркер уведомлений,
+     * окончательную неудачу запишет шаблон задачи).
+     *
+     * @return array{ok:bool,error:?string,fileTransport:bool}
+     */
+    public static function deliver(StudyExport $e, bool $markFailure = true): array
+    {
         $s = Yii::$app->settings;
+        $fileTransport = false;
         $account = (string) $s->get('study_export.mail_account') !== '' ? 'study_export.mail_account' : 'notify.mail_account';
         $mark = count(Yii::getLogger()->messages);
         try {
@@ -30,7 +42,9 @@ final class StudyExportMail
             if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
                 throw new \RuntimeException('Не задан корректный адрес отправителя (email.sender).');
             }
-            $msg = MailAccounts::mailer((string) $s->get($account))->compose();
+            $mailer = MailAccounts::mailer((string) $s->get($account));
+            $fileTransport = (bool) ($mailer->useFileTransport ?? false);
+            $msg = $mailer->compose();
             $data = self::data($e);
             if (class_exists(Tpl::class) && Tpl::document(StudyExportMailDoc::CODE) !== null) {
                 $doc = new TplDoc(Tpl::chosen('study_export.mail_doc', StudyExportMailDoc::CODE), $data);
@@ -50,8 +64,14 @@ final class StudyExportMail
                 throw new \RuntimeException('Почтовый компонент не принял письмо' . (($why = MailAccounts::logSince($mark)) !== '' ? ': ' . $why : ''));
             }
             $e->updateAttributes(['mail_status' => 'sent', 'mail_error' => null]);
+
+            return ['ok' => true, 'error' => null, 'fileTransport' => $fileTransport];
         } catch (\Throwable $ex) {
-            $e->updateAttributes(['mail_status' => 'failed', 'mail_error' => mb_strimwidth($ex->getMessage(), 0, 500, '…')]);
+            if ($markFailure) {
+                $e->updateAttributes(['mail_status' => 'failed', 'mail_error' => mb_strimwidth($ex->getMessage(), 0, 500, '…')]);
+            }
+
+            return ['ok' => false, 'error' => $ex->getMessage(), 'fileTransport' => false];
         }
     }
 

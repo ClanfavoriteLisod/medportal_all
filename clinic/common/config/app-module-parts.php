@@ -59,6 +59,15 @@ return [
                     'downloads' => [\frontend\blocks\DownloadsBlock::class, 50],
                 ],
             ],
+        'extensions' => [
+                // виды шагов задач (пакет medportal/tasks, spec/TASKS.md): скачивание и обработка исследования в папке задачи
+                'task.step' => [
+                    'pacs.download' => \common\components\pacs\steps\PacsDownloadStep::class,
+                    'dicom.compress' => \common\components\pacs\steps\DicomCompressStep::class,
+                    'dicom.dicomdir' => \common\components\pacs\steps\DicomdirStep::class,
+                    'dicom.viewer' => \common\components\pacs\steps\DicomViewerStep::class,
+                ],
+            ],
     ],
     'patient' => [
         'blocks' => [
@@ -84,6 +93,13 @@ return [
         'extensions' => [
                 // письмо получателю выгрузки — документ конструктора модуля «Печать и отправка» (по умолчанию — export/documents/study-export-mail.json)
                 'handout.document' => ['study-export-mail' => \common\components\export\StudyExportMailDoc::class],
+                // задача «Выгрузка исследований для рентгенолога» и её общие шаги (spec/TASKS.md); шаги исследований — у модуля pacs
+                'task.template' => ['study_export' => \common\components\export\steps\StudyExportTemplate::class],
+                'task.step' => [
+                    'export.pack' => \common\components\export\steps\ExportPackStep::class,
+                    'export.ftp' => \common\components\export\steps\ExportFtpStep::class,
+                    'export.mail' => \common\components\export\steps\ExportMailStep::class,
+                ],
             ],
     ],
     'upload' => [
