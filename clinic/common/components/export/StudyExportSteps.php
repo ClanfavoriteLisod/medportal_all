@@ -82,7 +82,7 @@ final class StudyExportSteps
             $e->status === StudyExport::PACKING => 'active',
             $packFail && $e->status === StudyExport::ERROR => 'error',
             default => 'wait',
-        }, $packFail && $retry !== '' ? $retry : (!$packed && $e->status === StudyExport::QUEUED && ($prep === $n) ? WorkerState::waitNote('study-export') : '')];
+        }, $packFail && $retry !== '' ? $retry : (!$packed && !$upFail && $e->status === StudyExport::QUEUED && ($prep === $n) ? WorkerState::waitNote('study-export') : '')];
         $steps[] = [Yii::t('medadmin', 'На сервер'), match (true) {
             $sent => 'done',
             $e->status === StudyExport::UPLOADING => 'active',
