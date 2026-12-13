@@ -42,7 +42,8 @@ function packages(string $root, ?string $lockFile = null): array
 function git(string $dir, string $args): string
 {
     $out = [];
-    exec('git -C ' . escapeshellarg($dir) . ' ' . $args . ' 2>/dev/null', $out, $rc);
+    $null = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null'; // PHP на Windows запускает команды через cmd: там нет /dev/null
+    exec('git -C ' . escapeshellarg($dir) . ' ' . $args . ' 2>' . $null, $out, $rc);
 
     return $rc === 0 ? trim(implode("\n", $out)) : '';
 }
