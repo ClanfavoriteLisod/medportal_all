@@ -6,6 +6,7 @@
 Клиника и портал пациента на основе пакета `medportal/core`. Клиника: backend (админка IT), кабинет сотрудника (frontend, меню по правам), API `patientapi` для внешних программ, воркеры. Портал: кабинет пациента. SPA и API v1 убраны (2026-12-01 и 2026-12-11).
 
 ## Правила работы (Максим)
+- **Начало работы и продолжение после перерыва или чужих изменений — по `CLAUDE.md`**: свою незаконченную работу отправить, старый клон убрать целиком, свежий `dev` и пакеты `main` склонировать заново, перечитать STATE, GIT.md, ТЗ своей части. Что изменилось за перерыв — в STATE не записывать.
 - Ответы короткие, по-русски.
 - **Основа — пакет `medportal/core`** (репозиторий `medportal-core`), в разработке — `vendor/medportal/core`; правится там, коммит и push — в medportal-core, **без медицины**. `clinic/` и `portal/` — полные приложения Yii2 (общий конфиг — `config/main-common.php` основы, параметры — `params-common.php`), программы (`install.sh`, `scripts/`, `docs/`) — `app/` пакета основы. Предметное — `clinic/`, `portal/` и пакет `medportal/common` (общее обоих). Основу приложение меняет не копиями классов, а темой видов (файл по тому же пути, что вид основы), `controller-map.php` и компонентами-крючками.
 - "Сейчас только думаем / ничего не пишем" = только обсуждение, файлы не трогать.
@@ -46,7 +47,7 @@
 6. Отдельной задачей позже: один интерфейс публикации в портал вместо прямых вызовов `PortalPublisher`/`PortalOutbox`.
 
 ## Сборка и файлы
-- **Источник правды — git.** В начале сессии: `add_repo` для `medportal_all` и всех 16 пакетов (owner `ClanfavoriteLisod`, access push) → `git clone --depth 50 --branch dev https://github.com/ClanfavoriteLisod/medportal_all /home/claude/medportal_all` → пакеты: `git clone --depth 50 https://github.com/ClanfavoriteLisod/medportal-<имя> /home/claude/medportal_all/vendor/medportal/<имя>` (ветка `main`; composer здесь не работает — packagist закрыт) → прочитать `STATE.md`. Коммиты пакетов — из их клонов, затем `composer.lock` корня — на машине Максима (`tools/lock.sh`).
+- **Источник правды — git.** Как начать работу и как продолжать после перерыва — `CLAUDE.md` в корне. Коммиты пакетов — из их клонов `vendor/medportal/<имя>`, затем `composer.lock` корня — на машине Максима (`tools/lock.sh`).
 - После каждой задачи: коммит по-русски (вместе с `STATE.md`) + push в `dev` (`git -c push.negotiate=true push origin HEAD:dev`); затем та же STATE — в Project (`project_write` с `local_path`). Архивы — только по просьбе.
 - Структура репозитория — таблица «Структура» в `README.md`.
 - Установщики `install-medportal.sh` / `install-patient-portal.sh` собирает `build.sh` из шаблона `tools/installer/install-project.sh.tpl` + `tools/apps/<проект>/installer.conf`; правка установщика — только в шаблоне. `install-patient-portal-hosting.sh` — отдельный файл в `tools/apps/patient-portal/scripts/`.
@@ -107,6 +108,7 @@
 - Видео процедур: только ручная привязка из общих папок (источники — данные модуля «Видео»); обработка — задачей (`video.copy` → `video.prepare` → `video.upload`); публикация — по политике и спискам источника. Видео к исследованию не привязывается, к видео прикрепляются документы. Исходники на файловом сервере не трогаем.
 
 ## Журнал изменений (последние)
+- 2026-12-13: `CLAUDE.md` в корне — правило для ИИ: начало работы и продолжение после перерыва одинаковы (отправить своё, старый клон убрать, свежий `dev` + пакеты `main`, перечитать STATE/GIT.md/ТЗ; изменения за перерыв в STATE не записывать). Ссылки — в «Правилах работы» и «Сборке и файлах».
 - 2026-12-13: уборка устаревшего: удалена инструкция `tools/deploy/UPGRADE-2026-12-09.md` (выкладка prod из `dev` — теперь prod только из `main` через `release.sh`); в STATE переписаны «Что это», «Репозитории и пакеты» (пакеты на `main`, без веток `lisod/packages`), «Сборка и файлы» (клон всех 16 пакетов в `vendor/medportal/`), раздел модульной системы сжат до текущего; из «Открытых задач» убраны сделанные (анализ core, структура репозитория, `email.text_study`).
 - 2026-12-13: spec/PACKAGES.md, раздел 4 — полный список того, что пакет может передать в паспорте (13 ключей: modules, controllers, migrations, menu, settings-groups, audit-labels, secret-fields, codes, ops-jobs, root-actions, ops-tick, directory-groups, mis-types — с примерами и кто читает) и что подключается само (виды, воркеры, точки расширения); комментарий класса Packages дополнен.
 - 2026-12-13: `medportal.php` пакета называем «паспорт пакета»; комментарий в начале — одинаковый простыми словами (образец — spec/PACKAGES.md, раздел 4); сделано в tasks, остальные — при переводе.
