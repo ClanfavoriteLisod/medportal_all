@@ -195,10 +195,6 @@ class PatientController extends PatientBaseController
     public function actionView(int $id)
     {
         $patient = $this->findPatient($id);
-        // рентгенолог (выгрузка для описания есть, решать по исследованиям пациента — нет): сразу свой список исследований, без карточки
-        if (!Yii::$app->request->isAjax && !\frontend\components\Cabinet::can('study/study-decision') && \frontend\components\Cabinet::can('study-export/patient')) {
-            return $this->redirect(['/study-export/patient', 'id' => $patient->id]);
-        }
         if (!Yii::$app->request->isAjax) { // фоновое обновление карточки — не «открытие»
             \common\components\patient\PatientRecent::touch((int) Yii::$app->user->id, (int) $patient->id);
         }

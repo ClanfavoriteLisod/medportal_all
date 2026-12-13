@@ -4,15 +4,18 @@
 use common\models\StudyExport;
 use yii\helpers\Html;
 
+/**
+ * Вкладка «Исследования» карточки в виде для рентгенолога (spec/STUDY-EXPORT.md): компактная таблица исследований PACS по всем MOID пациента
+ * с галочками, кому письмо, комментарий, «Выгрузить для описания», прежние выгрузки пациента. Подключает StudiesBlock, когда сотрудник
+ * может выгружать для описания, но не решает по исследованиям пациента (study.decide). Галочки — assets/js/study-export.js.
+ */
+
 /** @var yii\web\View $this */
 /** @var common\models\Patient $patient */
-/** @var array{configured:bool,ids:string[],studies:array,error:?string,warnings?:string[]} $pacs исследования PACS по всем MOID пациента */
+/** @var array{configured:bool,ids:string[],studies:array,error:?string,warnings?:string[]} $pacs */
 /** @var StudyExport[] $exports прежние выгрузки пациента */
 /** @var array<int,string> $recipients кому можно отправить письмо */
 
-$this->title = Yii::t('medadmin', 'Выгрузка для описания');
-$this->params['breadcrumbs'][] = ['label' => Yii::t('medadmin', 'Мои выгрузки'), 'url' => ['index']];
-$this->params['breadcrumbs'][] = $this->title;
 $fmt = Yii::$app->formatter;
 $date = static function (?string $v): string {
     return preg_match('/^(\d{4})-?(\d{2})-?(\d{2})/', (string) $v, $m) === 1 ? "$m[3].$m[2].$m[1]" : '';
@@ -24,17 +27,6 @@ foreach (array_reverse($exports) as $e0) {
     }
 }
 ?>
-<div class="medadmin-study-export-patient ma-page">
-    <div class="card ma-head mb-3"><div class="card-body">
-        <h1 class="mb-1"><?= Html::encode((string) $patient->fullname ?: ('#' . $patient->id)) ?></h1>
-        <div class="text-muted">MOID <?= Html::encode((string) $patient->moid) ?><?= $patient->dob ? ' · ' . Yii::t('medadmin', 'Рождение') . ' ' . Html::encode($date((string) $patient->dob)) : '' ?>
-            <?php if (\frontend\components\Cabinet::can('study/study-decision')): ?> · <?= Html::a(Yii::t('medadmin', 'Карточка пациента'), ['/patient/view', 'id' => $patient->id]) ?><?php endif; ?></div>
-    </div></div>
-
-    <?php foreach (['success' => 'success', 'danger' => 'danger'] as $k => $cls): ?>
-        <?php if (Yii::$app->session->hasFlash($k)): ?><div class="alert alert-<?= $cls ?> ma-flash" role="alert"><?= Html::encode(Yii::$app->session->getFlash($k)) ?></div><?php endif; ?>
-    <?php endforeach; ?>
-
     <?php if (!$pacs['configured']): ?>
         <div class="card"><div class="card-body text-muted"><?= Yii::t('medadmin', 'Подключение к PACS не настроено (backend → Интеграции → PACS).') ?></div></div>
     <?php elseif ($pacs['error'] !== null): ?>
@@ -43,7 +35,7 @@ foreach (array_reverse($exports) as $e0) {
         <div class="card"><div class="card-body text-muted"><?= Yii::t('medadmin', 'Исследований не найдено.') ?></div></div>
     <?php else: ?>
         <?php foreach ($pacs['warnings'] ?? [] as $w): ?><div class="alert alert-warning py-2"><?= Html::encode($w) ?></div><?php endforeach; ?>
-        <?= Html::beginForm(['create', 'patient' => $patient->id], 'post', ['id' => 'se-form']) ?>
+        <?= Html::beginForm(['/study-export/create', 'patient' => $patient->id], 'post', ['id' => 'se-form']) ?>
         <div class="card mb-3"><div class="card-body">
             <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
@@ -95,16 +87,3 @@ foreach (array_reverse($exports) as $e0) {
         </tbody></table>
     </div></div>
     <?php endif; ?>
-</div>
-<?php
-$this->registerJs(<<<'JS'
-(function () {
-  var all = document.getElementById('se-all'), btn = document.getElementById('se-submit');
-  if (!btn) { return; }
-  var rows = Array.prototype.slice.call(document.querySelectorAll('.se-row'));
-  function sync() { var n = rows.filter(function (r) { return r.checked; }).length; btn.disabled = n === 0; if (all) { all.checked = n > 0 && n === rows.length; all.indeterminate = n > 0 && n < rows.length; } }
-  rows.forEach(function (r) { r.addEventListener('change', sync); });
-  if (all) { all.addEventListener('change', function () { rows.forEach(function (r) { r.checked = all.checked; }); sync(); }); }
-  sync();
-})();
-JS);

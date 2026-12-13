@@ -67,5 +67,8 @@ $fastMs = 1000 * max(1, min(60, (int) Yii::$app->settings->get('medadmin.refresh
 $slowMs = max(10000, $fastMs * 5);
 ViewScript::js($this, '@frontend/assets/js/datepicker.js'); // календарь полей даты
 ViewScript::js($this, '@frontend/assets/js/live.js');
+if (\frontend\blocks\StudiesBlock::exportView()) {
+    ViewScript::js($this, '@frontend/assets/js/study-export.js'); // вкладка «Исследования» рентгенолога: галочки выгрузки
+}
 ViewScript::js($this, '@frontend/assets/js/patient-view.js', ['pid' => $pid, 'firstTab' => $firstTab, 'fastMs' => $fastMs, 'slowMs' => $slowMs, 'liveUrl' => \yii\helpers\Url::to(['live/ticket']), 'blockUrl' => \yii\helpers\Url::to(['patient/study-block']), 'feedUrl' => \yii\helpers\Url::to(['patient/feed'])]);
 ?>

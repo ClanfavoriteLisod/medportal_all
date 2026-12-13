@@ -38,7 +38,7 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
             <?php foreach ($provider->getModels() as $e): /** @var StudyExport $e */ ?>
                 <tr>
                     <td class="small text-nowrap"><?= $fmt->asDatetime($e->created_at, 'php:d.m.Y H:i') ?><?php if ($all && $e->creator !== null): ?><div class="text-muted"><?= Html::encode($e->creator->getDisplayName()) ?></div><?php endif; ?></td>
-                    <td><?= $e->patient !== null ? Html::a(Html::encode((string) $e->patient->fullname ?: ('#' . $e->patient_id)), ['patient', 'id' => $e->patient_id]) : '#' . (int) $e->patient_id ?>
+                    <td><?= $e->patient !== null ? Html::a(Html::encode((string) $e->patient->fullname ?: ('#' . $e->patient_id)), ['/patient/view', 'id' => $e->patient_id, '#' => 'pv-studies']) : '#' . (int) $e->patient_id ?>
                         <div class="small text-muted">MOID <?= Html::encode((string) $e->patient?->moid) ?></div></td>
                     <td class="small"><?php foreach ($e->items as $it): ?><div><?= Html::encode($it->line()) ?></div><?php endforeach; ?>
                         <?php if ($e->comment): ?><div class="text-muted fst-italic"><?= Html::encode($e->comment) ?></div><?php endif; ?></td>
