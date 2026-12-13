@@ -40,7 +40,8 @@ final class VideoSteps
             } elseif ($busy) {
                 $steps[] = [$n, 'active', ''];
             } else {
-                $steps[] = [$n, 'wait', $retry !== '' ? $retry : WorkerState::waitNote(['video-copy', 'video-prepare', 'video-upload'][$i])];
+                $workers = $r->task_id ? ['task-video', 'task-video', 'task-cloud'] : ['video-copy', 'video-prepare', 'video-upload']; // задачей — воркеры очередей задач
+                $steps[] = [$n, 'wait', $retry !== '' ? $retry : WorkerState::waitNote($workers[$i])];
             }
         }
         $pub = Yii::t('medadmin', 'Публикация');

@@ -17,6 +17,7 @@ use yii\db\ActiveRecord;
  * @property int $id
  * @property string $uid
  * @property int $patient_id
+ * @property int|null $task_id задача обработки (пакет medportal/tasks); пусто — прежний путь (воркеры video-copy/prepare/upload)
  * @property int|null $source_id
  * @property string $source_path путь файла относительно источника (последний известный)
  * @property int $size
@@ -148,6 +149,12 @@ class VideoRecord extends ActiveRecord
     public function documentIds(): array
     {
         return array_map('intval', (new \yii\db\Query())->select('document_id')->from('{{%video_document}}')->where(['video_id' => $this->id])->column(static::getDb()));
+    }
+
+    /** Задача обработки (новый путь); null — прежний путь или задачу уже убрала уборка. */
+    public function task(): ?Task
+    {
+        return $this->task_id && class_exists(Task::class) ? Task::findOne((int) $this->task_id) : null;
     }
 
     /** Рабочая папка записи на диске данных клиники: копия исходника, готовый MP4, обложка. */

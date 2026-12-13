@@ -117,6 +117,13 @@ return [
             ],
         'extensions' => [
                 'document.row-tool' => ['video' => \frontend\components\VideoDocRowTool::class],
+                // задача «Видео процедуры» и её шаги (пакет medportal/tasks, spec/TASKS.md): копирование и подготовка — очередь video, хранилище — cloud
+                'task.template' => ['video' => \common\components\video\steps\VideoTemplate::class],
+                'task.step' => [
+                    'video.copy' => \common\components\video\steps\VideoCopyStep::class,
+                    'video.prepare' => \common\components\video\steps\VideoPrepareStep::class,
+                    'video.upload' => \common\components\video\steps\VideoUploadStep::class,
+                ],
             ],
     ],
 ];

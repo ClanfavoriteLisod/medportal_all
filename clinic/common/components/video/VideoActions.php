@@ -100,8 +100,25 @@ final class VideoActions
             $tx->rollBack();
             throw $e;
         }
+        self::startTask($r, (int) $patient->id, $userId, $title);
 
         return ['record' => $r, 'confirm' => null];
+    }
+
+    /** Обработка задачей (пакет «Задачи» и шаблон video подключены). Не вышло — запись остаётся прежнему пути (воркеры video-copy/prepare/upload). */
+    private static function startTask(VideoRecord $r, int $patientId, int $userId, string $title): void
+    {
+        if (!class_exists(\common\components\tasks\TaskEngine::class) || \common\components\tasks\TaskRegistry::template(\common\components\video\steps\VideoTemplate::KIND) === null) {
+            return;
+        }
+        try {
+            $task = \common\components\tasks\TaskEngine::create(\common\components\video\steps\VideoTemplate::KIND, [
+                'patient_id' => $patientId, 'created_by' => $userId, 'ref_type' => 'video_record', 'ref_id' => (int) $r->id, 'title' => mb_strimwidth($title, 0, 255, '…'),
+            ]);
+            $r->updateAttributes(['task_id' => (int) $task->id]);
+        } catch (\Throwable $e) {
+            Yii::error('Видео ' . $r->uid . ': задачу обработки создать не удалось, запись пойдёт прежним путём — ' . $e->getMessage(), 'video');
+        }
     }
 
     /** Удалить запись (исходник в общей папке не трогается; копии на сервере и в облаке удалит воркер, шаг 4). */
@@ -111,6 +128,10 @@ final class VideoActions
             throw new ActionException(Yii::t('medadmin', 'Запись уже удалена.'), 409);
         }
         $r->updateAttributes(['status' => VideoRecord::DELETED, 'deleted_at' => time(), 'deleted_by' => $userId, 'updated_at' => time()]);
+        $task = $r->task();
+        if ($task !== null && in_array($task->status, [\common\models\Task::ACTIVE, \common\models\Task::ERROR], true)) {
+            \common\components\tasks\TaskEngine::cancel($task, 'Запись видео удалили.'); // обработка останавливается; копии убирает воркер video-upload
+        }
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'delete', Tr::fmt('видео удалено: {title}', ['title' => $r->title]));
         VideoPortal::sync($r); // у пациента пропадает сразу
 
@@ -204,9 +225,17 @@ final class VideoActions
         if ($r->status !== VideoRecord::FAILED) {
             throw new ActionException(Yii::t('medadmin', 'Повторить можно только запись с ошибкой.'), 409);
         }
-        $local = (string) $r->local_path;
-        $status = $local !== '' && is_file($local) ? (basename($local) === 'video.mp4' ? VideoRecord::PREPARED : VideoRecord::COPIED) : VideoRecord::QUEUED;
-        $r->updateAttributes(['status' => $status, 'attempts' => 0, 'retry_after' => null, 'error' => null, 'progress' => null, 'updated_at' => time()]);
+        $task = $r->task();
+        if ($task !== null && $task->status === \common\models\Task::ERROR) {
+            \common\components\tasks\TaskEngine::retry($task); // шаг с ошибкой — снова в очередь; статус записи ставит шаблон задачи
+        } else {
+            $local = (string) $r->local_path;
+            $status = $local !== '' && is_file($local) ? (basename($local) === 'video.mp4' ? VideoRecord::PREPARED : VideoRecord::COPIED) : VideoRecord::QUEUED;
+            $r->updateAttributes(['status' => $status, 'attempts' => 0, 'retry_after' => null, 'error' => null, 'progress' => null, 'updated_at' => time()]);
+            if ($task !== null) { // задачу уже убрала уборка или она не в ошибке — дальше прежним путём
+                $r->updateAttributes(['task_id' => null]);
+            }
+        }
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'retry', Tr::fmt('видео: обработка повторяется — {title}', ['title' => $r->title]));
 
         return Yii::t('medadmin', 'Обработка видео «{title}» запущена заново.', ['title' => $r->title]);

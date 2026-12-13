@@ -37,13 +37,13 @@ final class VideoPipeline
     public static function resetInterrupted(string $step): void
     {
         [$wait, $busy] = self::STEPS[$step];
-        VideoRecord::updateAll(['status' => $wait, 'progress' => null], ['status' => $busy]);
+        VideoRecord::updateAll(['status' => $wait, 'progress' => null], ['status' => $busy, 'task_id' => null]); // записи задач — у воркеров задач
     }
 
     /** Следующая запись для шага (старые первыми, с учётом паузы до повтора). */
     public static function next(string $step): ?VideoRecord
     {
-        return VideoRecord::find()->where(['status' => self::STEPS[$step][0]])
+        return VideoRecord::find()->where(['status' => self::STEPS[$step][0], 'task_id' => null])
             ->andWhere(['or', ['retry_after' => null], ['<=', 'retry_after', time()]])
             ->orderBy(['id' => SORT_ASC])->one();
     }
@@ -90,9 +90,55 @@ final class VideoPipeline
         return (string) $r->status;
     }
 
-    /** Копия исходника из общей папки на диск данных (с проверкой отпечатка — тот ли это файл). */
-    public static function copy(VideoRecord $r): void
+    /**
+     * Шаг задачи «Видео процедуры» (video.copy / video.prepare / video.upload, spec/TASKS.md): тот же код шага, что у прежних воркеров, статус записи
+     * меняется так же (копирование → скопировано …) — показ в кабинете не меняется. Ход — и в запись, и в шаг задачи.
+     * Ошибка файла (VideoFailure) — постоянная (StepFailed); остальное — временная, повторы делает движок задач; запись удалили — StepCancelled.
+     */
+    public static function runTaskStep(string $step, VideoRecord $r, \common\components\tasks\StepContext $ctx): void
     {
+        [$wait, $busy, $done] = self::STEPS[$step];
+        if (self::deletedMeanwhile($r)) {
+            throw new \common\components\tasks\StepCancelled('Запись удалили.');
+        }
+        $r->updateAttributes(['status' => $busy, 'progress' => null, 'updated_at' => time()]);
+        $progress = static function (int $pct) use ($r, $ctx): void {
+            VideoRecord::updateAll(['progress' => $pct], ['id' => $r->id]);
+            $ctx->progress($pct, 100);
+        };
+        try {
+            match ($step) {
+                'copy' => self::copy($r, $progress),
+                'prepare' => self::prepare($r, $progress),
+                'upload' => self::upload($r, $progress),
+            };
+        } catch (\Throwable $e) {
+            if (self::deletedMeanwhile($r)) {
+                throw new \common\components\tasks\StepCancelled('Запись удалили.');
+            }
+            $msg = $e instanceof VideoFailure ? $e->getMessage() : Tr::fmt('сбой: {msg}', ['msg' => mb_strimwidth($e->getMessage(), 0, 900, '…')]);
+            // запись — снова «ждёт» с текстом сбоя (кабинет показывает «повтор: …»); окончательную ошибку ставит шаблон задачи
+            $r->updateAttributes(['status' => $wait, 'progress' => null, 'error' => $msg, 'updated_at' => time()]);
+            Yii::warning('Видео ' . $r->uid . ', шаг задачи ' . $step . ': ' . $e->getMessage(), 'video');
+            throw $e instanceof VideoFailure ? new \common\components\tasks\StepFailed(Tr::out($msg)) : $e;
+        }
+        if (self::deletedMeanwhile($r)) {
+            throw new \common\components\tasks\StepCancelled('Запись удалили.');
+        }
+        $attrs = ['attempts' => 0, 'retry_after' => null, 'progress' => null, 'error' => null, 'updated_at' => time()];
+        if ($done !== null) {
+            $attrs['status'] = $done;
+        }
+        $r->updateAttributes($attrs);
+        $ctx->progress(100, 100, true);
+    }
+
+    /** Копия исходника из общей папки на диск данных (с проверкой отпечатка — тот ли это файл). */
+    public static function copy(VideoRecord $r, ?callable $onProgress = null): void
+    {
+        $onProgress ??= static function (int $pct) use ($r): void {
+            VideoRecord::updateAll(['progress' => $pct], ['id' => $r->id]);
+        };
         $source = $r->source;
         $full = $source !== null ? VideoFiles::resolve($source, $r->source_path) : null;
         if ($full === null) {
@@ -107,9 +153,7 @@ final class VideoPipeline
             throw new \RuntimeException('Не удалось создать папку ' . $dir);
         }
         $dst = $dir . '/source.' . strtolower(pathinfo($full, PATHINFO_EXTENSION));
-        self::copyFile($full, $dst, static function (int $pct) use ($r): void {
-            VideoRecord::updateAll(['progress' => $pct], ['id' => $r->id]);
-        });
+        self::copyFile($full, $dst, $onProgress);
         if ((int) filesize($dst) !== (int) $r->size) {
             @unlink($dst);
             throw new \RuntimeException('Размер копии не совпал с исходником: повторим.');
@@ -118,8 +162,11 @@ final class VideoPipeline
     }
 
     /** Подготовка для браузера: faststart или перекодирование, обложка, длительность и размер кадра. */
-    public static function prepare(VideoRecord $r): void
+    public static function prepare(VideoRecord $r, ?callable $onProgress = null): void
     {
+        $onProgress ??= static function (int $pct) use ($r): void {
+            VideoRecord::updateAll(['progress' => $pct], ['id' => $r->id]);
+        };
         $src = (string) $r->local_path;
         if (!is_file($src)) {
             throw new VideoFailure(Tr::src('копия записи на сервере клиники пропала: удалите запись и привяжите файл заново'));
@@ -133,10 +180,7 @@ final class VideoPipeline
         $out = $dir . '/video.mp4';
         $s = Yii::$app->settings;
         $ff = self::ffmpeg();
-        self::media(static fn () => $ff->toMp4($src, $out, (int) $s->get('video.max_height'), (string) $s->get('video.preset'), (int) $s->get('video.crf'), (bool) $r->mute, $info,
-            static function (int $pct) use ($r): void {
-                VideoRecord::updateAll(['progress' => $pct], ['id' => $r->id]);
-            }));
+        self::media(static fn () => $ff->toMp4($src, $out, (int) $s->get('video.max_height'), (string) $s->get('video.preset'), (int) $s->get('video.crf'), (bool) $r->mute, $info, $onProgress));
         $ready = self::probe($out);
         // обложка: кадр на трети записи (не дальше 10 с), ширина 640
         $poster = $dir . '/poster.jpg';
@@ -152,8 +196,11 @@ final class VideoPipeline
     }
 
     /** Выгрузка MP4 и обложки в хранилище «Видео процедур», затем «на проверке» или «опубликовано». */
-    public static function upload(VideoRecord $r): void
+    public static function upload(VideoRecord $r, ?callable $onProgress = null): void
     {
+        $onProgress ??= static function (int $pct) use ($r): void {
+            VideoRecord::updateAll(['progress' => $pct], ['id' => $r->id]);
+        };
         $file = (string) $r->local_path;
         if (!is_file($file)) {
             throw new VideoFailure(Tr::src('готовый файл записи на сервере клиники пропал: удалите запись и привяжите файл заново'));
@@ -163,10 +210,10 @@ final class VideoPipeline
         $base = 'patient/' . \common\components\document\StorageKeys::patient($r->patient?->moid, (int) $r->patient_id) . '/video/' . $r->uid;
         $key = $base . '.mp4';
         $last = [0, 0.0];
-        $storage->putFile($key, $file, ['contentType' => 'video/mp4', 'onProgress' => static function (int $pct) use ($r, &$last): void {
+        $storage->putFile($key, $file, ['contentType' => 'video/mp4', 'onProgress' => static function (int $pct) use ($onProgress, &$last): void {
             if ($pct !== $last[0] && microtime(true) - $last[1] >= 2.0) {
                 $last = [$pct, microtime(true)];
-                VideoRecord::updateAll(['progress' => $pct], ['id' => $r->id]);
+                $onProgress($pct);
             }
         }]);
         if ($storage->size($key) !== (int) filesize($file)) {
