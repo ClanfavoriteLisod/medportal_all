@@ -75,6 +75,13 @@ return [
                 ],
             ],
     ],
+    'study_export' => [
+        'blocks' => [
+                'medadmin.patient' => [
+                    'export' => [\frontend\blocks\ExportBlock::class, 15],
+                ],
+            ],
+    ],
     'upload' => [
         'blocks' => [
                 'medadmin.patient' => [

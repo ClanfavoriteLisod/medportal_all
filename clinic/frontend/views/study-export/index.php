@@ -18,7 +18,7 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
     <div class="card ma-head mb-3"><div class="card-body">
         <h1><?= Html::encode($this->title) ?></h1>
         <p class="text-muted mb-0"><?= $all ? Yii::t('medadmin', 'Выгрузки исследований для описания всех сотрудников, новые сверху.') : Yii::t('medadmin', 'Ваши выгрузки исследований для описания (и отправленные вам), новые сверху.') ?>
-            <?= Yii::t('medadmin', 'Новая выгрузка — в карточке пациента, вкладка «Исследования»: отметьте исследования галочками.') ?></p>
+            <?= Yii::t('medadmin', 'Новая выгрузка — в карточке пациента, вкладка «Выгрузка для описания»: отметьте исследования галочками.') ?></p>
     </div></div>
 
     <?php foreach (['success' => 'success', 'danger' => 'danger'] as $k => $cls): ?>
@@ -38,7 +38,7 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
             <?php foreach ($provider->getModels() as $e): /** @var StudyExport $e */ ?>
                 <tr>
                     <td class="small text-nowrap"><?= $fmt->asDatetime($e->created_at, 'php:d.m.Y H:i') ?><?php if ($all && $e->creator !== null): ?><div class="text-muted"><?= Html::encode($e->creator->getDisplayName()) ?></div><?php endif; ?></td>
-                    <td><?= $e->patient !== null ? Html::a(Html::encode((string) $e->patient->fullname ?: ('#' . $e->patient_id)), ['/patient/view', 'id' => $e->patient_id, '#' => 'pv-studies']) : '#' . (int) $e->patient_id ?>
+                    <td><?= $e->patient !== null ? Html::a(Html::encode((string) $e->patient->fullname ?: ('#' . $e->patient_id)), ['/patient/view', 'id' => $e->patient_id, '#' => 'pv-export']) : '#' . (int) $e->patient_id ?>
                         <div class="small text-muted">MOID <?= Html::encode((string) $e->patient?->moid) ?></div></td>
                     <td class="small"><?php foreach ($e->items as $it): ?><div><?= Html::encode($it->line()) ?></div><?php endforeach; ?>
                         <?php if ($e->comment): ?><div class="text-muted fst-italic"><?= Html::encode($e->comment) ?></div><?php endif; ?></td>

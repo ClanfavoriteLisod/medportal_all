@@ -1498,7 +1498,7 @@ return [
     'Мои выгрузки' => 'My exports',
     'Выгрузки исследований для описания всех сотрудников, новые сверху.' => 'Study exports for reporting by all staff, newest first.',
     'Ваши выгрузки исследований для описания (и отправленные вам), новые сверху.' => 'Your study exports for reporting (and those sent to you), newest first.',
-    'Новая выгрузка — в карточке пациента, вкладка «Исследования»: отметьте исследования галочками.' => 'New export: in the patient card, "Studies" tab, tick the studies.',
+    'Новая выгрузка — в карточке пациента, вкладка «Выгрузка для описания»: отметьте исследования галочками.' => 'New export: in the patient card, "Export for reporting" tab, tick the studies.',
     'Выгрузок нет.' => 'No exports.',
     'письмо не отправлено' => 'email not sent',
     'скачать' => 'download',

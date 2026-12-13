@@ -27,7 +27,7 @@ class StudyExportController extends PatientBaseController
         return $this->render('index', ['provider' => new ActiveDataProvider(['query' => $q, 'pagination' => ['pageSize' => 50]]), 'all' => $all]);
     }
 
-    /** Из карточки пациента (вкладка «Исследования» рентгенолога): POST iuids[], recipient, comment. */
+    /** Из карточки пациента (вкладка «Выгрузка для описания»): POST iuids[], recipient, comment. */
     public function actionCreate(int $patient)
     {
         $p = $this->findPatient($patient);
@@ -39,7 +39,7 @@ class StudyExportController extends PatientBaseController
             Yii::$app->session->setFlash('danger', $e->getMessage());
         }
 
-        return $this->redirect(['/patient/view', 'id' => $p->id, '#' => 'pv-studies']);
+        return $this->redirect(['/patient/view', 'id' => $p->id, '#' => 'pv-export']);
     }
 
     public function actionRetry(int $id)
