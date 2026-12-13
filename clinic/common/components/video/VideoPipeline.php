@@ -20,7 +20,7 @@ use Yii;
  *   prepare — ffprobe; H.264 (+AAC или без звука) — дорожки переносятся в MP4 без перекодирования, с заголовком для быстрого старта (faststart);
  *             иначе перекодирование в H.264/AAC MP4 до video.max_height; «прибрать звук» — без звуковой дорожки; кадр-обложка;
  *   upload  — MP4 и обложка в хранилище назначения «Видео процедур», рабочая папка удаляется; затем «на проверке» или сразу
- *             «опубликовано» — по настройке рабочего места «Кто публикует» (у кабинета мед.администратора — сразу).
+ *             «опубликовано» — по настройке источника «Кто публикует» (VideoPublishRule).
  * Сбой сети/хранилища — повтор с нарастающей паузой (video.attempts), затем «ошибка»; ошибка файла (нет, изменился, не видео) — сразу «ошибка».
  * Удалённую запись воркер выгрузки убирает с сервера и из облака (purge). Исходник в общей папке не меняется никогда.
  */
@@ -180,7 +180,7 @@ final class VideoPipeline
             $storage->putFile($posterKey, $poster, ['contentType' => 'image/jpeg']);
         }
         // «врач публикует сам», но кабинет удалён / пациент против портала — без ответа сотрудника не публикуется: «на проверке»
-        $publish = self::publishPolicy($r->source) === 'self' && ($r->patient === null || \common\components\cabinet\CabinetAuto::blockedState($r->patient) === null);
+        $publish = VideoPublishRule::atOnce($r) && ($r->patient === null || \common\components\cabinet\CabinetAuto::blockedState($r->patient) === null);
         $now = time();
         $r->updateAttributes([
             'storage_code' => $code, 'storage_key' => $key, 'poster_key' => $posterKey, 'local_path' => null,
@@ -217,14 +217,6 @@ final class VideoPipeline
     public static function nextPurge(): ?VideoRecord
     {
         return VideoRecord::find()->where(['status' => VideoRecord::DELETED, 'purged_at' => null])->orderBy(['id' => SORT_ASC])->one();
-    }
-
-    /** Кто публикует по настройке источника записи: self — сразу, peer/medadmin — «на проверке». Источник удалён — self. */
-    public static function publishPolicy(?VideoSource $s): string
-    {
-        $p = $s !== null ? (string) $s->publish_policy : 'self';
-
-        return isset(VideoSource::POLICIES[$p]) ? $p : 'self';
     }
 
     /**
@@ -291,17 +283,12 @@ final class VideoPipeline
         }
     }
 
+    /** Рабочая папка записи — только внутри каталога видео на диске данных (защита от ошибки в пути). */
     private static function removeDir(string $dir): void
     {
-        if (!is_dir($dir) || !str_starts_with($dir, \common\components\storage\DataRoot::sub('video') . '/')) {
-            return;
+        if (str_starts_with($dir, \common\components\storage\DataRoot::sub('video') . '/')) {
+            \common\components\files\Dirs::remove($dir);
         }
-        foreach (glob($dir . '/{,.}*', GLOB_BRACE) ?: [] as $f) {
-            if (is_file($f)) {
-                @unlink($f);
-            }
-        }
-        @rmdir($dir);
     }
 
     /** Запись удалили, пока шёл шаг: ничего не меняем, остатки уберёт purge. */

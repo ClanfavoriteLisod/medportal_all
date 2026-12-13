@@ -35,7 +35,7 @@
 | Разблокировка входа | `[web] cabinet/portal-unlock` | снимает блокировку после неудачных попыток | `PortalPublisher::unlock` |
 | Номер для SMS и адрес для писем | `[web] cabinet/notify-phone-save`, `email-save` | **отдельные** от логина поля `notify_phone`, `notify_email` | ⇒ `patient_cabinet` → `CabinetController::publishPatient()` → `PortalPublisher` |
 | Включить/выключить SMS | `[web] cabinet/sms-toggle` (AJAX, JSON) | `patient.sms_enabled`; по умолчанию выключены (email: общей галочки нет, письма идут на адреса с отметкой «отправлять» — `patient_cabinet.notify_emails`) | ⇒ `patient`; `publishPatient()` → портал |
-| Что пациент поменял сам | `[worker] portal-fetch` | события `notify.prefs`, `notify.contacts` (номер для SMS), `notify.email` (добавил / выключил / убрал адрес) применяются к клинике, мед.админ видит синюю плашку «Пациент сам змінив…» | `PortalEvents::notifyPrefs/notifyContacts`, `CabinetActions::portalEmail` ⇒ `patient`, `patient_cabinet`, `patient_event` |
+| Что пациент поменял сам | `[worker] portal-fetch` | события `notify.prefs`, `notify.contacts` (номер для SMS), `notify.email` (добавил / выключил / убрал адрес) применяются к клинике, мед.админ видит синюю плашку «Пациент сам змінив…» | `PortalEvents::notifyPrefs/notifyContacts`, `CabinetEmails::portalEmail` ⇒ `patient`, `patient_cabinet`, `patient_event` |
 
 Правило: **всё, что пациент или мед.админ меняют в уведомлениях, зеркально идёт в обе стороны** — мед.админ → команда порталу, пациент → событие клинике. Портал клинику не вызывает.
 

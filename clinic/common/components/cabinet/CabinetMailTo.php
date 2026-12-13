@@ -52,7 +52,7 @@ final class CabinetMailTo
                 if ($patient->cabinet !== null) {
                     $on = $patient->cabinet->activeEmails();
                     $on[] = $email;
-                    CabinetActions::saveEmails($patient, $on, $email);
+                    CabinetEmails::saveEmails($patient, $on, $email);
                     $note = ' ' . Yii::t('medadmin', 'Адрес {email} сохранён в карточке пациента.', ['email' => $email]);
                 } else {
                     $note = ' ' . Yii::t('medadmin', 'Адрес не сохранён: у пациента нет кабинета.');

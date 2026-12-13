@@ -6,16 +6,13 @@ namespace common\components\export;
 
 use common\components\action\ActionException;
 use common\components\i18n\Tr;
-use common\components\mail\MailAccounts;
 use common\components\notify\StaffContacts;
-use common\components\pacs\ArchivePacker;
 use common\components\pacs\PacsDownloadService;
 use common\components\pacs\PacsStudyFinder;
 use common\components\pacs\PrepareProfile;
-use common\components\pacs\SevenZip;
 use common\components\storage\StorageRegistry;
+use common\components\worker\JobLog;
 use common\models\PacsDownloadJob;
-use common\models\PacsServer;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\PatientMisCard;
@@ -29,8 +26,9 @@ use Yii;
  *
  *  create()  — сотрудник отметил исследования пациента: запись выгрузки и задания скачивания PACS с профилем «выгрузка» (PrepareProfile::EXPORT;
  *              скачивание, сжатие и подготовку делают воркеры pacs-download, pacs-compress, pacs-prepare со своими настройками);
- *  tick()    — воркер study-export: все задания готовы → один архив без пароля (папка на исследование) → хранилище «Выгрузка для описания»
- *              (FTP в DMZ) → ссылка → письмо; по сроку — удаление с сервера.
+ *  tick()    — воркер study-export: все задания готовы → архив (StudyExportArchive) → хранилище «Выгрузка для описания» (FTP в DMZ)
+ *              → ссылка (StudyExportLink) → письмо (StudyExportMail); по сроку — удаление с сервера.
+ * Здесь — только ход выгрузки и её состояние; упаковка, ссылка и письмо — в своих классах.
  */
 final class StudyExportService
 {
@@ -49,7 +47,7 @@ final class StudyExportService
         if (StorageRegistry::codeFor(self::PURPOSE) === null) {
             throw new ActionException(Yii::t('medadmin', 'Не настроено хранилище «Выгрузка для описания» (backend → Хранилища → Назначения).'));
         }
-        if (trim((string) Yii::$app->settings->get('study_export.link_url')) === '' || (string) Yii::$app->settings->get('study_export.link_secret') === '') {
+        if (!StudyExportLink::configured()) {
             throw new ActionException(Yii::t('medadmin', 'Не заданы адрес скрипта и ключ подписи ссылок (backend → Модули → Выгрузка для описания).'));
         }
         $recipientId = $recipientId ?: $userId;
@@ -147,7 +145,7 @@ final class StudyExportService
         if ($e->status !== StudyExport::SENT || $e->link === null) {
             throw new ActionException(Yii::t('medadmin', 'Архив ещё не выгружен или уже удалён.'));
         }
-        self::mail($e);
+        StudyExportMail::send($e);
     }
 
     /** Один шаг воркера: удаление по сроку, затем одна выгрузка, у которой всё скачано. Возвращает строку для журнала воркера или null. */
@@ -209,62 +207,40 @@ final class StudyExportService
         return $job->dir !== null && $job->dir !== '' && is_dir((string) $job->dir . '/' . PacsDownloadService::DICOM_SUBDIR);
     }
 
-    /** Упаковка, выгрузка, письмо. */
+    /** Шаг выгрузки: архив (StudyExportArchive) → хранилище → ссылка (StudyExportLink) → письмо (StudyExportMail). */
     private static function process(StudyExport $e): string
     {
         $settings = Yii::$app->settings;
         $log = '';
-        $stage = null;
+        $archive = null;
         $e->updateAttributes(['status' => StudyExport::PACKING, 'attempts' => (int) $e->attempts + 1]);
-        $patient = $e->patient;
-        $fmt = (string) $settings->get('study_export.format') === '7z' ? '7z' : 'zip';
-        $name = self::archiveName($patient, $fmt);
-        $stage = rtrim(PacsServer::spoolDir(), '/') . '/export_' . $e->id; // рядом с папками заданий: жёсткие ссылки вместо копирования
-        $file = $stage . '.' . $fmt;
         try {
-            PacsDownloadService::removeDir($stage);
-            @unlink($file);
-            if (!@mkdir($stage, 0775, true) && !is_dir($stage)) {
-                throw new \RuntimeException('Не удалось создать папку ' . $stage);
-            }
-            $entries = [];
-            foreach ($e->items as $i => $it) {
-                $dir = self::folderName($it, $i + 1);
-                self::linkTree((string) $it->job->dir, $stage . '/' . $dir);
-                $entries[] = $dir;
-            }
-            $bin = SevenZip::binary((string) $settings->get('archive.7z_path')) ?? throw new \RuntimeException('Не найден 7-Zip (7zz, 7z или 7za).');
-            $argv = array_merge([$bin, 'a', '-t' . $fmt, '-y', '-bd', '-mx=1', '--', $file], $entries);
-            $code = null;
-            $out = ArchivePacker::run($argv, $stage, max(60, 60 * (int) $settings->get('archive.timeout_min')), $code);
-            if (!SevenZip::isOk($out, $code)) {
-                throw new \RuntimeException('7-Zip: ' . ArchivePacker::tail($out));
-            }
-            $size = (int) filesize($file);
-            $log .= sprintf("Архив %s: %d иссл., %.1f МБ.\n", $name, count($entries), $size / 1048576);
+            $archive = StudyExportArchive::build($e);
+            $log .= $archive->log;
 
             $e->updateAttributes(['status' => StudyExport::UPLOADING]);
             $code = StorageRegistry::codeFor(self::PURPOSE) ?? throw new \RuntimeException('Не настроено хранилище «Выгрузка для описания».');
-            $storage = StorageRegistry::forCode($code);
-            $storage->putFile($name, $file);
+            StorageRegistry::forCode($code)->putFile($archive->name, $archive->file);
             $days = max(1, (int) $settings->get('study_export.days'));
-            $link = self::link($name);
             $e->updateAttributes([
-                'status' => StudyExport::SENT, 'name' => $name, 'storage_code' => $code, 'size' => $size, 'link' => $link,
+                'status' => StudyExport::SENT, 'name' => $archive->name, 'storage_code' => $code, 'size' => $archive->size, 'link' => StudyExportLink::make($archive->name),
                 'sent_at' => time(), 'expires_at' => time() + $days * 86400, 'error' => null, 'retry_after' => null,
             ]);
             $log .= "Выгружено в хранилище «{$code}».\n";
-            self::mail($e);
+            StudyExportMail::send($e);
             $log .= $e->mail_status === 'sent' ? "Письмо: {$e->recipient_email}.\n" : "Письмо не отправлено: {$e->mail_error}\n";
             PatientEvent::log((int) $e->patient_id, 'export', (string) $e->id, 'sent', Tr::fmt('архив для описания выгружен, письмо — {to}', ['to' => (string) $e->recipient_email]));
             self::releaseJobs($e);
 
-            return 'отправлено (' . $name . ')';
+            return 'отправлено (' . $archive->name . ')';
         } catch (\Throwable $ex) {
+            if ($ex instanceof \common\components\pacs\ArchivePackerException) {
+                $log .= $ex->log();
+            }
             $max = max(1, (int) $settings->get('pacs.download_attempts'));
             $err = mb_strimwidth($ex->getMessage(), 0, 1000, '…');
             if ((int) $e->attempts < $max) {
-                $e->updateAttributes(['status' => StudyExport::QUEUED, 'error' => $err, 'retry_after' => time() + PacsDownloadService::retryDelay((int) $e->attempts)]);
+                $e->updateAttributes(['status' => StudyExport::QUEUED, 'error' => $err, 'retry_after' => time() + JobLog::retryDelay((int) $e->attempts)]);
 
                 return "сбой, повтор позже — $err";
             }
@@ -272,59 +248,8 @@ final class StudyExportService
 
             return "ошибка — $err";
         } finally {
-            PacsDownloadService::removeDir($stage);
-            @unlink($file);
-            $e->updateAttributes(['log' => PacsDownloadService::limitLog(trim((string) $e->log . "\n" . date('c') . "\n" . $log))]);
-        }
-    }
-
-    /** Подпись ссылки на архив: HMAC-SHA256 имени архива с ключом study_export.link_secret (тот же — в get-config.php скрипта DMZ). */
-    public static function sign(string $name, string $secret): string
-    {
-        return hash_hmac('sha256', $name, $secret);
-    }
-
-    /** Ссылка на архив через скрипт сервера DMZ: `<адрес>?f=<имя>&h=<подпись>`. */
-    public static function link(string $name): string
-    {
-        $url = trim((string) Yii::$app->settings->get('study_export.link_url'));
-        $secret = (string) Yii::$app->settings->get('study_export.link_secret');
-        if ($url === '' || $secret === '') {
-            throw new \RuntimeException('Не заданы адрес скрипта и ключ подписи ссылок (Модули → Выгрузка для описания).');
-        }
-
-        return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query(['f' => $name, 'h' => self::sign($name, $secret)]);
-    }
-
-    /** Письмо получателю: ссылка и список исследований (тема и текст — настройки study_export.mail_*). */
-    private static function mail(StudyExport $e): void
-    {
-        $s = Yii::$app->settings;
-        $p = $e->patient;
-        $items = $e->items;
-        $vars = [
-            '{patient}' => trim((string) $p->fullname), '{moid}' => (string) $p->moid, '{dob}' => (string) $p->dob, '{count}' => (string) count($items),
-            '{studies}' => implode("\n", array_map(static fn (StudyExportItem $it): string => '— ' . $it->line(), $items)),
-            '{link}' => (string) $e->link, '{until}' => $e->expires_at ? date('d.m.Y H:i', (int) $e->expires_at) : '', '{size}' => sprintf('%.1f МБ', (int) $e->size / 1048576),
-            '{author}' => (string) (User::findOne($e->created_by)?->getDisplayName() ?? ''), '{comment}' => (string) $e->comment,
-        ];
-        $subject = strtr((string) $s->get('study_export.mail_subject'), $vars);
-        $body = strtr((string) $s->get('study_export.mail_body'), $vars);
-        $account = (string) $s->get('study_export.mail_account') !== '' ? 'study_export.mail_account' : 'notify.mail_account';
-        $mark = count(Yii::getLogger()->messages);
-        try {
-            $sender = MailAccounts::sender('email.sender', $account);
-            if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
-                throw new \RuntimeException('Не задан корректный адрес отправителя (email.sender).');
-            }
-            $ok = MailAccounts::mailer((string) $s->get($account))->compose()->setFrom(MailAccounts::from($sender, $account))
-                ->setTo((string) $e->recipient_email)->setSubject($subject)->setTextBody($body)->send();
-            if (!$ok) {
-                throw new \RuntimeException('Почтовый компонент не принял письмо' . (($why = MailAccounts::logSince($mark)) !== '' ? ': ' . $why : ''));
-            }
-            $e->updateAttributes(['mail_status' => 'sent', 'mail_error' => null]);
-        } catch (\Throwable $ex) {
-            $e->updateAttributes(['mail_status' => 'failed', 'mail_error' => mb_strimwidth($ex->getMessage(), 0, 500, '…')]);
+            $archive !== null ? $archive->cleanup() : StudyExportArchive::cleanupFor($e);
+            $e->updateAttributes(['log' => JobLog::limit(trim((string) $e->log . "\n" . date('c') . "\n" . $log))]);
         }
     }
 
@@ -342,44 +267,6 @@ final class StudyExportService
             if (!$needed && $job->dir !== null) {
                 $job->discardFiles();
                 $job->save(false);
-            }
-        }
-    }
-
-    /** Имя архива: MOID, дата-время, случайные знаки — уникально и без ФИО (видно в ссылке). */
-    private static function archiveName(Patient $p, string $fmt): string
-    {
-        $moid = preg_replace('/[^A-Za-z0-9-]+/', '', (string) $p->moid) ?: 'p' . $p->id;
-
-        return $moid . '_' . date('Ymd-His') . '_' . substr(bin2hex(random_bytes(4)), 0, 6) . '.' . $fmt;
-    }
-
-    /** Папка исследования в архиве: «01_2026-12-01_CT_Грудная клетка». */
-    private static function folderName(StudyExportItem $it, int $n): string
-    {
-        $date = preg_match('/^(\d{4})-?(\d{2})-?(\d{2})/', (string) $it->study_date, $m) === 1 ? "$m[1]-$m[2]-$m[3]" : 'date';
-        $tail = preg_replace('/[^\p{L}\p{N} _.-]+/u', '', str_replace(['\\', '/'], ' ', trim((string) $it->modality . '_' . (string) $it->description, '_')));
-        $tail = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $tail), 0, 60), ' ._-');
-
-        return sprintf('%02d_%s', $n, $date) . ($tail !== '' ? '_' . $tail : '');
-    }
-
-    /** Дерево папки задания (DICOM, DICOMDIR, просмотрщик) — жёсткими ссылками (копия, если ссылки нельзя). */
-    private static function linkTree(string $from, string $to): void
-    {
-        if (!@mkdir($to, 0775, true) && !is_dir($to)) {
-            throw new \RuntimeException('Не удалось создать папку ' . $to);
-        }
-        foreach (scandir($from) ?: [] as $n) {
-            if ($n === '.' || $n === '..') {
-                continue;
-            }
-            $a = $from . '/' . $n;
-            $b = $to . '/' . $n;
-            if (is_dir($a)) {
-                self::linkTree($a, $b);
-            } elseif (!@link($a, $b) && !@copy($a, $b)) {
-                throw new \RuntimeException('Не удалось подготовить файл ' . $a);
             }
         }
     }

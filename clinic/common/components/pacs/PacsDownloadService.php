@@ -23,7 +23,6 @@ use yii\db\Query;
  */
 class PacsDownloadService
 {
-    private const LOG_LIMIT = 20000;
 
     /** Пауза между проверками, секунд, пока база PACS догоняет число снимков. */
     private const COUNT_RETRY_DELAY = 120;
@@ -66,33 +65,7 @@ class PacsDownloadService
         return true;
     }
 
-    /** Файлы и объём в каталоге (рекурсивно). @return array{files:int,bytes:int} */
-    public static function dirStats(string $dir): array
-    {
-        $n = $b = 0;
-        if (is_dir($dir)) {
-            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $f) {
-                if ($f->isFile()) {
-                    $n++;
-                    $b += (int) $f->getSize();
-                }
-            }
-        }
 
-        return ['files' => $n, 'bytes' => $b];
-    }
-
-    public static function removeDir(string $dir): void
-    {
-        if (!is_dir($dir)) {
-            return;
-        }
-        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($it as $f) {
-            $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
-        }
-        @rmdir($dir);
-    }
 
     /** Папка задания внутри каталога приёма. */
     public static function jobDir(string $spool, int $jobId): string
@@ -106,11 +79,6 @@ class PacsDownloadService
         return (string) $server->engine === 'dicomweb' ? 'dicomweb' : 'python';
     }
 
-    /** Пауза перед повтором, секунд: 1, 2, 3 минуты … */
-    public static function retryDelay(int $attempts): int
-    {
-        return 60 * max(1, $attempts);
-    }
 
     /**
      * Выполняет задание. Приёмник уже занят вызывающим (PacsReceiver::claim) и освобождается здесь.
@@ -156,29 +124,27 @@ class PacsDownloadService
             $jobDir = self::jobDir(PacsServer::spoolDir(), (int) $job->id);
             $dir = $jobDir; // при сбое очищается (кроме сбоя упаковки: скачанное сохраняем, повтор не скачивает заново)
             $dicomDir = $jobDir . '/' . self::DICOM_SUBDIR;
-            if (PrepareProfile::of($job)->viewer) {
-                ArchiveViewer::assertReady();
-            }
+            PrepareProfile::of($job)->assertTools(); // подготовка потом не сможет — не качаем зря
 
-            $already = is_dir($dicomDir) && self::dirStats($dicomDir)['files'] === $expected;
+            $already = is_dir($dicomDir) && \common\components\files\Dirs::stats($dicomDir)['files'] === $expected;
             if ($already) {
                 // повтор после сбоя упаковки: исследование уже скачано полностью — повторно не качаем, остальное пересобираем
                 foreach (glob($jobDir . '/*') ?: [] as $entry) {
                     if (basename($entry) !== self::DICOM_SUBDIR) {
-                        is_dir($entry) ? self::removeDir($entry) : @unlink($entry);
+                        is_dir($entry) ? \common\components\files\Dirs::remove($entry) : @unlink($entry);
                     }
                 }
                 $log = "Исследование уже скачано ($expected файлов в " . self::DICOM_SUBDIR . "): повторное скачивание пропущено.\n";
-                $stats = self::dirStats($dicomDir);
+                $stats = \common\components\files\Dirs::stats($dicomDir);
             } else {
-                self::removeDir($jobDir); // остатки прошлой попытки не должны попасть в подсчёт
+                \common\components\files\Dirs::remove($jobDir); // остатки прошлой попытки не должны попасть в подсчёт
                 if (!@mkdir($dicomDir, 0775, true) && !is_dir($dicomDir)) {
                     throw new PermanentFailure("Не удалось создать папку $dicomDir: проверьте каталог скачивания и права.");
                 }
                 $timeout = max(60, 60 * (int) Yii::$app->settings->get('pacs.download_timeout_min'));
                 $log = $this->downloadWithPython($job, $server, $receiver, $study, $dicomDir, $expected, $timeout, $engine);
                 $job->count_wait_at = null; // число снимков сошлось (или база догнала): ожидание закончено
-                $stats = self::dirStats($dicomDir);
+                $stats = \common\components\files\Dirs::stats($dicomDir);
             }
             $job->dir = $jobDir;
             $job->files_expected = $expected;
@@ -214,7 +180,7 @@ class PacsDownloadService
         } catch (\Throwable $e) {
             $job->error = CharsetFix::scrub(mb_strimwidth($e->getMessage(), 0, 1000, '…'));
             if (empty($downloaded) && isset($dir) && is_dir($dir) && !($e instanceof CountPending)) { // при ожидании базы скачанное остаётся: если база догонит, повтор не качает заново
-                self::removeDir($dir);
+                \common\components\files\Dirs::remove($dir);
                 $job->dir = null;
             }
             $permanent = $e instanceof PermanentFailure;
@@ -233,13 +199,13 @@ class PacsDownloadService
                     $job->error = CharsetFix::scrub(mb_strimwidth(\common\components\i18n\Tr::fmt('База PACS не обновилась за {min} мин. {error}', ['min' => (int) Yii::$app->settings->get('pacs.count_wait_min'), 'error' => $e->getMessage()]), 0, 1000, '…'));
                     $job->status = PacsDownloadJob::ERROR;
                     if (isset($dir) && is_dir($dir)) {
-                        self::removeDir($dir);
+                        \common\components\files\Dirs::remove($dir);
                         $job->dir = null;
                     }
                 }
             } elseif (!$permanent && (int) $job->attempts < $max) {
                 $job->status = PacsDownloadJob::QUEUED;
-                $job->retry_after = time() + self::retryDelay((int) $job->attempts);
+                $job->retry_after = time() + \common\components\worker\JobLog::retryDelay((int) $job->attempts);
             } elseif (self::tryFallback($job, $log)) {
                 // с этого сервера не вышло, исследование есть на другом: задание ушло в очередь с новым сервером (один раз)
             } else {
@@ -247,34 +213,12 @@ class PacsDownloadService
             }
         } finally {
             $job->finished_at = time();
-            $job->log = self::limitLog(CharsetFix::scrub($log));
+            $job->log = \common\components\worker\JobLog::limit(CharsetFix::scrub($log));
             $job->save(false);
             PacsReceiver::release((int) $receiver->id, (int) $job->id);
         }
 
         return (string) $job->status;
-    }
-
-    /**
-     * Упаковка скачанного (и, если включено, сжатого) исследования по профилю задания (PrepareProfile): DICOMDIR по файлам (можно пропустить),
-     * затем браузерный просмотрщик (VIEWER.html и кадры) или никакого. Без профиля — профиль кабинета пациента (archive.*).
-     * Вызывается воркером подготовки (pacs-prepare) после скачивания и сжатия. $onProgress(done, total): bool — ход подготовки кадров;
-     * false — остановить (задание отменили). Возвращает журнал.
-     */
-    public function pack(string $jobDir, ?callable $onProgress = null, ?PrepareProfile $profile = null): string
-    {
-        $profile ??= PrepareProfile::byId(PrepareProfile::PORTAL);
-        if ($profile->dicomdir) {
-            $log = $this->makeDicomdir($jobDir);
-        } else {
-            @unlink($jobDir . '/DICOMDIR'); // остался от прежней подготовки при выключенной настройке — в архив не кладём
-            $log = "DICOMDIR пропущен: выключен в настройках профиля «{$profile->id}».\n";
-        }
-        if ($profile->viewer) {
-            $log .= (new ArchiveViewer())->build($jobDir, $jobDir . '/' . self::DICOM_SUBDIR, $onProgress);
-        }
-
-        return $log;
     }
 
     /**
@@ -357,7 +301,7 @@ class PacsDownloadService
         if ($sum['error'] !== null) {
             throw new \RuntimeException($sum['error']);
         }
-        $stats = self::dirStats($dicomDir);
+        $stats = \common\components\files\Dirs::stats($dicomDir);
         $job->files_got = $stats['files'];
         $job->bytes = $stats['bytes'];
         if (!$process->isSuccessful()) {
@@ -459,40 +403,5 @@ class PacsDownloadService
         $log .= "PACS не отдал служебные объекты ($text); все снимки получены — исследование принято с предупреждением.\n";
 
         return $text;
-    }
-
-    /** Ограничивает журнал: если он длиннее предела — остаются начало (команда) и конец (итог, код возврата, упаковка). */
-    public static function limitLog(string $log, int $limit = self::LOG_LIMIT): string
-    {
-        if (mb_strlen($log) <= $limit) {
-            return $log;
-        }
-        $head = (int) ($limit * 0.3);
-        $tail = $limit - $head;
-
-        return mb_substr($log, 0, $head) . "\n… (пропущено " . (mb_strlen($log) - $limit) . " символов) …\n" . mb_substr($log, -$tail);
-    }
-
-    /** DICOMDIR средствами Python (dicomtools dicomdir), ссылки в нём относительные к папке задания. @return string журнал */
-    private function makeDicomdir(string $jobDir): string
-    {
-        $root = PacsServer::projectRoot();
-        $python = PyDicom::python((string) Yii::$app->settings->get('pacs.python_path'), $root);
-        $argv = PyDicom::commandDicomdir($python, $jobDir . '/' . self::DICOM_SUBDIR, $jobDir . '/DICOMDIR');
-        $log = '$ ' . implode(' ', array_map('escapeshellarg', $argv)) . "\n";
-        $p = new Process($argv, PyDicom::sourceDir($root), ['PYTHONPATH' => PyDicom::sourceDir($root), 'PYTHONUNBUFFERED' => '1'], null, 900);
-        try {
-            $p->run();
-        } catch (ProcessTimedOutException $e) {
-            throw new PermanentFailure('Создание DICOMDIR не уложилось в 900 с.');
-        }
-        $sum = PyDicom::summarize($p->getOutput());
-        if (!$p->isSuccessful() || $sum['result'] === null || !is_file($jobDir . '/DICOMDIR') || filesize($jobDir . '/DICOMDIR') === 0) {
-            throw new PermanentFailure('Не удалось создать DICOMDIR (код ' . $p->getExitCode() . '): ' . mb_strimwidth((string) ($sum['error'] ?? trim($p->getErrorOutput())), 0, 300, '…'));
-        }
-        $r = $sum['result'];
-        $log .= sprintf("DICOMDIR (Python): пациентов %d, исследований %d, серий %d, файлов %d, пропущено %d\n", (int) $r['patients'], (int) $r['studies'], (int) $r['series'], (int) $r['files'], (int) $r['skipped']);
-
-        return $log;
     }
 }

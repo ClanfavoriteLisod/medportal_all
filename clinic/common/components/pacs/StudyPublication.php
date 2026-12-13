@@ -49,7 +49,7 @@ class StudyPublication
             $dead = $J::findOne(['id' => $jobId, 'status' => $J::DONE]);
             if ($dead !== null) {
                 if ($dead->dir !== null && $dead->dir !== '') {
-                    PacsDownloadService::removeDir((string) $dead->dir);
+                    \common\components\files\Dirs::remove((string) $dead->dir);
                 }
                 $dead->dir = null;
                 $dead->status = $J::CANCELLED;

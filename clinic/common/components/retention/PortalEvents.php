@@ -24,7 +24,7 @@ use Yii;
  *   document.open  — пациент открыл документ: то же;
  *   login.failed / login.locked — неудачная попытка входа и блокировка входа: пишутся в журнал активности (PortalActivity), как и все остальные события;
  *   notify.contacts — пациент сам указал номер для SMS (прежний портал — и один адрес для писем): записываем в кабинет (patient_cabinet.notify_phone, notify_email);
- *   notify.email   — пациент добавил, выключил, включил или убрал адрес для писем: применяем к списку адресов кабинета (CabinetActions::portalEmail);
+ *   notify.email   — пациент добавил, выключил, включил или убрал адрес для писем: применяем к списку адресов кабинета (CabinetEmails::portalEmail);
  *   notify.prefs   — пациент сам включил или выключил SMS-уведомления (patient.sms_enabled) и выбрал язык писем (patient.language); email отдельной галочки не имеет — ключ `email` старого портала игнорируется;
  *   consent.accepted — пациент принял согласия (uid = md5 версии): запоминаем (ConsentGate), ничего не удерживается;
  *   study.rebuild  — пациент просит подготовить исследование заново (политика «с кнопкой»): создаётся заявка, исследование ставится на скачивание из PACS.
@@ -157,7 +157,7 @@ class PortalEvents
                 break;
             case EventApi::TYPE_NOTIFY_EMAIL: // пациент изменил один адрес для писем
                 if (is_array($data) && is_string($data['op'] ?? null) && is_string($data['email'] ?? null) && ($p = Patient::findOne($patientId)) !== null) {
-                    \common\components\cabinet\CabinetActions::portalEmail($p, $data['op'], $data['email']);
+                    \common\components\cabinet\CabinetEmails::portalEmail($p, $data['op'], $data['email']);
                 }
                 break;
             case EventApi::TYPE_STUDY_REBUILD: // заявка пациента «Підготувати образ»

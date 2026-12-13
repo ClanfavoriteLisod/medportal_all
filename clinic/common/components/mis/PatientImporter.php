@@ -154,7 +154,7 @@ final class PatientImporter
         try {
             $p = \common\models\Patient::findOne($patientId);
             $merged = $p?->merged_into_id ?? null;
-            \common\components\cabinet\CabinetActions::syncMisEmails($merged ? (int) $merged : $patientId);
+            \common\components\cabinet\CabinetEmails::syncMisEmails($merged ? (int) $merged : $patientId);
         } catch (\Throwable $e) {
             \Yii::warning('Адреса из МИС для кабинета пациента ' . $patientId . ': ' . $e->getMessage(), 'mis');
         }

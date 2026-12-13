@@ -78,7 +78,7 @@ class PacsCompressWorker extends BaseWorker
         $job->compress_finished_at = time();
         if ((int) $job->compress_attempts < $max) {
             $job->status = PacsDownloadJob::DOWNLOADED;
-            $job->compress_retry_after = time() + PacsDownloadService::retryDelay((int) $job->compress_attempts);
+            $job->compress_retry_after = time() + \common\components\worker\JobLog::retryDelay((int) $job->compress_attempts);
         } else {
             $job->status = PacsDownloadJob::ERROR;
         }

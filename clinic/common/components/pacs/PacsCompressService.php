@@ -54,7 +54,7 @@ class PacsCompressService
             $job->status = PacsDownloadJob::COMPRESSED; // дальше — воркер pacs-prepare: DICOMDIR и просмотрщик
             $job->error = null;
             $job->compress_retry_after = null;
-            $stats = PacsDownloadService::dirStats($dicomDir);
+            $stats = \common\components\files\Dirs::stats($dicomDir);
             $job->files_got = $stats['files'];
             $job->bytes = $stats['bytes'];
         } catch (\Throwable $e) {
@@ -62,13 +62,13 @@ class PacsCompressService
             $max = max(1, (int) Yii::$app->settings->get('pacs.download_attempts'));
             if (!($e instanceof PermanentFailure) && (int) $job->compress_attempts < $max) {
                 $job->status = PacsDownloadJob::DOWNLOADED; // вернётся в очередь сжатия после паузы
-                $job->compress_retry_after = time() + PacsDownloadService::retryDelay((int) $job->compress_attempts);
+                $job->compress_retry_after = time() + \common\components\worker\JobLog::retryDelay((int) $job->compress_attempts);
             } else {
                 $job->status = PacsDownloadJob::ERROR;
             }
         } finally {
             $job->compress_finished_at = time();
-            $job->compress_log = PacsDownloadService::limitLog(CharsetFix::scrub($log));
+            $job->compress_log = \common\components\worker\JobLog::limit(CharsetFix::scrub($log));
             if ($this->cancelled($job)) {
                 $job->status = PacsDownloadJob::CANCELLED; // отменили, пока шло сжатие: отмена главнее результата
                 $job->compress_finished_at = null; // этап не завершён

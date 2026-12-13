@@ -94,9 +94,9 @@ class PacsDownloadWorker extends BaseWorker
         $job->finished_at = time();
         if ((int) $job->attempts < $max) {
             $job->status = PacsDownloadJob::QUEUED;
-            $job->retry_after = time() + \common\components\pacs\PacsDownloadService::retryDelay((int) $job->attempts);
+            $job->retry_after = time() + \common\components\worker\JobLog::retryDelay((int) $job->attempts);
         } elseif (\common\components\pacs\PacsDownloadService::tryFallback($job, $log)) {
-            $job->log = \common\components\pacs\PacsDownloadService::limitLog(trim((string) $job->log . "\n" . $log));
+            $job->log = \common\components\worker\JobLog::limit(trim((string) $job->log . "\n" . $log));
         } else {
             $job->status = PacsDownloadJob::ERROR;
         }

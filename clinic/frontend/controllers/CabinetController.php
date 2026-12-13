@@ -5,6 +5,7 @@ namespace frontend\controllers;
 use common\components\i18n\Tr;
 use common\components\cabinet\CabinetActionException;
 use common\components\cabinet\CabinetActions;
+use common\components\cabinet\CabinetEmails;
 use common\models\Patient;
 use Yii;
 use yii\web\NotFoundHttpException;
@@ -83,12 +84,12 @@ class CabinetController extends PatientBaseController
                 $msgs[] = CabinetActions::saveNotifyPhone($patient, $np);
             }
             if ($req->post('emails_form') !== null) { // список адресов для писем: отметки, новый адрес, удаление одного
-                $m = CabinetActions::saveEmails($patient, (array) $req->post('emails_on', []), (string) $req->post('email_add'), $req->post('email_remove') !== null ? (string) $req->post('email_remove') : null);
+                $m = CabinetEmails::saveEmails($patient, (array) $req->post('emails_on', []), (string) $req->post('email_add'), $req->post('email_remove') !== null ? (string) $req->post('email_remove') : null);
                 if ($m !== null) {
                     $msgs[] = $m;
                 }
             } elseif ($req->post('notify_email') !== null && (string) $req->post('notify_email') !== (string) $cab->notify_email) {
-                $msgs[] = CabinetActions::saveEmail($patient, (string) $req->post('notify_email'));
+                $msgs[] = CabinetEmails::saveEmail($patient, (string) $req->post('notify_email'));
             }
             if ((bool) $req->post('sms_enabled') !== (bool) $patient->sms_enabled) {
                 $msgs[] = CabinetActions::toggleSms($patient, (bool) $req->post('sms_enabled'));
@@ -103,7 +104,7 @@ class CabinetController extends PatientBaseController
     {
         $patient = $this->findPatient($id);
 
-        return $this->done($patient, static fn () => CabinetActions::saveEmail($patient, (string) Yii::$app->request->post('notify_email')));
+        return $this->done($patient, static fn () => CabinetEmails::saveEmail($patient, (string) Yii::$app->request->post('notify_email')));
     }
 
     /** «Подтянуть из МИС»: адреса из карточек МИС пациента, которых нет в кабинете, добавляются отмеченными. */
@@ -111,7 +112,7 @@ class CabinetController extends PatientBaseController
     {
         $patient = $this->findPatient($id);
 
-        return $this->done($patient, static fn () => CabinetActions::pullMisEmails($patient));
+        return $this->done($patient, static fn () => CabinetEmails::pullMisEmails($patient));
     }
 
     /**
@@ -126,13 +127,13 @@ class CabinetController extends PatientBaseController
         try {
             $on = $patient->cabinet?->activeEmails() ?? [];
             if ($req->post('remove')) {
-                $msg = CabinetActions::saveEmails($patient, $on, '', $email);
+                $msg = CabinetEmails::saveEmails($patient, $on, '', $email);
             } else {
                 $on = array_values(array_diff($on, [$email]));
                 if ($req->post('on')) {
                     $on[] = $email;
                 }
-                $msg = CabinetActions::saveEmails($patient, $on);
+                $msg = CabinetEmails::saveEmails($patient, $on);
             }
             $msg ??= Yii::t('medadmin', 'Изменений нет.');
         } catch (CabinetActionException $e) {

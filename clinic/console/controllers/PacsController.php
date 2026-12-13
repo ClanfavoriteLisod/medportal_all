@@ -514,7 +514,7 @@ class PacsController extends Controller
 
             return ExitCode::UNSPECIFIED_ERROR;
         } finally {
-            \common\components\pacs\PacsDownloadService::removeDir($tmp);
+            \common\components\files\Dirs::remove($tmp);
             @unlink($tmp . '.zip');
         }
 
@@ -607,7 +607,7 @@ class PacsController extends Controller
 
             return ExitCode::UNSPECIFIED_ERROR;
         } finally {
-            \common\components\pacs\PacsDownloadService::removeDir($tmp);
+            \common\components\files\Dirs::remove($tmp);
         }
 
         return ExitCode::OK;

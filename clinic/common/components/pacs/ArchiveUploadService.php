@@ -151,7 +151,7 @@ class ArchiveUploadService
             $max = max(1, (int) Yii::$app->settings->get('archive.upload_attempts'));
             if (!($e instanceof PermanentFailure) && (int) $a->upload_attempts < $max) {
                 $a->upload_status = StudyArchive::UP_PENDING;
-                $a->upload_retry_after = time() + PacsDownloadService::retryDelay((int) $a->upload_attempts);
+                $a->upload_retry_after = time() + \common\components\worker\JobLog::retryDelay((int) $a->upload_attempts);
             } else {
                 $a->upload_status = StudyArchive::UP_ERROR;
             }

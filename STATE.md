@@ -108,6 +108,15 @@
 - Макет (Design): https://claude.ai/artifact/63JBBKNAL4rWAehTUZD6S3 — окно «Додати відео» и вкладка «Відео» в карточке пациента.
 
 ## Журнал изменений (последние)
+- 2026-12-13: **разделение ответственности** (каждый класс — своя часть; проверено сборкой с проверками, i18n, упаковщик — живым 7-Zip; БД и цепочка целиком не проверялись):
+  общие мелочи — `common\components\files\Dirs` (remove/stats/linkTree) и `common\components\worker\JobLog` (limit/retryDelay) вместо `PacsDownloadService::removeDir/dirStats/limitLog/retryDelay` и копий removeDir в CabinetService/VideoPipeline;
+  подготовка (DICOMDIR, просмотрщик) — из `PacsDownloadService` в `PacsPrepareService::prepareFiles()`, проверка инструментов — `PrepareProfile::assertTools()`;
+  один упаковщик (пакет archive): `SevenZip::packCommand()` (zip/7z, пароль необязателен), `ArchivePacker::packAs()`; `pack()` портала — через него (команда та же);
+  выгрузка: `StudyExportService` — только ход выгрузки; `StudyExportArchive` (папки + упаковка), `StudyExportLink` (подпись/ссылка), `StudyExportMail` (письмо);
+  видео: `VideoPublishRule` — единственное правило «кто публикует» (было VideoPipeline::publishPolicy + VideoActions::canPublish); `VideoView` — показ (watchUrl, staffPlayer, fileName, patientName(s)); `VideoActions::doctors` остался (им же проверяется «Врач»);
+  кабинет: адреса для писем — `CabinetEmails` (saveEmail(s), portalEmail, pullMisEmails, syncMisEmails, misEmail*) вместо CabinetActions;
+  устаревшие комментарии про «рабочие места» исправлены в коде (spec/MODULES.md — исторические разделы не трогались).
+  Коммиты: archive be509fd, core aff05dd, common 2aacacd, приложение — см. git.
 - 2026-12-13: решение Максима — «ответственный сотрудник пациента» (общая функция для всех отделений) **не делаем**: личные мед.администраторы, помощники, «Мои пациенты» и уведомления остаются как есть, только у мед.администраторов. ТЗ `spec/MODULES.md` поправлено.
 - 2026-12-13: выгрузка для описания — **отдельная вкладка карточки «Выгрузка для описания»** (`ExportBlock`, право `study_export.create`) вместо подмены «Исследований» (решение Максима: выгружают и администраторы для врачей, дублирование путало бы).
 - 2026-12-13: выгрузка для описания — **отменён** переход рентгенолога мимо карточки и страница `/study-export/patient`; вместо этого рентгенолог открывает карточку как обычно, а **вкладка «Исследования» у него своя** (компактная таблица с галочками и формой выгрузки; `StudiesBlock::exportView()` — есть `study_export.create`, нет `study.decide`).

@@ -46,15 +46,15 @@ $filters = ['' => Yii::t('medadmin', 'Все'), 'work' => Yii::t('medadmin', 'В
             <?php foreach ($provider->getModels() as $r): /** @var VideoRecord $r */ ?>
                 <tr>
                     <td class="text-nowrap"><?= $r->recorded_at ? $fmt->asDatetime($r->recorded_at, 'php:d.m.Y H:i') : '—' ?></td>
-                    <td><?= Html::a(Html::encode(VideoActions::patientName($r->patient)), ['patient/view', 'id' => $r->patient_id, '#' => 'videos']) ?></td>
+                    <td><?= Html::a(Html::encode(\common\components\video\VideoView::patientName($r->patient)), ['patient/view', 'id' => $r->patient_id, '#' => 'videos']) ?></td>
                     <td><?= Html::encode($r->title) ?></td>
                     <td><span class="badge text-bg-<?= $r->statusTone() ?>"><?= Html::encode($r->statusLabel()) ?><?= $r->progress !== null && in_array($r->status, VideoRecord::ACTIVE, true) ? ' ' . (int) $r->progress . '%' : '' ?></span><?php if ($r->status === VideoRecord::FAILED && (string) $r->error !== ''): ?><div class="small text-danger"><?= Html::encode(\common\components\i18n\Tr::out((string) $r->error)) ?></div><?php endif; ?></td>
                     <td class="small"><?= Html::encode($r->doctor?->getDisplayName() ?? '—') ?></td>
                     <td class="small"><?= Html::encode($r->source?->title ?? '—') ?></td>
                     <td class="small text-nowrap"><?= $fmt->asDatetime($r->created_at, 'php:d.m.Y H:i') ?></td>
                     <td class="text-end text-nowrap">
-                        <?php if ($r->storage_key !== null): ?><?= Html::a(VideoActions::staffPlayer() ? Yii::t('medadmin', 'Смотреть') : Yii::t('medadmin', 'Скачать'), ['watch', 'id' => $r->id], ['class' => 'btn btn-outline-secondary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?><?php endif; ?>
-                        <?php if ($canPublish && VideoActions::canPublish($r, $userId)): ?>
+                        <?php if ($r->storage_key !== null): ?><?= Html::a(\common\components\video\VideoView::staffPlayer() ? Yii::t('medadmin', 'Смотреть') : Yii::t('medadmin', 'Скачать'), ['watch', 'id' => $r->id], ['class' => 'btn btn-outline-secondary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?><?php endif; ?>
+                        <?php if ($canPublish && \common\components\video\VideoPublishRule::allows($r, $userId)): ?>
                             <?= Html::beginForm(['publish', 'id' => $r->id], 'post', ['class' => 'd-inline'] + ($r->patient !== null ? \common\components\cabinet\CabinetAuto::formAttrs($this, $r->patient) : [])) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
                         <?php endif; ?>
                     </td>

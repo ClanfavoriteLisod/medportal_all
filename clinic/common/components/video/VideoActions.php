@@ -62,7 +62,7 @@ final class VideoActions
         if (empty($in['confirm'])) {
             $same = VideoRecord::alive()->andWhere(['fingerprint' => $fp])->with('patient')->orderBy(['id' => SORT_DESC])->one();
             if ($same !== null) {
-                $who = (int) $same->patient_id === (int) $patient->id ? Yii::t('medadmin', 'этому пациенту') : self::patientName($same->patient);
+                $who = (int) $same->patient_id === (int) $patient->id ? Yii::t('medadmin', 'этому пациенту') : VideoView::patientName($same->patient);
 
                 return ['record' => null, 'confirm' => Yii::t('medadmin', 'Этот файл уже привязан: {who}, {date} («{title}»). Привязать ещё раз?', [
                     'who' => $who, 'date' => Yii::$app->formatter->asDatetime($same->created_at, 'php:d.m.Y H:i'), 'title' => $same->title,
@@ -117,32 +117,11 @@ final class VideoActions
         return Yii::t('medadmin', 'Видео «{title}» удалено.', ['title' => $r->title]);
     }
 
-    /**
-     * Можно ли сотруднику опубликовать запись (по настройке «Кто публикует» её источника; право video.publish проверяет контроллер):
-     * self — любой; peer — коллега из групп источника, не тот, кто привязал, и не врач записи; medadmin — мед.администраторы.
-     */
-    public static function canPublish(VideoRecord $r, int $userId): bool
-    {
-        if (!in_array($r->status, [VideoRecord::REVIEW, VideoRecord::HIDDEN], true)) {
-            return false;
-        }
-
-        return match (VideoPipeline::publishPolicy($r->source)) {
-            'peer' => $userId !== (int) $r->created_by && $userId !== (int) $r->doctor_id && ($r->source === null || $r->source->isForUser($userId)),
-            'medadmin' => Yii::$app->authManager->checkAccess($userId, 'accessMedadmin'),
-            default => true,
-        };
-    }
-
     /** Опубликовать: пациент увидит видео на портале (раздел «Відео»); при первой публикации — SMS и письмо. */
     public static function publish(VideoRecord $r, int $userId): string
     {
-        if (!self::canPublish($r, $userId)) {
-            throw new ActionException(match (VideoPipeline::publishPolicy($r->source)) {
-                'peer' => Yii::t('medadmin', 'Публикует коллега из отделения этого источника видео, не тот, кто привязал видео.'),
-                'medadmin' => Yii::t('medadmin', 'Видео этого источника публикуют мед.администраторы.'),
-                default => Yii::t('medadmin', 'Опубликовать можно видео «на проверке» или скрытое.'),
-            }, 409);
+        if (!VideoPublishRule::allows($r, $userId)) {
+            throw new ActionException(VideoPublishRule::denyReason($r), 409);
         }
         if ($r->patient !== null && ($stop = \common\components\cabinet\CabinetAuto::gate($r->patient)) !== null) {
             throw new ActionException($stop, 409);
@@ -233,33 +212,6 @@ final class VideoActions
         return Yii::t('medadmin', 'Обработка видео «{title}» запущена заново.', ['title' => $r->title]);
     }
 
-    /** Ссылка посмотреть готовое видео (или обложку) из хранилища — сотруднику, на 1 час. */
-    public static function watchUrl(VideoRecord $r, bool $poster = false): ?string
-    {
-        $key = $poster ? $r->poster_key : $r->storage_key;
-        if ($key === null || $key === '' || $r->status === VideoRecord::DELETED) {
-            return null;
-        }
-        // плеер выключен (video.staff_player) — файл отдаётся на скачивание, а не в браузерный плеер
-        $inline = $poster || self::staffPlayer();
-
-        return \common\components\storage\StorageRegistry::forCode($r->storage_code)->presignDownload($key, 3600, $poster ? null : self::fileName($r), $inline);
-    }
-
-    /** Смотреть видео в браузере в кабинете сотрудников (настройка video.staff_player); выключено — только «Скачать». */
-    public static function staffPlayer(): bool
-    {
-        return (bool) (Yii::$app->settings->get('video.staff_player') ?? true);
-    }
-
-    /** Имя файла для скачивания: дата и название. */
-    public static function fileName(VideoRecord $r): string
-    {
-        $t = trim(preg_replace('/[^\p{L}\p{N} ._-]+/u', ' ', $r->title));
-
-        return ($r->recorded_at ? date('Y-m-d', (int) $r->recorded_at) . ' ' : '') . mb_substr($t !== '' ? $t : 'video', 0, 80) . '.mp4';
-    }
-
     /**
      * Врачи для поля «Врач»: список `video.doctors` (модуль «Списки»: у источника или по умолчанию);
      * не задан — сотрудники с правом video.add (у источника с группами — ещё и участники этих групп). Текущий — только если сам в списке.
@@ -290,26 +242,5 @@ final class VideoActions
         asort($out, SORT_NATURAL | SORT_FLAG_CASE);
 
         return $out;
-    }
-
-    /** ФИО пациента из карточки МИС (первой с именем) или его номер. */
-    public static function patientName(?Patient $p): string
-    {
-        if ($p === null) {
-            return '—';
-        }
-        foreach ($p->cards as $c) {
-            if ((string) $c->fullname !== '') {
-                return (string) $c->fullname;
-            }
-        }
-
-        return '#' . $p->id;
-    }
-
-    /** @return string[] ФИО пациента из всех карточек МИС (для сверки с путём). */
-    public static function patientNames(Patient $p): array
-    {
-        return array_values(array_unique(array_filter(array_map(static fn ($c) => (string) $c->fullname, $p->cards))));
     }
 }

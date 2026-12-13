@@ -78,7 +78,7 @@ class PacsPrepareWorker extends BaseWorker
         $job->prepare_finished_at = time();
         if ((int) $job->prepare_attempts < $max) {
             $job->status = PacsDownloadJob::COMPRESSED;
-            $job->prepare_retry_after = time() + PacsDownloadService::retryDelay((int) $job->prepare_attempts);
+            $job->prepare_retry_after = time() + \common\components\worker\JobLog::retryDelay((int) $job->prepare_attempts);
         } else {
             $job->status = PacsDownloadJob::ERROR;
         }

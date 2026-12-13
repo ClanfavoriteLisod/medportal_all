@@ -58,6 +58,14 @@ final class PrepareProfile
         return RecompressFormat::codec($this->recompress) ?? 'j2k';
     }
 
+    /** Есть ли всё для подготовки по профилю (просмотрщик — его программы); нет — PermanentFailure. Скачивание проверяет заранее, чтобы не качать зря. */
+    public function assertTools(): void
+    {
+        if ($this->viewer) {
+            ArchiveViewer::assertReady();
+        }
+    }
+
     /** Подпись для «Скачиваний». */
     public static function label(string $id): string
     {

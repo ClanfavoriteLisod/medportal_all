@@ -92,7 +92,7 @@ final class CabinetService
         }
         foreach (PacsDownloadJob::find()->where(['patient_id' => $pid])->all() as $job) {
             if ($job->dir !== null && $job->dir !== '' && is_dir((string) $job->dir)) {
-                self::removeDir((string) $job->dir);
+                \common\components\files\Dirs::remove((string) $job->dir);
             }
             if (in_array($job->status, [PacsDownloadJob::QUEUED, PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSED, PacsDownloadJob::DONE], true)) {
                 $job->status = PacsDownloadJob::CANCELLED;
@@ -209,14 +209,5 @@ final class CabinetService
         $a = $p->access;
 
         return $a !== null && $a->mode === \common\models\StorageAccess::WRITE && (string) $a->access_key !== '';
-    }
-
-    private static function removeDir(string $dir): void
-    {
-        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($it as $f) {
-            $f->isDir() && !$f->isLink() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
-        }
-        @rmdir($dir);
     }
 }

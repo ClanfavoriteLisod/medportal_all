@@ -37,7 +37,7 @@ use yii\helpers\Url;
                 <tbody>
             <?php foreach ($cab->emails() as $i => $row):
                 if ($row['src'] === PatientCabinet::EMAIL_MIS) {
-                    $from = $row['from'] ?? (($misFrom ??= \common\components\cabinet\CabinetActions::misEmailSources($patient))[$row['email']] ?? null);
+                    $from = $row['from'] ?? (($misFrom ??= \common\components\cabinet\CabinetEmails::misEmailSources($patient))[$row['email']] ?? null);
                     $badge = $from !== null && $from !== '' ? Yii::t('medadmin', 'МИС: {name}', ['name' => $from]) : Yii::t('medadmin', 'МИС');
                 } else {
                     $badge = $row['src'] === PatientCabinet::EMAIL_PORTAL ? Yii::t('medadmin', 'указал пациент на портале') : null;

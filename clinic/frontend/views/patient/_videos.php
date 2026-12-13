@@ -2,7 +2,6 @@
 // namespace frontend\views\patient
 
 use common\components\video\VideoActions;
-use common\components\video\VideoPipeline;
 use common\models\PatientDocument;
 use common\models\VideoRecord;
 use common\models\VideoSource;
@@ -82,11 +81,11 @@ $canDocFile = Cabinet::can('document/file');
                             <dt><?= Yii::t('medadmin', 'Привязано') ?></dt><dd><?= $fmt->asDatetime($r->created_at, 'php:d.m.Y H:i') ?><?= $r->creator !== null ? ', ' . Html::encode($r->creator->getDisplayName()) : '' ?></dd>
                             <?php if ($r->published_at): ?><dt><?= Yii::t('medadmin', 'Опубликовано') ?></dt><dd><?= $fmt->asDatetime($r->published_at, 'php:d.m.Y H:i') ?></dd><?php endif; ?>
                         </dl>
-                        <?php if ($r->status === VideoRecord::REVIEW && !($canPublish && VideoActions::canPublish($r, $userId))): ?>
-                            <div class="small text-muted"><?= VideoPipeline::publishPolicy($r->source) === 'medadmin' ? Yii::t('medadmin', 'публикуют мед.администраторы') : Yii::t('medadmin', 'публикует другой сотрудник') ?></div>
+                        <?php if ($r->status === VideoRecord::REVIEW && !($canPublish && \common\components\video\VideoPublishRule::allows($r, $userId))): ?>
+                            <div class="small text-muted"><?= Html::encode(\common\components\video\VideoPublishRule::hint($r)) ?></div>
                         <?php endif; ?>
                         <div class="pv-foot">
-                            <?php if ($canPublish && VideoActions::canPublish($r, $userId)): ?>
+                            <?php if ($canPublish && \common\components\video\VideoPublishRule::allows($r, $userId)): ?>
                                 <?= Html::beginForm(['video/publish', 'id' => $r->id], 'post', ['class' => 'd-inline'] + \common\components\cabinet\CabinetAuto::formAttrs($this, $patient)) ?><?= Html::submitButton(Yii::t('medadmin', 'Опубликовать'), ['class' => 'btn btn-success btn-sm']) ?><?= Html::endForm() ?>
                             <?php elseif ($canPublish && $r->status === VideoRecord::PUBLISHED): ?>
                                 <?= Html::beginForm(['video/hide', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Скрыть'), ['class' => 'btn btn-outline-secondary btn-sm', 'data-confirm' => Yii::t('medadmin', 'Скрыть видео «{title}» от пациента?', ['title' => $r->title])]) ?><?= Html::endForm() ?>
@@ -117,7 +116,7 @@ $canDocFile = Cabinet::can('document/file');
                         <?php endif; ?>
                         <div class="pv-foot">
                             <?php if ($r->storage_key !== null): ?>
-                                <?= Html::a(VideoActions::staffPlayer() ? Yii::t('medadmin', 'Смотреть') : Yii::t('medadmin', 'Скачать'), ['video/watch', 'id' => $r->id], ['class' => 'btn btn-outline-primary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?>
+                                <?= Html::a(\common\components\video\VideoView::staffPlayer() ? Yii::t('medadmin', 'Смотреть') : Yii::t('medadmin', 'Скачать'), ['video/watch', 'id' => $r->id], ['class' => 'btn btn-outline-primary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?>
                             <?php endif; ?>
                         </div>
                     </div></div>

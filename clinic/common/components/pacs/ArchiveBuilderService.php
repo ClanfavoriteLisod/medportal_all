@@ -76,7 +76,7 @@ class ArchiveBuilderService
             $a->status = StudyArchive::READY;
             $a->error = null;
             $a->retry_after = null;
-            PacsDownloadService::removeDir($jobDir); // как прежний delTree: скачанные файлы больше не нужны
+            \common\components\files\Dirs::remove($jobDir); // как прежний delTree: скачанные файлы больше не нужны
             $job->dir = null;
             $job->save(false);
             $log .= 'Папка исследования удалена: ' . $jobDir . "\n";
@@ -91,13 +91,13 @@ class ArchiveBuilderService
             $max = max(1, (int) Yii::$app->settings->get('pacs.download_attempts'));
             if (!($e instanceof PermanentFailure) && (int) $a->attempts < $max) {
                 $a->status = StudyArchive::QUEUED;
-                $a->retry_after = time() + PacsDownloadService::retryDelay((int) $a->attempts);
+                $a->retry_after = time() + \common\components\worker\JobLog::retryDelay((int) $a->attempts);
             } else {
                 $a->status = StudyArchive::ERROR;
             }
         } finally {
             $a->finished_at = time();
-            $a->log = PacsDownloadService::limitLog(CharsetFix::scrub($log), 8000);
+            $a->log = \common\components\worker\JobLog::limit(CharsetFix::scrub($log), 8000);
             $a->save(false);
         }
 

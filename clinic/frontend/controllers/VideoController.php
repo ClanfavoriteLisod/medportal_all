@@ -64,10 +64,10 @@ class VideoController extends PatientBaseController
         $linked = [];
         if ($files !== []) {
             foreach (VideoRecord::alive()->select(['source_path', 'patient_id', 'created_at'])->andWhere(['source_id' => $s->id, 'source_path' => array_column($files, 'path')])->with('patient.cards')->all() as $r) {
-                $linked[$r->source_path] = ((int) $r->patient_id === (int) $patient->id ? Yii::t('medadmin', 'этому пациенту') : VideoActions::patientName($r->patient)) . ', ' . date('d.m.Y', (int) $r->created_at);
+                $linked[$r->source_path] = ((int) $r->patient_id === (int) $patient->id ? Yii::t('medadmin', 'этому пациенту') : \common\components\video\VideoView::patientName($r->patient)) . ', ' . date('d.m.Y', (int) $r->created_at);
             }
         }
-        $names = VideoActions::patientNames($patient);
+        $names = \common\components\video\VideoView::patientNames($patient);
         $fmt = Yii::$app->formatter;
 
         return ['ok' => true, 'total' => $total, 'partial' => $scan['partial'], 'files' => array_map(static fn ($f) => [
@@ -184,7 +184,7 @@ class VideoController extends PatientBaseController
     /** Посмотреть готовое видео (ссылка из хранилища на 1 час; плеер выключен настройкой video.staff_player — скачать); poster=1 — обложка. */
     public function actionWatch(int $id, int $poster = 0)
     {
-        $url = VideoActions::watchUrl($this->findRecord($id), $poster === 1);
+        $url = \common\components\video\VideoView::watchUrl($this->findRecord($id), $poster === 1);
         if ($url === null) {
             throw new NotFoundHttpException(Yii::t('medadmin', 'Видео ещё не готово.'));
         }

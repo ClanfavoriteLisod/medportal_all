@@ -14,7 +14,7 @@ $this->title = $patient->fullname ?: Yii::t('medadmin', 'Пациент {moid}',
 $this->params['breadcrumbs'][] = ['label' => Yii::t('medadmin', 'Пациенты'), 'url' => ['index']];
 $this->params['breadcrumbs'][] = $this->title;
 
-// Вкладки — блоки включённых модулей (AppModule::blocks(), экран medadmin.patient) по порядку; у рабочего места — только выбранные; нет права действия блока
+// Вкладки — блоки включённых модулей (AppModule::blocks(), экран medadmin.patient) по порядку; нет права действия блока
 // (backend → Группы доступа) или блок сам не нужен (например, приём от пациентов выключен) — вкладки нет.
 $blocks = [];
 foreach (ModuleRegistry::blocks('medadmin.patient') as $key => $block) {

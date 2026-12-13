@@ -188,7 +188,7 @@ class PacsDownloadJob extends ActiveRecord
     public function discardFiles(): void
     {
         if ($this->dir !== null && $this->dir !== '') {
-            \common\components\pacs\PacsDownloadService::removeDir((string) $this->dir);
+            \common\components\files\Dirs::remove((string) $this->dir);
         }
         $this->dir = null;
     }
