@@ -30,9 +30,6 @@ $firstTab = (string) array_key_first($blocks);
 <div id="pv-notice"><?= $this->render('_notice', ['notice' => \common\components\consent\ConsentGate::notice((int) $patient->id), 'tone' => \common\components\consent\ConsentGate::noticeTone((int) $patient->id)]) ?></div>
 
     <?php /* success и warning уже показывает общий макет (сверху страницы); здесь — только danger, которого в макете нет */ ?>
-    <?php if (Yii::$app->session->hasFlash('success')): ?>
-        <div class="alert alert-success ma-flash" role="alert"><?= Html::encode(Yii::$app->session->getFlash('success')) ?></div>
-    <?php endif; ?>
     <?php if (Yii::$app->session->hasFlash('danger')): ?>
         <div class="alert alert-danger ma-flash" role="alert"><?= Html::encode(Yii::$app->session->getFlash('danger')) ?></div>
     <?php endif; ?>
