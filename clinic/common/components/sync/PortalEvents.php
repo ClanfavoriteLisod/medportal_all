@@ -2,12 +2,9 @@
 
 declare(strict_types=1);
 
-namespace common\components\retention;
+namespace common\components\sync;
 
 use common\components\i18n\Tr;
-use common\components\sync\EventApi;
-use common\components\sync\PortalClient;
-use common\components\sync\PortalPublisher;
 use common\models\AuditLog;
 use common\models\Patient;
 use common\models\PatientDocument;

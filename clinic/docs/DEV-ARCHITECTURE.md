@@ -189,7 +189,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 |---|---|
 | Новая настройка | `settings.php` своего модуля (`common/modules/<id>/settings.php`; группа — в `settings-groups.php` основы или `config/settings-groups.php` пакета medportal/common); читать через `Yii::$app->settings->get('ключ')`. Если настройка нужна порталу — ключ с `portal` в имени уходит ему автоматически (`PortalPublisher::settingsPayload`) |
 | Новое поле у пациента/кабинета | миграция в `clinic/console/migrations` (и в портале, если поле уходит туда); docblock модели; `PortalPublisher::patientPayload` / `cabinetPayload`; валидация в `PortalCommand.php`; применение на портале в `CommandApplier` |
-| Новое событие портала → клинике | константа и список `TYPES` в `EventApi.php` пакета medportal/portal-link; обработка в `retention/PortalEvents.php` (`case`); подпись и группа в `models/PortalActivity.php` |
+| Новое событие портала → клинике | константа и список `TYPES` в `EventApi.php` пакета medportal/portal-link; обработка в `sync/PortalEvents.php` клиники (`case`); подпись и группа в `models/PortalActivity.php` |
 | Новая команда клиника → портал | метод в `PortalPublisher`, правило в `PortalCommand`, обработка в `CommandApplier` портала; строка в `docs/PORTAL-SYNC.md` (основа: `app/docs/`) |
 | Новый воркер | класс в `console/workers` (наследник `BaseWorker`, метод `tick()`), строка в `console/config/app-workers.php`, при необходимости настройка интервала; описать в `WORKERS.md` |
 | Новый шаг подготовки исследования | `StudyPipeline` (шаги, веса `WEIGHTS`, `activeStep`), воркер и статусы в `PacsDownloadJob`/`StudyArchive`, отображение в `views/patient/_study-steps.php` |

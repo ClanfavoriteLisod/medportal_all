@@ -177,6 +177,8 @@ if ($mode === 'live') {
         'frontend/controllers/DownloadController.php', 'frontend/views/download', 'frontend/views/patient/_downloads.php', 'frontend/blocks/DownloadsBlock.php'] as $rel) {
         $remove[] = $rel;
     }
+    // приём событий портала перенесён из common/components/retention в common/components/sync (2026-12-13)
+    $remove[] = 'common/components/retention/PortalEvents.php';
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }

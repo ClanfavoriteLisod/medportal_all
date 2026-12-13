@@ -2,7 +2,7 @@
 
 namespace console\workers;
 
-use common\components\retention\PortalEvents;
+use common\components\sync\PortalEvents;
 
 /**
  * Воркер portal-fetch: клиника сама забирает с портала события пациентов — скачал архив, открыл документ, попросил «Підготувати образ» (Син-13).
