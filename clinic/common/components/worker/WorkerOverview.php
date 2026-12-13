@@ -45,7 +45,60 @@ final class WorkerOverview
             'staff-notifier' => ['Уведомления сотрудникам', 'Следит за системой (воркеры, PACS, хранилища, портал, МИС, LDAP, диск, сроки) и пишет IT; отправляет сотрудникам письма об уведомлениях; обновляет их почту из LDAP.'],
             'system-monitor' => ['Мониторинг сервера', 'Раз в минуту замеряет диски (системный и диск данных), память, подкачку и нагрузку для панели управления; отмечает подключение и отключение диска данных.', 'system-monitor'],
             'heartbeat' => ['Проверочный', 'Пробный воркер: пишет в журнал «жив». Нужен только для проверки окружения.'],
-        ];
+        ] + self::taskWorkers();
+    }
+
+    /**
+     * Воркеры очередей задач (пакет medportal/tasks): их объявляет модуль «Задачи» по зарегистрированным шагам — task-pacs, task-ftp…
+     *
+     * @return array<string,array{0:string,1:string}>
+     */
+    public static function taskWorkers(): array
+    {
+        if (!class_exists(\common\modules\tasks\TasksModule::class)) {
+            return [];
+        }
+        $kinds = [];
+        foreach (\common\components\tasks\TaskRegistry::steps() as $kind => $_) {
+            $step = \common\components\tasks\TaskRegistry::step((string) $kind);
+            if ($step !== null && !$step instanceof \common\components\tasks\TaskHandoffStep) {
+                $kinds[$step->queue()][] = $step->title();
+            }
+        }
+        $out = [];
+        foreach ((new \common\modules\tasks\TasksModule())->workerDefinitions() as $name => $def) {
+            $queue = (string) $def['queue'];
+            $out[$name] = [
+                'Задачи: ' . mb_strtolower(\common\modules\tasks\TasksModule::QUEUES[$queue] ?? $queue),
+                'Выполняет шаги задач очереди «' . $queue . '»: ' . implode(', ', array_unique($kinds[$queue] ?? [])) . '. Каждый шаг — отдельный процесс, одновременно — до tasks.threads_' . $queue . '. Задачи целиком — backend → «Задачи обработки».',
+            ];
+        }
+
+        return $out;
+    }
+
+    /** Счётчики и текущие шаги очереди задач для страницы. */
+    private static function taskQueue(string $queue, int $now): array
+    {
+        $c = [];
+        foreach ((new \yii\db\Query())->select(['status', 'n' => 'COUNT(*)'])->from('{{%task_step}}')->where(['queue' => $queue])->groupBy('status')->all() as $r) {
+            $c[(string) $r['status']] = (int) $r['n'];
+        }
+        $items = [];
+        $steps = \common\models\TaskStepRecord::find()->where(['queue' => $queue])
+            ->andWhere(['or', ['status' => [\common\models\TaskStepRecord::RUNNING, \common\models\TaskStepRecord::QUEUED, \common\models\TaskStepRecord::ERROR]], ['>', 'finished_at', $now - 3600]])
+            ->orderBy(['id' => SORT_DESC])->limit(self::PREVIEW)->with(['item', 'task'])->all();
+        foreach ($steps as $s) {
+            $title = \common\components\tasks\TaskRegistry::stepTitle((string) $s->kind);
+            $object = 'Задача #' . $s->task_id . ' · ' . $title . ($s->item !== null ? ' · ' . $s->item->label : '');
+            $tone = $s->statusTone();
+            $detail = ($s->units_total ? (int) $s->units_done . ' из ' . (int) $s->units_total : '') . ((string) $s->note !== '' ? ' ' . $s->note : '') . ($s->attempts > 1 ? ' · попытка ' . (int) $s->attempts : '');
+            $items[] = self::item('#' . $s->id, $object, \common\models\TaskStepRecord::statusLabels()[$s->status] ?? $s->status, $tone, trim($detail),
+                $s->started_at ? (int) $s->started_at : null, $s->finished_at ? (int) $s->finished_at : null, $s->status === \common\models\TaskStepRecord::RUNNING ? $s->percent() : ($s->status === \common\models\TaskStepRecord::DONE ? 100 : null),
+                $s->status === \common\models\TaskStepRecord::ERROR || ($s->status === \common\models\TaskStepRecord::QUEUED && (string) $s->error !== '') ? (string) $s->error : null);
+        }
+
+        return ['counts' => [['в очереди', $c['queued'] ?? 0, 'info'], ['выполняется', $c['running'] ?? 0, 'primary'], ['готово', $c['done'] ?? 0, 'success'], ['ошибка', $c['error'] ?? 0, 'danger']], 'items' => $items, 'note' => null];
     }
 
     /** @return array<string,array<string,mixed>> имя воркера => строка worker_state */
@@ -184,6 +237,11 @@ final class WorkerOverview
                 'за последний запуск обработано ' . (int) $st->last_processed . ', с начала работы ' . (int) $st->total_processed . ' (повторные проходы считаются заново); карточек в базе клиники ' . ($cardsInDb[(int) $b->id] ?? 0) . ', в МИС ' . ($st->mis_total === null ? 'ещё не посчитано' : (int) $st->mis_total . ' (на ' . WorkerState::ago((int) $st->mis_total_at, $now) . ')') . ($st->users_synced_at ? ', сотрудники синхронизированы ' . WorkerState::ago((int) $st->users_synced_at, $now) : ''), (int) $st->last_run_at, (int) $st->last_run_at, $failed || $st->in_progress ? null : 100, $st->last_error);
         }
         $q['mis-import'] = ['counts' => [['подразделений без ошибок', $ok, 'success'], ['с ошибкой', $bad, 'danger']], 'items' => $items];
+
+        // ---- очереди задач (task-pacs, task-ftp…)
+        foreach (self::taskWorkers() as $name => $_) {
+            $q[$name] = self::taskQueue(substr($name, 5), $now);
+        }
 
         return $q;
     }

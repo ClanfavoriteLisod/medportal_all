@@ -31,6 +31,11 @@ final class ExportMailStep implements TaskMailStep
         return '';
     }
 
+    public function worker(): string
+    {
+        return 'notification-sender';
+    }
+
     public function run(StepContext $ctx): void
     {
         $e = ExportStepSupport::export($ctx);

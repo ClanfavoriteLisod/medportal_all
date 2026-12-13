@@ -14,6 +14,15 @@
     clearTimeout(timer);
     timer = setTimeout(tick, liveOn ? 300000 : (box.querySelector('[data-pv-live]') ? cfg.fastMs : cfg.slowMs));
   }
+  // заменить содержимое, сохранив раскрытые списки (<details>): иначе после обновления они сворачиваются и страница прыгает
+  function setKeepOpen(el, html) {
+    var d = el.querySelectorAll('details'), open = [], keys = {}, i, k, y = window.scrollY;
+    for (i = 0; i < d.length; i++) { open.push(d[i].open); k = d[i].getAttribute('data-keep'); if (k) { keys[k] = d[i].open; } }
+    el.innerHTML = html;
+    d = el.querySelectorAll('details');
+    for (i = 0; i < d.length; i++) { k = d[i].getAttribute('data-keep'); if (k && k in keys) { d[i].open = keys[k]; } else if (!k && i < open.length) { d[i].open = open[i]; } }
+    window.scrollTo(window.scrollX, y);
+  }
   function tick() {
     if (document.hidden) { clearTimeout(timer); timer = setTimeout(tick, 5000); return; }
     fetch(location.href, {credentials: 'same-origin', cache: 'no-store', headers: {'X-Requested-With': 'XMLHttpRequest'}}).then(function (r) {
@@ -21,7 +30,7 @@
       return r.text();
     }).then(function (html) {
       var n = new DOMParser().parseFromString(html, 'text/html').getElementById(cfg.id);
-      if (n && n.innerHTML !== box.innerHTML) { box.innerHTML = n.innerHTML; }
+      if (n && n.innerHTML !== box.innerHTML) { setKeepOpen(box, n.innerHTML); }
       if (live) { live.setTopics(topics()); }
       next();
     }).catch(function () { clearTimeout(timer); timer = setTimeout(tick, cfg.slowMs); });

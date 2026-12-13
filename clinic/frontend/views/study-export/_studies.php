@@ -13,7 +13,7 @@ $per = StudyExportSteps::perStudy($e);
 $icon = ['done' => '✓', 'active' => '…', 'error' => '✗', 'skip' => '–', 'wait' => '·'];
 $tone = ['done' => 'text-success', 'active' => 'text-primary', 'error' => 'text-danger', 'skip' => 'text-muted', 'wait' => 'text-muted'];
 ?>
-<details class="small">
+<details class="small" data-keep="export-studies-<?= (int) $e->id ?>">
     <summary><?= Yii::t('medadmin', 'Исследований: {n}', ['n' => count($items)]) ?></summary>
     <?php foreach ($items as $it): ?>
         <div><?= Html::encode($it->line()) ?>

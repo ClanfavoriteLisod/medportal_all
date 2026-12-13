@@ -51,5 +51,6 @@ final class ExportFtpStep implements TaskStep
         $ctx->log("Выгружено в хранилище «{$code}»: {$a['name']}, ссылка действует {$days} дн.");
         PatientEvent::log((int) $e->patient_id, 'export', (string) $e->id, 'sent', Tr::fmt('архив для описания выгружен, письмо — {to}', ['to' => (string) $e->recipient_email]));
         @unlink($file); // архив на сервере: копия в папке задачи не нужна
+        $ctx->set('archive', ['name' => (string) $a['name'], 'size' => (int) ($a['size'] ?? 0), 'storage' => $code]);
     }
 }

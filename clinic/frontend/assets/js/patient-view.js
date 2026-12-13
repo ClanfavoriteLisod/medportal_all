@@ -124,13 +124,13 @@
   document.addEventListener('change', function (e) { var x = e.target.closest && e.target.closest('[data-pv-flt] [data-f]'); if (x) { flt[x.getAttribute('data-f')] = x.value; fltApply(); } });
   document.addEventListener('click', function (e) { if (e.target.closest('[data-flt-reset]')) { flt = { sf: '', st: '', af: '', at: '', mod: '' }; fltApply(); } });
   function swap(oldEl, newEl) {
-    var open = [], i, d = oldEl.querySelectorAll('details');
-    for (i = 0; i < d.length; i++) { open.push(d[i].open); }
+    var open = [], keys = {}, i, k, d = oldEl.querySelectorAll('details');
+    for (i = 0; i < d.length; i++) { open.push(d[i].open); k = d[i].getAttribute('data-keep'); if (k) { keys[k] = d[i].open; } }
     var y = window.scrollY;
     oldEl.innerHTML = newEl.innerHTML;
     if (window.pvQr) { window.pvQr(oldEl); }
     d = oldEl.querySelectorAll('details');
-    for (i = 0; i < d.length && i < open.length; i++) { d[i].open = open[i]; }
+    for (i = 0; i < d.length; i++) { k = d[i].getAttribute('data-keep'); if (k && k in keys) { d[i].open = keys[k]; } else if (!k && i < open.length) { d[i].open = open[i]; } }
     window.scrollTo(window.scrollX, y);
     fltApply();
   }
