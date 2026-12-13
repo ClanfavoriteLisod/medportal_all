@@ -30,9 +30,10 @@ final class StudyExportSteps
         // 1. скачивание: файлов получено из ожидаемых по всем заданиям
         $dl = $dlActive = $dlErr = 0;
         $prep = $prepActive = $prepErr = 0;
-        // доля по каждому исследованию отдельно, затем среднее по всем: у ещё не начатых исследований число файлов неизвестно,
-        // и общая сумма «файлов получено / ожидается» доходила бы до 100% на первом исследовании, а потом откатывалась
+        // доля каждого исследования, взвешенная по числу снимков (из PACS при постановке): 10 снимков US не дают «50%» рядом с 649 снимками MR
         $dlFrac = $prepFrac = 0.0;
+        $weight = static fn ($j): int => max(1, (int) ($j?->files_expected ?? 0));
+        $wSum = array_sum(array_map($weight, array_filter($jobs))) ?: 1;
         $frac = static fn ($d, $t): float => (int) $t > 0 ? min(1.0, max(0.0, (int) $d / (int) $t)) : 0.0;
         foreach ($jobs as $j) {
             if ($j === null) {
@@ -41,8 +42,9 @@ final class StudyExportSteps
             $after = in_array($j->status, self::AFTER_DOWNLOAD, true);
             $dl += $after ? 1 : 0;
             $dlActive += $j->status === PacsDownloadJob::RUNNING ? 1 : 0;
-            $dlFrac += $after ? 1.0 : ($j->status === PacsDownloadJob::RUNNING ? $frac($j->files_got, $j->files_expected) : 0.0);
-            $prepFrac += match ($j->status) { // шаг «Сжатие» = сжатие (первая половина) + подготовка (вторая)
+            $w = $weight($j);
+            $dlFrac += $w * ($after ? 1.0 : ($j->status === PacsDownloadJob::RUNNING ? $frac($j->files_got, $j->files_expected) : 0.0));
+            $prepFrac += $w * match ($j->status) { // шаг «Сжатие» = сжатие (первая половина) + подготовка (вторая)
                 PacsDownloadJob::DONE => 1.0,
                 PacsDownloadJob::COMPRESSING => 0.5 * $frac($j->compress_done, $j->compress_total),
                 PacsDownloadJob::COMPRESSED => 0.5,
@@ -65,7 +67,7 @@ final class StudyExportSteps
             $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'error', $cnt($dl)];
         } elseif ($dlActive > 0 || ($dl > 0 && !WorkerState::isDown('pacs-download'))) { // между исследованиями (одно скачано, следующее ещё не начато) — шаг идёт
             $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'active', $cnt($dl)];
-            $pct[0] = $n > 0 ? (int) floor(100 * $dlFrac / $n) : null;
+            $pct[0] = (int) floor(100 * $dlFrac / $wSum);
         } else {
             $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'wait', ($dl > 0 ? $cnt($dl) . ' · ' : '') . WorkerState::waitNote('pacs-download')];
         }
@@ -75,7 +77,7 @@ final class StudyExportSteps
             $steps[] = [Yii::t('medadmin', 'Сжатие'), 'error', $cnt($prep)];
         } elseif ($prepActive > 0 || ($prep > 0 && !WorkerState::isDown('pacs-compress'))) {
             $steps[] = [Yii::t('medadmin', 'Сжатие'), 'active', $cnt($prep)];
-            $pct[1] = $n > 0 ? (int) floor(100 * $prepFrac / $n) : null;
+            $pct[1] = (int) floor(100 * $prepFrac / $wSum);
         } else {
             $steps[] = [Yii::t('medadmin', 'Сжатие'), 'wait', $dl > 0 ? WorkerState::waitNote('pacs-compress') : ''];
         }

@@ -132,6 +132,9 @@ class PacsDownloadJob extends ActiveRecord
         if ($this->study_datetime === null && !empty($study['study_datetime'])) {
             $this->study_datetime = substr((string) $study['study_datetime'], 0, 19);
         }
+        if ($this->files_expected === null && (int) ($study['num_instances'] ?? 0) > 0) {
+            $this->files_expected = (int) $study['num_instances']; // сколько снимков — известно из PACS сразу (скачивание уточнит): ход по объёму с самого начала
+        }
     }
 
     /** Повторить задание вручную (ошибка или отмена): сбрасывает счётчик попыток. */
