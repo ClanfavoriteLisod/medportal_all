@@ -1282,12 +1282,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-live.git",
-                "reference": "bf6f47ce59b742ec135f94e4a8b55346f3d18470"
+                "reference": "ac262f2aa3aea06376b7946bec2af824e9df0675"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-live/zipball/bf6f47ce59b742ec135f94e4a8b55346f3d18470",
-                "reference": "bf6f47ce59b742ec135f94e4a8b55346f3d18470",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-live/zipball/ac262f2aa3aea06376b7946bec2af824e9df0675",
+                "reference": "ac262f2aa3aea06376b7946bec2af824e9df0675",
                 "shasum": ""
             },
             "require": {
@@ -1310,7 +1310,7 @@
                 "source": "https://github.com/ClanfavoriteLisod/medportal-live/tree/lisod/packages",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-live/issues"
             },
-            "time": "2026-12-11T22:12:31+00:00"
+            "time": "2026-12-13T09:07:56+00:00"
         },
         {
             "name": "medportal/mis",
@@ -1438,12 +1438,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-portal-link.git",
-                "reference": "72c48995fef1c51fdad42b3ce1f9e4f83940e6b2"
+                "reference": "017265e19a8e63ae2ac98f72d395d2b1af49725e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-link/zipball/72c48995fef1c51fdad42b3ce1f9e4f83940e6b2",
-                "reference": "72c48995fef1c51fdad42b3ce1f9e4f83940e6b2",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-link/zipball/017265e19a8e63ae2ac98f72d395d2b1af49725e",
+                "reference": "017265e19a8e63ae2ac98f72d395d2b1af49725e",
                 "shasum": ""
             },
             "require": {
@@ -1467,7 +1467,7 @@
                 "source": "https://github.com/ClanfavoriteLisod/medportal-portal-link/tree/lisod/packages",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-portal-link/issues"
             },
-            "time": "2026-12-11T22:05:13+00:00"
+            "time": "2026-12-13T08:52:27+00:00"
         },
         {
             "name": "medportal/sms",
@@ -1510,12 +1510,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-storage.git",
-                "reference": "6e0010dfaaabf9e519ac365e14570e3576663b3b"
+                "reference": "8cca5cb52ff8f341ab8198c530f744ce8a37fd67"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-storage/zipball/6e0010dfaaabf9e519ac365e14570e3576663b3b",
-                "reference": "6e0010dfaaabf9e519ac365e14570e3576663b3b",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-storage/zipball/8cca5cb52ff8f341ab8198c530f744ce8a37fd67",
+                "reference": "8cca5cb52ff8f341ab8198c530f744ce8a37fd67",
                 "shasum": ""
             },
             "require": {
@@ -1540,7 +1540,7 @@
                 "source": "https://github.com/ClanfavoriteLisod/medportal-storage/tree/lisod/packages",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-storage/issues"
             },
-            "time": "2026-12-12T22:18:49+00:00"
+            "time": "2026-12-13T08:48:17+00:00"
         },
         {
             "name": "medportal/templates",
