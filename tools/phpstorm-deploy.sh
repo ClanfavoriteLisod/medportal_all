@@ -30,6 +30,7 @@ root="/var/www/$NAME/public"
 
 php -r '
 [$here, $app, $root, $server, $print] = array_slice($argv, 1);
+$root = "/" . ltrim($root, "/"); // путь на сервере передан без ведущего «/»: Git Bash в Windows иначе превращает его в C:/Program Files/Git/…
 $c = json_decode((string) file_get_contents("$here/$app/composer.json"), true) ?: [];
 $pkgs = [];
 foreach ((array) ($c["repositories"] ?? []) as $r) {
@@ -83,7 +84,7 @@ if (is_file($f)) {
 }
 file_put_contents($f, $x);
 echo "записано: .idea/deployment.xml (сервер «", $server, "», ", count($map), " соответствий", is_file("$f.bak") ? "; прежний — .idea/deployment.xml.bak" : "", ")\n";
-' "$here" "$app" "$root" "$NAME" "$PRINT"
+' "$here" "$app" "${root#/}" "$NAME" "$PRINT"
 (( PRINT )) || cat <<EOF
 Дальше: PhpStorm → Deployment: сервер SFTP с именем «$NAME» (Root path «/»), если его ещё нет; перезапустить PhpStorm.
 Проверка: Tools → Deployment → Browse Remote Host; сохранить любой файл в $app/ — в журнале File Transfers строка про $root.

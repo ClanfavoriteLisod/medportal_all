@@ -14,13 +14,15 @@
 #    (medportal-dev), Root path «/». Запускать снова после добавления пакета или смены ветки пакетов.
 # 3. .idea/vcs.xml — репозитории git для PhpStorm: medportal_all и каждый пакет vendor/medportal/<имя> (вручную
 #    «Сопоставление каталогов» заполнять не нужно). Прежний файл — в .idea/vcs.xml.bak.
+# 4. .idea/*.iml — снять «Исключено» с vendor/medportal и пакетов: иначе PhpStorm считает их «за пределами проекта»
+#    и не заливает правки пакетов на сервер. Прежний файл — в *.iml.bak.
 set -Eeuo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"   # корень репозитория (скрипт лежит в tools/)
 ENV_=dev
 case "${1:-}" in
     "") ;;
     --no-deploy) ENV_="" ;;
-    -h|--help) sed -n 2,16p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,18p "$0"; exit 0 ;;
     *) ENV_="$1" ;;
 esac
 command -v composer >/dev/null 2>&1 || { echo "composer не найден: установите его (getcomposer.org) и запустите снова" >&2; exit 1; }
@@ -48,6 +50,19 @@ mkdir -p .idea
 } > .idea/vcs.xml.new
 mv .idea/vcs.xml.new .idea/vcs.xml
 echo "записано: medportal_all и пакетов — $(grep -c 'vendor/medportal/' .idea/vcs.xml) (PhpStorm подхватит сам или после перезапуска)"
+echo "== пакеты medportal — часть проекта (.idea/*.iml)"
+php -r '
+foreach (glob(".idea/*.iml") ?: [] as $f) {
+    $x = (string) file_get_contents($f);
+    $n = 0;
+    $y = preg_replace_callback("#\s*<excludeFolder url=\"file://\\\$MODULE_DIR\\\$/([^\"]*)\"\s*/>#", function ($m) use (&$n) {
+        if (preg_match("#^vendor(/medportal(/[^/]+)?)?/?$#", $m[1]) === 1) { $n++; return ""; }
+        return $m[0];
+    }, $x);
+    if ($n > 0) { copy($f, "$f.bak"); file_put_contents($f, $y); }
+    echo $n > 0 ? "$f: снято исключений — $n (прежний — $f.bak)\n" : "$f: исключений vendor/medportal нет\n";
+}
+' || echo "внимание: .idea/*.iml не разобран — снимите «Исключено» с vendor/medportal вручную (Настройки → Каталоги)" >&2
 echo "готово: vendor/ (основа — vendor/medportal/core, ветка $(git -C vendor/medportal/core rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?'))"
 
 if [ -n "$ENV_" ]; then
