@@ -1168,12 +1168,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-core.git",
-                "reference": "6d7164ea44449bf0e872226fe983eb28d840ce0f"
+                "reference": "7d0a3bfa28adca39277340d7e7f0342e3f6b9172"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-core/zipball/6d7164ea44449bf0e872226fe983eb28d840ce0f",
-                "reference": "6d7164ea44449bf0e872226fe983eb28d840ce0f",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-core/zipball/7d0a3bfa28adca39277340d7e7f0342e3f6b9172",
+                "reference": "7d0a3bfa28adca39277340d7e7f0342e3f6b9172",
                 "shasum": ""
             },
             "require": {
@@ -1207,7 +1207,7 @@
                 "source": "https://github.com/ClanfavoriteLisod/medportal-core/tree/main",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-core/issues"
             },
-            "time": "2026-12-13T20:06:05+00:00"
+            "time": "2026-12-13T20:17:46+00:00"
         },
         {
             "name": "medportal/dicomtools",
