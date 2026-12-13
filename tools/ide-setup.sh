@@ -37,7 +37,7 @@ for d in vendor/medportal/*/; do
     d="${d%/}"
     [ -d "$d/.git" ] || continue
     git -C "$d" symbolic-ref -q HEAD >/dev/null && continue          # уже на ветке — не трогаем
-    git -C "$d" fetch -q origin main 2>/dev/null || true
+    git -C "$d" fetch -q --prune origin "+refs/heads/main:refs/remotes/origin/main" 2>/dev/null || true
     if [ "$(git -C "$d" rev-parse HEAD)" = "$(git -C "$d" rev-parse -q --verify origin/main 2>/dev/null)" ]; then
         git -C "$d" checkout -q -B main origin/main && echo "  ${d##*/}: main"
     else
