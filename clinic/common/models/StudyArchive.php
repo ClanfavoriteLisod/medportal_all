@@ -10,7 +10,8 @@ use yii\db\ActiveRecord;
  * Защищённый архив исследования (ZIP с паролем).
  *
  * @property int $id
- * @property int $job_id
+ * @property int|null $job_id задание скачивания (прежний путь); пусто — архив делается задачей
+ * @property int|null $task_id задача «Выгрузка подтверждённого исследования» (пакет medportal/tasks, spec/TASKS.md); пусто — прежний путь (archive-builder, archive-upload)
  * @property int|null $patient_id
  * @property string $study_iuid
  * @property string|null $name имя файла без расширения
@@ -109,6 +110,12 @@ class StudyArchive extends ActiveRecord
     public function plainPassword(): ?string
     {
         return SecretBox::decrypt($this->password);
+    }
+
+    /** Задача, которой делается архив (пакет medportal/tasks); null — прежний путь или задача уже убрана уборкой. */
+    public function task(): ?\Medportal\Tasks\Models\Task
+    {
+        return $this->task_id && class_exists(\Medportal\Tasks\Models\Task::class) ? \Medportal\Tasks\Models\Task::findOne((int) $this->task_id) : null;
     }
 
     /** Создаёт запись архива для скачанного задания (пароль генерируется один раз и хранится зашифрованным). */

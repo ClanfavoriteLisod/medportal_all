@@ -85,8 +85,8 @@ final class StudyDecision
                 StudyPublication::notifyRepublished($patient, $iuid, $row->study_datetime);
             }
             if ($decision === \common\models\PatientStudyApproval::APPROVED) {
-                // approve запускает скачивание в фоне (ТЗ И-5): задание в очереди, его возьмёт воркер pacs-download
-                \common\models\PacsDownloadJob::enqueue($iuid, (int) $patient->id, $userId, isset($st['server_id']) ? (int) $st['server_id'] : null, $st);
+                // approve запускает подготовку архива в фоне (ТЗ И-5): задача «Выгрузка подтверждённого исследования» (spec/TASKS.md)
+                StudyTasks::start($patient, $st, $userId);
             } else {
                 \common\models\PacsDownloadJob::updateAll(['status' => \common\models\PacsDownloadJob::CANCELLED], ['study_iuid' => $iuid, 'profile' => 'portal', 'status' => [\common\models\PacsDownloadJob::QUEUED, \common\models\PacsDownloadJob::DOWNLOADED]]);
                 StudyPublication::cancelPublication($patient, $iuid);

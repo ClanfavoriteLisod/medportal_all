@@ -16,16 +16,17 @@ use yii\helpers\Html;
                                 <?php
                                 // подпись состояния архива, размер, срок, открытия и действия
                                 $deleted = $ar->retention_state === 'deleted';
+                                $taskErr = $ar->task_id !== null && $ar->task()?->status === 'error'; // задача архива остановилась с ошибкой (spec/TASKS.md): «Повторить»
                                 if ($deleted) {
                                     $tone = 'secondary';
-                                } elseif ($ar->status === 'error' || $ar->upload_status === 'error') {
+                                } elseif ($ar->status === 'error' || $ar->upload_status === 'error' || $taskErr) {
                                     $tone = 'danger';
                                 } else {
                                     $tone = $ar->status === 'ready' && $ar->upload_status === 'uploaded' ? 'success' : 'primary';
                                 }
                                 if ($deleted) {
                                     $label = Yii::t('medadmin', 'Архив удалён');
-                                } elseif ($ar->status === 'error') {
+                                } elseif ($ar->status === 'error' || ($taskErr && $ar->status !== 'ready')) {
                                     $label = Yii::t('medadmin', 'Ошибка подготовки');
                                 } elseif ($ar->status !== 'ready') {
                                     $label = $ar->status === 'queued' ? Yii::t('medadmin', 'В очереди на подготовку') : Yii::t('medadmin', 'Готовится');
@@ -47,6 +48,7 @@ use yii\helpers\Html;
                                     </dl>
                                 </div>
                                 <div class="pv-foot">
+                                    <?php if ($taskErr && \frontend\components\Cabinet::can('study/archive-retry')): ?><?= Html::beginForm(['study/archive-retry', 'id' => $patient->id], 'post', ['class' => 'd-inline']) ?><?= Html::hiddenInput('iuid', $st['study_iuid']) ?><?= Html::submitButton(Yii::t('medadmin', 'Повторить'), ['class' => 'btn btn-sm btn-outline-primary', 'title' => Yii::t('medadmin', 'Продолжить с шага, на котором была ошибка')]) ?><?= Html::endForm() ?><?php endif; ?>
                                     <?php if ($system && !$deleted && $ar->status === 'ready' && $ar->upload_status === 'uploaded'): ?><?= Html::a(Yii::t('medadmin', 'Ссылка на архив'), ['study/archive-download', 'id' => $patient->id, 'iuid' => $st['study_iuid']], ['class' => 'btn btn-sm btn-outline-primary', 'data-booklet' => '1']) ?><?php endif; ?>
                                     <?php if ($canRebuild): ?>
                                         <?php if (\frontend\components\Cabinet::can('study/archive-rebuild')): ?><?= Html::beginForm(['study/archive-rebuild', 'id' => $patient->id], 'post', ['class' => 'd-inline']) ?><?= Html::hiddenInput('iuid', $st['study_iuid']) ?><?= Html::submitButton(Yii::t('medadmin', 'Создать заново'), ['class' => 'btn btn-sm btn-outline-secondary', 'data-confirm' => Yii::t('medadmin', 'Создать архив заново из PACS?')]) ?><?= Html::endForm() ?><?php endif; ?>

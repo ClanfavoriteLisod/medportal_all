@@ -30,6 +30,7 @@ class StudyPublication
             \common\models\PortalShare::close((int) $patient->id, $iuid, null, Tr::src('публикация отменена'));
         }
         $J::updateAll(['status' => $J::CANCELLED, 'error' => Tr::store(Tr::src('публикация отменена'))], ['study_iuid' => $iuid, 'status' => [$J::QUEUED, $J::RUNNING, $J::DOWNLOADED, $J::COMPRESSING, $J::COMPRESSED, $J::PREPARING]]);
+        StudyTasks::cancel((int) $patient->id, $iuid, Tr::src('публикация отменена')); // задача архива останавливается, недоделанный архив убирает её шаблон
         foreach (self::archives($patient, $iuid) as $a) {
             if ($a->status === $A::READY && $a->upload_status === $A::UP_DONE) {
                 continue;
@@ -163,6 +164,7 @@ class StudyPublication
     /** Удаляет архивы исследования: объект в хранилище, локальный файл, запись. @return int сколько архивов убрано */
     public static function removeArchives(Patient $patient, string $iuid, string $why): int
     {
+        StudyTasks::cancel((int) $patient->id, $iuid, $why); // идущая задача архива больше не нужна
         $n = 0;
         foreach (self::archives($patient, $iuid) as $a) {
             \common\components\storage\StorageCheck::dropQuietly($a->storage_key, $a->storage_code);

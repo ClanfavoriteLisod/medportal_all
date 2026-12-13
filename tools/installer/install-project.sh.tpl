@@ -784,6 +784,9 @@ elif [[ -f "$UNIT_SRC" && -d /etc/systemd/system ]]; then
     want=""
     systemctl is-enabled --quiet "${NAME}-worker@study-export" 2>/dev/null && want="$want task-pacs task-compress task-prepare task-archive task-ftp"
     systemctl is-enabled --quiet "${NAME}-worker@video-copy" 2>/dev/null && want="$want task-video task-cloud"
+    # Архив подтверждённого исследования для портала — тоже задачей (с 2026-12-13): при включённом archive-builder (он, pacs-* и archive-upload
+    # доделывают начатое по-старому, archive-upload — ещё «Выгрузить заново») — очереди её шагов: скачивание, сжатие, подготовка, упаковка, хранилище и портал.
+    systemctl is-enabled --quiet "${NAME}-worker@archive-builder" 2>/dev/null && want="$want task-pacs task-compress task-prepare task-archive task-cloud"
     if [[ -n "$want" ]]; then
         known="$(as_web "$PHP_BIN" "$YII" worker/list 2>/dev/null)"
         task_units=""
@@ -834,6 +837,7 @@ if [[ "$PROJECT" == "clinic" ]]; then
     info "Воркер «Документы из МИС» (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@misdoc-sync"
     info "Выгрузка для описания (задачи): systemctl enable --now ${NAME}-worker@study-export ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-ftp"
     info "Видео процедур (задачи): systemctl enable --now ${NAME}-worker@video-copy ${NAME}-worker@video-upload ${NAME}-worker@task-video ${NAME}-worker@task-cloud"
+    info "Архив исследований для портала (задачи): systemctl enable --now ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-cloud"
 fi
 
 # Документы из МИС: PDF через Chromium (настройка модуля «Чем создавать PDF» = Chromium); без него — dompdf

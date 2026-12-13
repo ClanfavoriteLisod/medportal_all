@@ -306,8 +306,7 @@ class PacsStudyFinder
             unset($st);
             $decisions = \common\models\PatientStudyApproval::forPatient((int) $patient->id);
             $sizes = \common\models\PacsStudySize::forIuids(array_column($studies, 'study_iuid'));
-            $jobs = \common\models\PacsDownloadJob::latestFor(array_column($studies, 'study_iuid'));
-            $archives = \common\models\StudyArchive::forJobs(array_map(static fn ($j) => (int) $j->id, $jobs));
+            $latest = StudyTasks::latestFor((int) $patient->id, array_column($studies, 'study_iuid')); // задание прежнего пути или ход задачи архива
             $extras = self::extras($studies);
             foreach ($studies as &$st) {
                 $st['decision'] = isset($decisions[$st['study_iuid']]) ? $decisions[$st['study_iuid']]->decision : null;
@@ -315,13 +314,13 @@ class PacsStudyFinder
                 $st['decided_at'] = isset($decisions[$st['study_iuid']]) ? (int) $decisions[$st['study_iuid']]->decided_at : null;
                 $st['size'] = $sizes[$st['study_iuid']] ?? null;
                 $st += $extras[$st['server_id'] . ':' . $st['pk']] ?? [];
-                $st['job'] = $jobs[$st['study_iuid']] ?? null;
-                $st['archive'] = isset($jobs[$st['study_iuid']]) ? ($archives[(int) $jobs[$st['study_iuid']]->id] ?? null) : null;
+                $st['job'] = $latest[$st['study_iuid']]['job'] ?? null;
+                $st['archive'] = $latest[$st['study_iuid']]['archive'] ?? null;
                 if ($st['archive'] !== null && $st['archive']->retention_state === 'deleted') {
                     // архив стёрт вместе с кабинетом пациента: запись остаётся в истории и в списке «Сроки хранения», но у исследования его уже нет —
                     // карточка выглядит как у ещё не обработанного (подтвердить — и архив создастся заново), без статуса «Архив удалён»
                     $st['archive'] = null;
-                    if (in_array($st['job']->status, [\common\models\PacsDownloadJob::DONE, \common\models\PacsDownloadJob::CANCELLED], true)) {
+                    if ($st['job'] === null || in_array($st['job']->status, [\common\models\PacsDownloadJob::DONE, \common\models\PacsDownloadJob::CANCELLED], true)) {
                         $st['job'] = null;
                     }
                 }

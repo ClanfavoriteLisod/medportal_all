@@ -114,6 +114,15 @@ class StudyController extends PatientBaseController
         return $this->done($patient, static fn () => StudyActions::reupload($patient, $st));
     }
 
+    /** Повторить задачу архива с шага, на котором была ошибка (spec/TASKS.md): сделанные шаги не повторяются. */
+    public function actionArchiveRetry(int $id)
+    {
+        $patient = $this->findPatient($id);
+        $st = StudyDecision::find($patient, (string) Yii::$app->request->post('iuid'));
+
+        return $this->done($patient, static fn () => StudyActions::retry($patient, $st));
+    }
+
     /** Создать архив заново: старый удаляется, исследование снова скачивается из PACS, упаковывается (новый пароль) и выгружается. */
     public function actionArchiveRebuild(int $id)
     {

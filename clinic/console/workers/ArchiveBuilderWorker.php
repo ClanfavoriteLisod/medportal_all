@@ -25,12 +25,12 @@ class ArchiveBuilderWorker extends BaseWorker
     {
         if (!$this->booted) {
             // предыдущий экземпляр воркера остановлен (блокировка воркера единственная): незавершённые упаковки начинаем заново
-            StudyArchive::updateAll(['status' => StudyArchive::QUEUED, 'retry_after' => null], ['status' => StudyArchive::RUNNING]);
+            StudyArchive::updateAll(['status' => StudyArchive::QUEUED, 'retry_after' => null], ['status' => StudyArchive::RUNNING, 'task_id' => null]);
             $this->booted = true;
         }
         $this->enqueueNew();
 
-        $a = StudyArchive::find()->where(['status' => StudyArchive::QUEUED])
+        $a = StudyArchive::find()->where(['status' => StudyArchive::QUEUED, 'task_id' => null]) // архивы задач упаковывает шаг archive.pack
             ->andWhere(['or', ['retry_after' => null], ['<=', 'retry_after', time()]])
             ->orderBy(['id' => SORT_ASC])->one();
         if ($a === null) {

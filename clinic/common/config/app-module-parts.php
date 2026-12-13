@@ -60,12 +60,17 @@ return [
                 ],
             ],
         'extensions' => [
-                // виды шагов задач (пакет medportal/tasks, spec/TASKS.md): скачивание и обработка исследования в папке задачи
+                // задачи (пакет medportal/tasks, spec/TASKS.md): шаги скачивания и обработки исследования в папке задачи (их берут и другие шаблоны),
+                // задача «Выгрузка подтверждённого исследования» (архив для портала) и её общие шаги
+                'task.template' => ['portal_archive' => \common\components\pacs\steps\StudyArchiveTemplate::class],
                 'task.step' => [
                     'pacs.download' => \common\components\pacs\steps\PacsDownloadStep::class,
                     'dicom.compress' => \common\components\pacs\steps\DicomCompressStep::class,
                     'dicom.dicomdir' => \common\components\pacs\steps\DicomdirStep::class,
                     'dicom.viewer' => \common\components\pacs\steps\DicomViewerStep::class,
+                    'archive.pack' => \common\components\pacs\steps\ArchivePackStep::class,
+                    'archive.upload' => \common\components\pacs\steps\ArchiveUploadStep::class,
+                    'archive.portal' => \common\components\pacs\steps\ArchivePortalStep::class,
                 ],
             ],
     ],

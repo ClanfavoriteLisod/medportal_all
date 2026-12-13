@@ -66,7 +66,7 @@ final class StudyProgress
      * Исследования пациента с заданием, архивом и решением — только из базы (без обращения к PACS): для частого опроса хода подготовки.
      *
      * @param string[] $uids study_iuid нужных исследований
-     * @return array<int,array{study_iuid:string,job:?PacsDownloadJob,archive:?StudyArchive,decision:?string}>
+     * @return array<int,array{study_iuid:string,job:PacsDownloadJob|StudyTaskJob|null,archive:?StudyArchive,decision:?string}>
      */
     public static function forStudies(Patient $patient, array $uids): array
     {
@@ -75,15 +75,13 @@ final class StudyProgress
             return [];
         }
         $decisions = PatientStudyApproval::forPatient((int) $patient->id);
-        $jobs = PacsDownloadJob::latestFor($uids);
-        $archives = StudyArchive::forJobs(array_map(static fn ($j): int => (int) $j->id, $jobs));
+        $latest = StudyTasks::latestFor((int) $patient->id, $uids); // задание прежнего пути или ход задачи архива — в одном виде
         $out = [];
         foreach ($uids as $uid) {
-            $job = $jobs[$uid] ?? null;
             $out[] = [
                 'study_iuid' => $uid,
-                'job' => $job,
-                'archive' => $job === null ? null : ($archives[(int) $job->id] ?? null),
+                'job' => $latest[$uid]['job'] ?? null,
+                'archive' => $latest[$uid]['archive'] ?? null,
                 'decision' => isset($decisions[$uid]) ? $decisions[$uid]->decision : null,
             ];
         }

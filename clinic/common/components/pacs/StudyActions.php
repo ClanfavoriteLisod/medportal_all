@@ -90,6 +90,21 @@ final class StudyActions
         return Yii::t('medadmin', 'Выгрузка поставлена в очередь (воркер archive-upload): будет новая ссылка и срок хранения.');
     }
 
+    /** Повторить задачу архива с ошибкой: с шага, на котором остановилась (скачанное и упакованное не повторяется). */
+    public static function retry(Patient $patient, array $st): string
+    {
+        $iuid = (string) $st['study_iuid'];
+        $a = StudyArchive::find()->where(['patient_id' => $patient->id, 'study_iuid' => $iuid])->andWhere(['not', ['task_id' => null]])->orderBy(['id' => SORT_DESC])->one();
+        $task = $a?->task();
+        if ($task === null || $task->status !== \Medportal\Tasks\Models\Task::ERROR) {
+            throw new ActionException(Yii::t('medadmin', 'Повторить можно только подготовку архива, остановленную ошибкой.'));
+        }
+        \Medportal\Tasks\Engine::retry($task);
+        PatientEvent::study((int) $patient->id, $iuid, 'archive_retry', Tr::src('подготовка архива продолжена после ошибки'));
+
+        return Yii::t('medadmin', 'Подготовка архива продолжится с шага, на котором была ошибка.');
+    }
+
     /** Создать архив заново: старый удаляется, исследование снова скачивается из PACS, упаковывается (новый пароль) и выгружается. */
     public static function rebuild(Patient $patient, array $st, int $userId): string
     {
@@ -100,11 +115,16 @@ final class StudyActions
         }
         StudyPublication::removeArchives($patient, $iuid, Tr::src('удалено для пересоздания'));
         PatientEvent::study((int) $patient->id, $iuid, 'archive_rebuild', Tr::src('архив создаётся заново (загрузка из PACS)'));
-        $job = PacsDownloadJob::latestFor([$iuid])[$iuid] ?? null;
-        if ($job !== null) {
-            $job->requeue();
+        if (StudyTasks::enabled()) {
+            PacsDownloadJob::updateAll(['status' => PacsDownloadJob::CANCELLED, 'error' => Tr::store(Tr::src('архив создаётся заново'))], ['study_iuid' => $iuid, 'profile' => PrepareProfile::PORTAL, 'status' => [PacsDownloadJob::QUEUED, PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSED, PacsDownloadJob::DONE]]);
+            StudyTasks::create($patient, $st, $userId); // новая задача: скачать, обработать, упаковать (новый пароль), выгрузить
         } else {
-            PacsDownloadJob::enqueue($iuid, (int) $patient->id, $userId, isset($st['server_id']) ? (int) $st['server_id'] : null, $st);
+            $job = PacsDownloadJob::latestFor([$iuid])[$iuid] ?? null;
+            if ($job !== null) {
+                $job->requeue();
+            } else {
+                PacsDownloadJob::enqueue($iuid, (int) $patient->id, $userId, isset($st['server_id']) ? (int) $st['server_id'] : null, $st);
+            }
         }
         try {
             PortalPublisher::approved($patient, $st);

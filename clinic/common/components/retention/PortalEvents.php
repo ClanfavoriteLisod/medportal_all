@@ -295,6 +295,21 @@ class PortalEvents
 
             return;
         }
+        if (\common\components\pacs\StudyTasks::enabled()) {
+            $last = \common\components\pacs\StudyTasks::latestFor($patientId, [$uid])[$uid] ?? ['job' => null, 'archive' => null];
+            $busyTask = $last['archive']?->task()?->status === \Medportal\Tasks\Models\Task::ACTIVE;
+            $busyJob = $last['job'] instanceof PacsDownloadJob && in_array($last['job']->status, [PacsDownloadJob::QUEUED, PacsDownloadJob::RUNNING, PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSING, PacsDownloadJob::COMPRESSED, PacsDownloadJob::PREPARING], true);
+            if ($busyTask || $busyJob) {
+                $req->finish(RetentionRequest::DONE, Tr::src('уже готовится'));
+            } else {
+                \common\components\pacs\StudyTasks::create($patient, $study + ['pat_id' => $snap->pacs_pat_id], null); // новая задача: «подготовить заново» не повторяет старую
+                $req->finish(RetentionRequest::DONE, Tr::src('исследование поставлено на скачивание из PACS'));
+            }
+            PortalPublisher::approved($patient, $study); // пациент видит «готується»
+            \common\models\PatientEvent::study($patientId, $uid, 'rebuild_request', Tr::src('пациент попросил подготовить исследование заново'));
+
+            return;
+        }
         $job = PacsDownloadJob::latestFor([$uid])[$uid] ?? null;
         if ($job !== null && in_array($job->status, [PacsDownloadJob::QUEUED, PacsDownloadJob::RUNNING, PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSING, PacsDownloadJob::COMPRESSED, PacsDownloadJob::PREPARING], true)) {
             $req->finish(RetentionRequest::DONE, Tr::src('уже готовится'));

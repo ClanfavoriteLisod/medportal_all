@@ -68,6 +68,7 @@ abstract class StaffController extends SecuredController
             'reupload' => ['post'],
             'archive-reupload' => ['post'],
             'archive-rebuild' => ['post'],
+            'archive-retry' => ['post'],
             'archive-delete' => ['post'],
             'upload' => ['post'],
             'replace' => ['post'],
