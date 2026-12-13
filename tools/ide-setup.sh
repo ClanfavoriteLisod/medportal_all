@@ -28,7 +28,7 @@ esac
 command -v composer >/dev/null 2>&1 || { echo "composer не найден: установите его (getcomposer.org) и запустите снова" >&2; exit 1; }
 cd "$here"
 echo "== composer install"
-composer install --no-interaction --no-progress --no-scripts --ignore-platform-reqs \
+composer install --no-interaction --no-progress --no-scripts --ignore-platform-req='ext-*' \
     || { echo "composer install не удался: без vendor/medportal/* сборка не пойдёт, а IDE не увидит классы" >&2; exit 1; }
 [ -d vendor/medportal/core/.git ] || echo "внимание: vendor/medportal/core поставлен не git-клоном — для правок основы: composer reinstall medportal/core --prefer-source" >&2
 rm -rf .ide   # прежний вариант (vendor в .ide/) больше не нужен

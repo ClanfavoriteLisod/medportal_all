@@ -103,6 +103,9 @@
         }
     ],
     "config": {
+        "platform": {
+            "php": "8.2.0"
+        },
         "preferred-install": {
             "medportal/*": "source",
             "*": "dist"
