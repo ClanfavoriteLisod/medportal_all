@@ -125,7 +125,7 @@ git push
 ## 8. Работа каждый день
 
 1. **Обновиться:** Git → Update Project (Ctrl+T) — подтягивает medportal_all и все пакеты. Не `composer update`: при незакоммиченных правках в пакете он предложит их выбросить.
-2. **Ветка под задачу:** `max/<тема>` — в medportal_all от `dev`, в пакетах от `main`. С «Execute branch operations on all roots» ветка создаётся сразу везде — имя одно во всех репозиториях. `main` medportal_all не трогаем (выпуск — tools/release.sh).
+2. **Ветка под задачу:** `max/<тема>` — в medportal_all от `dev`, в пакетах от `main`. С «Execute branch operations on all roots» ветка создаётся сразу везде — имя одно во всех репозиториях. `main` medportal_all не трогаем (выпуск — tools/release.sh). Задача готова → `./tools/merge.sh` (MergeTask): слияние в `dev` / `main` пакетов, push, composer.lock, удаление ветки.
 3. **Правка:** код клиники — `clinic/`, портала — `portal/`, основа и пакеты — `vendor/medportal/<имя>` (где что лежит — README.md). Сохранили — файл уже на dev, обновите страницу.
 4. **Чего автозагрузка не делает:**
    - новая миграция → `./tools/remote.sh dev migrate` (DevMigrate);
