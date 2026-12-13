@@ -66,6 +66,17 @@ bash tools/build.sh clinic     # только клиника; portal — тол�
 
 Установка с нуля описана в `clinic/docs/CLINIC-INSTALL.md` и `portal/docs/PORTAL-INSTALL.md`.
 
+## Версии и выпуск
+
+Версия важна только у medportal_all (`v1.4.3`: тег, релиз CI, видна в шапке backend и `php yii version`). Версии пакетов ставятся сами и нужны для одного: на prod не должно попасть то, что в пакете ещё в работе.
+
+- **У пакета одна ветка — `main`.** Туда идёт вся работа, в том числе незаконченная.
+- **medportal_all `dev`** подключает пакеты веткой (`dev-main`), **`main`** — только версиями с тегом (`^1.0`). `composer.lock` каждой ветки фиксирует точный коммит пакета.
+- **Выпуск** — `./tools/release.sh` (PhpStorm: `Release`, сначала можно `ReleaseDryRun`): пакетам, у которых коммит из `composer.lock` dev ещё без тега, — тег следующей patch-версии **на этот коммит** (проверенный на dev, а не последний в пакете); `dev` сливается в `main`, в `main` `composer.lock` — на эти теги; тег версии medportal_all (`--minor`, `--major` — не patch). Затем `./tools/deploy.sh prod`.
+- **Срочная правка prod**, пока в пакете есть незаконченное: `./tools/hotfix.sh start <пакет …>` → medportal_all на `main`, пакету — ветка `hotfix/<версия>` от версии, что на prod; правка и коммит; `./tools/hotfix.sh finish` → тег правке, `composer.lock` main, тег версии medportal_all, правка сливается в `main` пакета и в `dev` medportal_all. Затем `./tools/deploy.sh prod`.
+- **`deploy.sh prod`** выкладывает только из `main` medportal_all: если сейчас другая ветка — сам переключится (`composer install`) и вернёт прежнюю. Перед сборкой — `php tools/pkg.php check prod`: клон пакета ровно на коммите из `composer.lock`, без правок, запушен, в `composer.lock` версии с тегом; иначе выкладка не начнётся. Для dev та же проверка только предупреждает (например, забыли закоммитить `composer.lock`).
+- **Нельзя:** force-push в `main` пакетов и medportal_all, удалять или переставлять теги `v*` — на них ссылаются `composer.lock` и выпуски (включите защиту веток и тегов на GitHub).
+
 ## PhpStorm и правки на dev
 
 С чего начать на новом ПК (программы, ключи SSH, токен, PhpStorm, первый коммит) — [DEV-START.md](DEV-START.md).
@@ -78,7 +89,7 @@ bash tools/build.sh clinic     # только клиника; portal — тол�
 - **Правки на dev сразу при сохранении** — встроенная автозагрузка PhpStorm. На сервере стоит собранный набор (приложение + программы основы + `packages/medportal-<имя>`), поэтому соответствий несколько: `clinic/` → `/var/www/medportal-dev/public`, `vendor/medportal/<имя>` → `…/packages/medportal-<имя>`, `vendor/medportal/core/app` → корень. Их пишет `ide-setup.sh` (через `phpstorm-deploy.sh`, по `composer.json` приложения; новый пакет — запустить снова; `ide-setup.sh portal-dev` — на тестовый портал, `--no-deploy` — без автозагрузки). Один раз в PhpStorm: Deployment → SFTP-сервер с именем `medportal-dev`, Root path `/`; в Options — «Upload changed files automatically: Always», «Upload external changes» (после `git pull` и смены ветки файлы тоже уедут).
 - **Источник — git**: правишь в репозитории, пакет — в его клоне `vendor/medportal/<имя>` (коммит — в `medportal-<имя>`), PhpStorm только заливает. На сервере файлы не правим.
 - Автозагрузка меняет только файлы: **миграции** — `remote.sh dev migrate`, **воркеры** держат старый код — `remote.sh dev restart`; новые пакеты composer, новый пакет medportal или проверка всего набора — `deploy.sh dev` (`--fast` — быстрее). Конфигурации PhpStorm (`.run/`): `IdeSetup`, `DevDeploy`, `DevDeployFast`, `DevMigrate`, `DevRestart`, `BuildAll`.
-- prod — только `./tools/deploy.sh prod` (сборка и установщик); автозагрузки и `--fast` для prod нет.
+- prod — только выпуск `./tools/release.sh` и `./tools/deploy.sh prod` (раздел «Версии и выпуск»); автозагрузки и `--fast` для prod нет.
 - Репозитории `medportal-*` закрытые: composer спросит токен GitHub (`composer config -g github-oauth.github.com <токен>`). В наборе пакеты лежат в `app/packages/medportal-<имя>`, composer на сервере подключает их ссылками — доступ к GitHub серверу не нужен. Если IDE ругается на классы — File → Invalidate Caches.
 
 ## Инструменты

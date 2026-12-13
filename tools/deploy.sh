@@ -18,6 +18,9 @@
 #   2. набор передаётся на сервер в REMOTE_DIR: rsync передаёт только изменения (без rsync — tar по ssh целиком);
 #   3. на сервере штатный установщик: обновление уже установленного проекта (--skip-core): изменившиеся файлы, миграции,
 #      перезапуск работающих воркеров (кроме --no-worker-restart), reload Apache. С --install — полная первая установка (не скрывая вопросов установщика).
+# Версии: prod выкладывается только из ветки main medportal_all (версии пакетов с тегом, tools/release.sh): если сейчас другая ветка,
+# deploy.sh prod сам переключится на main (composer install), выложит и вернёт прежнюю ветку. Перед сборкой — проверка tools/pkg.php check:
+# для prod ошибки (клон пакета не на коммите из composer.lock, правки, не запушено, не версия) останавливают выкладку, для dev — предупреждения.
 # Нужны: ssh-доступ по ключу, bash, zip; желательно rsync. Правки только в репозитории: на dev их можно заливать сразу автозагрузкой PhpStorm (tools/phpstorm-deploy.sh), но источник — git.
 set -Eeuo pipefail
 tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же deploy.sh)
@@ -55,6 +58,22 @@ echo "== окружение: $ENV_  ($SSH_USER@$HOST, проект $NAME, /var/w
 [[ "$ENV_" == prod && $FAST -eq 1 ]] && { echo "--fast — только для тестовых окружений, не для prod" >&2; exit 2; }
 if [[ "$ENV_" == prod && $YES -eq 0 && $DRY -eq 0 ]]; then
     read -r -p "Обновить ОСНОВНУЮ клинику ($NAME)? Введите prod: " a; [[ "$a" == prod ]] || { echo "отменено"; exit 1; }
+fi
+if [[ "$ENV_" == prod ]]; then
+    cur="$(git -C "$here" rev-parse --abbrev-ref HEAD)"
+    if [[ "$cur" != main ]]; then
+        [[ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ]] || { echo "в medportal_all незакоммиченные правки (ветка $cur): prod выкладывается из main" >&2; exit 1; }
+        echo "== переключение на main (было $cur; вернётся после выкладки)"
+        restore() { echo "== возврат на $cur"; git -C "$here" checkout -q "$cur" && (cd "$here" && composer install --no-interaction --no-scripts --prefer-source -q) || echo "не удалось вернуться: git checkout $cur; composer install" >&2; }
+        trap restore EXIT
+        git -C "$here" fetch -q origin
+        git -C "$here" checkout -q main
+        git -C "$here" merge -q --ff-only origin/main
+        (cd "$here" && composer install --no-interaction --no-scripts --prefer-source -q)
+    fi
+    php "$tools/pkg.php" check prod || { echo "prod не выложен: исправьте ошибки выше (выпуск — tools/release.sh, срочная правка — tools/hotfix.sh)" >&2; exit 1; }
+else
+    php "$tools/pkg.php" check dev || true
 fi
 (( BUILD )) && "$tools/build.sh" "$PACKAGE" --no-zip   # только нужный набор, без zip
 [[ -f "$SRC/$INSTALLER" ]] || { echo "нет $SRC: выполните без --no-build" >&2; exit 1; }
