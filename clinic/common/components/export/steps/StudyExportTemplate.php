@@ -80,7 +80,7 @@ final class StudyExportTemplate implements TaskTemplate
                 break;
             case Task::CANCELLED:
                 if ($e->busy()) {
-                    $e->updateAttributes(['status' => StudyExport::DELETED, 'removed_at' => time()]);
+                    $e->updateAttributes(['status' => StudyExport::CANCELLED, 'removed_at' => time()]);
                 }
                 break;
         }

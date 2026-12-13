@@ -12,7 +12,7 @@ use yii\helpers\Html;
 $this->title = Yii::t('medadmin', 'Мои выгрузки');
 $this->params['breadcrumbs'][] = $this->title;
 $fmt = Yii::$app->formatter;
-$badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyExport::EXPIRED => 'secondary', StudyExport::DELETED => 'secondary'];
+$badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyExport::EXPIRED => 'secondary', StudyExport::DELETED => 'secondary', StudyExport::CANCELLED => 'secondary'];
 ?>
 <div class="medadmin-study-export-index ma-page">
     <div class="card ma-head mb-3"><div class="card-body">

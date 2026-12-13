@@ -82,7 +82,7 @@ foreach (array_reverse($exports) as $e0) {
                 <td class="small text-nowrap"><?= $fmt->asDatetime((int) $e->created_at, 'php:d.m.Y H:i') ?></td>
                 <td><?= $this->render('@frontend/views/study-export/_studies', ['e' => $e]) ?></td>
                 <td class="small"><?= Html::encode((string) $e->recipient_email) ?></td>
-                <td><span class="badge text-bg-<?= ['sent' => 'success', 'error' => 'danger', 'expired' => 'secondary', 'deleted' => 'secondary'][$e->status] ?? 'info' ?>"><?= Html::encode($e->statusLabel()) ?></span></td>
+                <td><span class="badge text-bg-<?= ['sent' => 'success', 'error' => 'danger', 'expired' => 'secondary', 'deleted' => 'secondary', 'cancelled' => 'secondary'][$e->status] ?? 'info' ?>"><?= Html::encode($e->statusLabel()) ?></span></td>
                 <td class="small"><?= $e->status === StudyExport::SENT && $e->link ? Html::a(Yii::t('medadmin', 'скачать'), $e->link, ['target' => '_blank', 'rel' => 'noopener']) : '' ?></td>
                 <td class="text-end"><?= $this->render('@frontend/views/study-export/_actions', ['e' => $e, 'back' => 'patient']) ?></td>
             </tr>

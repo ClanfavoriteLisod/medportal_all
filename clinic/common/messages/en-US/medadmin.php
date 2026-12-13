@@ -1536,4 +1536,8 @@ return [
     'в очереди писем' => 'in the mail queue',
     'Просмотрщик' => 'Viewer',
     'DICOMDIR' => 'DICOMDIR',
+    'Отменить можно только выгрузку, которая ещё готовится или с ошибкой.' => 'Only an export that is still in progress or failed can be cancelled.',
+    'Выгрузка отменена.' => 'Export cancelled.',
+    'Отменить выгрузку? Скачивание и упаковка остановятся, письмо не уйдёт.' => 'Cancel the export? Downloading and packing will stop, the email will not be sent.',
+    'выгрузка для описания отменена' => 'export for reporting cancelled',
 ];

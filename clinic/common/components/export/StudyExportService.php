@@ -205,14 +205,24 @@ final class StudyExportService
     public static function remove(StudyExport $e, string $status = StudyExport::DELETED): void
     {
         $task = $e->task();
-        if ($task !== null && !$task->finished()) {
-            TaskEngine::cancel($task, 'Выгрузку удалили.');
+        if ($task !== null && in_array($task->status, [Task::ACTIVE, Task::ERROR], true)) {
+            TaskEngine::cancel($task, 'Выгрузку отменили или удалили.');
         }
         if ($e->name !== null && $e->name !== '' && $e->removed_at === null) {
             StorageRegistry::forCode($e->storage_code)->delete((string) $e->name);
         }
         $e->updateAttributes(['status' => $status, 'removed_at' => time()]);
         self::releaseJobs($e);
+    }
+
+    /** Отменить выгрузку, которая ещё готовится или упала с ошибкой: задача останавливается, на сервер ничего не уходит. */
+    public static function cancel(StudyExport $e): void
+    {
+        if (!$e->busy() && $e->status !== StudyExport::ERROR) {
+            throw new ActionException(Yii::t('medadmin', 'Отменить можно только выгрузку, которая ещё готовится или с ошибкой.'));
+        }
+        self::remove($e, $e->name !== null && $e->removed_at === null ? StudyExport::DELETED : StudyExport::CANCELLED);
+        PatientEvent::log((int) $e->patient_id, 'export', (string) $e->id, 'cancel', Tr::src('выгрузка для описания отменена'));
     }
 
     /** Отправить письмо ещё раз. */

@@ -72,12 +72,17 @@ class StudyExportController extends PatientBaseController
         return $this->back($x);
     }
 
-    /** Удалить архив с сервера сейчас. */
+    /** Удалить архив с сервера сейчас; выгрузку, которая ещё готовится или с ошибкой, — отменить. */
     public function actionDelete(int $id)
     {
         $e = $this->findExport($id);
-        if ($e->busy()) {
-            Yii::$app->session->setFlash('danger', Yii::t('medadmin', 'Выгрузка ещё готовится.'));
+        if ($e->busy() || $e->status === StudyExport::ERROR) { // ещё готовится или с ошибкой — «Отменить»
+            try {
+                StudyExportService::cancel($e);
+                Yii::$app->session->setFlash('success', Yii::t('medadmin', 'Выгрузка отменена.'));
+            } catch (ActionException $ex) {
+                Yii::$app->session->setFlash('danger', $ex->getMessage());
+            }
         } else {
             try {
                 StudyExportService::remove($e);

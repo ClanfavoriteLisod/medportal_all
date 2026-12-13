@@ -16,7 +16,7 @@ use yii\db\ActiveRecord;
  * @property int|null $recipient_id кому письмо
  * @property string|null $recipient_email
  * @property string|null $comment
- * @property string $status queued | packing | uploading | sent | error | expired | deleted
+ * @property string $status queued | packing | uploading | sent | error | expired | deleted | cancelled
  * @property int $attempts
  * @property int|null $retry_after
  * @property string|null $name имя архива на сервере
@@ -46,6 +46,7 @@ class StudyExport extends ActiveRecord
     public const ERROR = 'error';
     public const EXPIRED = 'expired';   // удалено с сервера по сроку
     public const DELETED = 'deleted';   // удалено вручную
+    public const CANCELLED = 'cancelled'; // отменено до отправки (кнопка «Отменить»)
 
     public static function tableName()
     {
@@ -89,6 +90,7 @@ class StudyExport extends ActiveRecord
             self::ERROR => \Yii::t('medadmin', 'ошибка'),
             self::EXPIRED => \Yii::t('medadmin', 'удалено по сроку'),
             self::DELETED => \Yii::t('medadmin', 'удалено'),
+            self::CANCELLED => \Yii::t('medadmin', 'отменено'),
             default => $this->status,
         };
     }

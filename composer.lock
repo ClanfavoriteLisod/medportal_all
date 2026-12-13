@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "5a44e4abac71501eb2982379787b29f314fb04a9"
+                "reference": "ac69317dd901c87fbefb1a2a4c2958388e60ef9d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/5a44e4abac71501eb2982379787b29f314fb04a9",
-                "reference": "5a44e4abac71501eb2982379787b29f314fb04a9",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/ac69317dd901c87fbefb1a2a4c2958388e60ef9d",
+                "reference": "ac69317dd901c87fbefb1a2a4c2958388e60ef9d",
                 "shasum": ""
             },
             "require": {
@@ -1160,7 +1160,7 @@
                 "source": "https://github.com/ClanfavoriteLisod/medportal-common/tree/main",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-common/issues"
             },
-            "time": "2026-12-13T12:50:52+00:00"
+            "time": "2026-12-13T16:22:09+00:00"
         },
         {
             "name": "medportal/core",
