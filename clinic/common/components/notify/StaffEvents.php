@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace common\components\notify;
 
 use common\components\worker\WorkerOverview;
-use common\models\PacsDownloadJob;
 use common\models\PatientUpload;
 use common\models\RetentionRequest;
 use common\models\StudyArchive;
@@ -37,26 +36,6 @@ final class StaffEvents
             }
         } catch (\Throwable $e) {
             \Yii::warning('Уведомление об архиве: ' . $e->getMessage(), 'notify');
-        }
-    }
-
-    /** @param array<string,mixed> $changed */
-    public static function jobSaved(PacsDownloadJob $j, array $changed): void
-    {
-        try {
-            if (!array_key_exists('status', $changed) || $j->status !== PacsDownloadJob::ERROR) {
-                return;
-            }
-            $stage = match ((string) $changed['status']) {
-                PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSING => 'compress',
-                PacsDownloadJob::COMPRESSED, PacsDownloadJob::PREPARING => 'prepare',
-                default => 'download',
-            };
-            $iuid = (string) $j->study_iuid;
-            StaffNotifier::notify('study.error', ['study' => WorkerOverview::studyTitle($iuid, ''), 'stage' => $stage, 'error' => mb_strimwidth((string) $j->error, 0, 300, '…')],
-                ['patient_id' => $j->patient_id !== null ? (int) $j->patient_id : null, 'study_iuid' => $iuid, 'dedupe' => 'study.error|job' . $j->id . '|' . $stage, 'ttl' => 3600, 'actor' => $j->created_by !== null ? (int) $j->created_by : null]);
-        } catch (\Throwable $e) {
-            \Yii::warning('Уведомление о задании PACS: ' . $e->getMessage(), 'notify');
         }
     }
 

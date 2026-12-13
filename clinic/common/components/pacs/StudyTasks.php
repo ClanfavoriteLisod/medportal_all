@@ -5,43 +5,28 @@ declare(strict_types=1);
 namespace common\components\pacs;
 
 use Medportal\Tasks;
+use common\components\pacs\steps\StudyArchiveReuploadTemplate;
 use common\components\pacs\steps\StudyArchiveTemplate;
-use common\models\PacsDownloadJob;
 use common\models\Patient;
 use common\models\StudyArchive;
 use Yii;
 
 /**
- * Архив подтверждённого исследования для портала — задачей (spec/TASKS.md, задача #1): запуск, отмена и ход вместе с архивами прежнего пути.
+ * Архив подтверждённого исследования для портала — задачей (spec/TASKS.md, задача #1): запуск, «Выгрузить заново», отмена и ход для карточки.
  * Архив задачи создаётся сразу (пароль, ссылка на задачу); его шаги — скачивание, сжатие, DICOMDIR, просмотрщик, упаковка, хранилище, портал.
- * Пока задачи нет (пакет tasks не подключён) — прежний путь: задание скачивания и воркеры pacs-download → archive-builder → archive-upload.
+ * Архивы, сделанные до перехода на задачи (job_id, без задачи), остаются как есть: ссылки, сроки хранения и действия с ними работают.
  */
 final class StudyTasks
 {
-    /** Шаблон задачи подключён (иначе — прежний путь). */
-    public static function enabled(): bool
-    {
-        return class_exists(Tasks\Engine::class) && Tasks\Registry::template(StudyArchiveTemplate::KIND) !== null;
-    }
-
     /**
      * Подготовить архив подтверждённого исследования: новая задача. Ничего не делает, если архив уже готовится или готов;
-     * задача с ошибкой — повторяется. Без пакета tasks — задание скачивания прежнего пути.
+     * задача с ошибкой — повторяется.
      *
      * @param array<string,mixed> $st строка исследования PACS (study_iuid, server_id, num_instances, study_datetime, mods_in_study, study_desc, pat_id)
      */
     public static function start(Patient $patient, array $st, ?int $userId): void
     {
         $iuid = (string) $st['study_iuid'];
-        if (!self::enabled()) {
-            PacsDownloadJob::enqueue($iuid, (int) $patient->id, $userId, isset($st['server_id']) ? (int) $st['server_id'] : null, $st);
-
-            return;
-        }
-        $busyJob = PacsDownloadJob::find()->where(['study_iuid' => $iuid, 'profile' => PrepareProfile::PORTAL, 'status' => [PacsDownloadJob::QUEUED, PacsDownloadJob::RUNNING, PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSING, PacsDownloadJob::COMPRESSED, PacsDownloadJob::PREPARING]])->exists();
-        if ($busyJob) {
-            return; // готовится прежним путём — доделают прежние воркеры
-        }
         $latest = StudyArchive::find()->where(['patient_id' => $patient->id, 'study_iuid' => $iuid])->orderBy(['id' => SORT_DESC])->one();
         if ($latest !== null && $latest->retention_state !== 'deleted') {
             $task = $latest->task();
@@ -54,7 +39,7 @@ final class StudyTasks
                 return;
             }
             if ($latest->status !== StudyArchive::ERROR && $latest->upload_status !== StudyArchive::UP_ERROR) {
-                return; // архив есть (готов или выгружается прежним путём): заново — только кнопкой «Создать заново»
+                return; // архив есть: заново — только кнопкой «Создать заново»
             }
         }
         self::create($patient, $st, $userId);
@@ -89,6 +74,21 @@ final class StudyTasks
         return $task;
     }
 
+    /**
+     * «Выгрузить заново» (StudyActions::reupload): готовый архив с локальным файлом — снова в хранилище и на портал задачей portal_archive_reupload.
+     * Архив запоминает новую задачу; прежняя (если была) остаётся в истории и архив больше не трогает.
+     */
+    public static function reupload(StudyArchive $a): Tasks\Models\Task
+    {
+        $task = Tasks\Engine::create(StudyArchiveReuploadTemplate::KIND, [
+            'patient_id' => $a->patient_id !== null ? (int) $a->patient_id : null, 'created_by' => Yii::$app->has('user', true) && !Yii::$app->user->isGuest ? (int) Yii::$app->user->id : null,
+            'ref_type' => 'study_archive', 'ref_id' => (int) $a->id, 'title' => mb_strimwidth('Выгрузить заново: ' . ($a->name ?? $a->study_iuid), 0, 255, '…'),
+        ]);
+        $a->updateAttributes(['task_id' => (int) $task->id]);
+
+        return $task;
+    }
+
     /** Отменить задачи архива исследования, которые ещё идут (публикацию отменили, архив удаляют или создают заново). */
     public static function cancel(int $patientId, string $iuid, string $reason): void
     {
@@ -102,30 +102,20 @@ final class StudyTasks
     }
 
     /**
-     * Ход и архив исследований пациента по обоим путям: study_iuid => ['job' => задание прежнего пути или StudyTaskJob задачи, 'archive' => архив].
-     * Архив задачи берётся, если он последний у исследования; иначе — задание скачивания (профиль кабинета пациента) и его архив.
+     * Ход и архив исследований пациента для карточки, API и живых: study_iuid => ['job' => ход задачи последнего архива в виде задания (StudyTaskJob)
+     * или null (архив сделан до задач или задачу уже убрала уборка), 'archive' => последний архив].
      *
      * @param string[] $iuids
-     * @return array<string,array{job:PacsDownloadJob|StudyTaskJob|null,archive:?StudyArchive}>
+     * @return array<string,array{job:?StudyTaskJob,archive:?StudyArchive}>
      */
     public static function latestFor(int $patientId, array $iuids): array
     {
-        if ($iuids === []) {
-            return [];
-        }
-        $jobs = PacsDownloadJob::latestFor($iuids);
-        $byJob = StudyArchive::forJobs(array_map(static fn ($j): int => (int) $j->id, $jobs));
         $latest = StudyArchive::latestByStudy($patientId);
         $out = [];
         foreach ($iuids as $uid) {
             $last = $latest[$uid] ?? null;
-            if ($last !== null && $last->task_id !== null && ($last->job_id === null)) {
-                $task = $last->task();
-                $out[$uid] = ['job' => $task !== null ? new StudyTaskJob($task) : null, 'archive' => $last];
-                continue;
-            }
-            $job = $jobs[$uid] ?? null;
-            $out[$uid] = ['job' => $job, 'archive' => $job !== null ? ($byJob[(int) $job->id] ?? null) : null];
+            $task = $last?->task();
+            $out[$uid] = ['job' => $task !== null ? new StudyTaskJob($task) : null, 'archive' => $last];
         }
 
         return $out;

@@ -169,6 +169,14 @@ if ($mode === 'live') {
         'backend/controllers/WorkplaceController.php', 'backend/views/workplace'] as $rel) {
         $remove[] = $rel;
     }
+    // прежние пути обработки убраны (2026-12-13, spec/TASKS.md): задания скачивания и воркеры pacs-*, archive-builder, archive-upload, video-copy,
+    // video-prepare — теперь шаги задач; страницы «Скачивания» и вкладка «Загрузки из PACS» карточки
+    foreach (['common/models/PacsDownloadJob.php', 'common/components/pacs/PrepareProfile.php', 'console/workers/PacsDownloadWorker.php',
+        'console/workers/PacsCompressWorker.php', 'console/workers/PacsPrepareWorker.php', 'console/workers/ArchiveBuilderWorker.php',
+        'console/workers/ArchiveUploadWorker.php', 'console/workers/VideoCopyWorker.php', 'console/workers/VideoPrepareWorker.php',
+        'frontend/controllers/DownloadController.php', 'frontend/views/download', 'frontend/views/patient/_downloads.php', 'frontend/blocks/DownloadsBlock.php'] as $rel) {
+        $remove[] = $rel;
+    }
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }

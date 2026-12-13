@@ -133,7 +133,7 @@ Controller / Worker  →  Service (components)  →  Model (ActiveRecord)  →  
 | Подразделения и МИС | `branch`, `mis_import_state`, `mis_user`, `staff_branch_id` | подразделения и подключение к МИС, водяной знак импорта, справочник сотрудников МИС и их сопоставление с учётками |
 | Пациент | `patient`, `patient_mis_card` | `patient` — **персона** (одна на человека; только ИД и служебные поля, флаг `sms_enabled`, согласие); `patient_mis_card` — карточка в каждом подразделении, поиск идёт по ней |
 | Кабинет | `patient_cabinet`, `portal_share` | доступ пациента к порталу (логин-телефон, `notify_phone`, `notify_email`, ключ ссылки), временные ссылки для мед.админа |
-| Исследования | `patient_study_approval`, `pacs_download_job`, `pacs_receiver`, `pacs_server`, `pacs_study_size`, `study_archive`, `study_event` | решение мед.админа, очередь скачивания, приёмники DICOM, подключение к PACS, архивы (статус сборки и выгрузки, пароль, срок) |
+| Исследования | `patient_study_approval`, `pacs_receiver`, `pacs_server`, `pacs_study_size`, `study_archive`, `study_event` | решение мед.админа, очередь скачивания, приёмники DICOM, подключение к PACS, архивы (статус сборки и выгрузки, пароль, срок) |
 | Документы | `patient_document`, `patient_document_version`, `patient_document_study` | документ, версии файла, привязка к исследованиям по Study UID |
 | Отправки пациентов | `patient_upload`, `patient_upload_study` | забранные с портала файлы и найденные в них исследования |
 | Синхронизация | `portal_server`, `portal_outbox` (модель `PortalOutbox`), `portal_activity` | подключение к порталу, **очередь команд**, журнал действий пациента на портале |
@@ -153,18 +153,18 @@ Controller / Worker  →  Service (components)  →  Model (ActiveRecord)  →  
 мед.админ «Підтвердити»  (StudyController::actionStudyDecision → StudyDecision::apply; то же через API StudiesController::actionDecision)
    │  запись patient_study_approval, команда порталу «готується», событие в patient_event
    ▼
-PacsDownloadJob::enqueue            статус queued
-   ▼ pacs-download   (PacsDownloadService, Python dicomtools, C-MOVE)         running → downloaded
-   ▼ pacs-compress   (PacsCompressService, без потерь; пропускается, если выключено)   compressing → compressed
-   ▼ pacs-prepare    (PacsPrepareService: DICOMDIR, кадры JPEG)               preparing → done
-   ▼ archive-builder (ArchiveBuilderService: 7z с паролем + проверка)         study_archive: queued → running → ready
-   ▼ archive-upload  (ArchiveUploadService: в S3/на диск + сверка размера)    upload_status: pending → uploading → uploaded
-   ▼
+StudyTasks::start → задача portal_archive + study_archive (пароль)      шаги task_step: wait → queued → running → done
+   ▼ pacs.download   (task-pacs: PacsDownloadService, Python dicomtools, C-MOVE)
+   ▼ dicom.compress  (task-compress: без потерь; шага нет, если выключено)
+   ▼ dicom.dicomdir, dicom.viewer (task-prepare: DICOMDIR, кадры JPEG)
+   ▼ archive.pack    (task-archive: ArchiveBuilderService::packDir — 7z с паролем + проверка)   study_archive: queued → running → ready
+   ▼ archive.upload  (task-cloud: ArchiveUploadService::upload — в S3/на диск + сверка размера)  upload_status: pending → uploading → uploaded
+   ▼ archive.portal  (task-cloud: ArchiveUploadService::announce; ждёт, пока портал примет команду)
 PortalPublisher::archiveReady  ─►  portal_outbox  ─►  portal-sender  ─►  ПОРТАЛ
 SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email)  ─►  notification-sender
 ```
 
-Каждый шаг можно перезапустить отдельно (страница «Скачивания», карточка пациента). Ход шагов для мед.админа показывает `StudyPipeline::steps()` — чистая функция от строк задания и архива.
+Задача с ошибкой продолжается с шага ошибки («Повторить» в карточке исследования, backend → «Задачи обработки»). Ход шагов для мед.админа показывает `StudyPipeline::steps()` — чистая функция от хода задачи (`StudyTaskJob`) и архива.
 
 ### 5.2. Клиника → портал (команды)
 

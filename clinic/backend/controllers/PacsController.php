@@ -2,7 +2,6 @@
 
 namespace backend\controllers;
 
-use common\models\PacsDownloadJob;
 use common\models\PacsReceiver;
 use common\models\PacsServer;
 use Symfony\Component\Process\PhpExecutableFinder;
@@ -82,20 +81,21 @@ class PacsController extends SecuredController
         return $this->redirect(['index']);
     }
 
-    /** Удалить сервер и его приёмники. Нельзя, пока по нему идут или ждут задания скачивания. */
+    /** Удалить сервер и его приёмники. Нельзя, пока по нему идут или ждут шаги скачивания задач. */
     public function actionDelete(int $id)
     {
         $this->post();
         $m = $this->find($id);
-        $busy = PacsDownloadJob::find()->where(['pacs_server_id' => $m->id, 'status' => [PacsDownloadJob::QUEUED, PacsDownloadJob::RUNNING]])->count();
+        $busy = \Medportal\Tasks\Models\TaskStep::find()->alias('s')->innerJoin(['i' => \Medportal\Tasks\Models\TaskItem::tableName()], 'i.id = s.item_id')
+            ->where(['s.kind' => 'pacs.download', 's.status' => [\Medportal\Tasks\Models\TaskStep::WAIT, \Medportal\Tasks\Models\TaskStep::QUEUED, \Medportal\Tasks\Models\TaskStep::RUNNING], 'i.pacs_server_id' => $m->id])->count();
         if ($busy > 0) {
-            Yii::$app->session->setFlash('danger', "Сервер «{$m->name}» используется заданиями скачивания ($busy): дождитесь их или выключите сервер.");
+            Yii::$app->session->setFlash('danger', "Сервер «{$m->name}» используется задачами (шагов скачивания: $busy): дождитесь их или выключите сервер.");
 
             return $this->redirect(['index']);
         }
         PacsReceiver::deleteAll(['server_id' => $m->id]);
         $m->delete();
-        Yii::$app->session->setFlash('success', "Сервер «{$m->name}» удалён. Старые задания и архивы остаются.");
+        Yii::$app->session->setFlash('success', "Сервер «{$m->name}» удалён. Готовые архивы остаются.");
 
         return $this->redirect(['index']);
     }

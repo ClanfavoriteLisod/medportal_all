@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\worker;
 
-use common\models\PacsDownloadJob;
 use common\models\PortalOutbox;
-use common\models\StudyArchive;
 use Yii;
 
 /**
@@ -35,22 +33,6 @@ final class WorkerJobs
     public static function actions(string $worker, string $status, ?string $type = null): array
     {
         $ops = match ($worker) {
-            'pacs-download' => match ($status) {
-                PacsDownloadJob::QUEUED => [self::CANCEL],
-                PacsDownloadJob::ERROR, PacsDownloadJob::CANCELLED => [self::RETRY],
-                default => [],
-            },
-            'pacs-compress' => match ($status) {
-                PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSING => [self::CANCEL],
-                PacsDownloadJob::ERROR, PacsDownloadJob::CANCELLED => [self::RETRY],
-                default => [],
-            },
-            'pacs-prepare' => match ($status) {
-                PacsDownloadJob::COMPRESSED, PacsDownloadJob::PREPARING => [self::CANCEL],
-                PacsDownloadJob::ERROR, PacsDownloadJob::CANCELLED => [self::RETRY],
-                default => [],
-            },
-            'archive-builder', 'archive-upload' => $status === 'error' ? [self::RETRY] : [],
             'portal-sender' => match ($status) {
                 PortalOutbox::QUEUED => [self::REMOVE],
                 PortalOutbox::DEAD => [self::RETRY, self::REMOVE],
@@ -72,10 +54,6 @@ final class WorkerJobs
                 $confirm = 'Повторить удаление кабинета? Если кабинет с тех пор создан заново, он будет удалён вместе с исследованиями и документами на портале.';
             } elseif ($worker === 'portal-sender' && $op === self::RETRY) {
                 $confirm = 'Отправить команду повторно? Если позже ушла более свежая команда по тому же объекту, старая её перезапишет.';
-            } elseif ($worker === 'pacs-compress' && $op === self::CANCEL && $status === PacsDownloadJob::COMPRESSING) {
-                $confirm = 'Остановить сжатие? Скачанные файлы останутся, задание получит статус «отменено».';
-            } elseif ($worker === 'pacs-prepare' && $op === self::CANCEL && $status === PacsDownloadJob::PREPARING) {
-                $confirm = 'Остановить подготовку просмотра? Скачанные и сжатые файлы останутся, «Повторить» продолжит с подготовки.';
             }
             $out[] = [$op, $label, $class, $confirm];
         }
@@ -91,61 +69,11 @@ final class WorkerJobs
     public static function apply(string $worker, int $id, string $op): string
     {
         return match ($worker) {
-            'pacs-download', 'pacs-compress', 'pacs-prepare' => self::downloadJob($worker, $id, $op),
-            'archive-builder' => self::archive($id, $op, false),
-            'archive-upload' => self::archive($id, $op, true),
             'portal-sender' => self::outbox($id, $op),
             'notification-sender' => self::notification($id, $op),
             'upload-intake' => self::upload($id, $op),
             default => throw new \RuntimeException('Для этого воркера действий нет.'),
         };
-    }
-
-    private static function downloadJob(string $worker, int $id, string $op): string
-    {
-        $job = PacsDownloadJob::findOne($id) ?? throw new \RuntimeException('Задание #' . $id . ' не найдено.');
-        $allowed = array_map(static fn (array $a): string => $a[0], self::actions($worker, (string) $job->status));
-        if (!in_array($op, $allowed, true)) {
-            throw new \RuntimeException('Задание #' . $id . ' уже изменилось (' . (PacsDownloadJob::statusLabels()[$job->status] ?? $job->status) . '): действие недоступно.');
-        }
-        if ($op === self::CANCEL) {
-            $job->status = PacsDownloadJob::CANCELLED;
-            $job->save(false); // воркер сжатия проверяет статус и останавливается сам
-            return 'Задание #' . $id . ' отменено.';
-        }
-        $job->requeue();
-
-        return 'Задание #' . $id . ' снова в очереди.';
-    }
-
-    private static function archive(int $id, string $op, bool $upload): string
-    {
-        $a = StudyArchive::findOne($id) ?? throw new \RuntimeException('Архив #' . $id . ' не найден.');
-        if ($op !== self::RETRY) {
-            throw new \RuntimeException('Для архива доступно только «Повторить».');
-        }
-        if ($upload) {
-            if ($a->status !== StudyArchive::READY || $a->upload_status !== StudyArchive::UP_ERROR) {
-                throw new \RuntimeException('Выгрузка архива #' . $id . ' уже изменилась: повторять нечего.');
-            }
-            $a->upload_status = StudyArchive::UP_PENDING;
-            $a->upload_attempts = 0;
-            $a->upload_retry_after = null;
-            $a->upload_error = null;
-            $a->save(false);
-
-            return 'Выгрузка архива #' . $id . ' снова в очереди.';
-        }
-        if ($a->status !== StudyArchive::ERROR) {
-            throw new \RuntimeException('Упаковка архива #' . $id . ' уже изменилась: повторять нечего.');
-        }
-        $a->status = StudyArchive::QUEUED;
-        $a->attempts = 0;
-        $a->retry_after = null;
-        $a->error = null;
-        $a->save(false);
-
-        return 'Упаковка архива #' . $id . ' снова в очереди.';
     }
 
     private static function outbox(int $id, string $op): string

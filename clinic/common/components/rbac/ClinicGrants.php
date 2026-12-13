@@ -17,7 +17,7 @@ use Yii;
 final class ClinicGrants
 {
     /** Технические права — только IT. */
-    public const IT_ONLY = ['study.archive-delete', 'pacs.jobs', 'portal.activity'];
+    public const IT_ONLY = ['study.archive-delete', 'portal.activity'];
 
     /** Права, которые получают роли врачей (accessDoctor). */
     public const DOCTOR = ['staff.inbox'];

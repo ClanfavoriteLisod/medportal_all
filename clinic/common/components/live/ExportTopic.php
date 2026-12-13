@@ -28,7 +28,7 @@ final class ExportTopic implements LiveTopic
     public function snapshot(array $keys): array
     {
         $out = array_fill_keys($keys, ['data' => null, 'active' => false]);
-        foreach (StudyExport::find()->where(['id' => array_map('intval', $keys)])->with(['items.job'])->all() as $e) {
+        foreach (StudyExport::find()->where(['id' => array_map('intval', $keys)])->with(['items'])->all() as $e) {
             $pipe = StudyExportSteps::of($e);
             $out[(string) $e->id] = [
                 'data' => [

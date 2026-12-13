@@ -8,10 +8,8 @@ declare(strict_types=1);
  *   portal-sender   передача команд на портал по порядку (Син-4)  — ЕСТЬ
  *   notification-sender  отправка SMS (email-шлюз брокера, А-10) и писем (SMTP клиники) пациентам — ЕСТЬ
  *   mis-import      импорт карточек и (раз в сутки) справочника пользователей МИС всех активных подразделений (А-19, А-20) — ЕСТЬ
- *   pacs-download   скачивание из PACS параллельно, по приёмникам (И-5, И-12, И-13) — ЕСТЬ
- *   pacs-compress   сжатие скачанных снимков без потерь — ЕСТЬ
- *   pacs-prepare    DICOMDIR, кадры браузерного просмотрщика (JPEG) — ЕСТЬ
- *   archive-builder защищённый ZIP с паролем (Ар-1…Ар-4)         — ЕСТЬ; выгрузка в S3 (О-2) — archive-upload, ЕСТЬ
+ *   task-<очередь>  шаги задач обработки (пакет medportal/tasks, spec/TASKS.md): скачивание из PACS, сжатие, подготовка, упаковка, хранилище,
+ *                   FTP, видео — воркеры появляются сами по зарегистрированным видам шагов (прежние pacs-*, archive-*, video-copy/prepare убраны 2026-12-13)
  *   retention       политика хранения (Син-12)                  — ЕСТЬ
  *   upload-intake   забор отправок пациентов с портала, проверка файлов (zip-бомбы, DICOM, дубли), состояния порталу (Син-5, Б-10, А-15) — ЕСТЬ
  *   live-hub        хаб живых событий (SSE): ход подготовки исследований без постоянных запросов браузера — ЕСТЬ
@@ -20,21 +18,6 @@ declare(strict_types=1);
 return [
     'mis-import' => [
         'class' => \console\workers\MisImportWorker::class,
-    ],
-    'pacs-download' => [
-        'class' => \console\workers\PacsDownloadWorker::class,
-    ],
-    'pacs-compress' => [
-        'class' => \console\workers\PacsCompressWorker::class,
-    ],
-    'pacs-prepare' => [
-        'class' => \console\workers\PacsPrepareWorker::class,
-    ],
-    'archive-builder' => [
-        'class' => \console\workers\ArchiveBuilderWorker::class,
-    ],
-    'archive-upload' => [
-        'class' => \console\workers\ArchiveUploadWorker::class,
     ],
     'live-hub' => [
         'class' => \console\workers\LiveHubWorker::class,
@@ -55,12 +38,6 @@ return [
     'portal-fetch' => [
         'class' => \console\workers\PortalFetchWorker::class,
         'intervalSetting' => 'queue.poll_interval_sec',
-    ],
-    'video-copy' => [
-        'class' => \console\workers\VideoCopyWorker::class,
-    ],
-    'video-prepare' => [
-        'class' => \console\workers\VideoPrepareWorker::class,
     ],
     'video-upload' => [
         'class' => \console\workers\VideoUploadWorker::class,

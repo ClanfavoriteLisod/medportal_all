@@ -7,7 +7,7 @@ namespace common\components\pacs;
 use Medportal\Tasks;
 
 /**
- * Ход шагов исследования задачи «Выгрузка подтверждённого исследования» в виде задания скачивания прежнего пути (только чтение):
+ * Ход шагов исследования задачи «Выгрузка подтверждённого исследования» в виде прежнего задания скачивания (только чтение):
  * статус queued → running → downloaded → compressing → compressed → preparing → done (или error, cancelled) и счётчики файлов и кадров.
  * Так карточка пациента, API и живые обновления (StudyPipeline, StudyProgress) показывают архив задачи тем же видом, что и архив прежнего пути.
  *
@@ -16,7 +16,7 @@ use Medportal\Tasks;
  */
 final class StudyTaskJob
 {
-    /** @var array<string,mixed> поля как у PacsDownloadJob (status, files_got, files_expected, compress_*, prepare_*, attempts, error) */
+    /** @var array<string,mixed> поля прежнего задания скачивания (status, files_got, files_expected, compress_*, prepare_*, attempts, error) */
     public array $attributes;
 
     public function __construct(public readonly Tasks\Models\Task $task)
@@ -34,7 +34,15 @@ final class StudyTaskJob
         return isset($this->attributes[$name]);
     }
 
-    /** Как PacsDownloadJob::warningText: у задачи предупреждения скачивания — в журнале шага. */
+    /** Подписи состояний исследования задачи (как у прежних заданий скачивания). @return array<string,string> */
+    public static function statusLabels(): array
+    {
+        return ['queued' => \Yii::t('medadmin', 'в очереди'), 'running' => \Yii::t('medadmin', 'загружается'), 'downloaded' => \Yii::t('medadmin', 'ждёт сжатия'),
+            'compressing' => \Yii::t('medadmin', 'сжимается'), 'compressed' => \Yii::t('medadmin', 'ждёт подготовки'), 'preparing' => \Yii::t('medadmin', 'готовится просмотр'),
+            'done' => \Yii::t('medadmin', 'загружено'), 'error' => \Yii::t('medadmin', 'ошибка'), 'cancelled' => \Yii::t('medadmin', 'отменено')];
+    }
+
+    /** Предупреждения скачивания у задачи — в журнале шага. */
     public function warningText(): string
     {
         return '';

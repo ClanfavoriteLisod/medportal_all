@@ -10,8 +10,8 @@ use yii\db\ActiveRecord;
  * Защищённый архив исследования (ZIP с паролем).
  *
  * @property int $id
- * @property int|null $job_id задание скачивания (прежний путь); пусто — архив делается задачей
- * @property int|null $task_id задача «Выгрузка подтверждённого исследования» (пакет medportal/tasks, spec/TASKS.md); пусто — прежний путь (archive-builder, archive-upload)
+ * @property int|null $job_id номер задания скачивания архива, сделанного до перехода на задачи (2026-12-13; таблицы заданий больше нет) — только для истории
+ * @property int|null $task_id задача, которой архив сделан или выгружен заново (пакет medportal/tasks, spec/TASKS.md); пусто — архив сделан до задач
  * @property int|null $patient_id
  * @property string $study_iuid
  * @property string|null $name имя файла без расширения
@@ -116,46 +116,6 @@ class StudyArchive extends ActiveRecord
     public function task(): ?\Medportal\Tasks\Models\Task
     {
         return $this->task_id && class_exists(\Medportal\Tasks\Models\Task::class) ? \Medportal\Tasks\Models\Task::findOne((int) $this->task_id) : null;
-    }
-
-    /** Создаёт запись архива для скачанного задания (пароль генерируется один раз и хранится зашифрованным). */
-    public static function createFor(PacsDownloadJob $job, int $passwordLength): self
-    {
-        $a = new static([
-            'job_id' => $job->id, 'patient_id' => $job->patient_id, 'study_iuid' => $job->study_iuid,
-            'status' => self::QUEUED, 'attempts' => 0, 'created_at' => time(),
-        ]);
-        $a->password = SecretBox::encrypt(ArchivePassword::generate($passwordLength));
-        $a->save(false);
-
-        return $a;
-    }
-
-    /** Архивы по заданиям: job_id => архив. */
-    public static function forJobs(array $jobIds): array
-    {
-        if ($jobIds === []) {
-            return [];
-        }
-        $out = [];
-        foreach (static::find()->where(['job_id' => array_values($jobIds)])->all() as $a) {
-            $out[(int) $a->job_id] = $a;
-        }
-
-        return $out;
-    }
-
-    /** Удалить архив задания (запись и файл): при повторном скачивании исследования старый архив не нужен. */
-    public static function purgeForJob(int $jobId): void
-    {
-        $a = static::findOne(['job_id' => $jobId]);
-        if ($a === null) {
-            return;
-        }
-        if ($a->path !== null && is_file($a->path)) {
-            @unlink($a->path);
-        }
-        $a->remove(\common\components\i18n\Tr::src('исследование скачивается и упаковывается заново'));
     }
 
     /** Удалить запись архива, оставив след в истории воркеров (файлы и объект в хранилище убирает вызывающий). */

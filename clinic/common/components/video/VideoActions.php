@@ -100,25 +100,23 @@ final class VideoActions
             $tx->rollBack();
             throw $e;
         }
-        self::startTask($r, (int) $patient->id, $userId, $title);
+        try {
+            self::startTask($r, (int) $patient->id, $userId, $title);
+        } catch (\Throwable $e) { // задача не создалась — запись с ошибкой: «Повторить» создаст задачу заново
+            Yii::error('Видео ' . $r->uid . ': задачу обработки создать не удалось — ' . $e->getMessage(), 'video');
+            $r->updateAttributes(['status' => VideoRecord::FAILED, 'error' => mb_strimwidth('задача обработки не создалась: ' . $e->getMessage(), 0, 1000, '…'), 'updated_at' => time()]);
+        }
 
         return ['record' => $r, 'confirm' => null];
     }
 
-    /** Обработка задачей (пакет «Задачи» и шаблон video подключены). Не вышло — запись остаётся прежнему пути (воркеры video-copy/prepare/upload). */
-    private static function startTask(VideoRecord $r, int $patientId, int $userId, string $title): void
+    /** Обработка записи задачей «Видео процедуры» (spec/TASKS.md): копирование → подготовка → хранилище и публикация. Задачу запись запоминает. */
+    public static function startTask(VideoRecord $r, int $patientId, ?int $userId, string $title): void
     {
-        if (!class_exists(\Medportal\Tasks\Engine::class) || \Medportal\Tasks\Registry::template(\common\components\video\steps\VideoTemplate::KIND) === null) {
-            return;
-        }
-        try {
-            $task = \Medportal\Tasks\Engine::create(\common\components\video\steps\VideoTemplate::KIND, [
-                'patient_id' => $patientId, 'created_by' => $userId, 'ref_type' => 'video_record', 'ref_id' => (int) $r->id, 'title' => mb_strimwidth($title, 0, 255, '…'),
-            ]);
-            $r->updateAttributes(['task_id' => (int) $task->id]);
-        } catch (\Throwable $e) {
-            Yii::error('Видео ' . $r->uid . ': задачу обработки создать не удалось, запись пойдёт прежним путём — ' . $e->getMessage(), 'video');
-        }
+        $task = \Medportal\Tasks\Engine::create(\common\components\video\steps\VideoTemplate::KIND, [
+            'patient_id' => $patientId, 'created_by' => $userId, 'ref_type' => 'video_record', 'ref_id' => (int) $r->id, 'title' => mb_strimwidth($title, 0, 255, '…'),
+        ]);
+        $r->updateAttributes(['task_id' => (int) $task->id]);
     }
 
     /** Удалить запись (исходник в общей папке не трогается; копии на сервере и в облаке удалит воркер, шаг 4). */
@@ -130,7 +128,7 @@ final class VideoActions
         $r->updateAttributes(['status' => VideoRecord::DELETED, 'deleted_at' => time(), 'deleted_by' => $userId, 'updated_at' => time()]);
         $task = $r->task();
         if ($task !== null && in_array($task->status, [\Medportal\Tasks\Models\Task::ACTIVE, \Medportal\Tasks\Models\Task::ERROR], true)) {
-            \Medportal\Tasks\Engine::cancel($task, 'Запись видео удалили.'); // обработка останавливается; копии убирает воркер video-upload
+            \Medportal\Tasks\Engine::cancel($task, 'Запись видео удалили.'); // обработка останавливается; копии убирает воркер video-upload (уборка)
         }
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'delete', Tr::fmt('видео удалено: {title}', ['title' => $r->title]));
         VideoPortal::sync($r); // у пациента пропадает сразу
@@ -228,13 +226,9 @@ final class VideoActions
         $task = $r->task();
         if ($task !== null && $task->status === \Medportal\Tasks\Models\Task::ERROR) {
             \Medportal\Tasks\Engine::retry($task); // шаг с ошибкой — снова в очередь; статус записи ставит шаблон задачи
-        } else {
-            $local = (string) $r->local_path;
-            $status = $local !== '' && is_file($local) ? (basename($local) === 'video.mp4' ? VideoRecord::PREPARED : VideoRecord::COPIED) : VideoRecord::QUEUED;
-            $r->updateAttributes(['status' => $status, 'attempts' => 0, 'retry_after' => null, 'error' => null, 'progress' => null, 'updated_at' => time()]);
-            if ($task !== null) { // задачу уже убрала уборка или она не в ошибке — дальше прежним путём
-                $r->updateAttributes(['task_id' => null]);
-            }
+        } else { // задачи нет (запись сделана до задач или задачу убрала уборка) — новая задача с начала
+            $r->updateAttributes(['status' => VideoRecord::QUEUED, 'attempts' => 0, 'retry_after' => null, 'error' => null, 'progress' => null, 'updated_at' => time()]);
+            self::startTask($r, (int) $r->patient_id, Yii::$app->has('user', true) && !Yii::$app->user->isGuest ? (int) Yii::$app->user->id : null, (string) $r->title);
         }
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'retry', Tr::fmt('видео: обработка повторяется — {title}', ['title' => $r->title]));
 

@@ -277,6 +277,43 @@ prepare_app_setup() {
     fi
 }
 
+# Прежние воркеры обработки убраны (2026-12-13, spec/TASKS.md): скачивание, сжатие, подготовка, упаковка, выгрузка архивов и видео — шаги задач.
+# До миграций их службы останавливаются и выключаются (код этих воркеров уже удалён, а миграция переводит их незаконченную работу на задачи);
+# если они были включены — после миграций включаются воркеры очередей задач тех же шагов (LEGACY_WANT).
+LEGACY_WANT=""
+retire_legacy_workers() {
+    (( DO_SERVICE && ! DRY_RUN )) || return 0
+    [[ "$PROJECT" == clinic && -d /etc/systemd/system ]] || return 0
+    local w units=""
+    for w in pacs-download pacs-compress pacs-prepare archive-builder archive-upload video-copy video-prepare; do
+        if systemctl is-enabled --quiet "${NAME}-worker@${w}" 2>/dev/null || systemctl is-active --quiet "${NAME}-worker@${w}" 2>/dev/null; then
+            units="$units ${NAME}-worker@${w}"
+            case "$w" in
+                video-*) LEGACY_WANT="$LEGACY_WANT task-video task-cloud" ;;
+                *) LEGACY_WANT="$LEGACY_WANT task-pacs task-compress task-prepare task-archive task-cloud" ;;
+            esac
+        fi
+    done
+    [[ -n "$units" ]] || return 0
+    # shellcheck disable=SC2086
+    systemctl disable --now $units >/dev/null 2>&1 && ok "прежние воркеры обработки остановлены и выключены:$units" || warn "выключите прежние воркеры вручную: systemctl disable --now$units"
+}
+# Включить воркеры очередей задач (имена — из реестра php yii worker/list: очереди без шагов не включаются). Уже включённые не трогаются.
+enable_task_workers() { # enable_task_workers "task-pacs task-cloud …"
+    (( DO_SERVICE && ! DRY_RUN )) || return 0
+    [[ -n "${1// /}" && -d /etc/systemd/system ]] || return 0
+    local known task_units="" w
+    known="$(cd "$DOC_ROOT" && runuser -u "$WEB_USER" -- "$PHP_BIN" "$YII" worker/list 2>/dev/null)"
+    for w in $1; do
+        if grep -qx "$w" <<<"$known" && ! systemctl is-enabled --quiet "${NAME}-worker@${w}" 2>/dev/null && [[ " $task_units " != *" ${NAME}-worker@${w} "* ]]; then
+            task_units="$task_units ${NAME}-worker@${w}"
+        fi
+    done
+    [[ -n "$task_units" ]] || return 0
+    # shellcheck disable=SC2086
+    systemctl enable --now $task_units >/dev/null 2>&1 && ok "включены воркеры задач:$task_units" || warn "включите воркеры задач вручную: systemctl enable --now$task_units"
+}
+
 # Миграции без остановки установки: «таблица уже существует» (БД подготовлена раньше, журнал миграций неполный) — миграция
 # помечается выполненной; любая другая ошибка — предупреждение с командой для ручного запуска, установка идёт дальше.
 migrate_tolerant() { # migrate_tolerant [--migrationPath=...]
@@ -550,7 +587,9 @@ else
         ok "файлы проекта обновлены"
         step "Миграции"
         PHP_BIN="$(command -v php)"; YII="$DOC_ROOT/yii"
+        retire_legacy_workers
         migrate_tolerant || true
+        enable_task_workers "$LEGACY_WANT"
     fi
 fi
 
@@ -778,30 +817,9 @@ elif [[ -f "$UNIT_SRC" && -d /etc/systemd/system ]]; then
             && ok "воркеры sms-sender и email-sender заменены одним: ${NAME}-worker@notification-sender" \
             || warn "включите воркер вручную: systemctl enable --now ${NAME}-worker@notification-sender"
     fi
-    # Выгрузка для описания делается задачами (spec/TASKS.md): если выгрузка используется (включён воркер study-export — он же удаляет архивы по сроку
-    # и доделывает выгрузки, начатые по-старому), включаем воркеры очередей её шагов. Имена — из реестра (php yii worker/list): очереди без шагов не включаются.
-    # Видео процедур — тоже задачами: при включённом video-copy (он и video-upload остаются: доделывают начатое по-старому, video-upload убирает удалённые записи) — task-video и task-cloud.
-    want=""
-    systemctl is-enabled --quiet "${NAME}-worker@study-export" 2>/dev/null && want="$want task-pacs task-compress task-prepare task-archive task-ftp"
-    systemctl is-enabled --quiet "${NAME}-worker@video-copy" 2>/dev/null && want="$want task-video task-cloud"
-    # Архив подтверждённого исследования для портала — тоже задачей (с 2026-12-13): при включённом archive-builder (он, pacs-* и archive-upload
-    # доделывают начатое по-старому, archive-upload — ещё «Выгрузить заново») — очереди её шагов: скачивание, сжатие, подготовка, упаковка, хранилище и портал.
-    systemctl is-enabled --quiet "${NAME}-worker@archive-builder" 2>/dev/null && want="$want task-pacs task-compress task-prepare task-archive task-cloud"
-    if [[ -n "$want" ]]; then
-        known="$(as_web "$PHP_BIN" "$YII" worker/list 2>/dev/null)"
-        task_units=""
-        for w in $want; do
-            if grep -qx "$w" <<<"$known" && ! systemctl is-enabled --quiet "${NAME}-worker@${w}" 2>/dev/null; then
-                task_units="$task_units ${NAME}-worker@${w}"
-            fi
-        done
-        if [[ -n "$task_units" ]]; then
-            # shellcheck disable=SC2086
-            systemctl enable --now $task_units >/dev/null 2>&1 \
-                && ok "включены воркеры задач:$task_units" \
-                || warn "включите воркеры задач вручную: systemctl enable --now$task_units"
-        fi
-    fi
+    # Выгрузка для описания делается задачами (spec/TASKS.md): если выгрузка используется (включён воркер study-export — он удаляет архивы по сроку),
+    # включаем воркеры очередей её шагов.
+    systemctl is-enabled --quiet "${NAME}-worker@study-export" 2>/dev/null && enable_task_workers "task-pacs task-compress task-prepare task-archive task-ftp"
     running="$(systemctl list-units --type=service --state=active --no-legend "${NAME}-worker@*" 2>/dev/null | awk '{print $1}')"
     if [[ -n "$running" ]] && (( ! DO_RESTART )); then
         warn "воркеры НЕ перезапущены (--no-worker-restart) и работают по старому коду. Перезапустить: systemctl restart $(echo $running | tr '\n' ' ')"
@@ -822,7 +840,7 @@ if [[ "$PROJECT" == "clinic" ]]; then
     setup_dicom
 fi
 
-# Видео процедур (модуль video): ffmpeg/ffprobe — подготовка записей для браузера (воркер video-prepare)
+# Видео процедур (модуль video): ffmpeg/ffprobe — подготовка записей для браузера (шаг задачи video.prepare, воркер task-video)
 if [[ "$PROJECT" == "clinic" ]]; then
     step "Видео процедур: ffmpeg"
     if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
@@ -833,10 +851,9 @@ if [[ "$PROJECT" == "clinic" ]]; then
     else
         info "Позже: apt install ffmpeg. Без него записи видео остаются «ждёт подготовки» с ошибкой «программа ffmpeg не найдена»."
     fi
-    info "Воркеры видео (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@video-copy ${NAME}-worker@video-prepare ${NAME}-worker@video-upload"
+    info "Видео процедур (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@task-video ${NAME}-worker@task-cloud ${NAME}-worker@video-upload (уборка удалённых записей)"
     info "Воркер «Документы из МИС» (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@misdoc-sync"
     info "Выгрузка для описания (задачи): systemctl enable --now ${NAME}-worker@study-export ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-ftp"
-    info "Видео процедур (задачи): systemctl enable --now ${NAME}-worker@video-copy ${NAME}-worker@video-upload ${NAME}-worker@task-video ${NAME}-worker@task-cloud"
     info "Архив исследований для портала (задачи): systemctl enable --now ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-cloud"
 fi
 
@@ -881,7 +898,7 @@ if [[ "$PROJECT" == "clinic" ]]; then cat <<EOF
   5. Импорт из МИС: backend → Система → Подразделения (добавить главную клинику и филиалы, указать тип МИС, подключение и пароль;
      кнопка «Проверить»), затем первичная загрузка: php yii mis/import <id подразделения> --full; docs/MIS-IMPORT.md
      Постоянная работа: systemctl enable --now ${NAME}-worker@mis-import
-  6. PACS: backend → Система → PACS (база, DICOM, приёмники, WADO); скачивание и архивы: systemctl enable --now ${NAME}-worker@pacs-download ${NAME}-worker@pacs-compress ${NAME}-worker@pacs-prepare ${NAME}-worker@archive-builder ${NAME}-worker@archive-upload; docs/PACS-DICOM.md
+  6. PACS: backend → Система → PACS (база, DICOM, приёмники, WADO); скачивание и архивы (задачи): systemctl enable --now ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-cloud; docs/PACS-DICOM.md
   7. Портал пациента: backend → Система → Портал пациента (адрес, номер ключа и секрет — с портала: php yii portal/clinic-key); отправка: systemctl enable --now ${NAME}-worker@portal-sender; docs/PORTAL-SYNC.md
   8. SMS пациентам (отправляет клиника): отправитель, домен шлюза и вид номера — backend → Настройки системы → SMS; почта наружу — backend → Модули → Почта (ящики SMTP; ящик для SMS — настройка sms.mail_account); проверка: sudo -u $WEB_USER $PHP_BIN $YII sms/test +380…; отправка: systemctl enable --now ${NAME}-worker@notification-sender (SMS и email одним воркером); docs/PORTAL-SYNC.md
   9. Воркеры и очереди: backend → Воркеры и очереди — состояние каждого воркера и их заданий

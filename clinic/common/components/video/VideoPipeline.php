@@ -15,14 +15,14 @@ use common\components\media\MediaException;
 use Yii;
 
 /**
- * Обработка записи видео процедуры (spec/MODULES.md, 7.4), по шагу на воркер:
+ * Обработка записи видео процедуры (spec/MODULES.md, 7.4) — шаги задачи «Видео процедуры» (video.copy, video.prepare, video.upload; spec/TASKS.md):
  *   copy    — исходник из общей папки → рабочая папка на диске данных (дальше общую папку можно переименовывать);
  *   prepare — ffprobe; H.264 (+AAC или без звука) — дорожки переносятся в MP4 без перекодирования, с заголовком для быстрого старта (faststart);
  *             иначе перекодирование в H.264/AAC MP4 до video.max_height; «прибрать звук» — без звуковой дорожки; кадр-обложка;
  *   upload  — MP4 и обложка в хранилище назначения «Видео процедур», рабочая папка удаляется; затем «на проверке» или сразу
  *             «опубликовано» — по настройке источника «Кто публикует» (VideoPublishRule).
- * Сбой сети/хранилища — повтор с нарастающей паузой (video.attempts), затем «ошибка»; ошибка файла (нет, изменился, не видео) — сразу «ошибка».
- * Удалённую запись воркер выгрузки убирает с сервера и из облака (purge). Исходник в общей папке не меняется никогда.
+ * Сбой сети/хранилища — повтор шага (движок задач), затем «ошибка»; ошибка файла (нет, изменился, не видео) — сразу «ошибка».
+ * Удалённую запись воркер video-upload убирает с сервера и из облака (purge). Исходник в общей папке не меняется никогда.
  */
 final class VideoPipeline
 {
@@ -33,66 +33,9 @@ final class VideoPipeline
         'upload' => [VideoRecord::PREPARED, VideoRecord::UPLOADING, null],
     ];
 
-    /** Прерванные шаги (воркер остановлен посреди работы) — снова в «ждёт». */
-    public static function resetInterrupted(string $step): void
-    {
-        [$wait, $busy] = self::STEPS[$step];
-        VideoRecord::updateAll(['status' => $wait, 'progress' => null], ['status' => $busy, 'task_id' => null]); // записи задач — у воркеров задач
-    }
-
-    /** Следующая запись для шага (старые первыми, с учётом паузы до повтора). */
-    public static function next(string $step): ?VideoRecord
-    {
-        return VideoRecord::find()->where(['status' => self::STEPS[$step][0], 'task_id' => null])
-            ->andWhere(['or', ['retry_after' => null], ['<=', 'retry_after', time()]])
-            ->orderBy(['id' => SORT_ASC])->one();
-    }
-
-    /** Выполнить шаг для записи: статус «в работе» → работа → «готово» / повтор / «ошибка». Возвращает итоговый статус. */
-    public static function run(string $step, VideoRecord $r): string
-    {
-        [$wait, $busy, $done] = self::STEPS[$step];
-        if (VideoRecord::updateAll(['status' => $busy, 'progress' => null, 'updated_at' => time()], ['id' => $r->id, 'status' => $wait]) !== 1) {
-            return (string) VideoRecord::find()->select('status')->where(['id' => $r->id])->scalar(); // запись успели удалить или взял другой
-        }
-        $r->refresh();
-        try {
-            match ($step) {
-                'copy' => self::copy($r),
-                'prepare' => self::prepare($r),
-                'upload' => self::upload($r),
-            };
-            if (self::deletedMeanwhile($r)) {
-                return VideoRecord::DELETED;
-            }
-            $attrs = ['attempts' => 0, 'retry_after' => null, 'progress' => null, 'error' => null, 'updated_at' => time()];
-            if ($done !== null) {
-                $attrs['status'] = $done;
-            }
-            $r->updateAttributes($attrs);
-        } catch (\Throwable $e) {
-            if (self::deletedMeanwhile($r)) {
-                return VideoRecord::DELETED;
-            }
-            $msg = $e instanceof VideoFailure ? $e->getMessage() : Tr::fmt('сбой: {msg}', ['msg' => mb_strimwidth($e->getMessage(), 0, 900, '…')]);
-            $max = max(1, (int) Yii::$app->settings->get('video.attempts'));
-            $attempts = (int) $r->attempts + 1;
-            if (!($e instanceof VideoFailure) && $attempts < $max) {
-                $r->updateAttributes(['status' => $wait, 'attempts' => $attempts, 'retry_after' => time() + min(3600, 30 * 2 ** ($attempts - 1)), 'progress' => null, 'error' => $msg, 'updated_at' => time()]);
-            } else {
-                $r->updateAttributes(['status' => VideoRecord::FAILED, 'attempts' => $attempts, 'retry_after' => null, 'progress' => null, 'error' => $msg, 'updated_at' => time()]);
-                PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'failed', Tr::fmt('видео: ошибка обработки — {msg}', ['msg' => Tr::out($msg)]));
-            }
-            Yii::warning('Видео ' . $r->uid . ', шаг ' . $step . ': ' . $e->getMessage(), 'video');
-        }
-        $r->refresh();
-
-        return (string) $r->status;
-    }
-
     /**
-     * Шаг задачи «Видео процедуры» (video.copy / video.prepare / video.upload, spec/TASKS.md): тот же код шага, что у прежних воркеров, статус записи
-     * меняется так же (копирование → скопировано …) — показ в кабинете не меняется. Ход — и в запись, и в шаг задачи.
+     * Шаг задачи «Видео процедуры» (video.copy / video.prepare / video.upload, spec/TASKS.md): статус записи меняется по шагам
+     * (копирование → скопировано …). Ход — и в запись, и в шаг задачи.
      * Ошибка файла (VideoFailure) — постоянная (StepFailed); остальное — временная, повторы делает движок задач; запись удалили — StepCancelled.
      */
     public static function runTaskStep(string $step, VideoRecord $r, \Medportal\Tasks\StepContext $ctx): void

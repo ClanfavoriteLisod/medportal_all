@@ -10,7 +10,6 @@ use common\components\storage\StorageRegistry;
 use common\components\sync\PortalPublisher;
 use common\components\upload\UploadIntake;
 use common\models\AuditLog;
-use common\models\PacsDownloadJob;
 use common\models\Patient;
 use common\models\PatientCabinet;
 use common\models\PatientDocument;
@@ -66,8 +65,7 @@ final class CabinetService
         self::$skipped = 0;
 
         // 1. Ничего не должно обрабатываться в этот момент: иначе воркер заново создаст файлы.
-        if (PacsDownloadJob::find()->where(['patient_id' => $pid, 'status' => [PacsDownloadJob::RUNNING, PacsDownloadJob::COMPRESSING, PacsDownloadJob::PREPARING]])->exists()
-            || StudyArchive::find()->where(['patient_id' => $pid])->andWhere(['or', ['status' => StudyArchive::RUNNING], ['upload_status' => StudyArchive::UP_RUNNING]])->exists()) {
+        if (StudyArchive::find()->where(['patient_id' => $pid])->andWhere(['or', ['status' => StudyArchive::RUNNING], ['upload_status' => StudyArchive::UP_RUNNING]])->exists()) {
             throw new \RuntimeException(Yii::t('medadmin', 'Сейчас идёт загрузка, упаковка или выгрузка исследования этого пациента. Дождитесь окончания и повторите.'));
         }
         if (class_exists(\Medportal\Tasks\Engine::class)) { // задачи архивов (spec/TASKS.md): идущий шаг — ждём, остальные задачи отменяются
@@ -83,7 +81,7 @@ final class CabinetService
         // Удаляются только файлы (хранилища, диск сервера) и кабинет на портале; записи, история событий и выполненные задания воркеров остаются.
         $now = time();
 
-        // 2. Исследования: архивы в хранилищах и на диске, рабочие каталоги заданий. Записи архивов и заданий остаются (как «удалено»).
+        // 2. Исследования: архивы в хранилищах и на диске (рабочие папки задач убирает их отмена выше). Записи архивов остаются (как «удалено»).
         foreach (StudyArchive::find()->where(['patient_id' => $pid])->all() as $a) {
             self::dropObject($a->storage_key, $a->storage_code);
             if ($a->path !== null && $a->path !== '' && is_file((string) $a->path)) {
@@ -98,17 +96,6 @@ final class CabinetService
             } else {
                 $a->delete(); // недоделанный архив (в очереди, на выгрузке) — это не история, а заготовка
             }
-        }
-        foreach (PacsDownloadJob::find()->where(['patient_id' => $pid])->all() as $job) {
-            if ($job->dir !== null && $job->dir !== '' && is_dir((string) $job->dir)) {
-                \common\components\files\Dirs::remove((string) $job->dir);
-            }
-            if (in_array($job->status, [PacsDownloadJob::QUEUED, PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSED, PacsDownloadJob::DONE], true)) {
-                $job->status = PacsDownloadJob::CANCELLED;
-                $job->error = Tr::src('кабинет удалён');
-            }
-            $job->dir = null;
-            $job->save(false);
         }
         // подтверждения снимаются: исследования снова «не рассмотрены» (как после «Отменить решение»); при новой регистрации кабинета
         // администратор подтверждает их заново. Решения «скрыто» остаются как были.

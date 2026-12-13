@@ -53,116 +53,24 @@
 
 ### 3.2. Подготовка архива (цепочка воркеров)
 
-Каждый шаг берёт работу по статусу предыдущего и сам пишет ход (`*_done` из `*_total`) и ошибку:
+Подтверждение создаёт задачу «Выгрузка подтверждённого исследования» и запись архива (`StudyTasks::start`, spec/TASKS.md). Шаг задачи — один вид шага одной очереди; ход, попытки, ошибка и журнал — в строке шага (`task_step`); результат пишется и в архив (`study_archive`), поэтому карточка, API и живые обновления показывают его как раньше (`StudyTaskJob` + `StudyPipeline`).
 
-| Шаг | Воркер | Сервис | Статусы | Выход |
-|---|---|---|---|---|
-| Скачивание из PACS | `pacs-download` | `PacsDownloadService` → `PyDicom`, `DicomQuery`, приёмник `PacsReceiver` | задание: `queued → running → downloaded` | DICOM в папке задания; проверка «файлов = экземпляров» |
-| Сжатие без потерь | `pacs-compress` | `PacsCompressService` → `RecompressFormat` | `compressing → compressed` | пропускается, если `archive.recompress` выключено |
-| Подготовка просмотра | `pacs-prepare` | `PacsPrepareService` → `ArchiveViewer` (пакет medportal/viewer) | `preparing → done` | `DICOMDIR`, кадры JPEG, `VIEWER.html` |
-| Упаковка | `archive-builder` | `ArchiveBuilderService` → `ArchivePacker`, `SevenZip`, `ArchivePassword`, `ArchiveNamer` (пакет medportal/archive) | архив `queued → running → ready` | ZIP с паролем 6–8 цифр + проверка `7z t`; папка задания удаляется |
-| Выгрузка | `archive-upload` | `ArchiveUploadService` → `StorageRegistry` | `upload_status: pending → uploading → uploaded` | объект в S3/на диске, сверка размера, срок хранения |
-| Передача порталу и уведомления | в конце выгрузки | `PortalPublisher::archiveReady`, `SmsQueue::studyReady`, `EmailQueue::studyReady` | команда `queued → sent` | пациент видит архив, получает SMS/email |
+| Шаг | Воркер | Код | Выход |
+|---|---|---|---|
+| `pacs.download` | `task-pacs` | `PacsDownloadStep` → `PacsDownloadService::fetchInto` → `PyDicom`, `DicomQuery`, приёмник `PacsReceiver` | DICOM в `tasks/task_<id>/study_1/DICOM`; проверка «файлов = экземпляров» |
+| `dicom.compress` | `task-compress` | `DicomCompressStep` → `PacsCompressService::compressDir` | нет шага, если `archive.recompress` выключено |
+| `dicom.dicomdir`, `dicom.viewer` | `task-prepare` | `DicomdirStep`, `DicomViewerStep` → `ArchiveViewer` (пакет medportal/viewer) | `DICOMDIR`, кадры JPEG, `VIEWER.html` (по настройкам) |
+| `archive.pack` | `task-archive` | `ArchivePackStep` → `ArchiveBuilderService::packDir` → `ArchivePacker`, `SevenZip`, `ArchivePassword`, `ArchiveNamer` (пакет medportal/archive) | ZIP с паролем 6–8 цифр + проверка `7z t`; папка исследования удаляется |
+| `archive.upload` | `task-cloud` | `ArchiveUploadStep` → `ArchiveUploadService::upload` → `StorageRegistry` | объект в S3/на диске, сверка размера, срок хранения |
+| `archive.portal` | `task-cloud` | `ArchivePortalStep` → `ArchiveUploadService::announce` (`PortalPublisher::archiveReady`, `SmsQueue`/`EmailQueue::studyReady`) | команда порталу; шаг готов, когда портал её принял |
 
 Число снимков при скачивании: больше, чем в базе PACS → ожидание до `pacs.count_wait_min` (`PacsDownloadService::reconcileCount`, `CountPending`), без расхода попыток.
 
-Повторы: сбой любого шага повторяется с паузой до лимита (`pacs.download_attempts` для скачивания и этапов обработки, `archive.upload_attempts` для выгрузки), постоянные ошибки (`PermanentFailure`) не повторяются. Ручные действия: `[web] download/retry|archive-retry|upload-retry|cancel`, `patient/archive-rebuild|archive-reupload|archive-delete`, страница «Воркеры» (`WorkerJobs`).
-
-### 3.3. Показ хода подготовки мед.админу
-
-`StudyPipeline::steps(job, archive, delivery, published, stored, storageError)` — чистая функция. Возвращает 5 шагов `[название, состояние, пояснение]` (скачивание, обработка, пакування, вивантаження, портал), итог `overall/overallState`, общий `percent` (веса 30/20/20/25/5), текущий шаг со счётчиком (`step`). Вызывается из `views/patient/view.php` (карточка исследования) и страниц скачиваний. Состояния: `done`, `active`, `wait`, `error`, `skip`; итог дополнительно `idle` («архив есть, но не опубликован»).
-
-Карточка рисует шаги списком: ✓ готово, у текущего свой бар, остальные пронумерованы; сверху остаётся общий бар «Загалом». Блок обновляется на месте (`data-pv-block`, `data-pv-live` включает частый опрос).
-
----
-
-## 4. Документы пациента
-
-| Функция | Вход | Связи / результат |
-|---|---|---|
-| Загрузка (один файл, несколько изображений → один PDF) | `[web] document/upload` | `DocumentService::create/createMerged` → `DocumentFile` (проверка по содержимому, запрет `/JS`, `/Launch`), `ImageToPdf`; оригинал — на диск клиники (`runtime/storage_disk/documents`), облачная копия — в хранилище «данные» (`StorageKeys`); ⇒ `patient_document`, `patient_document_version` |
-| Замена файла (версия +1) | `document/replace` | `DocumentService::replace` |
-| Показ/скрытие для пациента | `document/publish`, `document/hide` | `setPublished` → `PortalPublisher::document` ⇒ команда; при публикации — `SmsQueue::newDocument`, `EmailQueue::newDocument` |
-| Повторная публикация после сбоя облака | `document/reupload` | `reuploadCloud`; документ без облачной копии остаётся «не опубликован» |
-| Привязка к исследованию | `document/attach`, `detach` | `attach/detach` ⇒ `patient_document_study` (по Study UID; в PACS ничего не пишется) |
-| Удаление и очистка | `document/delete`; `[cli] document/purge` | `delete` → `PortalPublisher::documentDeleted`; `purgeDeleted` убирает файлы по `document.keep_deleted_days` |
-| Просмотр файла | `document/file` | отдаёт файл; просмотр пишется в аудит |
-| Документ из отправки пациента | `upload/accept` + перенос | `createFromUpload` |
-
----
-
-## 5. Отправки пациентов (портал → клиника)
-
-`[worker] upload-intake` (включается `upload.enabled`) за проход:
-
-1. `UploadIntake::pull()` — спрашивает портал о новых отправках, заводит `patient_upload`, сообщает «забрали».
-2. `UploadIntake::processNext()` — качает файл из «буфера» (один раз), проверяет `UploadProcessor` (+ `ZipInspector`, `DicomHeader`, `DocumentInspector`, `NameMatch`, `UploadRules`): защита от zip-бомб, DICOM, дубли, совпадение ФИО. Решение: `review` / `rejected` / `duplicate`.
-3. `UploadIntake::pushResults()` — отдаёт порталу состояния (пациент видит ход).
-4. `UploadIntake::expire()` — чистит «буфер» по `buffer.retention_days`.
-
-Мед.админ в `[web] upload/*`: скачать, принять, отклонить, восстановить, «перенесено» (`done`), удалить. Принятое **не** загружается в PACS/МИС автоматически — мед.админ переносит сам и отмечает.
-
----
-
-## 6. Сроки хранения
-
-| Функция | Вход | Связи |
-|---|---|---|
-| Применение политики | `[worker] retention` (проверка раз в `storage.policy_check_interval_min`) | `RetentionService::run()` → `processArchive/processDocument` → решение `RetentionPolicy` (1 удалить, 2 скрыть и позже удалить, 3 продлить если не скачивал, 4 удалить + «Підготувати образ»); действия — `removeArchive`, `PortalPublisher::archiveRemoved/archiveReady` |
-| Происхождение исследования | при расчёте срока | `StudyOrigin` (своя клиника / филиал / принесено пациентом — по суффиксу Patient ID) |
-| Ручное управление сроком | `[web] retention/set-expiry`, карточка пациента | `RetentionService::setExpiry` (продлить, задать дату, бессрочно, вернуть скрытое); пишет `patient_event` и аудит |
-| «Срок от первого скачивания» | `[worker] portal-fetch` | `PortalEvents` на `study.download` / `document.open` запускает отсчёт |
-| Заявки «Підготувати образ» | `portal-fetch` | ⇒ `retention_request`; мед.админ видит их в «Сроки хранения», отклонить нельзя; архив пересоздаётся |
-
----
-
-## 7. Синхронизация с порталом
-
-Подробный протокол — `docs/PORTAL-SYNC.md` (основа: `app/docs/`). Здесь — связи.
-
-| Направление | Функция | Классы |
-|---|---|---|
-| клиника → портал | постановка команды | `PortalPublisher::*` ⇒ `portal_outbox` (`PortalOutbox`) |
-| клиника → портал | отправка по порядку | `[worker] portal-sender` → `PortalSender` → `PortalClient` (HMAC `ClinicSignature`, HTTPS, путь `/clinicapi/commands`); коды: 2xx — отправлено; 400/404/410/413/422 — отклонено, очередь идёт дальше; нет связи, 5xx, 401/403, 409, 429 — стоим и повторяем (10 с … 15 мин) |
-| клиника → портал | полный снимок | `[cli] portal/resync`, `PortalPublisher::syncAll()`; настройки портала — `settingsPayload/settingsChanged` при правке в backend; логотип — `branding()`; хранилища — `storages()` (по назначениям «Портал: …», при любом изменении — `ClinicStorageHooks`) |
-| портал → клиника | события | `[worker] portal-fetch` → `PortalEvents` ⇒ `portal_activity`, `patient_event`, `retention_request`, поля пациента/кабинета |
-| портал → клиника | файлы | `upload-intake` (раздел 5) |
-| диагностика | `[cli] portal/ping`, `status`, `queue`, `flush`, `retry`; backend «Портал» | проверка связи и очереди |
-
-Какие поля несёт команда о пациенте: `PortalPublisher::patientPayload()` — ФИО/ИД, `sms_enabled`, `notify_phone`, `notify_email`, ответственный администратор (`adminContact`). Проверка на стороне портала — `PortalCommand`.
-
----
-
-## 8. Уведомления (SMS и email)
-
-Две параллельные очереди с одинаковой логикой; события — «исследование готово» и «новый документ».
-
-1. Вызов `SmsQueue::studyReady/newDocument` и `EmailQueue::studyReady` (письма о новом документе нет — будет буклет документа) (из выгрузки архива, публикации документа, `notify-resend`).
-2. Проверки: глобальный выключатель, индивидуальный выключатель пациента, кабинет открыт, есть `notify_phone`/`notify_email`.
-3. Текст по виду события: `sms.text_study` / `sms.text_document`; письмо об исследовании — буклет исследования с гостевой ссылкой (документ конструктора, вариант — `cabinet.study_booklet`; собирается при отправке `BookletMail::studyNotice`, нет ссылки — повтор), письмо о видео — `email.*_video` и `EmailQueue::fill()`. Без ФИО и медицинских подробностей.
-4. ⇒ `notification` (канал `sms` / `email`), уникально (пациент, канал, ref_uid, вид); повторный вызов не дублирует; вид `document…` с суффиксом допускает повторную отправку.
-5. `[worker] notification-sender` (один воркер на оба канала): SMS → `SmsSender` (пакет medportal/sms) → письмо на `<телефон>@<шлюз>` (формат номера — `sms.phone_format`, адрес — `SmsAddress`, почта — ящик `sms.mail_account`, `MailAccounts`); email → `EmailSender` (ящик `notify.mail_account`). До 5 попыток с нарастающей паузой. Проверка: `[cli] sms/test`, `email/test`, `…/status`.
-
----
-
-## 9. Согласия и пациенты без кабинета
-
-Удержания нет: исследования и документы готовятся, выгружаются и передаются порталу независимо от кабинета и согласий. `ConsentGate` только учитывает согласия (`accepted()` по событию `consent.accepted`, `given()`, `notice()`). Пациенту без кабинета исследование выдаётся ссылкой (`GuestLinks::ensure`), после регистрации кабинета оно уже на портале.
-
----
-
-## 10. Хранилища и секреты
-
-* Профиль выбирает `StorageRegistry`: активный — для новых выгрузок, старые записи помнят свой профиль (скачиваются и удаляются из «своего»). Назначения: «данные» (архивы, документы) и «буфер» (отправки пациентов).
-* `S3Storage` (multipart с повтором частей) и `LocalStorage` (скачивание/загрузка через `frontend/.../LocalStorageController`).
-* Секреты (пароль МИС, PACS, секрет HMAC, ключ S3, пароль архива) — в БД зашифрованы `SecretBox` и в формах не показываются.
-* `[cli] storage-orphans` — находит в хранилище архивы без записи в БД.
-
----
+Повторы: сбой шага повторяется с паузой до `tasks.attempts`, постоянные ошибки (`PermanentFailure` → `StepFailed`) не повторяются. Ручные действия: `study/archive-retry` («Повторить» с шага ошибки), `study/archive-rebuild` (новая задача), `study/archive-reupload` (задача `portal_archive_reupload`), `study/archive-delete`; backend → «Задачи обработки».
 
 ## 11. Воркеры и их мониторинг
 
-Реестр: `console/config/workers.php` основы + `app-workers.php` клиники; 12 записей: `mis-import`, `pacs-download`, `pacs-compress`, `pacs-prepare`, `archive-builder`, `archive-upload`, `portal-sender`, `notification-sender`, `upload-intake`, `portal-fetch`, `retention` (+ пробный `heartbeat`). Описание, интервалы, systemd — `WORKERS.md`.
+Реестр: `console/config/workers.php` основы + `app-workers.php` клиники (`mis-import`, `portal-sender`, `notification-sender`, `upload-intake`, `portal-fetch`, `retention`, `video-upload`, `study-export`, `misdoc-sync`, `staff-notifier`, `system-monitor`, `live-hub`, пробный `heartbeat`) + воркеры очередей задач `task-<очередь>` (пакет medportal/tasks, появляются сами). Описание, интервалы, systemd — `WORKERS.md`.
 
 Мониторинг: каждый воркер пишет о себе в `worker_state` (`WorkerState`); страница backend «Воркеры и очереди» (`WorkerStatusController`) показывает жив ли воркер, очередь и проблемные задания (`WorkerOverview`, `WorkerJobList`) и даёт ручные действия (`WorkerJobs::actions/apply` — отменить, повторить, убрать из очереди).
 

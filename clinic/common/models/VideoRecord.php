@@ -17,7 +17,7 @@ use yii\db\ActiveRecord;
  * @property int $id
  * @property string $uid
  * @property int $patient_id
- * @property int|null $task_id задача обработки (пакет medportal/tasks); пусто — прежний путь (воркеры video-copy/prepare/upload)
+ * @property int|null $task_id задача обработки «Видео процедуры» (пакет medportal/tasks); пусто — задачу уже убрала уборка
  * @property int|null $source_id
  * @property string $source_path путь файла относительно источника (последний известный)
  * @property int $size

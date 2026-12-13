@@ -5,112 +5,16 @@ declare(strict_types=1);
 namespace common\components\pacs;
 
 use common\components\mis\CharsetFix;
-use common\models\PacsDownloadJob;
 use common\models\PacsServer;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 use Yii;
 
 /**
- * Второй этап задания: сжатие скачанных снимков без потерь (JPEG 2000, JPEG-LS или RLE) — после чего задание «ждёт подготовки» (воркер pacs-prepare).
- * Выполняется воркером pacs-compress, не воркером скачивания: приёмник PACS к этому времени уже свободен, а ход сжатия виден отдельно
- * (compress_done из compress_total, объём до и после). Повторный запуск безопасен: уже сжатые файлы пропускаются.
- * Сбой повторяется с паузой (pacs.download_attempts попыток на этот этап); скачанное при этом сохраняется и заново не качается.
+ * Сжатие скачанных снимков без потерь (JPEG 2000, JPEG-LS или RLE) для шага задачи dicom.compress. Повторный запуск безопасен: уже сжатые файлы пропускаются.
  */
 class PacsCompressService
 {
-    /**
-     * Выполняет этап для задания; статус перед вызовом — «ждёт сжатия» (или «сжимается», если задание занял воркер).
-     * Возвращает итоговый статус задания.
-     */
-    public function run(PacsDownloadJob $job): string
-    {
-        $profile = PrepareProfile::of($job); // настройки сжатия — кабинета пациента или выгрузки для описания
-        $codec = $profile->codec();
-        $job->status = PacsDownloadJob::COMPRESSING;
-        $job->compress_attempts = (int) $job->compress_attempts + 1;
-        $job->compress_started_at = time();
-        $job->compress_finished_at = null;
-        $job->compress_retry_after = null;
-        $job->compress_engine = 'python';
-        $job->compress_done = 0;
-        $job->save(false);
-        $log = '';
-        try {
-            $jobDir = (string) $job->dir;
-            $dicomDir = $jobDir . '/' . PacsDownloadService::DICOM_SUBDIR;
-            if ($jobDir === '' || !is_dir($dicomDir)) {
-                throw new PermanentFailure('Нет папки со скачанными файлами (' . $dicomDir . '): скачайте исследование заново.');
-            }
-            if ($profile->compress()) {
-                $log .= $this->compressPython($job, $dicomDir, $codec);
-            } else {
-                $log .= "Сжатие снимков выключено в профиле «{$profile->id}»: этап пропущен.\n"; // выключили, пока задание ждало
-            }
-            if ($this->cancelled($job)) {
-                return PacsDownloadJob::CANCELLED;
-            }
-            $job->resetPrepare();
-            $job->status = PacsDownloadJob::COMPRESSED; // дальше — воркер pacs-prepare: DICOMDIR и просмотрщик
-            $job->error = null;
-            $job->compress_retry_after = null;
-            $stats = \common\components\files\Dirs::stats($dicomDir);
-            $job->files_got = $stats['files'];
-            $job->bytes = $stats['bytes'];
-        } catch (\Throwable $e) {
-            $job->error = CharsetFix::scrub(mb_strimwidth($e->getMessage(), 0, 1000, '…'));
-            $max = max(1, (int) Yii::$app->settings->get('pacs.download_attempts'));
-            if (!($e instanceof PermanentFailure) && (int) $job->compress_attempts < $max) {
-                $job->status = PacsDownloadJob::DOWNLOADED; // вернётся в очередь сжатия после паузы
-                $job->compress_retry_after = time() + \common\components\worker\JobLog::retryDelay((int) $job->compress_attempts);
-            } else {
-                $job->status = PacsDownloadJob::ERROR;
-            }
-        } finally {
-            $job->compress_finished_at = time();
-            $job->compress_log = \common\components\worker\JobLog::limit(CharsetFix::scrub($log));
-            if ($this->cancelled($job)) {
-                $job->status = PacsDownloadJob::CANCELLED; // отменили, пока шло сжатие: отмена главнее результата
-                $job->compress_finished_at = null; // этап не завершён
-                $job->discardFiles(); // скачанное больше не нужно
-            }
-            $job->save(false);
-        }
-
-        return (string) $job->status;
-    }
-
-    /** Задание отменили, пока оно сжималось. */
-    private function cancelled(PacsDownloadJob $job): bool
-    {
-        return (string) PacsDownloadJob::find()->select('status')->where(['id' => $job->id])->scalar() === PacsDownloadJob::CANCELLED;
-    }
-
-    /** Сжатие утилитой dicomtools; ход (обработано из всего) пишется в задание не чаще раза в секунду. */
-    private function compressPython(PacsDownloadJob $job, string $dicomDir, string $codec): string
-    {
-        $checked = 0;
-        $r = null;
-        $log = $this->compressDir($dicomDir, $codec, function (int $done, int $total) use ($job, &$checked): bool {
-            PacsDownloadJob::updateAll(['compress_done' => $done, 'compress_total' => $total], ['id' => $job->id]);
-            if (time() - $checked >= 5) {
-                $checked = time();
-
-                return !$this->cancelled($job);
-            }
-
-            return true;
-        }, $r);
-        if ($r !== null) {
-            $job->compress_before = (int) ($r['before'] ?? 0);
-            $job->compress_after = (int) ($r['after'] ?? 0);
-            $job->compress_total = (int) ($r['converted'] ?? 0) + (int) ($r['kept'] ?? 0) + (int) ($r['skipped'] ?? 0) + (int) ($r['failed'] ?? 0);
-            $job->compress_done = $job->compress_total;
-        }
-
-        return $log;
-    }
-
     /**
      * Сжать снимки папки без потерь утилитой dicomtools (на месте; уже сжатые пропускаются). Общий код для задания скачивания и шага задачи dicom.compress.
      * $onProgress(обработано, всего): false — остановить (отменили); вызывается не чаще раза в секунду. $result — итог утилиты (before, after, converted…);

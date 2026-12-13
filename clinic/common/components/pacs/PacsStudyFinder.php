@@ -320,7 +320,7 @@ class PacsStudyFinder
                     // архив стёрт вместе с кабинетом пациента: запись остаётся в истории и в списке «Сроки хранения», но у исследования его уже нет —
                     // карточка выглядит как у ещё не обработанного (подтвердить — и архив создастся заново), без статуса «Архив удалён»
                     $st['archive'] = null;
-                    if ($st['job'] === null || in_array($st['job']->status, [\common\models\PacsDownloadJob::DONE, \common\models\PacsDownloadJob::CANCELLED], true)) {
+                    if ($st['job'] === null || in_array($st['job']->status, ['done', 'cancelled'], true)) {
                         $st['job'] = null;
                     }
                 }

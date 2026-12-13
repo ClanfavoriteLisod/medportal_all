@@ -58,6 +58,9 @@ final class StudyArchiveTemplate implements Tasks\Template
     public function statusChanged(Tasks\Models\Task $task): void
     {
         $a = ArchiveStepSupport::archiveOf($task);
+        if ($a !== null && (int) $a->task_id !== (int) $task->id) {
+            $a = null; // архив уже ведёт другая задача («Выгрузить заново»): эта его больше не трогает
+        }
         switch ($task->status) {
             case Tasks\Models\Task::ACTIVE: // «Повторить»
                 Tasks\Engine::setData($task, ['portal_at' => null]); // команда порталу — заново

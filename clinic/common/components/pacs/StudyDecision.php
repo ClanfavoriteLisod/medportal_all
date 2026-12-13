@@ -13,7 +13,7 @@ use Yii;
 /**
  * Решение мед.администратора по исследованию пациента: approved — показать пациенту и поставить подготовку архива,
  * hidden — скрыть, pending — снять решение. Общий код страницы кабинета (StudyController).
- * Ведёт журнал пациента, очередь на портал, задания скачивания, срок хранения архива (StudyPublication) и согласие пациента.
+ * Ведёт журнал пациента, очередь на портал, задачу архива (StudyTasks), срок хранения архива (StudyPublication) и согласие пациента.
  */
 final class StudyDecision
 {
@@ -55,7 +55,6 @@ final class StudyDecision
             } catch (\Throwable $e) {
                 Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
             }
-            \common\models\PacsDownloadJob::updateAll(['status' => \common\models\PacsDownloadJob::CANCELLED], ['study_iuid' => $iuid, 'profile' => 'portal', 'status' => [\common\models\PacsDownloadJob::QUEUED, \common\models\PacsDownloadJob::DOWNLOADED]]);
             StudyPublication::cancelPublication($patient, $iuid);
             $result = ['success', Yii::t('medadmin', 'Решение снято: исследование снова не рассмотрено.')];
         } else {
@@ -88,8 +87,7 @@ final class StudyDecision
                 // approve запускает подготовку архива в фоне (ТЗ И-5): задача «Выгрузка подтверждённого исследования» (spec/TASKS.md)
                 StudyTasks::start($patient, $st, $userId);
             } else {
-                \common\models\PacsDownloadJob::updateAll(['status' => \common\models\PacsDownloadJob::CANCELLED], ['study_iuid' => $iuid, 'profile' => 'portal', 'status' => [\common\models\PacsDownloadJob::QUEUED, \common\models\PacsDownloadJob::DOWNLOADED]]);
-                StudyPublication::cancelPublication($patient, $iuid);
+                    StudyPublication::cancelPublication($patient, $iuid);
             }
             $cabinetNote = $decision === \common\models\PatientStudyApproval::APPROVED ? \common\components\cabinet\CabinetAuto::onPublish($patient, $userId) : null; // кабинет создаётся сам при публикации
             $result = ['success', $decision === 'approved' ? ($patient->cabinet === null && \common\components\cabinet\GuestLinks::enabled() ? Yii::t('medadmin', 'Исследование подтверждено: загрузка поставлена в очередь, ссылка для пациента без кабинета появится в блоке исследования, когда архив будет готов.') : Yii::t('medadmin', 'Исследование подтверждено: пациент увидит его в кабинете, загрузка поставлена в очередь.')) : Yii::t('medadmin', 'Исследование скрыто от пациента.')];

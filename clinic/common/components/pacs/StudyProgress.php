@@ -7,7 +7,6 @@ namespace common\components\pacs;
 
 use common\components\sync\PortalCommand;
 use common\models\Patient;
-use common\models\PacsDownloadJob;
 use common\models\PatientStudyApproval;
 use common\models\PortalOutbox;
 use common\models\StudyArchive;
@@ -66,7 +65,7 @@ final class StudyProgress
      * Исследования пациента с заданием, архивом и решением — только из базы (без обращения к PACS): для частого опроса хода подготовки.
      *
      * @param string[] $uids study_iuid нужных исследований
-     * @return array<int,array{study_iuid:string,job:PacsDownloadJob|StudyTaskJob|null,archive:?StudyArchive,decision:?string}>
+     * @return array<int,array{study_iuid:string,job:?StudyTaskJob,archive:?StudyArchive,decision:?string}>
      */
     public static function forStudies(Patient $patient, array $uids): array
     {
@@ -101,7 +100,7 @@ final class StudyProgress
         $pipe = self::pipeline($st, $delivery);
 
         return [
-            'job' => $job === null ? null : ['status' => (string) $job->status, 'status_label' => \common\models\PacsDownloadJob::statusLabels()[(string) $job->status] ?? (string) $job->status, 'error' => $job->error === null ? null : \common\components\i18n\Tr::out($job->error), 'warning' => $job->warningText() !== '' ? $job->warningText() : null],
+            'job' => $job === null ? null : ['status' => (string) $job->status, 'status_label' => StudyTaskJob::statusLabels()[(string) $job->status] ?? (string) $job->status, 'error' => $job->error === null ? null : \common\components\i18n\Tr::out($job->error), 'warning' => $job->warningText() !== '' ? $job->warningText() : null],
             'pipeline' => [
                 'overall' => $pipe['overall'],
                 'state' => $pipe['overallState'], // active | wait | done | error | skip | idle

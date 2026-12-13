@@ -9,12 +9,8 @@ use common\components\action\ActionException;
 use common\components\export\steps\StudyExportTemplate;
 use common\components\i18n\Tr;
 use common\components\notify\StaffContacts;
-use common\components\pacs\PacsDownloadService;
 use common\components\pacs\PacsStudyFinder;
-use common\components\pacs\PrepareProfile;
 use common\components\storage\StorageRegistry;
-use common\components\worker\JobLog;
-use common\models\PacsDownloadJob;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\PatientMisCard;
@@ -26,10 +22,9 @@ use Yii;
 /**
  * Выгрузка исследований для описания (spec/STUDY-EXPORT.md).
  *
- *  create()  — сотрудник отметил исследования пациента: запись выгрузки и задания скачивания PACS с профилем «выгрузка» (PrepareProfile::EXPORT;
- *              скачивание, сжатие и подготовку делают воркеры pacs-download, pacs-compress, pacs-prepare со своими настройками);
- *  tick()    — воркер study-export: все задания готовы → архив (StudyExportArchive) → хранилище «Выгрузка для описания» (FTP в DMZ)
- *              → ссылка (StudyExportLink) → письмо (StudyExportMail); по сроку — удаление с сервера.
+ *  create()  — сотрудник отметил исследования пациента: запись выгрузки (результат) и задача «Выгрузка исследований для рентгенолога»
+ *              (spec/TASKS.md: скачивание, сжатие, подготовка, архив, FTP в DMZ, письмо — шаги задачи);
+ *  tick()    — воркер study-export: удаление архивов с сервера по сроку.
  * Здесь — только ход выгрузки и её состояние; упаковка, ссылка и письмо — в своих классах.
  */
 final class StudyExportService
@@ -71,40 +66,7 @@ final class StudyExportService
             }
             $rows[] = $byIuid[$iuid];
         }
-        if (self::viaTasks()) {
-            return self::createTask($patient, $rows, $userId, $recipientId, $email, $comment);
-        }
-        $tx = Yii::$app->db->beginTransaction();
-        try {
-            $e = new StudyExport([
-                'patient_id' => $patient->id, 'created_by' => $userId, 'recipient_id' => $recipientId, 'recipient_email' => $email,
-                'comment' => mb_substr(trim($comment), 0, 500) ?: null, 'status' => StudyExport::QUEUED, 'attempts' => 0, 'created_at' => time(),
-            ]);
-            $e->save(false);
-            foreach ($rows as $st) {
-                $job = PacsDownloadJob::enqueue((string) $st['study_iuid'], (int) $patient->id, $userId, isset($st['server_id']) ? (int) $st['server_id'] : null, $st, PrepareProfile::EXPORT);
-                (new StudyExportItem([
-                    'export_id' => $e->id, 'study_iuid' => (string) $st['study_iuid'], 'server_id' => isset($st['server_id']) ? (int) $st['server_id'] : null,
-                    'job_id' => $job->id, 'pat_id' => mb_substr((string) ($st['pat_id'] ?? ''), 0, 64) ?: null,
-                    'study_date' => mb_substr((string) ($st['study_datetime'] ?? ''), 0, 32) ?: null,
-                    'modality' => mb_substr(trim((string) ($st['mods_in_study'] ?? '')), 0, 64) ?: null,
-                    'description' => mb_substr(trim((string) ($st['study_desc'] ?? '')), 0, 255) ?: null,
-                ]))->save(false);
-            }
-            $tx->commit();
-        } catch (\Throwable $ex) {
-            $tx->rollBack();
-            throw $ex;
-        }
-        PatientEvent::log((int) $patient->id, 'export', (string) $e->id, 'create', Tr::fmt('выгрузка для описания: {n} иссл., письмо — {to}', ['n' => count($rows), 'to' => $email]));
-
-        return $e;
-    }
-
-    /** Выгрузки делаются задачами (пакет medportal/tasks и шаблон study_export подключены). Иначе — прежний путь (задания скачивания). */
-    public static function viaTasks(): bool
-    {
-        return class_exists(Tasks\Engine::class) && Tasks\Registry::template(StudyExportTemplate::KIND) !== null;
+        return self::createTask($patient, $rows, $userId, $recipientId, $email, $comment);
     }
 
     /**
@@ -126,7 +88,7 @@ final class StudyExportService
             foreach ($rows as $st) {
                 $it = new StudyExportItem([
                     'export_id' => $e->id, 'study_iuid' => (string) $st['study_iuid'], 'server_id' => isset($st['server_id']) ? (int) $st['server_id'] : null,
-                    'job_id' => null, 'pat_id' => mb_substr((string) ($st['pat_id'] ?? ''), 0, 64) ?: null,
+                    'pat_id' => mb_substr((string) ($st['pat_id'] ?? ''), 0, 64) ?: null,
                     'study_date' => mb_substr((string) ($st['study_datetime'] ?? ''), 0, 32) ?: null,
                     'modality' => mb_substr(trim((string) ($st['mods_in_study'] ?? '')), 0, 64) ?: null,
                     'description' => mb_substr(trim((string) ($st['study_desc'] ?? '')), 0, 255) ?: null,
@@ -174,7 +136,7 @@ final class StudyExportService
         return $out;
     }
 
-    /** Повторить выгрузку с ошибкой (задача — шаги с ошибкой; прежний путь — задания скачивания с ошибкой заново). */
+    /** Повторить выгрузку с ошибкой: шаги задачи с ошибкой — снова в работу. */
     public static function retry(StudyExport $e): void
     {
         if ($e->task_id) {
@@ -186,17 +148,7 @@ final class StudyExportService
 
             return;
         }
-        foreach ($e->items as $it) {
-            $job = $it->job;
-            if ($job === null || in_array($job->status, [PacsDownloadJob::ERROR, PacsDownloadJob::CANCELLED], true) || ($job->status === PacsDownloadJob::DONE && !self::hasFiles($job))) {
-                $new = PacsDownloadJob::enqueue($it->study_iuid, (int) $e->patient_id, (int) $e->created_by, $it->server_id, ['pat_id' => $it->pat_id], PrepareProfile::EXPORT);
-                if ($new->id === $job?->id) {
-                    $new->requeue();
-                }
-                $it->updateAttributes(['job_id' => $new->id]);
-            }
-        }
-        $e->updateAttributes(['status' => StudyExport::QUEUED, 'attempts' => 0, 'retry_after' => null, 'error' => null]);
+        throw new ActionException(Yii::t('medadmin', 'Выгрузка сделана до перехода на задачи: создайте новую выгрузку.'));
     }
 
     /** Удалить архив с сервера сейчас (вручную). Задача в работе — отменяется. */
@@ -210,7 +162,6 @@ final class StudyExportService
             StorageRegistry::forCode($e->storage_code)->delete((string) $e->name);
         }
         $e->updateAttributes(['status' => $status, 'removed_at' => time()]);
-        self::releaseJobs($e);
     }
 
     /** Отменить выгрузку, которая ещё готовится или упала с ошибкой: задача останавливается, на сервер ничего не уходит. */
@@ -238,7 +189,7 @@ final class StudyExportService
         StudyExportMail::send($e);
     }
 
-    /** Один шаг воркера: удаление по сроку, затем одна выгрузка, у которой всё скачано. Возвращает строку для журнала воркера или null. */
+    /** Один шаг воркера: удаление по сроку одной выгрузки. Возвращает строку для журнала воркера или null. */
     public static function tick(): ?string
     {
         $old = StudyExport::find()->where(['status' => StudyExport::SENT])->andWhere(['<', 'expires_at', time()])->orderBy(['id' => SORT_ASC])->one();
@@ -253,112 +204,7 @@ final class StudyExportService
                 return "выгрузка {$old->id}: не удалось удалить по сроку — {$ex->getMessage()} (повтор через час)";
             }
         }
-        foreach (StudyExport::find()->where(['status' => StudyExport::QUEUED, 'task_id' => null])->andWhere(['or', ['retry_after' => null], ['<=', 'retry_after', time()]])->orderBy(['id' => SORT_ASC])->limit(20)->all() as $e) {
-            $state = self::jobsState($e);
-            if ($state === 'wait') {
-                continue;
-            }
-            if ($state !== 'ready') {
-                $e->updateAttributes(['status' => StudyExport::ERROR, 'error' => $state]);
-
-                return "выгрузка {$e->id}: ошибка — $state";
-            }
-
-            return "выгрузка {$e->id}: " . self::process($e);
-        }
-
         return null;
     }
 
-    /** Состояние заданий скачивания: ready, wait или текст ошибки. */
-    private static function jobsState(StudyExport $e): string
-    {
-        $wait = false;
-        foreach ($e->items as $it) {
-            $job = $it->job;
-            if ($job === null || $job->status === PacsDownloadJob::CANCELLED) {
-                return Tr::src('скачивание исследования отменено') . ' (' . $it->line() . ')';
-            }
-            if ($job->status === PacsDownloadJob::ERROR) {
-                return Tr::src('исследование не скачалось') . ' (' . $it->line() . '): ' . (string) $job->error;
-            }
-            if ($job->status !== PacsDownloadJob::DONE) {
-                $wait = true;
-            } elseif (!self::hasFiles($job)) {
-                return Tr::src('файлы скачанного исследования уже удалены: «Повторить»') . ' (' . $it->line() . ')';
-            }
-        }
-
-        return $wait ? 'wait' : 'ready';
-    }
-
-    private static function hasFiles(PacsDownloadJob $job): bool
-    {
-        return $job->dir !== null && $job->dir !== '' && is_dir((string) $job->dir . '/' . PacsDownloadService::DICOM_SUBDIR);
-    }
-
-    /** Шаг выгрузки: архив (StudyExportArchive) → хранилище → ссылка (StudyExportLink) → письмо (StudyExportMail). */
-    private static function process(StudyExport $e): string
-    {
-        $settings = Yii::$app->settings;
-        $log = '';
-        $archive = null;
-        $e->updateAttributes(['status' => StudyExport::PACKING, 'attempts' => (int) $e->attempts + 1]);
-        try {
-            $archive = StudyExportArchive::build($e);
-            $log .= $archive->log;
-
-            $e->updateAttributes(['status' => StudyExport::UPLOADING]);
-            $code = StorageRegistry::codeFor(self::PURPOSE) ?? throw new \RuntimeException('Не настроено хранилище «Выгрузка для описания».');
-            StorageRegistry::forCode($code)->putFile($archive->name, $archive->file);
-            $days = max(1, (int) $settings->get('study_export.days'));
-            $e->updateAttributes([
-                'status' => StudyExport::SENT, 'name' => $archive->name, 'storage_code' => $code, 'size' => $archive->size, 'link' => StudyExportLink::make($archive->name),
-                'sent_at' => time(), 'expires_at' => time() + $days * 86400, 'error' => null, 'retry_after' => null,
-            ]);
-            $log .= "Выгружено в хранилище «{$code}».\n";
-            StudyExportMail::send($e);
-            $log .= $e->mail_status === 'sent' ? "Письмо: {$e->recipient_email}.\n" : "Письмо не отправлено: {$e->mail_error}\n";
-            PatientEvent::log((int) $e->patient_id, 'export', (string) $e->id, 'sent', Tr::fmt('архив для описания выгружен, письмо — {to}', ['to' => (string) $e->recipient_email]));
-            self::releaseJobs($e);
-
-            return 'отправлено (' . $archive->name . ')';
-        } catch (\Throwable $ex) {
-            if ($ex instanceof \common\components\pacs\ArchivePackerException) {
-                $log .= $ex->log();
-            }
-            $max = max(1, (int) $settings->get('pacs.download_attempts'));
-            // на каком шаге сбой — видно по началу текста (StudyExportSteps): «Архив: …» или «Выгрузка на сервер: …»
-            $err = mb_strimwidth(($e->status === StudyExport::UPLOADING ? self::ERR_UPLOAD : self::ERR_PACK) . $ex->getMessage(), 0, 1000, '…');
-            if ((int) $e->attempts < $max) {
-                $e->updateAttributes(['status' => StudyExport::QUEUED, 'error' => $err, 'retry_after' => time() + JobLog::retryDelay((int) $e->attempts)]);
-
-                return "сбой, повтор позже — $err";
-            }
-            $e->updateAttributes(['status' => StudyExport::ERROR, 'error' => $err]);
-
-            return "ошибка — $err";
-        } finally {
-            $archive !== null ? $archive->cleanup() : StudyExportArchive::cleanupFor($e);
-            $e->updateAttributes(['log' => JobLog::limit(trim((string) $e->log . "\n" . date('c') . "\n" . $log))]);
-        }
-    }
-
-    /** Файлы заданий больше не нужны: другой незавершённой выгрузке они не нужны — удаляются. */
-    private static function releaseJobs(StudyExport $e): void
-    {
-        foreach ($e->items as $it) {
-            $job = $it->job;
-            if ($job === null || $job->profile !== PrepareProfile::EXPORT) {
-                continue;
-            }
-            $needed = StudyExportItem::find()->alias('i')->innerJoin(['x' => StudyExport::tableName()], 'x.id = i.export_id')
-                ->where(['i.job_id' => $job->id, 'x.status' => [StudyExport::QUEUED, StudyExport::PACKING, StudyExport::UPLOADING]])
-                ->andWhere(['<>', 'x.id', $e->id])->exists();
-            if (!$needed && $job->dir !== null) {
-                $job->discardFiles();
-                $job->save(false);
-            }
-        }
-    }
 }

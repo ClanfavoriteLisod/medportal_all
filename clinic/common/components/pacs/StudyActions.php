@@ -9,7 +9,6 @@ use common\components\action\ActionException;
 use common\components\storage\StorageCheck;
 use common\components\storage\StorageRegistry;
 use common\components\sync\PortalPublisher;
-use common\models\PacsDownloadJob;
 use common\models\PacsStudySize;
 use common\models\Patient;
 use common\models\PatientEvent;
@@ -68,6 +67,9 @@ final class StudyActions
         if ($a === null || $a->path === null || !is_file((string) $a->path)) {
             throw new ActionException(Yii::t('medadmin', 'Локального файла архива на сервере клиники нет — выгружать нечего. Воспользуйтесь «Создать заново» (загрузить из PACS и упаковать).'));
         }
+        if ($a->task()?->status === \Medportal\Tasks\Models\Task::ACTIVE) {
+            throw new ActionException(Yii::t('medadmin', 'Архив ещё готовится — дождитесь окончания.'));
+        }
         $old = $a->storage_key;
         $oldCode = $a->storage_code;
         $a->storage_key = null;
@@ -80,6 +82,7 @@ final class StudyActions
         $a->upload_error = null;
         $a->save(false);
         StorageCheck::dropQuietly($old, $oldCode);
+        StudyTasks::reupload($a); // задача «Выгрузить архив заново»: хранилище, затем портал
         PatientEvent::study((int) $patient->id, $iuid, 'archive_reupload', Tr::src('повторная выгрузка архива в хранилище'));
         try {
             PortalPublisher::approved($patient, $st); // пациенту «Готується», пока не будет новой ссылки
@@ -87,7 +90,7 @@ final class StudyActions
             Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
         }
 
-        return Yii::t('medadmin', 'Выгрузка поставлена в очередь (воркер archive-upload): будет новая ссылка и срок хранения.');
+        return Yii::t('medadmin', 'Выгрузка поставлена в очередь: будет новая ссылка и срок хранения.');
     }
 
     /** Повторить задачу архива с ошибкой: с шага, на котором остановилась (скачанное и упакованное не повторяется). */
@@ -115,17 +118,7 @@ final class StudyActions
         }
         StudyPublication::removeArchives($patient, $iuid, Tr::src('удалено для пересоздания'));
         PatientEvent::study((int) $patient->id, $iuid, 'archive_rebuild', Tr::src('архив создаётся заново (загрузка из PACS)'));
-        if (StudyTasks::enabled()) {
-            PacsDownloadJob::updateAll(['status' => PacsDownloadJob::CANCELLED, 'error' => Tr::store(Tr::src('архив создаётся заново'))], ['study_iuid' => $iuid, 'profile' => PrepareProfile::PORTAL, 'status' => [PacsDownloadJob::QUEUED, PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSED, PacsDownloadJob::DONE]]);
-            StudyTasks::create($patient, $st, $userId); // новая задача: скачать, обработать, упаковать (новый пароль), выгрузить
-        } else {
-            $job = PacsDownloadJob::latestFor([$iuid])[$iuid] ?? null;
-            if ($job !== null) {
-                $job->requeue();
-            } else {
-                PacsDownloadJob::enqueue($iuid, (int) $patient->id, $userId, isset($st['server_id']) ? (int) $st['server_id'] : null, $st);
-            }
-        }
+        StudyTasks::create($patient, $st, $userId); // новая задача: скачать, обработать, упаковать (новый пароль), выгрузить
         try {
             PortalPublisher::approved($patient, $st);
         } catch (\Throwable $e) {
@@ -142,8 +135,6 @@ final class StudyActions
         if (StudyPublication::removeArchives($patient, $iuid, Tr::src('удалено администратором')) === 0) {
             throw new ActionException(Yii::t('medadmin', 'У исследования нет архива.'));
         }
-        // скачанное исследование больше не существует на сервере: задание не должно оставаться «скачано» (повторное подтверждение создаст новое)
-        PacsDownloadJob::updateAll(['status' => PacsDownloadJob::CANCELLED, 'error' => Tr::store(Tr::src('архив удалён администратором'))], ['study_iuid' => $iuid, 'profile' => 'portal', 'status' => PacsDownloadJob::DONE]);
         try {
             PortalPublisher::archiveRemoved($patient, $st);
         } catch (\Throwable $e) {

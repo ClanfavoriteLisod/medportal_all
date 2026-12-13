@@ -161,17 +161,6 @@ final class PatientCard
         return $this->once('shares', fn () => \common\models\PortalShare::sharedByPatient($this->pid()));
     }
 
-    /** @return \common\models\PacsDownloadJob[] */
-    public function jobs(): array
-    {
-        return $this->once('jobs', fn () => \common\models\PacsDownloadJob::find()->where(['patient_id' => $this->patient->id])->orderBy(['id' => SORT_DESC])->limit(100)->all());
-    }
-
-    public function jobArchives(): array
-    {
-        return $this->once('jobArchives', fn () => \common\models\StudyArchive::forJobs(array_map(static fn ($j) => (int) $j->id, $this->jobs())));
-    }
-
     /** @return \common\models\PatientUpload[] */
     public function uploads(): array
     {

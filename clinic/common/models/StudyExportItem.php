@@ -7,30 +7,22 @@ namespace common\models;
 use yii\db\ActiveRecord;
 
 /**
- * Исследование в выгрузке для описания: снимок строки PACS (для письма и списка) и задание скачивания (профиль export).
+ * Исследование в выгрузке для описания: снимок строки PACS (для письма и списка); обработка — исследование задачи выгрузки (task_item).
  *
  * @property int $id
  * @property int $export_id
  * @property string $study_iuid
  * @property int|null $server_id
- * @property int|null $job_id
  * @property string|null $pat_id
  * @property string|null $study_date
  * @property string|null $modality
  * @property string|null $description
- *
- * @property-read PacsDownloadJob|null $job
  */
 class StudyExportItem extends ActiveRecord
 {
     public static function tableName()
     {
         return '{{%study_export_item}}';
-    }
-
-    public function getJob()
-    {
-        return $this->hasOne(PacsDownloadJob::class, ['id' => 'job_id']);
     }
 
     /** Строка для письма: «2026-12-01 CT Грудная клетка». */

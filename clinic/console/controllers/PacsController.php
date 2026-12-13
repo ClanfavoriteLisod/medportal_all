@@ -20,14 +20,10 @@ use common\components\patient\Moid;
  *   php yii pacs/schema --server=2 > pacs-schema.txt   # структура базы PACS (любой версии): таблицы, SHOW CREATE TABLE, число строк; без данных пациентов
  *   php yii pacs/studies <PatientID> --dsn=... --user=... --password=...
  *   php yii pacs/match            # сверка Patient ID из PACS с пациентами клиники (форматы, совпадения, коллизии); только чтение
- *   php yii pacs/retrieve <StudyUID> # проверка скачивания вручную (C-MOVE на свободном приёмнике): число файлов, сверка с PACS, команда; --force — заново, даже если уже скачано
- *   php yii pacs/jobs               # последние задания скачивания
  *   php yii pacs/archive-test       # самотест упаковки: маленький зашифрованный архив во временной папке (проверка 7-Zip и настроек)
- *   php yii pacs/archive <jobId>    # упаковать скачанное задание сейчас (без воркера); печатает имя и пароль архива
  *   php yii pacs/archives           # последние архивы
- *   php yii pacs/upload <jobId>     # выгрузить готовый архив задания в хранилище сейчас (без воркера)
- *   php yii pacs/archive-bench [папка] [--mb=300]  # замер скорости и размера архивации на ваших снимках: уровни сжатия, AES/ZipCrypto, потоки, Info-ZIP для сравнения
- *   (задания выполняет воркер pacs-download: systemctl enable --now medportal-worker@pacs-download)
+ *   (скачивание, сжатие, упаковка и выгрузка — шаги задач: php yii task/list, backend → Задачи обработки)
+ *   php yii pacs/archive-bench <папка> [--mb=300]  # замер скорости и размера архивации на ваших снимках: уровни сжатия, AES/ZipCrypto, потоки, Info-ZIP для сравнения
  *   --server=<id>  сервер PACS из backend (по умолчанию первый включённый) для команд, читающих базу PACS
  *   --mask=0   показывать ФИО и даты рождения как есть (по умолчанию маскируются: «И*** П***», только год рождения)
  */
@@ -40,14 +36,12 @@ class PacsController extends Controller
     public $password;
     /** @var int|bool маскировать персональные данные в выводе */
     public $mask = 1;
-    /** @var bool retrieve: выполнить заново, даже если исследование уже скачано */
-    public $force = false;
     /** @var int archive-bench: сколько мегабайт брать для замера */
     public $mb = 300;
 
     public function options($actionID)
     {
-        return array_merge(parent::options($actionID), ['dsn', 'user', 'password', 'server', 'mask', 'force', 'mb']);
+        return array_merge(parent::options($actionID), ['dsn', 'user', 'password', 'server', 'mask', 'mb']);
     }
 
     private function db(): Connection
@@ -339,144 +333,6 @@ class PacsController extends Controller
         return ExitCode::OK;
     }
 
-    /**
-     * Выполнить одно задание скачивания (его запускает воркер pacs-download по одному процессу на скачивание; приёмник уже занят воркером).
-     * Результат, команда и вывод утилиты пишутся в журнал задания.
-     */
-    public function actionDownloadJob(int $jobId, int $receiverId): int
-    {
-        try {
-            $job = \common\models\PacsDownloadJob::findOne($jobId) ?? throw new \RuntimeException("Нет задания $jobId.");
-            $rcv = \common\models\PacsReceiver::findOne($receiverId) ?? throw new \RuntimeException("Нет приёмника $receiverId.");
-            $status = (new \common\components\pacs\PacsDownloadService())->run($job, $rcv);
-            $this->stdout("Задание $jobId: $status.\n");
-
-            return $status === \common\models\PacsDownloadJob::ERROR ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK;
-        } catch (\Throwable $e) {
-            $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
-
-            return ExitCode::UNSPECIFIED_ERROR;
-        }
-    }
-
-    /**
-     * Выполнить подготовку одного исследования: DICOMDIR, кадры браузерного просмотрщика (его запускает воркер pacs-prepare по одному процессу).
-     */
-    public function actionPrepareJob(int $jobId): int
-    {
-        try {
-            $job = \common\models\PacsDownloadJob::findOne($jobId) ?? throw new \RuntimeException("Нет задания $jobId.");
-            $status = (new \common\components\pacs\PacsPrepareService())->run($job);
-            $this->stdout("Задание $jobId: $status.\n");
-
-            return $status === \common\models\PacsDownloadJob::ERROR ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK;
-        } catch (\Throwable $e) {
-            $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
-
-            return ExitCode::UNSPECIFIED_ERROR;
-        }
-    }
-
-    /**
-     * Выполнить сжатие одного скачанного исследования (его запускает воркер pacs-compress по одному процессу на сжатие).
-     */
-    public function actionCompressJob(int $jobId): int
-    {
-        try {
-            $job = \common\models\PacsDownloadJob::findOne($jobId) ?? throw new \RuntimeException("Нет задания $jobId.");
-            $status = (new \common\components\pacs\PacsCompressService())->run($job);
-            $this->stdout("Задание $jobId: $status.\n");
-
-            return $status === \common\models\PacsDownloadJob::ERROR ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK;
-        } catch (\Throwable $e) {
-            $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
-
-            return ExitCode::UNSPECIFIED_ERROR;
-        }
-    }
-
-    /**
-     * Проверка скачивания вручную, без воркера: ставит исследование в очередь и сразу выполняет на первом свободном приёмнике.
-     * Покажет число файлов, сверку с PACS и точную команду скачивания.
-     */
-    public function actionRetrieve(string $studyUid): int
-    {
-        try {
-            $job = \common\models\PacsDownloadJob::enqueue($studyUid, null, null);
-            if (!$job->pacs_server_id || $this->server) {
-                // сервер: --server, иначе первый, где исследование есть
-                $srv = $this->server ? \common\models\PacsServer::activeById((int) $this->server)
-                    : (\common\components\pacs\PacsStudyFinder::serversWith($studyUid)[0] ?? (\common\models\PacsServer::actives()[0] ?? null));
-                if ($srv === null) {
-                    throw new \RuntimeException('Нет включённого сервера PACS: backend → Интеграции → PACS.');
-                }
-                $job->updateAttributes(['pacs_server_id' => $srv->id]);
-            }
-            $rcv = \common\models\PacsReceiver::find()->where(['active' => 1, 'busy_job_id' => null, 'server_id' => $job->pacs_server_id])->orderBy('id')->all();
-            if ($rcv === []) {
-                throw new \RuntimeException('Нет свободных включённых приёмников этого сервера: backend → Интеграции → PACS.');
-            }
-            if ($job->status === \common\models\PacsDownloadJob::DONE && $this->force) {
-                $job->requeue(); // повторное скачивание и упаковка (например, после смены раскладки или настроек)
-            }
-            if ($job->status === \common\models\PacsDownloadJob::DONE) {
-                $this->stdout("Уже скачано: задание {$job->id}, {$job->files_got} файлов, {$job->dir}.\n");
-
-                return ExitCode::OK;
-            }
-            if (in_array($job->status, [\common\models\PacsDownloadJob::DOWNLOADED, \common\models\PacsDownloadJob::COMPRESSED], true)) {
-                $this->stdout("Исследование скачано и ждёт сжатия/подготовки (задание {$job->id}) …\n");
-                $status = $this->finishStages($job);
-                $this->stdout("Итог: $status.\n");
-
-                return $status === \common\models\PacsDownloadJob::DONE ? ExitCode::OK : ExitCode::UNSPECIFIED_ERROR;
-            }
-            $receiver = null;
-            foreach ($rcv as $r) {
-                if (\common\models\PacsReceiver::claim((int) $r->id, (int) $job->id)) {
-                    $receiver = $r;
-                    break;
-                }
-            }
-            if ($receiver === null) {
-                throw new \RuntimeException('Приёмники заняты, повторите позже.');
-            }
-            $this->stdout("Задание {$job->id}, приёмник {$receiver->aet}:{$receiver->port} …\n");
-            $status = (new \common\components\pacs\PacsDownloadService())->run($job, $receiver);
-            $job->refresh();
-            if (in_array($status, [\common\models\PacsDownloadJob::DOWNLOADED, \common\models\PacsDownloadJob::COMPRESSED], true)) {
-                $this->stdout("Скачано, дальше сжатие и подготовка (при работе через воркеры это делают pacs-compress и pacs-prepare) …\n");
-                $status = $this->finishStages($job);
-                $job->refresh();
-            }
-            $this->stdout('Итог: ' . $status . '. Файлов ' . ($job->files_got ?? '—') . ' из ' . ($job->files_expected ?? '—') . ($job->bytes !== null ? ', байт ' . $job->bytes : '') . ".\n");
-            if ($job->error) {
-                $this->stdout("Причина: {$job->error}\n");
-            }
-            $this->stdout("--- журнал ---\n" . ($job->log ?? '') . "\n");
-
-            return $status === \common\models\PacsDownloadJob::DONE ? ExitCode::OK : ExitCode::UNSPECIFIED_ERROR;
-        } catch (\Throwable $e) {
-            $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
-
-            return ExitCode::UNSPECIFIED_ERROR;
-        }
-    }
-
-    /** Сжатие (если задание его ждёт), затем подготовка просмотра — подряд, без воркеров. Возвращает итоговый статус. */
-    private function finishStages(\common\models\PacsDownloadJob $job): string
-    {
-        $status = (string) $job->status;
-        if ($status === \common\models\PacsDownloadJob::DOWNLOADED) {
-            $status = (new \common\components\pacs\PacsCompressService())->run($job);
-        }
-        if ($status === \common\models\PacsDownloadJob::COMPRESSED) {
-            $status = (new \common\components\pacs\PacsPrepareService())->run($job);
-        }
-
-        return $status;
-    }
-
     /** Самотест упаковки: создаёт архив из нескольких файлов, проверяет его (7z t) и удаляет. Быстро проверяет 7-Zip, шифрование и пароль. */
     public function actionArchiveTest(): int
     {
@@ -522,7 +378,7 @@ class PacsController extends Controller
     }
 
     /**
-     * Замер архивации на реальных снимках: берёт первые --mb мегабайт из папки (по умолчанию — папка DICOM последнего скачанного задания),
+     * Замер архивации на реальных снимках: берёт первые --mb мегабайт из указанной папки,
      * пробует варианты 7-Zip (уровень сжатия, AES-256/ZipCrypto, число потоков) и Info-ZIP `zip` для сравнения, печатает время, скорость и размер.
      * Исходные файлы не меняются; временные архивы удаляются.
      */
@@ -531,12 +387,8 @@ class PacsController extends Controller
         $tmp = sys_get_temp_dir() . '/pacs-archive-bench-' . getmypid();
         try {
             $bin = \common\components\pacs\SevenZip::binary((string) Yii::$app->settings->get('archive.7z_path')) ?? throw new \RuntimeException('Не найден 7-Zip (7zz, 7z или 7za): apt install 7zip (или p7zip-full).');
-            if ($source === null) {
-                $job = \common\models\PacsDownloadJob::find()->where(['status' => \common\models\PacsDownloadJob::DONE])->andWhere(['not', ['dir' => null]])->orderBy(['id' => SORT_DESC])->one();
-                $source = $job !== null ? (is_dir($job->dir . '/DICOM') ? $job->dir . '/DICOM' : $job->dir) : null;
-            }
             if ($source === null || !is_dir($source)) {
-                throw new \RuntimeException('Укажите папку с DICOM-файлами: php yii pacs/archive-bench /путь/к/DICOM (или сначала скачайте исследование: pacs/retrieve).');
+                throw new \RuntimeException('Укажите папку с DICOM-файлами: php yii pacs/archive-bench /путь/к/DICOM.');
             }
             $limit = max(10, (int) $this->mb) * 1048576;
             @mkdir($tmp . '/data', 0775, true);
@@ -613,80 +465,11 @@ class PacsController extends Controller
         return ExitCode::OK;
     }
 
-    /** Упаковать скачанное задание сейчас (без воркера). Печатает имя архива и его пароль. */
-    public function actionArchive(int $jobId): int
-    {
-        try {
-            $job = \common\models\PacsDownloadJob::findOne($jobId) ?? throw new \RuntimeException("Нет задания $jobId.");
-            if ($job->status !== \common\models\PacsDownloadJob::DONE) {
-                throw new \RuntimeException('Задание не скачано (статус: ' . $job->status . ').');
-            }
-            $a = \common\models\StudyArchive::findOne(['job_id' => $jobId]) ?? \common\models\StudyArchive::createFor($job, (int) Yii::$app->settings->get('archive.password_length'));
-            if ($a->status === \common\models\StudyArchive::READY) {
-                $this->stdout("Уже готов: {$a->name}.zip, " . round(((int) $a->size) / 1048576) . " МБ, пароль {$a->plainPassword()}.\n");
-
-                return ExitCode::OK;
-            }
-            $status = (new \common\components\pacs\ArchiveBuilderService())->run($a);
-            $a->refresh();
-            $this->stdout("Итог: $status." . ($a->name ? " {$a->path}, " . round(((int) $a->size) / 1048576) . " МБ, пароль {$a->plainPassword()}" : '') . "\n");
-            if ($a->error) {
-                $this->stdout("Причина: {$a->error}\n");
-            }
-            $this->stdout("--- журнал ---\n" . ($a->log ?? '') . "\n");
-
-            return $status === \common\models\StudyArchive::READY ? ExitCode::OK : ExitCode::UNSPECIFIED_ERROR;
-        } catch (\Throwable $e) {
-            $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
-
-            return ExitCode::UNSPECIFIED_ERROR;
-        }
-    }
-
-    /** Выгрузить готовый архив в хранилище «данные» сейчас (без воркера); хранилище проверяется командой storage/check. */
-    public function actionUpload(int $jobId): int
-    {
-        try {
-            $a = \common\models\StudyArchive::findOne(['job_id' => $jobId]) ?? throw new \RuntimeException("У задания $jobId нет архива: сначала pacs/archive $jobId.");
-            if ($a->status !== \common\models\StudyArchive::READY) {
-                throw new \RuntimeException('Архив ещё не готов (статус: ' . $a->status . ').');
-            }
-            if ($a->upload_status === \common\models\StudyArchive::UP_DONE) {
-                $this->stdout("Уже выгружен: {$a->storage_key}" . ($a->expires_at ? ', хранится до ' . date('d.m.Y H:i', (int) $a->expires_at) : '') . ".\n");
-
-                return ExitCode::OK;
-            }
-            $t = microtime(true);
-            $status = (new \common\components\pacs\ArchiveUploadService())->run($a);
-            $a->refresh();
-            $this->stdout(sprintf("Итог: %s, %.1f с. %s\n", $status, microtime(true) - $t, $a->storage_key ? 'Ключ: ' . $a->storage_key . ($a->expires_at ? ', хранится до ' . date('d.m.Y H:i', (int) $a->expires_at) : ', срок хранения не ограничен/ещё не начался') . ($a->local_deleted ? '; локальный файл удалён' : '') : ''));
-            if ($a->upload_error) {
-                $this->stdout("Причина: {$a->upload_error}\n");
-            }
-
-            return $status === \common\models\StudyArchive::UP_DONE ? ExitCode::OK : ExitCode::UNSPECIFIED_ERROR;
-        } catch (\Throwable $e) {
-            $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
-
-            return ExitCode::UNSPECIFIED_ERROR;
-        }
-    }
-
     /** Последние архивы (пароли не показываются). */
     public function actionArchives(int $limit = 20): int
     {
         foreach (\common\models\StudyArchive::find()->orderBy(['id' => SORT_DESC])->limit(max(1, $limit))->all() as $a) {
-            $this->stdout(sprintf("#%d задание %d %-8s %s | %s МБ%s\n", $a->id, $a->job_id, $a->status, $a->name ? $a->name . '.zip' : '—', $a->size !== null ? round(((int) $a->size) / 1048576) : '—', ' | выгрузка: ' . $a->upload_status . ($a->storage_key ? ' ' . $a->storage_key : '') . ($a->error ? ' | ' . mb_strimwidth($a->error, 0, 120, '…') : '') . ($a->upload_error ? ' | ' . mb_strimwidth($a->upload_error, 0, 120, '…') : '')));
-        }
-
-        return ExitCode::OK;
-    }
-
-    /** Последние задания скачивания. */
-    public function actionJobs(int $limit = 20): int
-    {
-        foreach (\common\models\PacsDownloadJob::find()->orderBy(['id' => SORT_DESC])->limit(max(1, $limit))->all() as $j) {
-            $this->stdout(sprintf("#%d %-10s попыток %d | %s | файлов %s из %s | приёмник %s%s\n", $j->id, $j->status, $j->attempts, $j->study_iuid, $j->files_got ?? '—', $j->files_expected ?? '—', $j->receiver_id ?? '—', $j->error ? ' | ' . mb_strimwidth($j->error, 0, 120, '…') : ''));
+            $this->stdout(sprintf("#%d задача %s %-8s %s | %s МБ%s\n", $a->id, $a->task_id ? '#' . $a->task_id : '—', $a->status, $a->name ? $a->name . '.zip' : '—', $a->size !== null ? round(((int) $a->size) / 1048576) : '—', ' | выгрузка: ' . $a->upload_status . ($a->storage_key ? ' ' . $a->storage_key : '') . ($a->error ? ' | ' . mb_strimwidth($a->error, 0, 120, '…') : '') . ($a->upload_error ? ' | ' . mb_strimwidth($a->upload_error, 0, 120, '…') : '')));
         }
 
         return ExitCode::OK;

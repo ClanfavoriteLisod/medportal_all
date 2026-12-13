@@ -54,15 +54,13 @@ return [
             ],
     ],
     'pacs' => [
-        'blocks' => [
-                'medadmin.patient' => [
-                    'downloads' => [\frontend\blocks\DownloadsBlock::class, 50],
-                ],
-            ],
         'extensions' => [
                 // задачи (пакет medportal/tasks, spec/TASKS.md): шаги скачивания и обработки исследования в папке задачи (их берут и другие шаблоны),
                 // задача «Выгрузка подтверждённого исследования» (архив для портала) и её общие шаги
-                'task.template' => ['portal_archive' => \common\components\pacs\steps\StudyArchiveTemplate::class],
+                'task.template' => [
+                    'portal_archive' => \common\components\pacs\steps\StudyArchiveTemplate::class,
+                    'portal_archive_reupload' => \common\components\pacs\steps\StudyArchiveReuploadTemplate::class,
+                ],
                 'task.step' => [
                     'pacs.download' => \common\components\pacs\steps\PacsDownloadStep::class,
                     'dicom.compress' => \common\components\pacs\steps\DicomCompressStep::class,

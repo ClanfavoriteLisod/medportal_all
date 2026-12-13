@@ -24,12 +24,10 @@ class StudyPublication
      */
     public static function cancelPublication(Patient $patient, string $iuid): void
     {
-        $J = \common\models\PacsDownloadJob::class;
         $A = \common\models\StudyArchive::class;
         if ((string) Yii::$app->settings->get('share.on_unpublish') === 'now') {
             \common\models\PortalShare::close((int) $patient->id, $iuid, null, Tr::src('публикация отменена'));
         }
-        $J::updateAll(['status' => $J::CANCELLED, 'error' => Tr::store(Tr::src('публикация отменена'))], ['study_iuid' => $iuid, 'status' => [$J::QUEUED, $J::RUNNING, $J::DOWNLOADED, $J::COMPRESSING, $J::COMPRESSED, $J::PREPARING]]);
         StudyTasks::cancel((int) $patient->id, $iuid, Tr::src('публикация отменена')); // задача архива останавливается, недоделанный архив убирает её шаблон
         foreach (self::archives($patient, $iuid) as $a) {
             if ($a->status === $A::READY && $a->upload_status === $A::UP_DONE) {
@@ -43,20 +41,7 @@ class StudyPublication
                 @unlink((string) $a->path);
             }
             \common\models\PatientEvent::study((int) $patient->id, $iuid, 'archive_cancel', Tr::src('подготовка архива отменена: публикация отменена'));
-            $jobId = (int) $a->job_id;
             $a->remove(Tr::src('подготовка архива отменена: публикация отменена'));
-            // скачанные файлы к этому моменту могли быть уже удалены упаковкой: задание остаётся «загружено» без файлов и без архива,
-            // и повторное подтверждение ничего бы не запустило — задание закрываем, при подтверждении исследование скачается заново
-            $dead = $J::findOne(['id' => $jobId, 'status' => $J::DONE]);
-            if ($dead !== null) {
-                if ($dead->dir !== null && $dead->dir !== '') {
-                    \common\components\files\Dirs::remove((string) $dead->dir);
-                }
-                $dead->dir = null;
-                $dead->status = $J::CANCELLED;
-                $dead->error = Tr::src('подготовка архива отменена: публикация отменена');
-                $dead->save(false);
-            }
         }
         $ready = $A::find()->where(['patient_id' => $patient->id, 'study_iuid' => $iuid, 'status' => $A::READY, 'upload_status' => $A::UP_DONE])->all();
         if ($ready === []) {
@@ -65,7 +50,6 @@ class StudyPublication
         $days = max(0, (int) Yii::$app->settings->get('storage.unpublish_days'));
         if ($days === 0) {
             self::removeArchives($patient, $iuid, Tr::src('публикация отменена (storage.unpublish_days = 0)'));
-            $J::updateAll(['status' => $J::CANCELLED, 'error' => Tr::store(Tr::src('архив удалён: публикация отменена'))], ['study_iuid' => $iuid, 'status' => $J::DONE]);
 
             return;
         }

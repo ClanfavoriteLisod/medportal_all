@@ -6,7 +6,6 @@ namespace common\components\worker;
 
 use common\models\Branch;
 use common\models\MisImportState;
-use common\models\PacsDownloadJob;
 use common\models\PacsReceiver;
 use common\models\PatientMisCard;
 use common\models\PortalOutbox;
@@ -26,21 +25,14 @@ final class WorkerOverview
     {
         return [
             'mis-import' => ['Импорт из МИС', 'Читает карточки пациентов и сотрудников подразделений из МИС, сливает дубли, назначает ответственных администраторов.'],
-            'pacs-download' => ['Скачивание из PACS', 'Переносит подтверждённые исследования из PACS (C-MOVE) на сервер клиники, до нескольких загрузок одновременно.'],
-            'pacs-compress' => ['Сжатие снимков', 'Сжимает скачанные снимки без потерь (JPEG 2000, JPEG-LS или RLE — по настройке) отдельно от скачивания; ход виден по числу обработанных файлов. Если сжатие выключено, этап пропускается.'],
-            'pacs-prepare' => ['Подготовка просмотра', 'Создаёт DICOMDIR, рисует кадры JPEG для браузерного просмотрщика и кладёт программы просмотра; ход виден по числу кадров.'],
-            'archive-builder' => ['Упаковка архивов', 'Пакует подготовленное исследование в ZIP с паролем и проверяет архив.'],
-            'archive-upload' => ['Выгрузка в хранилище', 'Загружает готовые архивы в S3 и сообщает порталу, что архив готов.'],
             'portal-sender' => ['Передача на портал', 'Отправляет порталу очередь команд (пациенты, пароли, исследования, документы) строго по порядку.'],
             'notification-sender' => ['Уведомления пациентам', 'Отправляет SMS (письмом на email-шлюз брокера) и email (SMTP клиники), когда на портале появилось новое. Один воркер на оба канала.'],
             'upload-intake' => ['Приём от пациентов', 'Забирает с портала присланные пациентами исследования (ZIP) и документы, проверяет файлы (zip-бомбы, DICOM, дубликаты), передаёт на решение медадмину и сообщает порталу состояние.'],
             'retention' => ['Сроки хранения', 'Проверяет сроки хранения архивов и документов и по настройке продлевает, скрывает или удаляет их, сообщая порталу; всё пишет в журнал аудита.'],
             'portal-fetch' => ['События портала', 'Сама забирает с портала, что сделал пациент: скачал архив, открыл документ, попросил «Підготувати образ» (портал клинику не вызывает).'],
             'live-hub' => ['Живые обновления (SSE)', 'Держит потоки событий для страниц мед.администратора и backend: ход подготовки исследований приходит сам, без постоянных запросов браузера. Следит за базой только пока кто-то подписан; нужен ProxyPass /live/ в Apache (docs/LIVE.md); отдельного выключателя нет.'],
-            'video-copy' => ['Видео: копирование', 'Копирует привязанную запись процедуры из общей папки кабинета на диск данных клиники (исходник не меняется).'],
-            'video-prepare' => ['Видео: подготовка', 'Готовит запись для браузера (ffmpeg): переносит дорожки в MP4 или перекодирует в H.264, убирает звук по просьбе, делает обложку.'],
-            'video-upload' => ['Видео: выгрузка', 'Выгружает готовое видео и обложку в хранилище «Видео процедур»; убирает с сервера и из облака удалённые записи.'],
-            'study-export' => ['Выгрузка для описания', 'Собирает архив исследований для рентгенолога, когда все исследования скачаны, кладёт его на FTP-сервер в DMZ, отправляет письмо со ссылкой; удаляет архивы по сроку.'],
+            'video-upload' => ['Видео: уборка', 'Убирает с сервера и из облака удалённые записи видео (обработка записей — шаги задач: task-video, task-cloud).'],
+            'study-export' => ['Выгрузка для описания: сроки', 'Удаляет архивы для рентгенолога с FTP-сервера в DMZ по сроку (сами выгрузки — шаги задач: task-pacs, task-archive, task-ftp).'],
             'misdoc-sync' => ['Документы из МИС', 'Берёт документы из МИС в карточки по правилам автозабора (настройка misdoc.auto), обновляет взятые при изменении в МИС и убирает удалённые и закрытые в МИС.'],
             'staff-notifier' => ['Уведомления сотрудникам', 'Следит за системой (воркеры, PACS, хранилища, портал, МИС, LDAP, диск, сроки) и пишет IT; отправляет сотрудникам письма об уведомлениях; обновляет их почту из LDAP.'],
             'system-monitor' => ['Мониторинг сервера', 'Раз в минуту замеряет диски (системный и диск данных), память, подкачку и нагрузку для панели управления; отмечает подключение и отключение диска данных.', 'system-monitor'],
@@ -135,45 +127,6 @@ final class WorkerOverview
         $db = Yii::$app->db;
         $q = [];
 
-        // ---- скачивание из PACS
-        $c = self::counts(PacsDownloadJob::class, 'status');
-        $items = [];
-        $receivers = [];
-        $receiverName = [];
-        $serverName = \yii\helpers\ArrayHelper::map(\common\models\PacsServer::allOrdered(), 'id', 'name');
-        $multi = count($serverName) > 1; // при нескольких серверах приёмник показываем с названием сервера
-        foreach (PacsReceiver::find()->orderBy(['server_id' => SORT_ASC, 'id' => SORT_ASC])->all() as $r) {
-            $label = ($multi && isset($serverName[(int) $r->server_id]) ? $serverName[(int) $r->server_id] . ': ' : '') . $r->aet . ':' . $r->port;
-            $receiverName[(int) $r->id] = $label;
-            $receivers[] = ['name' => $label, 'active' => (bool) $r->active, 'job' => $r->busy_job_id !== null ? (int) $r->busy_job_id : null, 'since' => $r->locked_at !== null ? (int) $r->locked_at : null];
-        }
-        $items = WorkerJobList::page('pacs-download', self::PREVIEW, 0, 'all', $now)['items'];
-        $downloadErrors = (int) PacsDownloadJob::find()->where(['status' => PacsDownloadJob::ERROR, 'compress_attempts' => 0, 'prepare_attempts' => 0])->count();
-        $q['pacs-download'] = ['counts' => [['в очереди', $c['queued'] ?? 0, 'info'], ['загружается', $c['running'] ?? 0, 'primary'], ['загружено', ($c['done'] ?? 0) + ($c['downloaded'] ?? 0) + ($c['compressing'] ?? 0) + ($c['compressed'] ?? 0) + ($c['preparing'] ?? 0), 'success'], ['ошибка', $downloadErrors, 'danger']], 'items' => $items, 'receivers' => $receivers];
-
-        // ---- сжатие снимков
-        $compressErrors = (int) PacsDownloadJob::find()->where(['status' => PacsDownloadJob::ERROR, 'prepare_attempts' => 0])->andWhere(['>', 'compress_attempts', 0])->count();
-        $passedCompress = PacsDownloadJob::find()->where(['status' => [PacsDownloadJob::COMPRESSED, PacsDownloadJob::PREPARING, PacsDownloadJob::DONE]])->andWhere(['is not', 'compress_started_at', null]);
-        $compressDone = (int) (clone $passedCompress)->count();
-        $items = WorkerJobList::page('pacs-compress', self::PREVIEW, 0, 'all', $now)['items'];
-        $q['pacs-compress'] = ['counts' => [['ждут сжатия', $c['downloaded'] ?? 0, 'info'], ['сжимается', $c['compressing'] ?? 0, 'primary'], ['сжато', $compressDone, 'success'], ['ошибка', $compressErrors, 'danger']], 'items' => $items];
-
-        // ---- подготовка просмотра (DICOMDIR, кадры)
-        $prepErrors = (int) PacsDownloadJob::find()->where(['status' => PacsDownloadJob::ERROR])->andWhere(['>', 'prepare_attempts', 0])->count();
-        $prepDone = (int) PacsDownloadJob::find()->where(['status' => PacsDownloadJob::DONE])->andWhere(['is not', 'prepare_started_at', null])->count();
-        $items = WorkerJobList::page('pacs-prepare', self::PREVIEW, 0, 'all', $now)['items'];
-        $q['pacs-prepare'] = ['counts' => [['ждут подготовки', $c['compressed'] ?? 0, 'info'], ['готовится', $c['preparing'] ?? 0, 'primary'], ['подготовлено', $prepDone, 'success'], ['ошибка', $prepErrors, 'danger']], 'items' => $items];
-
-        // ---- упаковка
-        $c = self::counts(StudyArchive::class, 'status');
-        $items = WorkerJobList::page('archive-builder', self::PREVIEW, 0, 'all', $now)['items'];
-        $q['archive-builder'] = ['counts' => [['в очереди', $c['queued'] ?? 0, 'info'], ['упаковывается', $c['running'] ?? 0, 'primary'], ['готово', $c['ready'] ?? 0, 'success'], ['ошибка', $c['error'] ?? 0, 'danger']], 'items' => $items];
-
-        // ---- выгрузка
-        $c = self::counts(StudyArchive::class, 'upload_status', ['status' => StudyArchive::READY]);
-        $items = WorkerJobList::page('archive-upload', self::PREVIEW, 0, 'all', $now)['items'];
-        $q['archive-upload'] = ['counts' => [['ожидает', $c['pending'] ?? 0, 'info'], ['выгружается', $c['uploading'] ?? 0, 'primary'], ['в хранилище', $c['uploaded'] ?? 0, 'success'], ['ошибка', $c['error'] ?? 0, 'danger']], 'items' => $items];
-
         // ---- передача на портал
         $c = self::counts(PortalOutbox::class, 'status');
         $oldest = PortalOutbox::find()->where(['status' => PortalOutbox::QUEUED])->min('created_at');
@@ -238,16 +191,24 @@ final class WorkerOverview
         }
         $q['mis-import'] = ['counts' => [['подразделений без ошибок', $ok, 'success'], ['с ошибкой', $bad, 'danger']], 'items' => $items];
 
-        // ---- очереди задач (task-pacs, task-ftp…)
+        // ---- очереди задач (task-pacs, task-ftp…); у скачивания — ещё приёмники PACS (занятые шагами задач: busy_job_id = −id шага)
         foreach (self::taskWorkers() as $name => $_) {
             $q[$name] = self::taskQueue(substr($name, 5), $now);
+        }
+        if (isset($q['task-pacs'])) {
+            $serverName = \yii\helpers\ArrayHelper::map(\common\models\PacsServer::allOrdered(), 'id', 'name');
+            $multi = count($serverName) > 1; // при нескольких серверах приёмник показываем с названием сервера
+            foreach (PacsReceiver::find()->orderBy(['server_id' => SORT_ASC, 'id' => SORT_ASC])->all() as $r) {
+                $label = ($multi && isset($serverName[(int) $r->server_id]) ? $serverName[(int) $r->server_id] . ': ' : '') . $r->aet . ':' . $r->port;
+                $q['task-pacs']['receivers'][] = ['name' => $label, 'active' => (bool) $r->active, 'job' => $r->busy_job_id !== null ? (int) $r->busy_job_id : null, 'since' => $r->locked_at !== null ? (int) $r->locked_at : null];
+            }
         }
 
         return $q;
     }
 
     /** Строка задания для страницы: progress 0–100 или null, если прогресс неизвестен. */
-    /** Исследование в понятном виде: «ИД пациента в PACS · модальность · дата исследования» (данные берутся из решения мед.администратора, а если его нет — из самого задания скачивания; иначе запасное имя или UID). */
+    /** Исследование в понятном виде: «ИД пациента в PACS · модальность · дата исследования» (данные берутся из решения мед.администратора, а если его нет — из подписи исследования в задаче; иначе запасное имя или UID). */
     public static function studyTitle(string $iuid, ?string $fallback = null): string
     {
         static $memo = [];
@@ -258,14 +219,10 @@ final class WorkerOverview
                 $ap->modality,
                 $ap->study_datetime ? date('d.m.Y H:i', strtotime((string) $ap->study_datetime)) : null,
             ]);
-            if ($ap === null) {
-                // решения нет (скачано напрямую или ещё не рассмотрено): данные записаны в само задание при создании
-                $job = \common\models\PacsDownloadJob::find()->where(['study_iuid' => $iuid])->andWhere(['is not', 'pat_id', null])->orderBy(['id' => SORT_DESC])->one();
-                $parts = $job === null ? [] : array_filter([
-                    'ИД ' . $job->pat_id,
-                    $job->modality,
-                    $job->study_datetime ? date('d.m.Y H:i', strtotime((string) $job->study_datetime)) : null,
-                ]);
+            if ($ap === null && class_exists(\Medportal\Tasks\Models\TaskItem::class)) {
+                // решения нет (выгрузка для описания, ещё не рассмотрено): подпись исследования из задачи
+                $label = \Medportal\Tasks\Models\TaskItem::find()->select('label')->where(['study_iuid' => $iuid])->andWhere(['is not', 'label', null])->orderBy(['id' => SORT_DESC])->scalar();
+                $parts = $label === false || $label === null || $label === '' ? [] : [(string) $label];
             }
             $memo[$iuid] = $parts === [] ? null : implode(' · ', $parts);
         }
@@ -274,8 +231,8 @@ final class WorkerOverview
     }
 
     /**
-     * Номер задания скачивания по исследованию (последнее по id) — сквозной номер, по которому видно, к какому заданию относится строка любого воркера
-     * (уведомление, отправка порталу, архив). null — заданий по исследованию нет.
+     * Номер задачи по исследованию (последняя по id) — сквозной номер, по которому видно, к какой задаче относится строка любого воркера
+     * (уведомление, отправка порталу). null — задач по исследованию нет.
      */
     public static function jobNo(?string $iuid): ?int
     {
@@ -285,7 +242,7 @@ final class WorkerOverview
             return null;
         }
         if (!array_key_exists($iuid, $memo)) {
-            $id = \common\models\PacsDownloadJob::find()->select('id')->where(['study_iuid' => $iuid])->orderBy(['id' => SORT_DESC])->scalar();
+            $id = class_exists(\Medportal\Tasks\Models\TaskItem::class) ? \Medportal\Tasks\Models\TaskItem::find()->select('task_id')->where(['study_iuid' => $iuid])->orderBy(['id' => SORT_DESC])->scalar() : null;
             $memo[$iuid] = $id === false || $id === null ? null : (int) $id;
         }
 
@@ -293,7 +250,7 @@ final class WorkerOverview
     }
 
     /**
-     * Номер строки и подпись объекта для воркеров, не владеющих заданием: «№» — номер задания скачивания (если исследование известно),
+     * Номер строки и подпись объекта для воркеров, не владеющих задачей: «№» — номер задачи исследования (если исследование известно),
      * собственный номер записи очереди уходит в подпись («запись №…»), чтобы не пропал.
      *
      * @return array{0:string,1:string,2:int} № для колонки, подпись объекта, собственный номер (для кнопок)

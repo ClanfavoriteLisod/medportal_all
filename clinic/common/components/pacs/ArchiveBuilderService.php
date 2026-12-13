@@ -5,73 +5,20 @@ declare(strict_types=1);
 namespace common\components\pacs;
 
 use common\components\i18n\Tr;
-use common\components\mis\CharsetFix;
-use common\models\PacsDownloadJob;
 use common\models\PacsServer;
 use common\models\PatientStudyApproval;
 use common\models\StudyArchive;
 use Yii;
 
 /**
- * Упаковка скачанного исследования в защищённый ZIP (ТЗ Ар-1…Ар-4; как прежний stepZIP, но с проверкой готового архива):
- * содержимое папки задания (DICOM, DICOMDIR, VIEWER.html …) → <каталог архивов>/<имя>.zip с паролем (6–8 цифр), затем проверка `7z t`,
- * после успеха папка задания удаляется (как прежний delTree) — освобождается место. Команда в журнале без пароля.
+ * Упаковка папки исследования в защищённый ZIP (ТЗ Ар-1…Ар-4) для шага задачи archive.pack: содержимое (DICOM, DICOMDIR, VIEWER.html …) →
+ * <каталог архивов>/<имя>.zip с паролем архива (6–8 цифр), проверка `7z t`, после успеха папка исследования удаляется. Команда в журнале без пароля.
  */
 class ArchiveBuilderService
 {
-    public function run(StudyArchive $a): string
-    {
-        $a->status = StudyArchive::RUNNING;
-        $a->attempts = (int) $a->attempts + 1;
-        $a->started_at = time();
-        $a->finished_at = null;
-        $a->save(false);
-        $log = '';
-        $file = null;
-        try {
-            $job = PacsDownloadJob::findOne($a->job_id) ?? throw new PermanentFailure('Задание скачивания не найдено.');
-            $jobDir = (string) $job->dir;
-            if ($jobDir === '' || !is_dir($jobDir)) {
-                throw new PermanentFailure('Папки исследования уже нет: нажмите «Повторить» у задания скачивания, исследование скачается заново.');
-            }
-            $last = [0, 0.0];
-            $log .= $this->packDir($a, $jobDir, $this->studyInfo((int) $job->pacs_server_id, (string) $job->study_iuid, $job->patient_id !== null ? (int) $job->patient_id : null), function (int $pct) use ($a, &$last): void {
-                // в базу пишем не чаще раза в 2 секунды и только при изменении
-                if ($pct !== $last[0] && microtime(true) - $last[1] >= 2.0) {
-                    $last = [$pct, microtime(true)];
-                    StudyArchive::updateAll(['progress' => $pct], ['id' => $a->id]);
-                }
-            }, $file);
-            $a->retry_after = null;
-            $job->dir = null;
-            $job->save(false);
-        } catch (\Throwable $e) {
-            if ($e instanceof ArchivePackerException) {
-                $log .= $e->log();
-            }
-            $a->error = CharsetFix::scrub(mb_strimwidth($e->getMessage(), 0, 1000, '…'));
-            if ($file !== null && is_file($file)) {
-                @unlink($file); // неполный архив не оставляем
-            }
-            $max = max(1, (int) Yii::$app->settings->get('pacs.download_attempts'));
-            if (!($e instanceof PermanentFailure) && (int) $a->attempts < $max) {
-                $a->status = StudyArchive::QUEUED;
-                $a->retry_after = time() + \common\components\worker\JobLog::retryDelay((int) $a->attempts);
-            } else {
-                $a->status = StudyArchive::ERROR;
-            }
-        } finally {
-            $a->finished_at = time();
-            $a->log = \common\components\worker\JobLog::limit(CharsetFix::scrub($log), 8000);
-            $a->save(false);
-        }
-
-        return (string) $a->status;
-    }
-
     /**
      * Упаковать папку исследования (DICOM, DICOMDIR, VIEWER.html …) в <каталог архивов>/<имя>.zip с паролем архива, проверить и удалить папку.
-     * Общее для прежнего пути (папка задания) и шага задачи archive.pack (папка study_<n> задачи). Архив после успеха — «готов» (не сохраняется
+     * Папка — study_<n> задачи. Архив после успеха — «готов» (не сохраняется
      * здесь только ход: его пишет $onProgress). Сбой — исключение (PermanentFailure — не повторять); неполный архив удаляет вызывающий по $file.
      *
      * @param array<string,mixed> $study данные исследования для имени архива (studyInfo)

@@ -24,7 +24,6 @@ class TextController extends Controller
         'history_worker_archive' => ['error', 'upload_error', 'reason'],
         'mis_import_state' => ['last_error', 'users_error'],
         'notification' => ['error'],
-        'pacs_download_job' => ['error'],
         'patient_event' => ['detail'],
         'patient_upload' => ['error', 'queue_error', 'reason'],
         'portal_outbox' => ['error'],

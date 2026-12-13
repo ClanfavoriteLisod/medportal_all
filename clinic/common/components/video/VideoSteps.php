@@ -40,7 +40,7 @@ final class VideoSteps
             } elseif ($busy) {
                 $steps[] = [$n, 'active', ''];
             } else {
-                $workers = $r->task_id ? ['task-video', 'task-video', 'task-cloud'] : ['video-copy', 'video-prepare', 'video-upload']; // задачей — воркеры очередей задач
+                $workers = ['task-video', 'task-video', 'task-cloud']; // шаги задачи — воркеры очередей задач
                 $steps[] = [$n, 'wait', $retry !== '' ? $retry : WorkerState::waitNote($workers[$i])];
             }
         }
