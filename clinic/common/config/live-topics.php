@@ -14,4 +14,5 @@ return [
     'video' => \common\components\live\VideoTopic::class,
     'export' => \common\components\live\ExportTopic::class,
     'inbox' => \common\components\live\InboxTopic::class,
+    'task' => \common\components\live\TaskTopic::class,
 ];
