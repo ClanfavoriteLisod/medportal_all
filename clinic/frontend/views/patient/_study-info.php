@@ -61,7 +61,7 @@ $mis = static fn($v): string => preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{
             <?php if (!empty($st['size'])): ?>
                 <dt><?= Yii::t('medadmin', 'Размер') ?></dt>
                 <dd>
-                <?= Html::encode(\common\components\pacs\StudyPipeline::bytes((int)$st['size']->bytes)) ?>
+                <?= Html::encode(\common\components\study\StudyPipeline::bytes((int)$st['size']->bytes)) ?>
                 · <?= Yii::t('medadmin', 'файлов {n}', ['n' => (int)$st['size']->files_count]) ?>
                 </dd><?php endif; ?>
 

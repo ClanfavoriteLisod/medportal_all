@@ -32,7 +32,7 @@ use yii\helpers\Html;
                     <dl class="pv-kv">
                         <dt><?= Yii::t('medadmin', 'Дата исследования') ?></dt><dd><?= $r['date'] !== null ? Html::encode(date('d.m.Y', (int) strtotime((string) $r['date']))) : '—' ?></dd>
                         <dt><?= Yii::t('medadmin', 'Серий / снимков') ?></dt><dd><?= ($r['series'] ?? '—') . ' / ' . ($r['images'] ?? '—') ?></dd>
-                        <dt><?= Yii::t('medadmin', 'Размер архива') ?></dt><dd><?= $r['archive_size'] !== null ? Html::encode(\common\components\pacs\StudyPipeline::bytes((int) $r['archive_size'])) : '—' ?></dd>
+                        <dt><?= Yii::t('medadmin', 'Размер архива') ?></dt><dd><?= $r['archive_size'] !== null ? Html::encode(\common\components\study\StudyPipeline::bytes((int) $r['archive_size'])) : '—' ?></dd>
                         <dt><?= Yii::t('medadmin', 'Срок') ?></dt><dd><?= $r['until'] !== null ? Html::encode(Yii::$app->formatter->asDatetime($r['until'], 'php:d.m.Y')) : '—' ?></dd>
                         <dt><?= Yii::t('medadmin', 'Документы') ?></dt><dd><?php if ($r['docs'] === []): ?><span class="text-muted"><?= Yii::t('medadmin', 'нет') ?></span><?php else: ?><?= implode('<br>', array_map(static fn ($d) => Html::encode($d['filename']), $r['docs'])) ?><?php endif; ?></dd>
                     </dl>

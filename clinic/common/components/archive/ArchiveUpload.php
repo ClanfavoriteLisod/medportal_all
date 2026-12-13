@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
-namespace common\components\pacs;
+namespace common\components\archive;
 
 use common\components\i18n\Tr;
+use common\components\pacs\PermanentFailure;
 use common\components\storage\StorageException;
 use common\components\storage\StorageInterface;
+use common\components\study\StudyPublication;
 use common\models\StudyArchive;
 use Yii;
 
@@ -15,41 +17,8 @@ use Yii;
  * сверка размера объекта с локальным файлом. После успеха: срок хранения копии (storage.retention_days — либо свой срок для принесённых пациентом исследований и исследований филиалов — от выгрузки либо от первого скачивания —
  * storage.retention_start) и, по настройке, удаление локального файла. Повторы — у движка задач (шаг archive.upload).
  */
-class ArchiveUploadService
+final class ArchiveUpload
 {
-    /** Конец срока хранения копии: от выгрузки — now + дни; от первого скачивания — пока null (проставит выдача ссылки); 0 дней — бессрочно. */
-    public static function expiresAt(int $now, int $days, string $retentionStart): ?int
-    {
-        if ($days <= 0 || $retentionStart !== 'upload') {
-            return null;
-        }
-
-        return $now + $days * 86400;
-    }
-
-    /**
-     * Срок хранения архива в днях с учётом происхождения исследования (основная клиника / принесено пациентом / филиал, О-5).
-     * Происхождение запоминается в архиве при выгрузке; у старых записей оно «clinic» — общий срок.
-     */
-    public static function retentionDaysFor(StudyArchive $a): int
-    {
-        $s = Yii::$app->settings;
-
-        return \common\components\retention\RetentionPolicy::archiveRetentionDays((string) $a->origin, [
-            'storage_days' => (int) $s->get('storage.retention_days'),
-            'external_mode' => (string) $s->get('storage.retention_external_mode'),
-            'external_days' => (int) $s->get('storage.retention_external_days'),
-            'branch_mode' => (string) $s->get('storage.retention_branch_mode'),
-            'branch_days' => (int) $s->get('storage.retention_branch_days'),
-        ]);
-    }
-
-    /** Срок хранения копии истёк (null — бессрочно или ещё не начался). */
-    public static function isExpired(?int $expiresAt, int $now): bool
-    {
-        return $expiresAt !== null && $expiresAt <= $now;
-    }
-
     /**
      * Кладёт файл и проверяет, что объект в хранилище того же размера. Не знает про базу: проверяется на любом StorageInterface.
      *
@@ -108,11 +77,11 @@ class ArchiveUploadService
         $a->sha256 = $r['sha256'];
         $a->uploaded_at = $now;
         if ($a->patient_id !== null) { // происхождение исследования определяет срок хранения (основная клиника / принесено пациентом / филиал)
-            $o = \common\components\retention\StudyOrigin::forStudy((int) $a->patient_id, (string) $a->study_iuid);
+            $o = \common\components\study\StudyOrigin::forStudy((int) $a->patient_id, (string) $a->study_iuid);
             $a->origin = $o['origin'];
             $a->branch_id = $o['branch_id'];
         }
-        $a->expires_at = self::expiresAt($now, self::retentionDaysFor($a), (string) $settings->get('storage.retention_start'));
+        $a->expires_at = ArchiveRetention::expiresAt($now, ArchiveRetention::daysFor($a), (string) $settings->get('storage.retention_start'));
         $a->retention_state = null; // новая выгрузка — срок хранения начинается заново
         $a->retention_at = null;
         $a->extended_count = 0;
@@ -141,7 +110,7 @@ class ArchiveUploadService
 
             return false;
         }
-        $variant = StudyPublication::uploadNoticeVariant((int) $a->patient_id, (string) $a->study_iuid); // false — не уведомлять; строка — исследование подтверждено заново
+        $variant = StudyPublication::noticeVariant((int) $a->patient_id, (string) $a->study_iuid); // false — не уведомлять; строка — исследование подтверждено заново
         if ($variant === false) {
             return true;
         }

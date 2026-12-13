@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace common\components\pacs\steps;
+namespace common\components\archive\steps;
 
 use Medportal\Tasks;
 use common\components\mis\CharsetFix;
-use common\components\pacs\ArchiveUploadService;
+use common\components\archive\ArchiveUpload;
 use common\components\pacs\PermanentFailure;
 use common\models\StudyArchive;
 use Yii;
 
 /**
  * Шаг archive.upload: архив → хранилище назначения «Архивы исследований» (S3 и т. п.), сверка размера, ключ и срок хранения в архиве.
- * Код — ArchiveUploadService::upload (тот же, что у прежнего воркера archive-upload). Передачу на портал делает следующий шаг.
+ * Код — ArchiveUpload::upload (тот же, что у прежнего воркера archive-upload). Передачу на портал делает следующий шаг.
  */
 final class ArchiveUploadStep implements Tasks\Step
 {
@@ -45,7 +45,7 @@ final class ArchiveUploadStep implements Tasks\Step
         $ctx->progress(0, $size > 0 ? $size : 100, true);
         try {
             $last = [-1, 0.0];
-            ArchiveUploadService::upload($a, static function (int $pct) use ($ctx, $a, $size, &$last): void {
+            ArchiveUpload::upload($a, static function (int $pct) use ($ctx, $a, $size, &$last): void {
                 $ctx->progress($size > 0 ? (int) round($size * $pct / 100) : $pct);
                 if ($pct !== $last[0] && microtime(true) - $last[1] >= 2.0) {
                     $last = [$pct, microtime(true)];

@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace common\components\pacs\steps;
+namespace common\components\archive\steps;
 
 use Medportal\Tasks;
-use common\components\pacs\ArchiveUploadService;
-use common\components\pacs\StudyProgress;
+use common\components\archive\ArchiveUpload;
+use common\components\study\StudyProgress;
 use common\models\PatientStudyApproval;
 use Yii;
 
 /**
  * Шаг archive.portal: команда порталу «архив готов» (кнопка скачивания и пароль), гостевая ссылка и, если положено, SMS и письмо
- * «исследование готово» (ArchiveUploadService::announce). Команду доставляет воркер portal-sender; шаг ждёт, пока портал её примет
+ * «исследование готово» (ArchiveUpload::announce). Команду доставляет воркер portal-sender; шаг ждёт, пока портал её примет
  * (ожидание попыток не тратит), портал отклонил — ошибка шага. Исследование больше не подтверждено или портал не настроен — шаг готов без команды.
  */
 final class ArchivePortalStep implements Tasks\Step
@@ -41,7 +41,7 @@ final class ArchivePortalStep implements Tasks\Step
             return;
         }
         if ($ctx->get('portal_at') === null) {
-            $queued = ArchiveUploadService::announce($a);
+            $queued = ArchiveUpload::announce($a);
             $ctx->set('portal_at', time());
             $ctx->set('portal', $queued);
             if (!$queued) {

@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace common\components\document;
 
+use common\components\archive\ArchiveRetention;
+use common\components\archive\ArchiveUpload;
 use common\components\i18n\Tr;
-use common\components\pacs\ArchiveUploadService;
 use common\components\storage\StorageCheck;
 use common\components\storage\StorageRegistry;
 use common\components\sync\PortalCommand;
@@ -116,7 +117,7 @@ class DocumentCloud
         $doc->retention_at = null;
         $doc->extended_count = 0;
         $s = Yii::$app->settings;
-        $doc->expires_at = ArchiveUploadService::expiresAt($now, \common\components\retention\RetentionPolicy::documentRetentionDays((string) $doc->source, ['storage_days' => (int) $s->get('storage.retention_days'), 'mode' => (string) $s->get('upload.doc_retention'), 'days' => (int) $s->get('upload.doc_retention_days')]), 'upload');
+        $doc->expires_at = ArchiveRetention::expiresAt($now, \common\components\retention\RetentionPolicy::documentRetentionDays((string) $doc->source, ['storage_days' => (int) $s->get('storage.retention_days'), 'mode' => (string) $s->get('upload.doc_retention'), 'days' => (int) $s->get('upload.doc_retention_days')]), 'upload');
         $doc->updated_at = $now;
         $doc->save(false);
         if ($previous !== null && $previous !== '' && $previous !== $key) {

@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace common\components\pacs\steps;
+namespace common\components\archive\steps;
 
 use Medportal\Tasks;
 use common\components\mis\CharsetFix;
-use common\components\pacs\ArchiveBuilderService;
+use common\components\archive\ArchivePack;
 use common\components\pacs\ArchivePackerException;
-use common\components\pacs\PacsDownloadService;
+use common\components\pacs\PacsDownload;
 use common\components\pacs\PermanentFailure;
 use common\models\StudyArchive;
 use Yii;
 
 /**
  * Шаг archive.pack: папка исследования задачи (DICOM, DICOMDIR, VIEWER.html …) → ZIP с паролем архива в каталоге архивов, проверка `7z t`,
- * папка исследования удаляется. Код упаковки — ArchiveBuilderService::packDir (тот же, что у прежнего воркера archive-builder).
+ * папка исследования удаляется. Код упаковки — ArchivePack::pack (тот же, что у прежнего воркера archive-builder).
  */
 final class ArchivePackStep implements Tasks\Step
 {
@@ -39,7 +39,7 @@ final class ArchivePackStep implements Tasks\Step
         }
         $item = $ctx->items()[0] ?? throw new Tasks\StepFailed('У задачи нет исследования.');
         $dir = $ctx->itemDir($item);
-        if (!is_dir($dir . '/' . PacsDownloadService::DICOM_SUBDIR)) {
+        if (!is_dir($dir . '/' . PacsDownload::DICOM_SUBDIR)) {
             throw new Tasks\StepFailed('Нет скачанных файлов исследования: повторите задачу — исследование скачается заново.');
         }
         $a->status = StudyArchive::RUNNING;
@@ -49,10 +49,10 @@ final class ArchivePackStep implements Tasks\Step
         $a->save(false);
         $file = null;
         $log = '';
-        $svc = new ArchiveBuilderService();
+        $svc = new ArchivePack();
         try {
             $last = [-1, 0.0];
-            $log = $svc->packDir($a, $dir, $svc->studyInfo((int) $item->pacs_server_id, (string) $item->study_iuid, $a->patient_id !== null ? (int) $a->patient_id : null), static function (int $pct) use ($ctx, $a, &$last): void {
+            $log = $svc->pack($a, $dir, $svc->studyInfo((int) $item->pacs_server_id, (string) $item->study_iuid, $a->patient_id !== null ? (int) $a->patient_id : null), static function (int $pct) use ($ctx, $a, &$last): void {
                 $ctx->progress($pct, 100);
                 if ($pct !== $last[0] && microtime(true) - $last[1] >= 2.0) {
                     $last = [$pct, microtime(true)];

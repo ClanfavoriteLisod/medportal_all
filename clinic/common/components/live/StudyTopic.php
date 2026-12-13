@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\live;
 
-use common\components\pacs\StudyProgress;
+use common\components\study\StudyProgress;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\PatientStudyApproval;

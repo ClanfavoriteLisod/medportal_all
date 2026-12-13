@@ -69,12 +69,14 @@
 | Каталог | Ответственность | Ключевые классы |
 |---|---|---|
 | `mis` | чтение карточек и сотрудников из МИС, превращение в «персон» | `MisImportService`, `PatientImporter`, `MisUserSyncService`, `PatientAdmins`; типы МИС и источники (Doctor Eleks — и документы, ARIA) — пакет medportal/mis |
-| `pacs` | поиск, скачивание, сжатие, подготовка, упаковка и выгрузка исследований | `PacsStudyFinder`, `PacsDownloadService`, `PacsCompressService`, `PacsPrepareService`, `ArchiveBuilderService`, `ArchiveUploadService`, `StudyPipeline` |
+| `pacs` | поиск исследований в PACS, скачивание, сжатие, DICOMDIR; шаги `pacs.download`, `dicom.*` (`pacs/steps`) | `PacsStudyFinder`, `PacsStudySearch`, `PacsDownload`, `PacsCompress`, `PacsDicomdir` |
+| `study` | исследование пациента: решение и действия мед.администратора, публикация, задачи архива, показ хода | `StudyActions`, `StudyPublication`, `StudyTasks`, `StudyProgress`, `StudyPipeline`, `StudyTaskJob`, `StudyOrigin` |
+| `archive` | файл архива для портала: упаковка, выгрузка, срок хранения, удаление; шаги `archive.*` и шаблоны задач (`archive/steps`) | `ArchivePack`, `ArchiveUpload`, `ArchiveRetention`, `ArchiveRemoval`, `StudyArchiveTemplate` |
 | `cabinet` | действия мед.администратора с кабинетом пациента (`CabinetActions`: регистрация, телефон, статус, контакты, SMS/email, пароль, ссылка входа, разблокировка): общий код страницы кабинета и API; отказ — `CabinetActionException` |
 | `consent` | кабинет пациента и учёт согласий | `CabinetService`, `ConsentGate` |
 | `document` | документы пациента: загрузка, версии, публикация | `DocumentService` (загрузка, замена, удаление, прикрепление), `DocumentCloud` (облачная копия и команда порталу), `DocumentFiles` (оригиналы на диске), `DocumentStatus` (состояние для списка), `DocumentFile`, `ImageToPdf`, `StorageKeys` |
 | `sync` | всё, что клиника сообщает порталу | `PortalPublisher`, `PortalSender`, `PortalClient`, `PortalPassword` |
-| `retention` | сроки хранения и события портала | `RetentionService`, `RetentionPolicy`, `RetentionAdmin` (списки и ручной срок для страницы и API), `StudyOrigin`, `PortalEvents` |
+| `retention` | сроки хранения и события портала | `RetentionService`, `RetentionPolicy`, `RetentionAdmin` (списки и ручной срок для страницы и API) |
 | `upload` | приём отправок пациентов; решения медадмина | `UploadIntake`, `UploadProcessor`, `UploadActions` (принять, отклонить, вернуть, «Перенесено», убрать — для страницы и API) |
 | `sms`, `email` | постановка в очередь и отправка уведомлений | `SmsQueue`, `EmailQueue`, `EmailSender`; отправка SMS (`SmsSender`, `SmsAddress`) и модуль «SMS» — пакет medportal/sms |
 | `patient` | список/поиск карточек для внешнего API | `PatientListBuilder`, `PatientSearch`, `PatientApiAccess` |
@@ -150,16 +152,16 @@ Controller / Worker  →  Service (components)  →  Model (ActiveRecord)  →  
 ### 5.1. Исследование: от PACS до пациента
 
 ```
-мед.админ «Підтвердити»  (StudyController::actionStudyDecision → StudyDecision::apply; то же через API StudiesController::actionDecision)
+мед.админ «Підтвердити»  (StudyController::actionStudyDecision → StudyActions::decide; то же через API StudiesController::actionDecision)
    │  запись patient_study_approval, команда порталу «готується», событие в patient_event
    ▼
 StudyTasks::start → задача portal_archive + study_archive (пароль)      шаги task_step: wait → queued → running → done
-   ▼ pacs.download   (task-pacs: PacsDownloadService, Python dicomtools, C-MOVE)
+   ▼ pacs.download   (task-pacs: PacsDownload, Python dicomtools, C-MOVE)
    ▼ dicom.compress  (task-compress: без потерь; шага нет, если выключено)
    ▼ dicom.dicomdir, dicom.viewer (task-prepare: DICOMDIR, кадры JPEG)
-   ▼ archive.pack    (task-archive: ArchiveBuilderService::packDir — 7z с паролем + проверка)   study_archive: queued → running → ready
-   ▼ archive.upload  (task-cloud: ArchiveUploadService::upload — в S3/на диск + сверка размера)  upload_status: pending → uploading → uploaded
-   ▼ archive.portal  (task-cloud: ArchiveUploadService::announce; ждёт, пока портал примет команду)
+   ▼ archive.pack    (task-archive: ArchivePack::pack — 7z с паролем + проверка)   study_archive: queued → running → ready
+   ▼ archive.upload  (task-cloud: ArchiveUpload::upload — в S3/на диск + сверка размера)  upload_status: pending → uploading → uploaded
+   ▼ archive.portal  (task-cloud: ArchiveUpload::announce; ждёт, пока портал примет команду)
 PortalPublisher::archiveReady  ─►  portal_outbox  ─►  portal-sender  ─►  ПОРТАЛ
 SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email)  ─►  notification-sender
 ```

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\document;
 
 use common\components\action\ActionException;
-use common\components\pacs\StudyDecision;
+use common\components\study\StudyActions;
 use common\models\Patient;
 use common\models\PatientDocument;
 use common\models\PortalServer;
@@ -244,7 +244,7 @@ final class DocumentActions
     private static function assertStudy(Patient $patient, string $iuid): void
     {
         try {
-            StudyDecision::find($patient, $iuid);
+            StudyActions::find($patient, $iuid);
         } catch (\yii\web\NotFoundHttpException $e) {
             throw new ActionException($e->getMessage(), 422);
         }

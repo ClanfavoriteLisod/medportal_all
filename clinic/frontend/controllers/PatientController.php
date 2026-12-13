@@ -115,7 +115,7 @@ class PatientController extends PatientBaseController
 
         return $this->renderPartial('_study', [
             'avail' => PatientCard::availability($pacs, $docs),
-            'delivery' => \common\components\pacs\StudyProgress::delivery($pacs['studies'] ?? []),
+            'delivery' => \common\components\study\StudyProgress::delivery($pacs['studies'] ?? []),
             'docs' => $docs,
             'events' => \common\models\PatientEvent::forPatient((int) $patient->id),
             'patient' => $patient,

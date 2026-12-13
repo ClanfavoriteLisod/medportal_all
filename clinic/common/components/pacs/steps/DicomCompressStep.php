@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace common\components\pacs\steps;
 
 use Medportal\Tasks;
-use common\components\pacs\PacsCompressService;
-use common\components\pacs\PacsDownloadService;
+use common\components\pacs\PacsCompress;
+use common\components\pacs\PacsDownload;
 use common\components\pacs\RecompressFormat;
 use Yii;
 
 /**
  * Шаг dicom.compress: сжать снимки study_<n>/DICOM без потерь на месте. Формат — из настроек задачи (params.recompress, снимок при создании).
- * Код сжатия — PacsCompressService::compressDir (тот же, что у заданий). Повтор безопасен: уже сжатые файлы пропускаются.
+ * Код сжатия — PacsCompress::compressDir (тот же, что у заданий). Повтор безопасен: уже сжатые файлы пропускаются.
  */
 final class DicomCompressStep implements Tasks\Step
 {
@@ -37,7 +37,7 @@ final class DicomCompressStep implements Tasks\Step
         }
         $result = null;
         $log = DicomStepSupport::guard($ctx, static function () use ($ctx, $dir, $codec, &$result): string {
-            return (new PacsCompressService())->compressDir($dir . '/' . PacsDownloadService::DICOM_SUBDIR, $codec, static function (int $done, int $total) use ($ctx): bool {
+            return (new PacsCompress())->compressDir($dir . '/' . PacsDownload::DICOM_SUBDIR, $codec, static function (int $done, int $total) use ($ctx): bool {
                 $ctx->progress($done, $total);
 
                 return !$ctx->cancelled();

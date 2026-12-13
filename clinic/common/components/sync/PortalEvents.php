@@ -88,7 +88,7 @@ class PortalEvents
                 if ($a !== null) {
                     self::countOpen($a, $at);
                     if ($a->expires_at === null && $a->retention_state === null && (string) Yii::$app->settings->get('storage.retention_start') === 'download') {
-                        $a->expires_at = \common\components\pacs\ArchiveUploadService::expiresAt($at, \common\components\pacs\ArchiveUploadService::retentionDaysFor($a), 'upload'); // отсчёт с первого скачивания пациентом
+                        $a->expires_at = \common\components\archive\ArchiveRetention::expiresAt($at, \common\components\archive\ArchiveRetention::daysFor($a), 'upload'); // отсчёт с первого скачивания пациентом
                         $a->save(false);
                         PortalPublisher::archiveReady($a);
                     }
@@ -291,12 +291,12 @@ class PortalEvents
 
             return;
         }
-        $last = \common\components\pacs\StudyTasks::latestFor($patientId, [$uid])[$uid] ?? ['job' => null, 'archive' => null];
+        $last = \common\components\study\StudyProgress::latestFor($patientId, [$uid])[$uid] ?? ['job' => null, 'archive' => null];
         $busyTask = $last['archive']?->task()?->status === \Medportal\Tasks\Models\Task::ACTIVE;
         if ($busyTask) {
             $req->finish(RetentionRequest::DONE, Tr::src('уже готовится'));
         } else {
-            \common\components\pacs\StudyTasks::create($patient, $study + ['pat_id' => $snap->pacs_pat_id], null); // новая задача: «подготовить заново» не повторяет старую
+            \common\components\study\StudyTasks::create($patient, $study + ['pat_id' => $snap->pacs_pat_id], null); // новая задача: «подготовить заново» не повторяет старую
             $req->finish(RetentionRequest::DONE, Tr::src('исследование поставлено на скачивание из PACS'));
         }
         PortalPublisher::approved($patient, $study); // пациент видит «готується»

@@ -3,7 +3,7 @@
 
 declare(strict_types=1);
 
-namespace common\components\pacs;
+namespace common\components\study;
 
 use common\components\sync\PortalCommand;
 use common\models\Patient;
@@ -74,7 +74,7 @@ final class StudyProgress
             return [];
         }
         $decisions = PatientStudyApproval::forPatient((int) $patient->id);
-        $latest = StudyTasks::latestFor((int) $patient->id, $uids); // задание прежнего пути или ход задачи архива — в одном виде
+        $latest = self::latestFor((int) $patient->id, $uids); // задание прежнего пути или ход задачи архива — в одном виде
         $out = [];
         foreach ($uids as $uid) {
             $out[] = [
@@ -128,5 +128,25 @@ final class StudyProgress
     public static function firstError(array $st): ?string
     {
         return StudyPipeline::firstError(isset($st['job']) ? $st['job']->attributes : null, isset($st['archive']) ? $st['archive']->attributes : null);
+    }
+
+    /**
+     * Ход и архив исследований пациента для карточки, API и живых: study_iuid => ['job' => ход задачи последнего архива в виде задания (StudyTaskJob)
+     * или null (архив сделан до задач или задачу уже убрала уборка), 'archive' => последний архив].
+     *
+     * @param string[] $iuids
+     * @return array<string,array{job:?StudyTaskJob,archive:?StudyArchive}>
+     */
+    public static function latestFor(int $patientId, array $iuids): array
+    {
+        $latest = StudyArchive::latestByStudy($patientId);
+        $out = [];
+        foreach ($iuids as $uid) {
+            $last = $latest[$uid] ?? null;
+            $task = $last?->task();
+            $out[$uid] = ['job' => $task !== null ? new StudyTaskJob($task) : null, 'archive' => $last];
+        }
+
+        return $out;
     }
 }

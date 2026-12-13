@@ -57,14 +57,14 @@
 
 | Шаг | Воркер | Код | Выход |
 |---|---|---|---|
-| `pacs.download` | `task-pacs` | `PacsDownloadStep` → `PacsDownloadService::fetchInto` → `PyDicom`, `DicomQuery`, приёмник `PacsReceiver` | DICOM в `tasks/task_<id>/study_1/DICOM`; проверка «файлов = экземпляров» |
-| `dicom.compress` | `task-compress` | `DicomCompressStep` → `PacsCompressService::compressDir` | нет шага, если `archive.recompress` выключено |
+| `pacs.download` | `task-pacs` | `PacsDownloadStep` → `PacsDownload::fetchInto` → `PyDicom`, `DicomQuery`, приёмник `PacsReceiver` | DICOM в `tasks/task_<id>/study_1/DICOM`; проверка «файлов = экземпляров» |
+| `dicom.compress` | `task-compress` | `DicomCompressStep` → `PacsCompress::compressDir` | нет шага, если `archive.recompress` выключено |
 | `dicom.dicomdir`, `dicom.viewer` | `task-prepare` | `DicomdirStep`, `DicomViewerStep` → `ArchiveViewer` (пакет medportal/viewer) | `DICOMDIR`, кадры JPEG, `VIEWER.html` (по настройкам) |
-| `archive.pack` | `task-archive` | `ArchivePackStep` → `ArchiveBuilderService::packDir` → `ArchivePacker`, `SevenZip`, `ArchivePassword`, `ArchiveNamer` (пакет medportal/archive) | ZIP с паролем 6–8 цифр + проверка `7z t`; папка исследования удаляется |
-| `archive.upload` | `task-cloud` | `ArchiveUploadStep` → `ArchiveUploadService::upload` → `StorageRegistry` | объект в S3/на диске, сверка размера, срок хранения |
-| `archive.portal` | `task-cloud` | `ArchivePortalStep` → `ArchiveUploadService::announce` (`PortalPublisher::archiveReady`, `SmsQueue`/`EmailQueue::studyReady`) | команда порталу; шаг готов, когда портал её принял |
+| `archive.pack` | `task-archive` | `ArchivePackStep` → `ArchivePack::pack` → `ArchivePacker`, `SevenZip`, `ArchivePassword`, `ArchiveNamer` (пакет medportal/archive) | ZIP с паролем 6–8 цифр + проверка `7z t`; папка исследования удаляется |
+| `archive.upload` | `task-cloud` | `ArchiveUploadStep` → `ArchiveUpload::upload` → `StorageRegistry` | объект в S3/на диске, сверка размера, срок хранения |
+| `archive.portal` | `task-cloud` | `ArchivePortalStep` → `ArchiveUpload::announce` (`PortalPublisher::archiveReady`, `SmsQueue`/`EmailQueue::studyReady`) | команда порталу; шаг готов, когда портал её принял |
 
-Число снимков при скачивании: больше, чем в базе PACS → ожидание до `pacs.count_wait_min` (`PacsDownloadService::reconcileCount`, `CountPending`), без расхода попыток.
+Число снимков при скачивании: больше, чем в базе PACS → ожидание до `pacs.count_wait_min` (`PacsDownload::reconcileCount`, `CountPending`), без расхода попыток.
 
 Повторы: сбой шага повторяется с паузой до `tasks.attempts`, постоянные ошибки (`PermanentFailure` → `StepFailed`) не повторяются. Ручные действия: `study/archive-retry` («Повторить» с шага ошибки), `study/archive-rebuild` (новая задача), `study/archive-reupload` (задача `portal_archive_reupload`), `study/archive-delete`; backend → «Задачи обработки».
 

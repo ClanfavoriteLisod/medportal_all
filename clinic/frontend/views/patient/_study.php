@@ -16,12 +16,12 @@ use yii\helpers\Html;
                 <div class="card pv-study" id="study-<?= Html::encode($st['study_iuid']) ?>" data-sd="<?= Html::encode(substr((string) ($st['study_datetime'] ?? ''), 0, 10)) ?>" data-ad="<?= Html::encode(substr((string) ($st['created_time'] ?? ''), 0, 10)) ?>" data-mod="<?= Html::encode('|' . implode('|', array_filter(array_map('trim', explode('\\', (string) ($st['mods_in_study'] ?? ''))))) . '|') ?>" data-pv-block="study-<?= Html::encode($st['study_iuid']) ?>"><div class="card-body"><div class="row g-3">
 <?php
 $ar = $st['archive'] ?? null;
-$pipe = \common\components\pacs\StudyPipeline::steps(isset($st['job']) ? $st['job']->attributes : null, $ar !== null ? $ar->attributes : null, ($delivery[$st['study_iuid']] ?? null) === 'old' ? null : ($delivery[$st['study_iuid']] ?? null), ($st['decision'] ?? null) === 'approved', $ar !== null && isset($avail['archive'][(int) $ar->id]) ? $avail['archive'][(int) $ar->id][0] !== 'missing' : null, $ar !== null && ($avail['archive'][(int) $ar->id][0] ?? '') === 'unknown' ? (Yii::$app->user->can('manageSystem') ? (string) ($avail['archive'][(int) $ar->id][1] ?: Yii::t('medadmin', 'причина неизвестна')) : '') : null);
-$pipeErr = \common\components\pacs\StudyPipeline::firstError(isset($st['job']) ? $st['job']->attributes : null, $ar !== null ? $ar->attributes : null);
+$pipe = \common\components\study\StudyPipeline::steps(isset($st['job']) ? $st['job']->attributes : null, $ar !== null ? $ar->attributes : null, ($delivery[$st['study_iuid']] ?? null) === 'old' ? null : ($delivery[$st['study_iuid']] ?? null), ($st['decision'] ?? null) === 'approved', $ar !== null && isset($avail['archive'][(int) $ar->id]) ? $avail['archive'][(int) $ar->id][0] !== 'missing' : null, $ar !== null && ($avail['archive'][(int) $ar->id][0] ?? '') === 'unknown' ? (Yii::$app->user->can('manageSystem') ? (string) ($avail['archive'][(int) $ar->id][1] ?: Yii::t('medadmin', 'причина неизвестна')) : '') : null);
+$pipeErr = \common\components\study\StudyPipeline::firstError(isset($st['job']) ? $st['job']->attributes : null, $ar !== null ? $ar->attributes : null);
 // архив можно скачать: готов, выгружен, не скрыт от пациента, не просрочен и файл на месте
 $canDl = false;
 if ($ar !== null && $ar->status === 'ready' && $ar->upload_status === 'uploaded' && $ar->retention_state !== 'hidden') {
-    $gone = \common\components\pacs\ArchiveUploadService::isExpired($ar->expires_at !== null ? (int) $ar->expires_at : null, time());
+    $gone = \common\components\archive\ArchiveRetention::isExpired($ar->expires_at !== null ? (int) $ar->expires_at : null, time());
     $avh = $avail['archive'][(int) $ar->id] ?? null;
     $canDl = !$gone && !($avh !== null && $avh[0] === 'missing');
 }

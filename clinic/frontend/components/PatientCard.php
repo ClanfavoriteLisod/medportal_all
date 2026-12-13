@@ -148,7 +148,7 @@ final class PatientCard
     /** @return array<string,string> study_iuid => queued | sent | dead (последняя команда исследования порталу) */
     public function delivery(): array
     {
-        return $this->once('delivery', fn () => \common\components\pacs\StudyProgress::delivery($this->pacs()['studies'] ?? []));
+        return $this->once('delivery', fn () => \common\components\study\StudyProgress::delivery($this->pacs()['studies'] ?? []));
     }
 
     public function events(): array

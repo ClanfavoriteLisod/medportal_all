@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace common\components\pacs\steps;
+namespace common\components\archive\steps;
 
 use Medportal\Tasks;
 

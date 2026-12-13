@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace common\components\pacs;
 
 use common\components\patient\Moid;
-use common\models\Patient;
+use common\components\study\StudyProgress;
 use common\models\PacsServer;
+use common\models\Patient;
 use common\models\PatientMisCard;
 use Yii;
 use yii\db\Query;
@@ -306,7 +307,7 @@ class PacsStudyFinder
             unset($st);
             $decisions = \common\models\PatientStudyApproval::forPatient((int) $patient->id);
             $sizes = \common\models\PacsStudySize::forIuids(array_column($studies, 'study_iuid'));
-            $latest = StudyTasks::latestFor((int) $patient->id, array_column($studies, 'study_iuid')); // задание прежнего пути или ход задачи архива
+            $latest = StudyProgress::latestFor((int) $patient->id, array_column($studies, 'study_iuid')); // задание прежнего пути или ход задачи архива
             $extras = self::extras($studies);
             foreach ($studies as &$st) {
                 $st['decision'] = isset($decisions[$st['study_iuid']]) ? $decisions[$st['study_iuid']]->decision : null;

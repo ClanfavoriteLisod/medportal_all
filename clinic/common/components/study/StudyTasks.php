@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
-namespace common\components\pacs;
+namespace common\components\study;
 
-use Medportal\Tasks;
-use common\components\pacs\steps\StudyArchiveReuploadTemplate;
-use common\components\pacs\steps\StudyArchiveTemplate;
+use common\components\archive\steps\StudyArchiveReuploadTemplate;
+use common\components\archive\steps\StudyArchiveTemplate;
+use common\components\pacs\ArchivePassword;
 use common\models\Patient;
 use common\models\StudyArchive;
+use Medportal\Tasks;
 use Yii;
 
 /**
@@ -99,26 +100,6 @@ final class StudyTasks
         foreach (Tasks\Models\Task::find()->where(['id' => $ids, 'status' => [Tasks\Models\Task::ACTIVE, Tasks\Models\Task::ERROR]])->all() as $task) {
             Tasks\Engine::cancel($task, $reason);
         }
-    }
-
-    /**
-     * Ход и архив исследований пациента для карточки, API и живых: study_iuid => ['job' => ход задачи последнего архива в виде задания (StudyTaskJob)
-     * или null (архив сделан до задач или задачу уже убрала уборка), 'archive' => последний архив].
-     *
-     * @param string[] $iuids
-     * @return array<string,array{job:?StudyTaskJob,archive:?StudyArchive}>
-     */
-    public static function latestFor(int $patientId, array $iuids): array
-    {
-        $latest = StudyArchive::latestByStudy($patientId);
-        $out = [];
-        foreach ($iuids as $uid) {
-            $last = $latest[$uid] ?? null;
-            $task = $last?->task();
-            $out[$uid] = ['job' => $task !== null ? new StudyTaskJob($task) : null, 'archive' => $last];
-        }
-
-        return $out;
     }
 
     /** «2023-12-29 MR · описание». */

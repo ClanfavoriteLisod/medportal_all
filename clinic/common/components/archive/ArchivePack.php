@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
-namespace common\components\pacs;
+namespace common\components\archive;
 
 use common\components\i18n\Tr;
+use common\components\pacs\ArchiveNamer;
+use common\components\pacs\ArchivePacker;
+use common\components\pacs\PacsDownload;
+use common\components\pacs\PermanentFailure;
+use common\components\pacs\SevenZip;
 use common\models\PacsServer;
 use common\models\PatientStudyApproval;
 use common\models\StudyArchive;
@@ -14,7 +19,7 @@ use Yii;
  * Упаковка папки исследования в защищённый ZIP (ТЗ Ар-1…Ар-4) для шага задачи archive.pack: содержимое (DICOM, DICOMDIR, VIEWER.html …) →
  * <каталог архивов>/<имя>.zip с паролем архива (6–8 цифр), проверка `7z t`, после успеха папка исследования удаляется. Команда в журнале без пароля.
  */
-class ArchiveBuilderService
+final class ArchivePack
 {
     /**
      * Упаковать папку исследования (DICOM, DICOMDIR, VIEWER.html …) в <каталог архивов>/<имя>.zip с паролем архива, проверить и удалить папку.
@@ -26,7 +31,7 @@ class ArchiveBuilderService
      * @param string|null $file сюда — путь создаваемого архива (чтобы вызывающий убрал неполный при сбое)
      * @return string журнал
      */
-    public function packDir(StudyArchive $a, string $srcDir, array $study, callable $onProgress, ?string &$file = null): string
+    public function pack(StudyArchive $a, string $srcDir, array $study, callable $onProgress, ?string &$file = null): string
     {
         $settings = Yii::$app->settings;
         $bin = SevenZip::binary((string) $settings->get('archive.7z_path'))
@@ -71,7 +76,7 @@ class ArchiveBuilderService
     public function studyInfo(int $serverId, string $iuid, ?int $patientId): array
     {
         try {
-            $s = ($srv = PacsServer::findOne($serverId)) !== null ? PacsDownloadService::study($iuid, $srv) : null;
+            $s = ($srv = PacsServer::findOne($serverId)) !== null ? PacsDownload::study($iuid, $srv) : null;
             if ($s !== null) {
                 return $s;
             }

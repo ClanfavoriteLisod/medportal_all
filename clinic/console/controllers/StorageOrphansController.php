@@ -2,7 +2,7 @@
 
 namespace console\controllers;
 
-use common\components\pacs\ArchiveUploadService;
+use common\components\archive\ArchiveUpload;
 use common\components\storage\StorageRegistry;
 use common\models\StudyArchive;
 use Yii;
@@ -54,7 +54,7 @@ class StorageOrphansController extends Controller
                     $known[(string) $a->storage_key] = true;
                 }
                 if ($a->patient_id !== null && $a->name !== null) {
-                    $known[ArchiveUploadService::archiveKey($a)] = true; // выгрузка может быть в процессе: ключ ещё не записан
+                    $known[ArchiveUpload::archiveKey($a)] = true; // выгрузка может быть в процессе: ключ ещё не записан
                 }
             }
             $this->stdout("Хранилище «{$code}»: объектов patient/: " . count($objects) . "\n");

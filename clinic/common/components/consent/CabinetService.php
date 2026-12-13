@@ -69,7 +69,7 @@ final class CabinetService
             throw new \RuntimeException(Yii::t('medadmin', 'Сейчас идёт загрузка, упаковка или выгрузка исследования этого пациента. Дождитесь окончания и повторите.'));
         }
         if (class_exists(\Medportal\Tasks\Engine::class)) { // задачи архивов (spec/TASKS.md): идущий шаг — ждём, остальные задачи отменяются
-            $tasks = \Medportal\Tasks\Models\Task::find()->where(['patient_id' => $pid, 'kind' => \common\components\pacs\steps\StudyArchiveTemplate::KIND, 'status' => [\Medportal\Tasks\Models\Task::ACTIVE, \Medportal\Tasks\Models\Task::ERROR]])->all();
+            $tasks = \Medportal\Tasks\Models\Task::find()->where(['patient_id' => $pid, 'kind' => \common\components\archive\steps\StudyArchiveTemplate::KIND, 'status' => [\Medportal\Tasks\Models\Task::ACTIVE, \Medportal\Tasks\Models\Task::ERROR]])->all();
             if ($tasks !== [] && \Medportal\Tasks\Models\TaskStep::find()->where(['task_id' => array_map(static fn ($t) => (int) $t->id, $tasks), 'status' => \Medportal\Tasks\Models\TaskStep::RUNNING])->andWhere(['<>', 'kind', 'archive.portal'])->exists()) {
                 throw new \RuntimeException(Yii::t('medadmin', 'Сейчас идёт загрузка, упаковка или выгрузка исследования этого пациента. Дождитесь окончания и повторите.'));
             }

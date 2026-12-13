@@ -2,27 +2,116 @@
 
 declare(strict_types=1);
 
-namespace common\components\pacs;
+namespace common\components\study;
 
-use common\components\i18n\Tr;
 use common\components\action\ActionException;
+use common\components\archive\ArchiveRemoval;
+use common\components\archive\ArchiveRetention;
+use common\components\i18n\Tr;
+use common\components\pacs\PacsStudyFinder;
 use common\components\storage\StorageCheck;
 use common\components\storage\StorageRegistry;
 use common\components\sync\PortalPublisher;
+use common\models\Branch;
 use common\models\PacsStudySize;
 use common\models\Patient;
 use common\models\PatientEvent;
+use common\models\PatientMisCard;
 use common\models\PatientStudyApproval;
 use common\models\StudyArchive;
 use Yii;
 
 /**
- * Действия мед.администратора с исследованием и его архивом: ссылка на скачивание, повторная выгрузка, создание заново,
- * удаление архива. Общий код страницы кабинета (StudyController). Исследование передаётся строкой поиска PACS
- * (StudyDecision::find). Каждое действие возвращает сообщение об успехе или бросает ActionException с причиной.
+ * Действия мед.администратора с исследованием (spec/NAMING.md, роль «Actions»): решение (подтвердить / скрыть / снять), ссылка на скачивание,
+ * «Повторить», «Создать заново», «Выгрузить заново», удаление архива. Общий код страниц кабинета (StudyController) и API.
+ * Исследование передаётся строкой поиска PACS (find()). Каждое действие возвращает сообщение об успехе или бросает ActionException с причиной;
+ * decide() возвращает [уровень, сообщение].
  */
 final class StudyActions
 {
+    /** Допустимые значения решения. */
+    public const DECISIONS = [\common\models\PatientStudyApproval::APPROVED, \common\models\PatientStudyApproval::HIDDEN, 'pending'];
+
+    /** Исследование пациента из PACS по Study UID (данные поиска PacsStudyFinder). @throws \yii\web\NotFoundHttpException */
+    public static function find(Patient $patient, string $iuid): array
+    {
+        $info = PacsStudyFinder::forPatient($patient, PatientMisCard::find()->where(['patient_id' => $patient->id])->all(), Branch::find()->indexBy('id')->all());
+        foreach ($info['studies'] as $st) {
+            if ($st['study_iuid'] === $iuid) {
+                return $st;
+            }
+        }
+        throw new \yii\web\NotFoundHttpException(Yii::t('medadmin', 'Исследование не найдено у этого пациента.'));
+    }
+
+    /**
+     * Решение мед.администратора: approved — показать пациенту и поставить подготовку архива, hidden — скрыть, pending — снять решение.
+     * Ведёт журнал пациента, очередь на портал, задачу архива (StudyTasks), срок хранения архива (StudyPublication) и согласие пациента.
+     *
+     * @param array $st исследование (результат find())
+     * @param string $decision approved | hidden | pending
+     * @param int $userId сотрудник, принявший решение
+     * @return array{0:string,1:string} уровень (success | warning) и сообщение для показа сотруднику
+     */
+    public static function decide(Patient $patient, array $st, string $decision, int $userId): array
+    {
+        $iuid = (string) $st['study_iuid'];
+        if ($decision === \common\models\PatientStudyApproval::APPROVED && ($stop = \common\components\cabinet\CabinetAuto::gate($patient)) !== null) {
+            return ['danger', $stop]; // кабинет удалён / пациент против портала, а сотрудник не ответил: ничего не подтверждается и не выгружается
+        }
+        $row = \common\models\PatientStudyApproval::findOne(['patient_id' => $patient->id, 'study_iuid' => $iuid]);
+        if ($decision === 'pending') {
+            $row?->delete();
+            \common\models\PatientEvent::study((int) $patient->id, $iuid, 'decision_reset', Tr::fmt('решение снято (было: {was})', ['was' => $row?->decision === 'approved' ? Tr::src('подтверждено') : ($row?->decision === 'hidden' ? Tr::src('скрыто') : Tr::src('не было'))]));
+            try {
+                \common\components\sync\PortalPublisher::revoked($patient, $st);
+            } catch (\Throwable $e) {
+                Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
+            }
+            StudyPublication::cancel($patient, $iuid);
+            $result = ['success', Yii::t('medadmin', 'Решение снято: исследование снова не рассмотрено.')];
+        } else {
+            $row = $row ?? new \common\models\PatientStudyApproval(['patient_id' => $patient->id, 'study_iuid' => $iuid]);
+            $again = !$row->isNewRecord && $row->decision === $decision; // те же решение принято повторно
+            $what = $decision === 'approved' ? ($again ? Tr::src('подтверждено повторно') : Tr::src('подтверждено')) : ($again ? Tr::src('скрыто повторно') : Tr::src('скрыто'));
+            $detail = !$row->isNewRecord && !$again ? Tr::fmt('{what} (было: {was})', ['what' => $what, 'was' => $row->decision === 'approved' ? Tr::src('подтверждено') : Tr::src('скрыто')]) : $what;
+            \common\models\PatientEvent::study((int) $patient->id, $iuid, $decision === 'approved' ? ($again ? 'approve_again' : 'approve') : ($again ? 'hide_again' : 'hide'), $detail);
+            $row->decision = $decision;
+            $row->study_datetime = $st['study_datetime'] !== null ? substr((string) $st['study_datetime'], 0, 19) : null;
+            $row->modality = $st['mods_in_study'] !== null ? mb_substr((string) $st['mods_in_study'], 0, 64) : null;
+            $row->description = $st['study_desc'] !== null ? mb_substr((string) $st['study_desc'], 0, 255) : null;
+            $row->pacs_pat_id = mb_substr((string) $st['pat_id'], 0, 64);
+            $row->decided_by = $userId;
+            $row->decided_at = time();
+            $row->save(false);
+            if ($decision === \common\models\PatientStudyApproval::APPROVED && !$again) {
+                StudyPublication::restore($patient, $iuid); // до команды порталу: она несёт срок хранения архива
+            }
+            try {
+                // сообщить порталу (ставится в очередь; если портал не настроен — ничего не происходит, проблемы портала не мешают работе администратора)
+                $decision === \common\models\PatientStudyApproval::APPROVED ? \common\components\sync\PortalPublisher::approved($patient, $st) : \common\components\sync\PortalPublisher::revoked($patient, $st);
+            } catch (\Throwable $e) {
+                Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
+            }
+            if ($decision === \common\models\PatientStudyApproval::APPROVED && !$again) {
+                StudyPublication::notifyRepublished($patient, $iuid, $row->study_datetime);
+            }
+            if ($decision === \common\models\PatientStudyApproval::APPROVED) {
+                // approve запускает подготовку архива в фоне (ТЗ И-5): задача «Выгрузка подтверждённого исследования» (spec/TASKS.md)
+                StudyTasks::start($patient, $st, $userId);
+            } else {
+                    StudyPublication::cancel($patient, $iuid);
+            }
+            $cabinetNote = $decision === \common\models\PatientStudyApproval::APPROVED ? \common\components\cabinet\CabinetAuto::onPublish($patient, $userId) : null; // кабинет создаётся сам при публикации
+            $result = ['success', $decision === 'approved' ? ($patient->cabinet === null && \common\components\cabinet\GuestLinks::enabled() ? Yii::t('medadmin', 'Исследование подтверждено: загрузка поставлена в очередь, ссылка для пациента без кабинета появится в блоке исследования, когда архив будет готов.') : Yii::t('medadmin', 'Исследование подтверждено: пациент увидит его в кабинете, загрузка поставлена в очередь.')) : Yii::t('medadmin', 'Исследование скрыто от пациента.')];
+            if ($cabinetNote !== null) {
+                $result[1] .= ' ' . $cabinetNote;
+            }
+        }
+
+        return $result;
+    }
+
     /**
      * Ссылка на скачивание готового архива: подписанная ссылка на объект в хранилище создаётся в момент запроса (действует
      * storage.url_ttl_hours). Если срок хранения отсчитывается от первого скачивания (storage.retention_start = download), он начинается здесь.
@@ -35,7 +124,7 @@ final class StudyActions
         if ($a === null || $a->storage_key === null) {
             throw new ActionException(Yii::t('medadmin', 'Архив исследования ещё не выгружен в хранилище.'));
         }
-        if (ArchiveUploadService::isExpired($a->expires_at !== null ? (int) $a->expires_at : null, time())) {
+        if (ArchiveRetention::isExpired($a->expires_at !== null ? (int) $a->expires_at : null, time())) {
             throw new ActionException(Yii::t('medadmin', 'Срок хранения архива в хранилище истёк.'));
         }
         if (StorageCheck::check((string) $a->storage_key, $a->storage_code, true)[0] === StorageCheck::MISSING) { // перед выдачей ссылки — без кэша
@@ -48,7 +137,7 @@ final class StudyActions
             throw new ActionException(Yii::t('medadmin', 'Не удалось получить ссылку из хранилища: {error}', ['error' => mb_strimwidth($e->getMessage(), 0, 200, '…')]), 502);
         }
         if ($a->expires_at === null && (string) $settings->get('storage.retention_start') === 'download') {
-            $a->expires_at = ArchiveUploadService::expiresAt(time(), ArchiveUploadService::retentionDaysFor($a), 'upload'); // отсчёт с первого скачивания
+            $a->expires_at = ArchiveRetention::expiresAt(time(), ArchiveRetention::daysFor($a), 'upload'); // отсчёт с первого скачивания
             $a->save(false);
         }
         PatientEvent::study((int) $a->patient_id, (string) $a->study_iuid, 'download_link', Tr::src('выдана ссылка на скачивание архива'));
@@ -116,7 +205,7 @@ final class StudyActions
         if ($ap === null || $ap->decision !== PatientStudyApproval::APPROVED) {
             throw new ActionException(Yii::t('medadmin', 'Сначала подтвердите исследование для пациента.'));
         }
-        StudyPublication::removeArchives($patient, $iuid, Tr::src('удалено для пересоздания'));
+        ArchiveRemoval::remove($patient, $iuid, Tr::src('удалено для пересоздания'));
         PatientEvent::study((int) $patient->id, $iuid, 'archive_rebuild', Tr::src('архив создаётся заново (загрузка из PACS)'));
         StudyTasks::create($patient, $st, $userId); // новая задача: скачать, обработать, упаковать (новый пароль), выгрузить
         try {
@@ -132,7 +221,7 @@ final class StudyActions
     public static function deleteArchive(Patient $patient, array $st): string
     {
         $iuid = (string) $st['study_iuid'];
-        if (StudyPublication::removeArchives($patient, $iuid, Tr::src('удалено администратором')) === 0) {
+        if (ArchiveRemoval::remove($patient, $iuid, Tr::src('удалено администратором')) === 0) {
             throw new ActionException(Yii::t('medadmin', 'У исследования нет архива.'));
         }
         try {

@@ -179,6 +179,15 @@ if ($mode === 'live') {
     }
     // приём событий портала перенесён из common/components/retention в common/components/sync (2026-12-13)
     $remove[] = 'common/components/retention/PortalEvents.php';
+    // исследование, архив и PACS разложены по предметам (spec/NAMING.md, 2026-12-14): прежние файлы в pacs/ и retention/
+    foreach (['StudyDecision', 'StudyActions', 'StudyPublication', 'StudyTasks', 'StudyProgress', 'StudyPipeline', 'StudyTaskJob',
+        'ArchiveBuilderService', 'ArchiveUploadService', 'PacsDownloadService', 'PacsCompressService', 'PacsPrepareService'] as $c) {
+        $remove[] = 'common/components/pacs/' . $c . '.php';
+    }
+    foreach (['ArchivePackStep', 'ArchiveUploadStep', 'ArchivePortalStep', 'ArchiveStepSupport', 'StudyArchiveTemplate', 'StudyArchiveReuploadTemplate'] as $c) {
+        $remove[] = 'common/components/pacs/steps/' . $c . '.php';
+    }
+    $remove[] = 'common/components/retention/StudyOrigin.php';
     foreach (array_unique($remove) as $rel) {
         removePath($target . '/' . $rel, $rel . ': удалён');
     }

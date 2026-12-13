@@ -7,7 +7,7 @@ namespace common\components\pacs\steps;
 use Medportal\Tasks;
 use common\components\files\Dirs;
 use common\components\pacs\CountPending;
-use common\components\pacs\PacsDownloadService;
+use common\components\pacs\PacsDownload;
 use common\components\pacs\PacsStudyFinder;
 use common\components\pacs\PermanentFailure;
 use common\models\PacsReceiver;
@@ -20,7 +20,7 @@ use Yii;
  * Ресурс шага — приёмник PACS (Tasks\StepLease): воркер task-pacs занимает свободный приёмник сервера исследования до запуска, не больше
  * «одновременных скачиваний» сервера (вместе с другими шагами этого сервера). Приёмник помечается занятым шагом: busy_job_id = −id шага
  * (у заданий скачивания старого пути — +id задания), поэтому старый воркер pacs-download и шаги задач приёмник не делят.
- * Скачивание и сверку числа снимков делает PacsDownloadService::fetchInto (тот же код, что у заданий). «База PACS догоняет число снимков» — ожидание,
+ * Скачивание и сверку числа снимков делает PacsDownload::fetchInto (тот же код, что у заданий). «База PACS догоняет число снимков» — ожидание,
  * попытка не тратится; попытки исчерпаны, а исследование есть на другом сервере — один раз переходим на него (попытки с нуля).
  */
 final class PacsDownloadStep implements Tasks\Step, Tasks\StepLease
@@ -85,7 +85,7 @@ final class PacsDownloadStep implements Tasks\Step, Tasks\StepLease
         }
         $receiver = PacsReceiver::findOne((int) $m[1]) ?? throw new Tasks\StepRetry('Приёмник PACS не найден.', 60);
         $server = PacsServer::activeById((int) $m[2]) ?? throw new Tasks\StepFailed('Сервер PACS исследования не найден или выключен (backend → Интеграции → PACS).');
-        $engine = PacsDownloadService::engine($server);
+        $engine = PacsDownload::engine($server);
         if ($engine === 'dicomweb' && trim((string) $server->web_url) === '') {
             throw new Tasks\StepFailed('Не задан адрес DICOMweb (backend → Система → PACS → DICOMweb).');
         }
@@ -100,7 +100,7 @@ final class PacsDownloadStep implements Tasks\Step, Tasks\StepLease
             }
         }
         try {
-            $study = PacsDownloadService::study((string) $item->study_iuid, $server);
+            $study = PacsDownload::study((string) $item->study_iuid, $server);
         } catch (\Throwable $e) {
             throw new \RuntimeException('База PACS недоступна: ' . $e->getMessage());
         }
@@ -116,7 +116,7 @@ final class PacsDownloadStep implements Tasks\Step, Tasks\StepLease
         }
         $item->updateAttributes(['units' => $expected]);
         $ctx->progress(0, $expected, true);
-        $dicomDir = $ctx->dir() . '/' . PacsDownloadService::DICOM_SUBDIR;
+        $dicomDir = $ctx->dir() . '/' . PacsDownload::DICOM_SUBDIR;
         $ctx->log(sprintf('Сервер «%s», приёмник %s:%d.', $server->name, $receiver->aet, (int) $receiver->port));
 
         if (is_dir($dicomDir) && Dirs::stats($dicomDir)['files'] === $expected) {
@@ -132,7 +132,7 @@ final class PacsDownloadStep implements Tasks\Step, Tasks\StepLease
         $timeout = max(60, 60 * (int) Yii::$app->settings->get('pacs.download_timeout_min'));
         $warning = null;
         try {
-            $log = (new PacsDownloadService())->fetchInto(
+            $log = (new PacsDownload())->fetchInto(
                 $server, $receiver, $study, $dicomDir, $expected, $timeout, $engine,
                 static fn (int $got, int $bytes) => $ctx->progress($got),
                 static fn (): bool => $ctx->cancelled(),

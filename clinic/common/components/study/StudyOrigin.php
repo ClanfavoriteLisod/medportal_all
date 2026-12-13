@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace common\components\retention;
+namespace common\components\study;
 
 use common\components\patient\Moid;
 

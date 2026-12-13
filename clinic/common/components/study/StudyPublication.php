@@ -1,7 +1,8 @@
 <?php
 
-namespace common\components\pacs;
+namespace common\components\study;
 
+use common\components\archive\ArchiveRemoval;
 use common\components\i18n\Tr;
 use common\models\Patient;
 use Yii;
@@ -22,14 +23,14 @@ class StudyPublication
      *  2) уже выгруженный архив — по настройке storage.unpublish_days: 0 — удалить сразу (хранилище, локальный файл, запись); N — срок хранения «сегодня + N дней»
      *     (короче — не трогаем). Это касается и закреплённых бессрочно: закрепление снимается.
      */
-    public static function cancelPublication(Patient $patient, string $iuid): void
+    public static function cancel(Patient $patient, string $iuid): void
     {
         $A = \common\models\StudyArchive::class;
         if ((string) Yii::$app->settings->get('share.on_unpublish') === 'now') {
             \common\models\PortalShare::close((int) $patient->id, $iuid, null, Tr::src('публикация отменена'));
         }
         StudyTasks::cancel((int) $patient->id, $iuid, Tr::src('публикация отменена')); // задача архива останавливается, недоделанный архив убирает её шаблон
-        foreach (self::archives($patient, $iuid) as $a) {
+        foreach (ArchiveRemoval::archives($patient, $iuid) as $a) {
             if ($a->status === $A::READY && $a->upload_status === $A::UP_DONE) {
                 continue;
             }
@@ -49,7 +50,7 @@ class StudyPublication
         }
         $days = max(0, (int) Yii::$app->settings->get('storage.unpublish_days'));
         if ($days === 0) {
-            self::removeArchives($patient, $iuid, Tr::src('публикация отменена (storage.unpublish_days = 0)'));
+            ArchiveRemoval::remove($patient, $iuid, Tr::src('публикация отменена (storage.unpublish_days = 0)'));
 
             return;
         }
@@ -72,12 +73,12 @@ class StudyPublication
      * Публикацию вернули (исследование снова подтверждено): готовому архиву возвращается полный срок хранения по обычным правилам
      * (общий, принесённое пациентом, филиал), отсчёт — с этого момента. Более длинный срок, выставленный вручную, не сокращается.
      */
-    public static function restoreRetention(Patient $patient, string $iuid): void
+    public static function restore(Patient $patient, string $iuid): void
     {
         $A = \common\models\StudyArchive::class;
         $start = (string) Yii::$app->settings->get('storage.retention_start');
         foreach ($A::find()->where(['patient_id' => $patient->id, 'study_iuid' => $iuid, 'status' => $A::READY, 'upload_status' => $A::UP_DONE, 'retention_state' => null])->all() as $a) {
-            $days = \common\components\pacs\ArchiveUploadService::retentionDaysFor($a);
+            $days = \common\components\archive\ArchiveRetention::daysFor($a);
             $now = time();
             if ($days <= 0) {
                 $full = null; // бессрочно по правилам
@@ -131,7 +132,7 @@ class StudyPublication
      * Повторной считается выгрузка после нового подтверждения: оно позже последнего уведомления об этом исследовании.
      * Повторная выгрузка без нового подтверждения (администратор нажал «Выгрузить заново») пациента не уведомляет.
      */
-    public static function uploadNoticeVariant(int $patientId, string $iuid)
+    public static function noticeVariant(int $patientId, string $iuid)
     {
         $last = (int) \common\models\Notification::find()->where(['patient_id' => $patientId, 'ref_uid' => $iuid])->andWhere(['like', 'kind', 'ready', false])->max('created_at');
         if ($last === 0) {
@@ -145,30 +146,4 @@ class StudyPublication
         return (bool) Yii::$app->settings->get('notify.on_republish') ? base_convert((string) time(), 10, 36) : false;
     }
 
-    /** Удаляет архивы исследования: объект в хранилище, локальный файл, запись. @return int сколько архивов убрано */
-    public static function removeArchives(Patient $patient, string $iuid, string $why): int
-    {
-        StudyTasks::cancel((int) $patient->id, $iuid, $why); // идущая задача архива больше не нужна
-        $n = 0;
-        foreach (self::archives($patient, $iuid) as $a) {
-            \common\components\storage\StorageCheck::dropQuietly($a->storage_key, $a->storage_code);
-            if ($a->path !== null && is_file((string) $a->path)) {
-                @unlink((string) $a->path);
-            }
-            \common\models\PatientEvent::study((int) $patient->id, $iuid, 'archive_delete', Tr::fmt('архив удалён: {why}', ['why' => $why]));
-            $a->remove($why);
-            $n++;
-        }
-        if ($n > 0) {
-            \common\models\PortalShare::closeAfterArchiveRemoved((int) $patient->id, $iuid);
-        }
-
-        return $n;
-    }
-
-    /** Все архивы исследования пациента (обычно один). @return \common\models\StudyArchive[] */
-    public static function archives(Patient $patient, string $iuid): array
-    {
-        return \common\models\StudyArchive::find()->where(['patient_id' => $patient->id, 'study_iuid' => $iuid])->all();
-    }
 }

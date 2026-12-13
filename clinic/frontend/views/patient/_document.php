@@ -19,7 +19,7 @@ use yii\helpers\Html;
                             <div class="pv-study-title"><?= Html::encode($d->typeLabel) ?><?= $d->source === 'patient' ? ' <span class="badge text-bg-info" title="' . Yii::t('medadmin', 'Документ прислал сам пациент, мед.администратор принял') . '">' . Yii::t('medadmin', 'от пациента') . '</span>' : '' ?><?php if (($srcLabel = $src?->label($d)) !== null): ?> <span class="badge text-bg-light border" title="<?= Html::encode($srcLabel[1]) ?>"><?= Html::encode($srcLabel[0]) ?></span><?php endif; ?></div>
                             <div>
                             <?= Html::a(Html::encode($d->filename), ['document/file', 'id' => $d->id], ['target' => '_blank', 'rel' => 'noopener']) ?>
-                            <div class="text-muted small"><?= $src !== null && ((int) $d->size === 0 || !$d->cloudCurrent()) ? Yii::t('medadmin', 'файл собирается из источника при открытии') : Html::encode(\common\components\pacs\StudyPipeline::bytes((int) $d->size)) ?> · <?= Yii::t('medadmin', 'версия {n}', ['n' => (int) $d->version]) ?></div>
+                            <div class="text-muted small"><?= $src !== null && ((int) $d->size === 0 || !$d->cloudCurrent()) ? Yii::t('medadmin', 'файл собирается из источника при открытии') : Html::encode(\common\components\study\StudyPipeline::bytes((int) $d->size)) ?> · <?= Yii::t('medadmin', 'версия {n}', ['n' => (int) $d->version]) ?></div>
                             <?php foreach ($src !== null ? $src->notes($d) : [] as $note): ?>
                                 <div class="small text-warning-emphasis"><?= Html::encode($note) ?></div>
                             <?php endforeach; ?>

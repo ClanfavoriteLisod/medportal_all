@@ -8,7 +8,6 @@ use common\components\document\DocumentRowTool;
 use common\models\Patient;
 use common\models\PatientDocument;
 use common\models\VideoRecord;
-use frontend\components\Cabinet;
 use Yii;
 use yii\helpers\Html;
 use yii\web\View;

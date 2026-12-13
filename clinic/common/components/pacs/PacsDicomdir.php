@@ -13,14 +13,14 @@ use Yii;
 /**
  * DICOMDIR для шага задачи dicom.dicomdir (кадры браузерного просмотрщика — шаг dicom.viewer, ArchiveViewer).
  */
-class PacsPrepareService
+final class PacsDicomdir
 {
     /** DICOMDIR средствами Python (dicomtools dicomdir), ссылки в нём относительные к папке задания. @return string журнал */
-    public function makeDicomdir(string $jobDir): string
+    public function make(string $jobDir): string
     {
         $root = PacsServer::projectRoot();
         $python = PyDicom::python((string) Yii::$app->settings->get('pacs.python_path'), $root);
-        $argv = PyDicom::commandDicomdir($python, $jobDir . '/' . PacsDownloadService::DICOM_SUBDIR, $jobDir . '/DICOMDIR');
+        $argv = PyDicom::commandDicomdir($python, $jobDir . '/' . PacsDownload::DICOM_SUBDIR, $jobDir . '/DICOMDIR');
         $log = '$ ' . implode(' ', array_map('escapeshellarg', $argv)) . "\n";
         $p = new Process($argv, PyDicom::sourceDir($root), ['PYTHONPATH' => PyDicom::sourceDir($root), 'PYTHONUNBUFFERED' => '1'], null, 900);
         try {

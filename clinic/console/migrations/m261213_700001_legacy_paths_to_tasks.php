@@ -1,6 +1,6 @@
 <?php
 
-use common\components\pacs\StudyTasks;
+use common\components\study\StudyTasks;
 use common\models\Patient;
 use common\models\StudyArchive;
 use yii\db\Migration;

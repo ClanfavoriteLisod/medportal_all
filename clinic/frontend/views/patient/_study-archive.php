@@ -33,16 +33,16 @@ use yii\helpers\Html;
                                 } else {
                                     $label = ['pending' => Yii::t('medadmin', 'Ожидает выгрузки'), 'uploading' => Yii::t('medadmin', 'Выгружается'), 'uploaded' => Yii::t('medadmin', 'Готов к скачиванию'), 'error' => Yii::t('medadmin', 'Ошибка выгрузки')][$ar->upload_status] ?? (string) $ar->upload_status;
                                 }
-                                $arError = \common\components\pacs\StudyPipeline::visibleError($ar->error ?? $ar->upload_error);
+                                $arError = \common\components\study\StudyPipeline::visibleError($ar->error ?? $ar->upload_error);
                                 $system = (bool) Yii::$app->user->can('manageSystem');
-                                $gone = \common\components\pacs\ArchiveUploadService::isExpired($ar->expires_at !== null ? (int) $ar->expires_at : null, time());
+                                $gone = \common\components\archive\ArchiveRetention::isExpired($ar->expires_at !== null ? (int) $ar->expires_at : null, time());
                                 $canRebuild = $system || $ar->retention_state === 'deleted' || $gone;
                                 ?>
                                 <div class="mb-2">
                                     <span class="badge text-bg-<?= $tone ?>"><?= Html::encode($label) ?></span>
                                     <?php if ($arError && $arError !== $pipeErr): ?><div class="small text-danger mt-1"><?= Html::encode($arError) ?></div><?php endif; ?>
                                     <dl class="pv-kv mt-2">
-                                        <dt><?= Yii::t('medadmin', 'Размер') ?></dt><dd><?= $ar->size !== null ? Html::encode(\common\components\pacs\StudyPipeline::bytes((int) $ar->size)) : '—' ?></dd>
+                                        <dt><?= Yii::t('medadmin', 'Размер') ?></dt><dd><?= $ar->size !== null ? Html::encode(\common\components\study\StudyPipeline::bytes((int) $ar->size)) : '—' ?></dd>
                                         <dt><?= Yii::t('medadmin', 'Срок') ?></dt><dd><?= $ar->expires_at !== null ? Html::encode(date('d.m.Y', (int) $ar->expires_at)) : '—' ?><?= $ar->retention_state ? ' <span class="text-muted">(' . Html::encode($ar->retention_state === 'deleted' ? Yii::t('medadmin', 'удалён') : (string) $ar->retention_state) . ')</span>' : '' ?></dd>
                                         <dt><?= Yii::t('medadmin', 'Скачано') ?></dt><dd><?= (int) $ar->open_count ?></dd>
                                     </dl>
@@ -63,7 +63,7 @@ use yii\helpers\Html;
                                 <?php else: ?>
                                 <div class="text-muted small"><?= Yii::t('medadmin', 'Архив ещё не создавался: он готовится после подтверждения исследования.') ?></div>
                                 <?php endif; ?>
-                                <?php if ($j0 !== null && $rm === null): ?><div class="small mt-1"><?= Yii::t('medadmin', 'Задание PACS: {status}', ['status' => Html::encode(\common\components\pacs\StudyTaskJob::statusLabels()[(string) $j0->status] ?? (string) $j0->status)]) ?> <?php if ($j0->error && in_array((string) $j0->status, ['queued', 'error'], true)): ?><span class="text-danger"><?= Html::encode((string) $j0->error) ?></span><?php endif; ?></div><?php endif; ?>
+                                <?php if ($j0 !== null && $rm === null): ?><div class="small mt-1"><?= Yii::t('medadmin', 'Задание PACS: {status}', ['status' => Html::encode(\common\components\study\StudyTaskJob::statusLabels()[(string) $j0->status] ?? (string) $j0->status)]) ?> <?php if ($j0->error && in_array((string) $j0->status, ['queued', 'error'], true)): ?><span class="text-danger"><?= Html::encode((string) $j0->error) ?></span><?php endif; ?></div><?php endif; ?>
                                 <?php if (($st['decision'] ?? null) === 'approved' && ($j0 === null || $j0->status === 'cancelled')): ?>
                                     <div class="pv-foot"><?php if (\frontend\components\Cabinet::can('study/archive-rebuild')): ?><?= Html::beginForm(['study/archive-rebuild', 'id' => $patient->id], 'post') ?><?= Html::hiddenInput('iuid', $st['study_iuid']) ?><?= Html::submitButton(Yii::t('medadmin', 'Создать архив'), ['class' => 'btn btn-sm btn-outline-secondary', 'title' => Yii::t('medadmin', 'Загрузить из PACS, упаковать и выгрузить')]) ?><?= Html::endForm() ?><?php endif; ?></div>
                                 <?php endif; ?>

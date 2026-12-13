@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\retention;
 
+use common\components\study\StudyOrigin;
 use Yii;
 
 /**

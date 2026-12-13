@@ -4,8 +4,7 @@ namespace frontend\controllers;
 
 use common\components\action\ActionException;
 use common\components\notify\ResendNotification;
-use common\components\pacs\StudyActions;
-use common\components\pacs\StudyDecision;
+use common\components\study\StudyActions;
 use common\models\Patient;
 use Yii;
 use yii\web\NotFoundHttpException;
@@ -13,7 +12,7 @@ use yii\web\NotFoundHttpException;
 /**
  * Исследования и архивы из карточки пациента: решение «підтвердити / приховати / зняти», размер исследования, пересоздание,
  * повторная выгрузка, скачивание и удаление архива, повторное уведомление пациенту. Отмена и возврат публикации — в
- * `common\components\pacs\StudyPublication`.
+ * `common\components\study\StudyPublication`.
  *
  * Удаление архива (`archive-delete`) разрешено только роли `manageSystem` — правило в SecuredController модуля.
  */
@@ -25,11 +24,11 @@ class StudyController extends PatientBaseController
         $patient = $this->findPatient($id);
         $iuid = (string) Yii::$app->request->post('iuid');
         $decision = (string) Yii::$app->request->post('decision');
-        if (!in_array($decision, StudyDecision::DECISIONS, true)) {
+        if (!in_array($decision, StudyActions::DECISIONS, true)) {
             throw new \yii\web\BadRequestHttpException(Yii::t('medadmin', 'Неизвестное решение.'));
         }
-        $st = StudyDecision::find($patient, $iuid);
-        [$level, $message] = StudyDecision::apply($patient, $st, $decision, (int) Yii::$app->user->id);
+        $st = StudyActions::find($patient, $iuid);
+        [$level, $message] = StudyActions::decide($patient, $st, $decision, (int) Yii::$app->user->id);
         Yii::$app->session->setFlash($level, $message);
 
         return $this->redirect(['patient/view', 'id' => $patient->id]);
@@ -46,7 +45,7 @@ class StudyController extends PatientBaseController
         $iuid = (string) $req->post('iuid');
         try {
             if ($iuid !== '') {
-                StudyDecision::find($patient, $iuid);
+                StudyActions::find($patient, $iuid);
                 [$level, $message] = ResendNotification::study($patient, $iuid);
             } else {
                 [$level, $message] = ResendNotification::document($patient, (int) $req->post('doc'));
@@ -109,7 +108,7 @@ class StudyController extends PatientBaseController
     public function actionArchiveReupload(int $id)
     {
         $patient = $this->findPatient($id);
-        $st = StudyDecision::find($patient, (string) Yii::$app->request->post('iuid'));
+        $st = StudyActions::find($patient, (string) Yii::$app->request->post('iuid'));
 
         return $this->done($patient, static fn () => StudyActions::reupload($patient, $st));
     }
@@ -118,7 +117,7 @@ class StudyController extends PatientBaseController
     public function actionArchiveRetry(int $id)
     {
         $patient = $this->findPatient($id);
-        $st = StudyDecision::find($patient, (string) Yii::$app->request->post('iuid'));
+        $st = StudyActions::find($patient, (string) Yii::$app->request->post('iuid'));
 
         return $this->done($patient, static fn () => StudyActions::retry($patient, $st));
     }
@@ -127,7 +126,7 @@ class StudyController extends PatientBaseController
     public function actionArchiveRebuild(int $id)
     {
         $patient = $this->findPatient($id);
-        $st = StudyDecision::find($patient, (string) Yii::$app->request->post('iuid'));
+        $st = StudyActions::find($patient, (string) Yii::$app->request->post('iuid'));
 
         return $this->done($patient, static fn () => StudyActions::rebuild($patient, $st, (int) Yii::$app->user->id));
     }
@@ -136,7 +135,7 @@ class StudyController extends PatientBaseController
     public function actionArchiveDelete(int $id)
     {
         $patient = $this->findPatient($id);
-        $st = StudyDecision::find($patient, (string) Yii::$app->request->post('iuid'));
+        $st = StudyActions::find($patient, (string) Yii::$app->request->post('iuid'));
 
         return $this->done($patient, static fn () => StudyActions::deleteArchive($patient, $st));
     }

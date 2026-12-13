@@ -58,17 +58,17 @@ return [
                 // задачи (пакет medportal/tasks, spec/TASKS.md): шаги скачивания и обработки исследования в папке задачи (их берут и другие шаблоны),
                 // задача «Выгрузка подтверждённого исследования» (архив для портала) и её общие шаги
                 'task.template' => [
-                    'portal_archive' => \common\components\pacs\steps\StudyArchiveTemplate::class,
-                    'portal_archive_reupload' => \common\components\pacs\steps\StudyArchiveReuploadTemplate::class,
+                    'portal_archive' => \common\components\archive\steps\StudyArchiveTemplate::class,
+                    'portal_archive_reupload' => \common\components\archive\steps\StudyArchiveReuploadTemplate::class,
                 ],
                 'task.step' => [
                     'pacs.download' => \common\components\pacs\steps\PacsDownloadStep::class,
                     'dicom.compress' => \common\components\pacs\steps\DicomCompressStep::class,
                     'dicom.dicomdir' => \common\components\pacs\steps\DicomdirStep::class,
                     'dicom.viewer' => \common\components\pacs\steps\DicomViewerStep::class,
-                    'archive.pack' => \common\components\pacs\steps\ArchivePackStep::class,
-                    'archive.upload' => \common\components\pacs\steps\ArchiveUploadStep::class,
-                    'archive.portal' => \common\components\pacs\steps\ArchivePortalStep::class,
+                    'archive.pack' => \common\components\archive\steps\ArchivePackStep::class,
+                    'archive.upload' => \common\components\archive\steps\ArchiveUploadStep::class,
+                    'archive.portal' => \common\components\archive\steps\ArchivePortalStep::class,
                 ],
             ],
     ],
