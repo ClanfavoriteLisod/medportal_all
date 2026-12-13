@@ -47,6 +47,8 @@
       if (el.innerHTML !== h) { el.innerHTML = h; }
     }
   }
+  // вернулись на вкладку — сразу перечитать список: пока вкладка была скрыта, браузер мог придержать поток и таймеры
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); } });
   if (cfg.liveUrl && cfg.topic && window.Live && topics().length) {
     live = window.Live.connect({ticketUrl: cfg.liveUrl, topics: topics(), onUpdate: onUpdate, onState: function (s) { liveOn = s === 'live'; next(); }});
   }

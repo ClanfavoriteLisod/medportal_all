@@ -10,7 +10,7 @@
     return t && p ? {param: p.getAttribute('content'), value: t.getAttribute('content')} : null;
   }
   function connect(opts) {
-    var topics = opts.topics || [], abort = null, timer = null, closed = false, off = false, delay = 3000, hiddenTimer = null, restart = false;
+    var topics = opts.topics || [], abort = null, timer = null, closed = false, off = false, delay = 3000, hiddenTimer = null, restart = false, seen = 0, hiddenAt = 0;
     function state(s) { if (opts.onState) { opts.onState(s); } }
     function ticket() {
       var body = new URLSearchParams(), c = token();
@@ -41,11 +41,13 @@
       }).then(function (r) {
         if (!r.ok || !r.body) { throw new Error('stream ' + r.status); }
         delay = 3000;
+        seen = Date.now();
         state('live');
         var reader = r.body.getReader(), dec = new TextDecoder(), buf = '';
         function pump() {
           return reader.read().then(function (x) {
             if (x.done) { return; }
+            seen = Date.now(); // хаб шлёт «: ping» раз в 15 с — по этой отметке видно, что поток жив
             buf += dec.decode(x.value, {stream: true});
             var i;
             while ((i = buf.indexOf('\n\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 2); }
@@ -65,14 +67,21 @@
       });
     }
     // скрытая вкладка поток не держит: через минуту закрываем, при возврате открываем снова
+    // вернулись после 10 с и больше — поток открываем заново: хаб пришлёт свежее состояние (в фоне браузер мог поток придержать)
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
+        hiddenAt = Date.now();
         hiddenTimer = setTimeout(function () { if (abort) { abort.abort(); } }, 60000);
       } else {
         clearTimeout(hiddenTimer);
-        if (!abort && !timer) { run(); }
+        if (abort && Date.now() - hiddenAt >= 10000) { restart = true; abort.abort(); }
+        else if (!abort && !timer) { run(); }
       }
     });
+    // поток «завис» (связь оборвалась без закрытия, пингов нет 45 с) — переподключиться
+    setInterval(function () {
+      if (abort && !document.hidden && seen && Date.now() - seen > 45000) { restart = true; abort.abort(); }
+    }, 10000);
     run();
     return {
       setTopics: function (next) {
