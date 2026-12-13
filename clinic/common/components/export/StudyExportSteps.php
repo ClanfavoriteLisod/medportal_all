@@ -41,7 +41,8 @@ final class StudyExportSteps
             $got += (int) $j->files_got;
             $exp += (int) $j->files_expected;
             $prep += $j->status === PacsDownloadJob::DONE ? 1 : 0;
-            $prepActive += in_array($j->status, [PacsDownloadJob::COMPRESSING, PacsDownloadJob::PREPARING], true) ? 1 : 0;
+            // сжатие и подготовка — один шаг: «сжато, ждёт подготовку» — тоже идёт (иначе шаг мигал бы «ждёт» между воркерами)
+            $prepActive += in_array($j->status, [PacsDownloadJob::COMPRESSING, PacsDownloadJob::COMPRESSED, PacsDownloadJob::PREPARING], true) ? 1 : 0;
             $cDone += (int) $j->compress_done;
             $cTotal += (int) $j->compress_total;
             if ($j->status === PacsDownloadJob::ERROR || $j->status === PacsDownloadJob::CANCELLED) {
@@ -55,7 +56,7 @@ final class StudyExportSteps
             $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'done', $cnt($n)];
         } elseif ($dlErr > 0) {
             $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'error', $cnt($dl)];
-        } elseif ($dlActive > 0) {
+        } elseif ($dlActive > 0 || ($dl > 0 && !WorkerState::isDown('pacs-download'))) { // между исследованиями (одно скачано, следующее ещё не начато) — шаг идёт
             $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'active', $cnt($dl)];
             $pct[0] = $exp > 0 ? (int) floor(100 * $got / $exp) : null;
         } else {
@@ -65,11 +66,11 @@ final class StudyExportSteps
             $steps[] = [Yii::t('medadmin', 'Сжатие'), 'done', ''];
         } elseif ($prepErr > 0) {
             $steps[] = [Yii::t('medadmin', 'Сжатие'), 'error', $cnt($prep)];
-        } elseif ($prepActive > 0) {
+        } elseif ($prepActive > 0 || ($prep > 0 && !WorkerState::isDown('pacs-compress'))) {
             $steps[] = [Yii::t('medadmin', 'Сжатие'), 'active', $cnt($prep)];
             $pct[1] = $cTotal > 0 ? (int) floor(100 * $cDone / $cTotal) : null;
         } else {
-            $steps[] = [Yii::t('medadmin', 'Сжатие'), 'wait', $dl === $n ? WorkerState::waitNote(count(array_filter($jobs, static fn ($j) => $j?->status === PacsDownloadJob::COMPRESSED)) > 0 ? 'pacs-prepare' : 'pacs-compress') : ''];
+            $steps[] = [Yii::t('medadmin', 'Сжатие'), 'wait', $dl > 0 ? WorkerState::waitNote('pacs-compress') : ''];
         }
 
         // 3–4. архив и выгрузка на сервер (FTP); сбой — по началу текста ошибки (StudyExportService::ERR_*)

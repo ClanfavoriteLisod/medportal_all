@@ -162,11 +162,11 @@ final class WorkerState
         return in_array(self::health(self::$rows[$name] ?? null, time()), [self::NEVER, self::SILENT, self::STOPPED], true);
     }
 
-    /** Подпись «ждёт воркер X» или «воркер X не работает — обратитесь в IT». */
+    /** Подпись ожидающего шага: «в очереди» или, если воркер этого шага не работает, «воркер X не работает — обратитесь в IT». */
     public static function waitNote(string $name): string
     {
         return self::isDown($name)
             ? \Yii::t('medadmin', 'воркер {name} не работает — обратитесь в IT', ['name' => $name])
-            : \Yii::t('medadmin', 'ждёт воркер {name}', ['name' => $name]);
+            : \Yii::t('medadmin', 'в очереди');
     }
 }
