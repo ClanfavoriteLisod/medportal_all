@@ -1540,4 +1540,5 @@ return [
     'Выгрузка отменена.' => 'Export cancelled.',
     'Отменить выгрузку? Скачивание и упаковка остановятся, письмо не уйдёт.' => 'Cancel the export? Downloading and packing will stop, the email will not be sent.',
     'выгрузка для описания отменена' => 'export for reporting cancelled',
+    'Выгрузка уже отправлена — отменять нечего. Удалить архив с сервера можно кнопкой «Удалить с сервера».' => 'The export has already been sent — nothing to cancel. Use “Delete from server” to remove the archive.',
 ];

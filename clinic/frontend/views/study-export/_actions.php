@@ -15,7 +15,7 @@ $q = static fn (string $a): array => ['/study-export/' . $a, 'id' => $e->id] + (
     <?= Html::a(Yii::t('medadmin', 'Повторить'), $q('retry'), ['class' => 'btn btn-sm btn-outline-primary', 'data-method' => 'post']) ?>
 <?php endif; ?>
 <?php if (\frontend\components\Cabinet::can('study-export/delete') && ($e->busy() || $e->status === StudyExport::ERROR)): ?>
-    <?= Html::a(Yii::t('medadmin', 'Отменить'), $q('delete'), ['class' => 'btn btn-sm btn-outline-danger', 'data-method' => 'post', 'data-confirm' => Yii::t('medadmin', 'Отменить выгрузку? Скачивание и упаковка остановятся, письмо не уйдёт.')]) ?>
+    <?= Html::a(Yii::t('medadmin', 'Отменить'), $q('delete') + ['cancel' => 1], ['class' => 'btn btn-sm btn-outline-danger', 'data-method' => 'post', 'data-confirm' => Yii::t('medadmin', 'Отменить выгрузку? Скачивание и упаковка остановятся, письмо не уйдёт.')]) ?>
 <?php endif; ?>
 <?php if ($e->status === StudyExport::SENT): ?>
     <?php if (\frontend\components\Cabinet::can('study-export/resend')): ?>

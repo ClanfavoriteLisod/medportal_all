@@ -83,6 +83,9 @@ class StudyExportController extends PatientBaseController
             } catch (ActionException $ex) {
                 Yii::$app->session->setFlash('danger', $ex->getMessage());
             }
+        } elseif (Yii::$app->request->get('cancel')) {
+            // нажали «Отменить» на странице, которая не успела обновиться, а выгрузка уже ушла: архив не удаляем — это другая кнопка
+            Yii::$app->session->setFlash('danger', Yii::t('medadmin', 'Выгрузка уже отправлена — отменять нечего. Удалить архив с сервера можно кнопкой «Удалить с сервера».'));
         } else {
             try {
                 StudyExportService::remove($e);
