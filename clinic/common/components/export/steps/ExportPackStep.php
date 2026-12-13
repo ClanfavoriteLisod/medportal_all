@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace common\components\export\steps;
 
+use Medportal\Tasks;
 use common\components\export\StudyExportArchive;
-use common\components\tasks\StepContext;
-use common\components\tasks\StepFailed;
-use common\components\tasks\TaskStep;
 use common\models\StudyExport;
 use Yii;
 
@@ -15,7 +13,7 @@ use Yii;
  * Шаг export.pack: архив выгрузки без пароля в out/ папки задачи — папка на исследование с понятным именем («01_2023-12-29_MR_SPINE»).
  * Имя, путь и размер архива — в данные задачи (archive) для шага export.ftp.
  */
-final class ExportPackStep implements TaskStep
+final class ExportPackStep implements Tasks\Step
 {
     public function title(): string
     {
@@ -27,7 +25,7 @@ final class ExportPackStep implements TaskStep
         return 'archive';
     }
 
-    public function run(StepContext $ctx): void
+    public function run(Tasks\StepContext $ctx): void
     {
         $e = ExportStepSupport::export($ctx);
         $byIuid = [];
@@ -36,10 +34,10 @@ final class ExportPackStep implements TaskStep
         }
         $dirs = [];
         foreach ($ctx->items() as $item) {
-            $it = $byIuid[(string) $item->study_iuid] ?? throw new StepFailed('Исследование задачи не найдено в выгрузке: ' . $item->label);
+            $it = $byIuid[(string) $item->study_iuid] ?? throw new Tasks\StepFailed('Исследование задачи не найдено в выгрузке: ' . $item->label);
             $dir = $ctx->itemDir($item);
             if (!is_dir($dir . '/DICOM')) {
-                throw new StepFailed('Нет скачанных файлов исследования ' . $item->label . ': повторите задачу — исследование скачается заново.');
+                throw new Tasks\StepFailed('Нет скачанных файлов исследования ' . $item->label . ': повторите задачу — исследование скачается заново.');
             }
             $dirs[] = [$dir, $it];
         }

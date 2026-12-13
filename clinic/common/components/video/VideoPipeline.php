@@ -95,11 +95,11 @@ final class VideoPipeline
      * меняется так же (копирование → скопировано …) — показ в кабинете не меняется. Ход — и в запись, и в шаг задачи.
      * Ошибка файла (VideoFailure) — постоянная (StepFailed); остальное — временная, повторы делает движок задач; запись удалили — StepCancelled.
      */
-    public static function runTaskStep(string $step, VideoRecord $r, \common\components\tasks\StepContext $ctx): void
+    public static function runTaskStep(string $step, VideoRecord $r, \Medportal\Tasks\StepContext $ctx): void
     {
         [$wait, $busy, $done] = self::STEPS[$step];
         if (self::deletedMeanwhile($r)) {
-            throw new \common\components\tasks\StepCancelled('Запись удалили.');
+            throw new \Medportal\Tasks\StepCancelled('Запись удалили.');
         }
         $r->updateAttributes(['status' => $busy, 'progress' => null, 'updated_at' => time()]);
         $progress = static function (int $pct) use ($r, $ctx): void {
@@ -114,16 +114,16 @@ final class VideoPipeline
             };
         } catch (\Throwable $e) {
             if (self::deletedMeanwhile($r)) {
-                throw new \common\components\tasks\StepCancelled('Запись удалили.');
+                throw new \Medportal\Tasks\StepCancelled('Запись удалили.');
             }
             $msg = $e instanceof VideoFailure ? $e->getMessage() : Tr::fmt('сбой: {msg}', ['msg' => mb_strimwidth($e->getMessage(), 0, 900, '…')]);
             // запись — снова «ждёт» с текстом сбоя (кабинет показывает «повтор: …»); окончательную ошибку ставит шаблон задачи
             $r->updateAttributes(['status' => $wait, 'progress' => null, 'error' => $msg, 'updated_at' => time()]);
             Yii::warning('Видео ' . $r->uid . ', шаг задачи ' . $step . ': ' . $e->getMessage(), 'video');
-            throw $e instanceof VideoFailure ? new \common\components\tasks\StepFailed(Tr::out($msg)) : $e;
+            throw $e instanceof VideoFailure ? new \Medportal\Tasks\StepFailed(Tr::out($msg)) : $e;
         }
         if (self::deletedMeanwhile($r)) {
-            throw new \common\components\tasks\StepCancelled('Запись удалили.');
+            throw new \Medportal\Tasks\StepCancelled('Запись удалили.');
         }
         $attrs = ['attempts' => 0, 'retry_after' => null, 'progress' => null, 'error' => null, 'updated_at' => time()];
         if ($done !== null) {

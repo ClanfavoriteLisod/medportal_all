@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace common\components\export;
 
+use Medportal\Tasks;
 use common\components\action\ActionException;
 use common\components\export\steps\StudyExportTemplate;
-use common\components\tasks\TaskEngine;
-use common\components\tasks\TaskRegistry;
 use common\components\i18n\Tr;
 use common\components\notify\StaffContacts;
 use common\components\pacs\PacsDownloadService;
@@ -21,7 +20,6 @@ use common\models\PatientEvent;
 use common\models\PatientMisCard;
 use common\models\StudyExport;
 use common\models\StudyExportItem;
-use common\models\Task;
 use common\models\User;
 use Yii;
 
@@ -106,7 +104,7 @@ final class StudyExportService
     /** Выгрузки делаются задачами (пакет medportal/tasks и шаблон study_export подключены). Иначе — прежний путь (задания скачивания). */
     public static function viaTasks(): bool
     {
-        return class_exists(TaskEngine::class) && TaskRegistry::template(StudyExportTemplate::KIND) !== null;
+        return class_exists(Tasks\Engine::class) && Tasks\Registry::template(StudyExportTemplate::KIND) !== null;
     }
 
     /**
@@ -140,7 +138,7 @@ final class StudyExportService
                     'units' => isset($st['num_instances']) ? (int) $st['num_instances'] : null, 'label' => $it->line(),
                 ];
             }
-            $task = TaskEngine::create(StudyExportTemplate::KIND, [
+            $task = Tasks\Engine::create(StudyExportTemplate::KIND, [
                 'patient_id' => (int) $patient->id, 'created_by' => $userId, 'ref_type' => 'study_export', 'ref_id' => (int) $e->id,
                 'title' => mb_strimwidth(implode(', ', $labels), 0, 255, '…'),
             ], $items);
@@ -181,10 +179,10 @@ final class StudyExportService
     {
         if ($e->task_id) {
             $task = $e->task();
-            if ($task === null || $task->status !== Task::ERROR) {
+            if ($task === null || $task->status !== Tasks\Models\Task::ERROR) {
                 throw new ActionException(Yii::t('medadmin', 'Задача выгрузки уже не в ошибке или удалена.'));
             }
-            TaskEngine::retry($task);
+            Tasks\Engine::retry($task);
 
             return;
         }
@@ -205,8 +203,8 @@ final class StudyExportService
     public static function remove(StudyExport $e, string $status = StudyExport::DELETED): void
     {
         $task = $e->task();
-        if ($task !== null && in_array($task->status, [Task::ACTIVE, Task::ERROR], true)) {
-            TaskEngine::cancel($task, 'Выгрузку отменили или удалили.');
+        if ($task !== null && in_array($task->status, [Tasks\Models\Task::ACTIVE, Tasks\Models\Task::ERROR], true)) {
+            Tasks\Engine::cancel($task, 'Выгрузку отменили или удалили.');
         }
         if ($e->name !== null && $e->name !== '' && $e->removed_at === null) {
             StorageRegistry::forCode($e->storage_code)->delete((string) $e->name);
@@ -232,8 +230,8 @@ final class StudyExportService
             throw new ActionException(Yii::t('medadmin', 'Архив ещё не выгружен или уже удалён.'));
         }
         $task = $e->task();
-        if ($task !== null && $task->status === Task::ERROR) { // письмо задачи не ушло — повторить шаг письма (очередь уведомлений)
-            TaskEngine::retry($task);
+        if ($task !== null && $task->status === Tasks\Models\Task::ERROR) { // письмо задачи не ушло — повторить шаг письма (очередь уведомлений)
+            Tasks\Engine::retry($task);
 
             return;
         }

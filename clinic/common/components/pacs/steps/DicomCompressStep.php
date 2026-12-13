@@ -4,19 +4,17 @@ declare(strict_types=1);
 
 namespace common\components\pacs\steps;
 
+use Medportal\Tasks;
 use common\components\pacs\PacsCompressService;
 use common\components\pacs\PacsDownloadService;
 use common\components\pacs\RecompressFormat;
-use common\components\tasks\StepContext;
-use common\components\tasks\StepFailed;
-use common\components\tasks\TaskStep;
 use Yii;
 
 /**
  * Шаг dicom.compress: сжать снимки study_<n>/DICOM без потерь на месте. Формат — из настроек задачи (params.recompress, снимок при создании).
  * Код сжатия — PacsCompressService::compressDir (тот же, что у заданий). Повтор безопасен: уже сжатые файлы пропускаются.
  */
-final class DicomCompressStep implements TaskStep
+final class DicomCompressStep implements Tasks\Step
 {
     public function title(): string
     {
@@ -28,7 +26,7 @@ final class DicomCompressStep implements TaskStep
         return 'compress';
     }
 
-    public function run(StepContext $ctx): void
+    public function run(Tasks\StepContext $ctx): void
     {
         $dir = DicomStepSupport::studyDir($ctx);
         $codec = RecompressFormat::codec((string) $ctx->param('recompress', ''));
@@ -47,7 +45,7 @@ final class DicomCompressStep implements TaskStep
         });
         $ctx->log($log);
         if ($result === null) {
-            throw new StepFailed('Утилита сжатия не вернула итог.');
+            throw new Tasks\StepFailed('Утилита сжатия не вернула итог.');
         }
         $total = (int) ($result['converted'] ?? 0) + (int) ($result['kept'] ?? 0) + (int) ($result['skipped'] ?? 0) + (int) ($result['failed'] ?? 0);
         $ctx->progress($total, $total, true);

@@ -64,9 +64,9 @@ class StudyExport extends ActiveRecord
     }
 
     /** Задача выгрузки (новый путь); null — прежний путь или задачу уже убрала уборка. */
-    public function task(): ?Task
+    public function task(): ?\Medportal\Tasks\Models\Task
     {
-        return $this->task_id && class_exists(Task::class) ? Task::findOne((int) $this->task_id) : null;
+        return $this->task_id && class_exists(\Medportal\Tasks\Models\Task::class) ? \Medportal\Tasks\Models\Task::findOne((int) $this->task_id) : null;
     }
 
     public function getCreator()

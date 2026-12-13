@@ -55,21 +55,21 @@ final class WorkerOverview
      */
     public static function taskWorkers(): array
     {
-        if (!class_exists(\common\modules\tasks\TasksModule::class)) {
+        if (!class_exists(\Medportal\Tasks\Module::class)) {
             return [];
         }
         $kinds = [];
-        foreach (\common\components\tasks\TaskRegistry::steps() as $kind => $_) {
-            $step = \common\components\tasks\TaskRegistry::step((string) $kind);
-            if ($step !== null && !$step instanceof \common\components\tasks\TaskHandoffStep) {
+        foreach (\Medportal\Tasks\Registry::steps() as $kind => $_) {
+            $step = \Medportal\Tasks\Registry::step((string) $kind);
+            if ($step !== null && !$step instanceof \Medportal\Tasks\HandoffStep) {
                 $kinds[$step->queue()][] = $step->title();
             }
         }
         $out = [];
-        foreach ((new \common\modules\tasks\TasksModule())->workerDefinitions() as $name => $def) {
+        foreach ((new \Medportal\Tasks\Module())->workerDefinitions() as $name => $def) {
             $queue = (string) $def['queue'];
             $out[$name] = [
-                'Задачи: ' . mb_strtolower(\common\modules\tasks\TasksModule::QUEUES[$queue] ?? $queue),
+                'Задачи: ' . mb_strtolower(\Medportal\Tasks\Module::QUEUES[$queue] ?? $queue),
                 'Выполняет шаги задач очереди «' . $queue . '»: ' . implode(', ', array_unique($kinds[$queue] ?? [])) . '. Каждый шаг — отдельный процесс, одновременно — до tasks.threads_' . $queue . '. Задачи целиком — backend → «Задачи обработки».',
             ];
         }
@@ -85,17 +85,17 @@ final class WorkerOverview
             $c[(string) $r['status']] = (int) $r['n'];
         }
         $items = [];
-        $steps = \common\models\TaskStepRecord::find()->where(['queue' => $queue])
-            ->andWhere(['or', ['status' => [\common\models\TaskStepRecord::RUNNING, \common\models\TaskStepRecord::QUEUED, \common\models\TaskStepRecord::ERROR]], ['>', 'finished_at', $now - 3600]])
+        $steps = \Medportal\Tasks\Models\TaskStep::find()->where(['queue' => $queue])
+            ->andWhere(['or', ['status' => [\Medportal\Tasks\Models\TaskStep::RUNNING, \Medportal\Tasks\Models\TaskStep::QUEUED, \Medportal\Tasks\Models\TaskStep::ERROR]], ['>', 'finished_at', $now - 3600]])
             ->orderBy(['id' => SORT_DESC])->limit(self::PREVIEW)->with(['item', 'task'])->all();
         foreach ($steps as $s) {
-            $title = \common\components\tasks\TaskRegistry::stepTitle((string) $s->kind);
+            $title = \Medportal\Tasks\Registry::stepTitle((string) $s->kind);
             $object = 'Задача #' . $s->task_id . ' · ' . $title . ($s->item !== null ? ' · ' . $s->item->label : '');
             $tone = $s->statusTone();
             $detail = ($s->units_total ? (int) $s->units_done . ' из ' . (int) $s->units_total : '') . ((string) $s->note !== '' ? ' ' . $s->note : '') . ($s->attempts > 1 ? ' · попытка ' . (int) $s->attempts : '');
-            $items[] = self::item('#' . $s->id, $object, \common\models\TaskStepRecord::statusLabels()[$s->status] ?? $s->status, $tone, trim($detail),
-                $s->started_at ? (int) $s->started_at : null, $s->finished_at ? (int) $s->finished_at : null, $s->status === \common\models\TaskStepRecord::RUNNING ? $s->percent() : ($s->status === \common\models\TaskStepRecord::DONE ? 100 : null),
-                $s->status === \common\models\TaskStepRecord::ERROR || ($s->status === \common\models\TaskStepRecord::QUEUED && (string) $s->error !== '') ? (string) $s->error : null);
+            $items[] = self::item('#' . $s->id, $object, \Medportal\Tasks\Models\TaskStep::statusLabels()[$s->status] ?? $s->status, $tone, trim($detail),
+                $s->started_at ? (int) $s->started_at : null, $s->finished_at ? (int) $s->finished_at : null, $s->status === \Medportal\Tasks\Models\TaskStep::RUNNING ? $s->percent() : ($s->status === \Medportal\Tasks\Models\TaskStep::DONE ? 100 : null),
+                $s->status === \Medportal\Tasks\Models\TaskStep::ERROR || ($s->status === \Medportal\Tasks\Models\TaskStep::QUEUED && (string) $s->error !== '') ? (string) $s->error : null);
         }
 
         return ['counts' => [['в очереди', $c['queued'] ?? 0, 'info'], ['выполняется', $c['running'] ?? 0, 'primary'], ['готово', $c['done'] ?? 0, 'success'], ['ошибка', $c['error'] ?? 0, 'danger']], 'items' => $items, 'note' => null];

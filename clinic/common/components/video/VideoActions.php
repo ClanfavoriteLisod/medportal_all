@@ -108,11 +108,11 @@ final class VideoActions
     /** Обработка задачей (пакет «Задачи» и шаблон video подключены). Не вышло — запись остаётся прежнему пути (воркеры video-copy/prepare/upload). */
     private static function startTask(VideoRecord $r, int $patientId, int $userId, string $title): void
     {
-        if (!class_exists(\common\components\tasks\TaskEngine::class) || \common\components\tasks\TaskRegistry::template(\common\components\video\steps\VideoTemplate::KIND) === null) {
+        if (!class_exists(\Medportal\Tasks\Engine::class) || \Medportal\Tasks\Registry::template(\common\components\video\steps\VideoTemplate::KIND) === null) {
             return;
         }
         try {
-            $task = \common\components\tasks\TaskEngine::create(\common\components\video\steps\VideoTemplate::KIND, [
+            $task = \Medportal\Tasks\Engine::create(\common\components\video\steps\VideoTemplate::KIND, [
                 'patient_id' => $patientId, 'created_by' => $userId, 'ref_type' => 'video_record', 'ref_id' => (int) $r->id, 'title' => mb_strimwidth($title, 0, 255, '…'),
             ]);
             $r->updateAttributes(['task_id' => (int) $task->id]);
@@ -129,8 +129,8 @@ final class VideoActions
         }
         $r->updateAttributes(['status' => VideoRecord::DELETED, 'deleted_at' => time(), 'deleted_by' => $userId, 'updated_at' => time()]);
         $task = $r->task();
-        if ($task !== null && in_array($task->status, [\common\models\Task::ACTIVE, \common\models\Task::ERROR], true)) {
-            \common\components\tasks\TaskEngine::cancel($task, 'Запись видео удалили.'); // обработка останавливается; копии убирает воркер video-upload
+        if ($task !== null && in_array($task->status, [\Medportal\Tasks\Models\Task::ACTIVE, \Medportal\Tasks\Models\Task::ERROR], true)) {
+            \Medportal\Tasks\Engine::cancel($task, 'Запись видео удалили.'); // обработка останавливается; копии убирает воркер video-upload
         }
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'delete', Tr::fmt('видео удалено: {title}', ['title' => $r->title]));
         VideoPortal::sync($r); // у пациента пропадает сразу
@@ -226,8 +226,8 @@ final class VideoActions
             throw new ActionException(Yii::t('medadmin', 'Повторить можно только запись с ошибкой.'), 409);
         }
         $task = $r->task();
-        if ($task !== null && $task->status === \common\models\Task::ERROR) {
-            \common\components\tasks\TaskEngine::retry($task); // шаг с ошибкой — снова в очередь; статус записи ставит шаблон задачи
+        if ($task !== null && $task->status === \Medportal\Tasks\Models\Task::ERROR) {
+            \Medportal\Tasks\Engine::retry($task); // шаг с ошибкой — снова в очередь; статус записи ставит шаблон задачи
         } else {
             $local = (string) $r->local_path;
             $status = $local !== '' && is_file($local) ? (basename($local) === 'video.mp4' ? VideoRecord::PREPARED : VideoRecord::COPIED) : VideoRecord::QUEUED;

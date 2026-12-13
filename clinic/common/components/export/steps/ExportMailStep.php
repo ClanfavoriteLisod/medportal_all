@@ -4,15 +4,11 @@ declare(strict_types=1);
 
 namespace common\components\export\steps;
 
+use Medportal\Tasks;
 use common\components\export\StudyExportMail;
 use common\components\notify\TaskMail;
 use common\components\notify\TaskMailStep;
-use common\components\tasks\StepContext;
-use common\components\tasks\StepFailed;
 use common\models\Notification;
-use common\models\Task;
-use common\models\TaskItem;
-use common\models\TaskStepRecord;
 use Yii;
 
 /**
@@ -36,17 +32,17 @@ final class ExportMailStep implements TaskMailStep
         return 'notification-sender';
     }
 
-    public function run(StepContext $ctx): void
+    public function run(Tasks\StepContext $ctx): void
     {
         $e = ExportStepSupport::export($ctx);
         if ((string) $e->recipient_email === '') {
-            throw new StepFailed('У получателя нет адреса почты.');
+            throw new Tasks\StepFailed('У получателя нет адреса почты.');
         }
         TaskMail::queue($ctx->step, $ctx->task, (string) $e->recipient_email, 'Исследования для описания', 'Письмо «Исследования для описания», выгрузка #' . $e->id . ', задача #' . $ctx->task->id);
         $ctx->log('Письмо поставлено в очередь уведомлений: ' . $e->recipient_email);
     }
 
-    public function deliver(Task $task, TaskStepRecord $step, ?TaskItem $item, Notification $n): array
+    public function deliver(Tasks\Models\Task $task, Tasks\Models\TaskStep $step, ?Tasks\Models\TaskItem $item, Notification $n): array
     {
         $e = ExportStepSupport::exportOf($task);
         if ($e === null) {

@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace common\components\export;
 
-use common\components\tasks\TaskProgress;
-use common\components\tasks\TaskRegistry;
+use Medportal\Tasks;
 use common\components\worker\Steps;
 use common\components\worker\WorkerState;
 use common\models\PacsDownloadJob;
 use common\models\StudyExport;
-use common\models\Task;
-use common\models\TaskStepRecord;
 use Yii;
 
 /**
@@ -123,9 +120,9 @@ final class StudyExportSteps
      * Ход выгрузки задачей (spec/TASKS.md): строки шагов задачи — по одной на шаг шаблона; шаги исследований сводятся («1 из 2 иссл.»),
      * процент — по числу снимков исследований.
      */
-    private static function ofTask(StudyExport $e, Task $task): array
+    private static function ofTask(StudyExport $e, Tasks\Models\Task $task): array
     {
-        $groups = TaskProgress::groups($task);
+        $groups = Tasks\Progress::groups($task);
         $steps = [];
         $pct = [];
         $weights = [];
@@ -137,15 +134,15 @@ final class StudyExportSteps
                 $extra = $g['retrying'] ? Yii::t('medadmin', 'повтор после сбоя') : $g['note'];
                 $note = trim($note . ($note !== '' && $extra !== '' ? ' · ' : '') . $extra);
                 $pct[$i] = $g['percent'];
-            } elseif ($g['state'] === 'wait' && $g['queued'] && $task->status === Task::ACTIVE) {
-                $queue = TaskRegistry::step($g['kind']);
-                $wn = $queue === null || TaskRegistry::queueOf($queue) === TaskStepRecord::HANDOFF ? '' : WorkerState::waitNote('task-' . $queue->queue());
+            } elseif ($g['state'] === 'wait' && $g['queued'] && $task->status === Tasks\Models\Task::ACTIVE) {
+                $queue = Tasks\Registry::step($g['kind']);
+                $wn = $queue === null || Tasks\Registry::queueOf($queue) === Tasks\Models\TaskStep::HANDOFF ? '' : WorkerState::waitNote('task-' . $queue->queue());
                 $note = trim($note . ($note !== '' && $wn !== '' ? ' · ' : '') . ($g['note'] !== '' ? $g['note'] : $wn));
             } elseif ($g['kind'] === 'export.mail' && $g['state'] === 'done') {
                 $note = (string) $e->recipient_email;
             }
-            if ($g['kind'] === 'export.mail' && $g['state'] !== 'done' && $g['state'] !== 'error' && $task->status === Task::ACTIVE
-                && TaskStepRecord::find()->where(['task_id' => $task->id, 'kind' => 'export.mail', 'status' => TaskStepRecord::RUNNING])->exists()) {
+            if ($g['kind'] === 'export.mail' && $g['state'] !== 'done' && $g['state'] !== 'error' && $task->status === Tasks\Models\Task::ACTIVE
+                && Tasks\Models\TaskStep::find()->where(['task_id' => $task->id, 'kind' => 'export.mail', 'status' => Tasks\Models\TaskStep::RUNNING])->exists()) {
                 $steps[] = [$g['title'], 'active', Yii::t('medadmin', 'в очереди писем')];
                 $weights[] = self::TASK_WEIGHTS[$g['kind']] ?? 5;
                 continue;
@@ -173,7 +170,7 @@ final class StudyExportSteps
         $steps = $task->steps;
         $out = [];
         foreach ($task->items as $item) {
-            $out[(string) $item->study_iuid] = TaskProgress::itemSteps($item, $steps);
+            $out[(string) $item->study_iuid] = Tasks\Progress::itemSteps($item, $steps);
         }
 
         return $out;
@@ -187,7 +184,7 @@ final class StudyExportSteps
         }
         $task = $e->task();
 
-        return $task !== null && $task->status === Task::ACTIVE;
+        return $task !== null && $task->status === Tasks\Models\Task::ACTIVE;
     }
 
     /** Причина ошибки для показа под шагами. */

@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace common\components\pacs\steps;
 
+use Medportal\Tasks;
 use common\components\pacs\PacsPrepareService;
-use common\components\tasks\StepContext;
-use common\components\tasks\TaskStep;
 use Yii;
 
 /** Шаг dicom.dicomdir: оглавление DICOMDIR в study_<n>/ (ссылки относительные). Код — PacsPrepareService::makeDicomdir. */
-final class DicomdirStep implements TaskStep
+final class DicomdirStep implements Tasks\Step
 {
     public function title(): string
     {
@@ -22,7 +21,7 @@ final class DicomdirStep implements TaskStep
         return 'prepare';
     }
 
-    public function run(StepContext $ctx): void
+    public function run(Tasks\StepContext $ctx): void
     {
         $dir = DicomStepSupport::studyDir($ctx);
         @unlink($dir . '/DICOMDIR');

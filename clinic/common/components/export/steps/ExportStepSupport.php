@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace common\components\export\steps;
 
-use common\components\tasks\StepContext;
-use common\components\tasks\StepFailed;
+use Medportal\Tasks;
 use common\models\StudyExport;
-use common\models\Task;
 
 /** Общее у шагов выгрузки для описания: выгрузка (результат) задачи. */
 final class ExportStepSupport
 {
-    public static function exportOf(Task $task): ?StudyExport
+    public static function exportOf(Tasks\Models\Task $task): ?StudyExport
     {
         if ($task->ref_type !== 'study_export' || !$task->ref_id) {
             return null;
@@ -21,8 +19,8 @@ final class ExportStepSupport
         return StudyExport::findOne((int) $task->ref_id);
     }
 
-    public static function export(StepContext $ctx): StudyExport
+    public static function export(Tasks\StepContext $ctx): StudyExport
     {
-        return self::exportOf($ctx->task) ?? throw new StepFailed('Выгрузка этой задачи удалена.');
+        return self::exportOf($ctx->task) ?? throw new Tasks\StepFailed('Выгрузка этой задачи удалена.');
     }
 }

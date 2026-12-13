@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace common\components\export\steps;
 
+use Medportal\Tasks;
 use common\components\pacs\RecompressFormat;
-use common\components\tasks\TaskTemplate;
 use common\models\StudyExport;
-use common\models\Task;
 use Yii;
 
 /**
@@ -15,7 +14,7 @@ use Yii;
  * (скачивание, сжатие, DICOMDIR и просмотрщик — если включены), дальше общие: архив без пароля, FTP в DMZ, письмо получателю.
  * Результат — выгрузка (study_export): ссылка, срок на сервере, письмо; сроки хранения работают с ней, не с задачей.
  */
-final class StudyExportTemplate implements TaskTemplate
+final class StudyExportTemplate implements Tasks\Template
 {
     public const KIND = 'study_export';
 
@@ -55,7 +54,7 @@ final class StudyExportTemplate implements TaskTemplate
         ];
     }
 
-    public function statusChanged(Task $task): void
+    public function statusChanged(Tasks\Models\Task $task): void
     {
         $e = ExportStepSupport::exportOf($task);
         if ($e === null) {
@@ -63,7 +62,7 @@ final class StudyExportTemplate implements TaskTemplate
         }
         $onServer = $e->name !== null && $e->removed_at === null;
         switch ($task->status) {
-            case Task::ACTIVE: // «Повторить»
+            case Tasks\Models\Task::ACTIVE: // «Повторить»
                 if ($e->status === StudyExport::ERROR) {
                     $e->updateAttributes(['status' => $onServer ? StudyExport::SENT : StudyExport::QUEUED, 'error' => null]);
                 }
@@ -71,14 +70,14 @@ final class StudyExportTemplate implements TaskTemplate
                     $e->updateAttributes(['mail_status' => null, 'mail_error' => null]);
                 }
                 break;
-            case Task::ERROR:
+            case Tasks\Models\Task::ERROR:
                 if ($onServer) { // архив на сервере, не ушло письмо
                     $e->updateAttributes(['mail_status' => 'failed', 'mail_error' => mb_strimwidth((string) $task->error, 0, 500, '…')]);
                 } else {
                     $e->updateAttributes(['status' => StudyExport::ERROR, 'error' => mb_strimwidth((string) $task->error, 0, 1000, '…')]);
                 }
                 break;
-            case Task::CANCELLED:
+            case Tasks\Models\Task::CANCELLED:
                 if ($e->busy()) {
                     $e->updateAttributes(['status' => StudyExport::CANCELLED, 'removed_at' => time()]);
                 }

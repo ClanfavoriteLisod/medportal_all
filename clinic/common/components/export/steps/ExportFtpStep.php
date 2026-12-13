@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace common\components\export\steps;
 
+use Medportal\Tasks;
 use common\components\export\StudyExportLink;
 use common\components\export\StudyExportService;
 use common\components\i18n\Tr;
 use common\components\storage\StorageRegistry;
-use common\components\tasks\StepContext;
-use common\components\tasks\StepFailed;
-use common\components\tasks\TaskStep;
 use common\models\PatientEvent;
 use common\models\StudyExport;
 use Yii;
@@ -18,7 +16,7 @@ use Yii;
 /**
  * Шаг export.ftp: архив из out/ — в хранилище назначения «Выгрузка для описания» (FTP в DMZ); выгрузка получает имя, ссылку и срок на сервере.
  */
-final class ExportFtpStep implements TaskStep
+final class ExportFtpStep implements Tasks\Step
 {
     public function title(): string
     {
@@ -30,15 +28,15 @@ final class ExportFtpStep implements TaskStep
         return 'ftp';
     }
 
-    public function run(StepContext $ctx): void
+    public function run(Tasks\StepContext $ctx): void
     {
         $e = ExportStepSupport::export($ctx);
         $a = (array) $ctx->get('archive', []);
         $file = (string) ($a['file'] ?? '');
         if ($file === '' || !is_file($file)) {
-            throw new StepFailed('Нет архива выгрузки (шаг «Архив»): повторите задачу.');
+            throw new Tasks\StepFailed('Нет архива выгрузки (шаг «Архив»): повторите задачу.');
         }
-        $code = StorageRegistry::codeFor(StudyExportService::PURPOSE) ?? throw new StepFailed('Не настроено хранилище «Выгрузка для описания» (backend → Хранилища → Назначения).');
+        $code = StorageRegistry::codeFor(StudyExportService::PURPOSE) ?? throw new Tasks\StepFailed('Не настроено хранилище «Выгрузка для описания» (backend → Хранилища → Назначения).');
         $e->updateAttributes(['status' => StudyExport::UPLOADING]);
         $ctx->progress(0, (int) ($a['size'] ?? 0), true);
         StorageRegistry::forCode($code)->putFile((string) $a['name'], $file);
