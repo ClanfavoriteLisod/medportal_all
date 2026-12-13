@@ -164,7 +164,7 @@ medportal/uploads   medportal/mis (misdoc)   модули «Исследован
 | `task-docs` | documents (очередь задач `docs`) | задача «Публикация документа»: собрать PDF (у МИС) → в облако (повторы) | новый воркер очереди задач (появится сам) |
 | `portal-sender` | есть | команда порталу «документ виден / скрыт / прикреплён» — шаг задачи передаёт ему | без изменений |
 | `notification-sender` | есть | SMS/письмо «новый документ» | без изменений |
-| `misdoc-sync` | mis | ищет изменения в МИС, автозабор по правилам, решения «новая версия / убрать / показать или скрыть»; публикацию **ставит задачей** | остаётся, проще |
+| `mis-documents` (был `misdoc-sync`) | mis | ищет изменения в МИС, автозабор по правилам, решения «новая версия / убрать / показать или скрыть»; публикацию **ставит задачей** | остаётся, проще |
 | `upload-intake` | uploads | забрать новые отправки из буфера, проверить, сообщить порталу ход, удалить из буфера по срокам | остаётся (переезжает в пакет uploads) |
 | `retention` | есть | сроки хранения: меняет видимость документа (скрыт / удалён по сроку), удаляет облачную копию | без изменений |
 
@@ -185,11 +185,29 @@ medportal/uploads   medportal/mis (misdoc)   модули «Исследован
 
 **Пакет uploads (модуль `upload`):** `upload` (была `patient_upload`: отправка пациента — вид `document` / `study`, состояние, буфер, решение, кто решил, `document_id`), `upload_study` (была `patient_upload_study`).
 
-**Документы из МИС (модуль `misdoc`, пакет mis):** `misdoc_item` (документ МИС ↔ наш документ: подразделение, № в МИС, состояние, кто взял, почему не показан по правилам), `misdoc_rule`, `misdoc_template` (только у МИС с шаблонами — DE), `misdoc_state` (водяной знак журнала МИС), `misdoc_log`.
+**Документы из МИС (модуль `mis_documents`, пакет mis):** `mis_document` (документ МИС ↔ наш документ: подразделение, № в МИС, состояние, кто взял, почему не показан по правилам), `mis_document_rule`, `mis_document_template` (только у МИС с шаблонами — DE), `mis_document_state` (водяной знак журнала МИС), `mis_document_log` (названия — раздел 6г).
 
 **Выгрузка для описания:** `study_export_document` — что положить в архив: документ из карточки (`document_id`), свой файл только для выгрузки (имя, путь в папке задачи) или документ МИС не из карточки (подразделение, № в МИС).
 
 **Классы (пакет documents, `common\components\documents`):** `Documents` (вход: создать, новая версия, показать/скрыть, удалить, прикрепить), `DocumentSource` (интерфейс источника), `DocumentLinkTarget` (интерфейс вида прикрепления), `DocumentFile` (где файл: сервер / облако / собрать у источника), `DocumentVisibility` (видимость и причины), `convert\*` (сканы → PDF), задача `DocumentPublishTemplate` + шаги `document.build`, `document.upload`, `document.portal`.
+
+## 6г. Названия: МИС и документы из МИС (предложение 2026-12-13)
+
+Слово `misdoc` убираем. Правило: **папка МИС — это одна МИС, внутри — по предмету** (пациенты, документы); общее для всех МИС — в общей папке.
+
+| Что | Было | Стало |
+| --- | --- | --- |
+| общее для всех МИС | `common/components/mis/` (`MisSourceInterface`, `BaseSource`, `CharsetFix`…) | так же; интерфейсы по предмету: `MisPatients` (импорт пациентов, был `MisSourceInterface`), `MisDocuments` (документы, был `MisDocSource`) |
+| «Документы из МИС» для любой МИС: правила, автозабор, сборка, воркер | `clinic/common/components/misdoc/` + `mis/common/components/misdoc/` | `mis/common/components/mis/documents/` (пакет mis) |
+| Doctor Eleks | `doctoreleks/…/components/mis/DoctorEleksSource.php` + `doctoreleks/…/components/misdoc/DoctorEleksSource.php` (два класса с одним именем), `MisDocPdf`, `MisDocChrome`, `MisDocMedia` | `doctoreleks/…/components/mis/doctoreleks/`: `DoctorEleksPatients`, `DoctorEleksDocuments`, `DoctorEleksLayout` (шаблоны, шапки, подвалы), `DoctorEleksPdf`, `DoctorEleksMedia` |
+| ARIA | `aria/…/components/mis/AriaSource.php` | `aria/…/components/mis/aria/`: `AriaPatients`; потом `AriaDocuments` |
+| модуль | `misdoc` «Документы из МИС» | `mis_documents` «Документы из МИС» |
+| настройки | `misdoc.*` | `mis_documents.*` |
+| воркер | `misdoc-sync` | `mis-documents` |
+| таблицы | `misdoc_item`, `misdoc_rule`, `misdoc_template`, `misdoc_state`, `misdoc_log` | `mis_document` (документ МИС ↔ наш документ), `mis_document_rule`, `mis_document_template` (только МИС с шаблонами — DE), `mis_document_state`, `mis_document_log` |
+| источник документов | `mis` | `mis` (без изменений) |
+
+Путь в итоге читается сам: `medportal/mis` → `doctoreleks` → `mis/doctoreleks/DoctorEleksDocuments` — «МИС Doctor Eleks, документы».
 
 ## 7. Что дальше (порядок, набросок)
 
@@ -202,7 +220,7 @@ medportal/uploads   medportal/mis (misdoc)   модули «Исследован
 
 ## 8. Вопросы
 
-0. Разделы 6а–6в (пакеты и связи, воркеры, таблицы и названия) — так?
+0. Разделы 6а–6г (пакеты и связи, воркеры, таблицы, названия МИС) — так?
 
 1. Раздел 1 — главные решения: согласны (решение 1 поправлено 2026-12-13: файлы не дублируем, МИС — сборка по требованию)?
 1а. Загрузки пациента (раздел 3а): порядок «буфер → забрали → решение» и список настроек — так? Значения по умолчанию подходят?
