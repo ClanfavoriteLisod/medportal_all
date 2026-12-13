@@ -81,6 +81,10 @@ return [
                     'export' => [\frontend\blocks\ExportBlock::class, 15],
                 ],
             ],
+        'extensions' => [
+                // письмо получателю выгрузки — документ конструктора модуля «Печать и отправка» (по умолчанию — export/documents/study-export-mail.json)
+                'handout.document' => ['study-export-mail' => \common\components\export\StudyExportMailDoc::class],
+            ],
     ],
     'upload' => [
         'blocks' => [
