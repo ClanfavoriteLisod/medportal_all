@@ -111,14 +111,20 @@ html[data-bs-theme="dark"] .fe-content-card:has(> .ma-page) { background: transp
 .pv-bar { height: .6rem; border-radius: 999px; font-size: .72rem; }
 .pv-barcap { display: flex; justify-content: space-between; gap: .5rem; font-size: .76rem; color: var(--ma-muted); margin-bottom: .15rem; }
 .pv-bar .progress-bar { transition: width .6s ease; }
-.pv-isub { margin: .3rem 0 0 .1rem; }
-.pv-isub-line { display: flex; justify-content: space-between; gap: .5rem; font-size: .7rem; color: var(--ma-muted); line-height: 1.2; }
+/* ход по исследованиям под шагом: каждое исследование — в своей рамке */
+.pv-isub { margin: .35rem 0 0; padding: .4rem .65rem .5rem; background: rgba(127, 127, 127, .06); border: 1px solid rgba(127, 127, 127, .14); border-radius: 10px; }
+.pv-isub-line { display: flex; justify-content: space-between; gap: .5rem; font-size: .78rem; color: var(--ma-muted); line-height: 1.3; margin-bottom: .25rem; }
 .pv-isub-line span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* выгрузки: столбцы фиксированной ширины — ход и раскрытый список исследований не двигают таблицу */
 .se-table { table-layout: fixed; min-width: 900px; }
 .se-table td { overflow-wrap: anywhere; }
-.se-table .se-progress > td { border-top: 0; padding-top: 0; }
-.pv-bar-sub { height: .3rem; }
+.se-table .se-progress > td { border-top: 0; padding-top: 0; padding-bottom: .9rem; }
+/* каждая выгрузка — свой блок: разделитель между выгрузками, идущая — подсвечена */
+.se-table > tbody { border-top: 2px solid rgba(127, 127, 127, .22); }
+.se-table > tbody.se-busy > tr > td { background: rgba(13, 110, 253, .05); }
+.se-table > tbody.se-busy > tr:first-child > td:first-child { box-shadow: inset 3px 0 0 var(--bs-primary); }
+.se-table > tbody.se-busy > tr.se-progress > td:first-child { box-shadow: inset 3px 0 0 var(--bs-primary); }
+.pv-bar-sub { height: .4rem; }
 .pv-steps { padding: 0; }
 .pv-step { display: flex; gap: .5rem; align-items: flex-start; padding: .2rem 0; font-size: .82rem; }
 .pv-mark { flex: 0 0 1.35rem; height: 1.35rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 600; background: #e9ecef; color: #6c757d; }

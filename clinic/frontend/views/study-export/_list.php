@@ -76,7 +76,8 @@ foreach (array_reverse($exports) as $e0) {
         <div class="table-responsive"><table class="table table-sm align-middle mb-0 se-table">
         <colgroup><col style="width:9rem"><col style="width:34%"><col style="width:18%"><col style="width:8rem"><col style="width:7rem"><col style="width:17rem"></colgroup>
         <?php foreach ($exports as $e): $pipe = \common\components\export\StudyExportSteps::of($e); ?>
-            <tbody data-pv-block="export-<?= (int) $e->id ?>">
+            <?php $busy = in_array($e->status, [StudyExport::QUEUED, StudyExport::PACKING, StudyExport::UPLOADING, StudyExport::ERROR], true) || $e->mail_status === 'failed'; ?>
+            <tbody data-pv-block="export-<?= (int) $e->id ?>"<?= $busy ? ' class="se-busy"' : '' ?>>
             <tr>
                 <td class="small text-nowrap"><?= $fmt->asDatetime((int) $e->created_at, 'php:d.m.Y H:i') ?></td>
                 <td><?= $this->render('@frontend/views/study-export/_studies', ['e' => $e]) ?></td>

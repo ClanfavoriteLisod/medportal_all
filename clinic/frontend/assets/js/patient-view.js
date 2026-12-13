@@ -128,6 +128,7 @@
     for (i = 0; i < d.length; i++) { open.push(d[i].open); k = d[i].getAttribute('data-keep'); if (k) { keys[k] = d[i].open; } }
     var y = window.scrollY;
     oldEl.innerHTML = newEl.innerHTML;
+    if (oldEl.className !== newEl.className) { oldEl.className = newEl.className; } // блок выгрузки: подсветка «идёт» снимается, когда выгрузка готова
     if (window.pvQr) { window.pvQr(oldEl); }
     d = oldEl.querySelectorAll('details');
     for (i = 0; i < d.length; i++) { k = d[i].getAttribute('data-keep'); if (k && k in keys) { d[i].open = keys[k]; } else if (!k && i < open.length) { d[i].open = open[i]; } }

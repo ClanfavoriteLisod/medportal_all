@@ -36,7 +36,8 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
                 <th><?= Yii::t('medadmin', 'Кому') ?></th><th><?= Yii::t('medadmin', 'Статус') ?></th><th><?= Yii::t('medadmin', 'Ссылка') ?></th><th></th>
             </tr></thead>
             <?php foreach ($provider->getModels() as $e): /** @var StudyExport $e */ ?>
-            <tbody data-pv-block="export-<?= (int) $e->id ?>">
+            <?php $busy = in_array($e->status, [StudyExport::QUEUED, StudyExport::PACKING, StudyExport::UPLOADING, StudyExport::ERROR], true) || $e->mail_status === 'failed'; ?>
+            <tbody data-pv-block="export-<?= (int) $e->id ?>"<?= $busy ? ' class="se-busy"' : '' ?>>
                 <tr>
                     <td class="small text-nowrap"><?= $fmt->asDatetime($e->created_at, 'php:d.m.Y H:i') ?><?php if ($all && $e->creator !== null): ?><div class="text-muted"><?= Html::encode($e->creator->getDisplayName()) ?></div><?php endif; ?></td>
                     <td><?= $e->patient !== null ? Html::a(Html::encode((string) $e->patient->fullname ?: ('#' . $e->patient_id)), ['/patient/view', 'id' => $e->patient_id, '#' => 'pv-export']) : '#' . (int) $e->patient_id ?>
