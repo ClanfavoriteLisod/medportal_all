@@ -108,6 +108,8 @@
 - Макет (Design): https://claude.ai/artifact/63JBBKNAL4rWAehTUZD6S3 — окно «Додати відео» и вкладка «Відео» в карточке пациента.
 
 ## Журнал изменений (последние)
+- 2026-12-13: настройка PhpStorm на Windows (по проверке Максима): `phpstorm-deploy.sh` — путь на сервере больше не портится Git Bash (было `C:/Program Files/Git/var/www/…`); `ide-setup.sh` пишет `.idea/vcs.xml` (репозитории пакетов) и снимает «Исключено» с `vendor/medportal` в `.idea/*.iml`. Инструкция (Claude Doc) — названия пунктов по русскому PhpStorm. Деплой dev прошёл.
+- 2026-12-13: списки видео (врачи, частые названия) — **только у источника**: блок «Списки» на странице модуля «Видео процедур» убран. В основе у слота списка новый признак `'default' => false` (нет списка «по умолчанию», нет подстановки из него). core c174561, common a237804.
 - 2026-12-13: **разделение ответственности** (каждый класс — своя часть; проверено сборкой с проверками, i18n, упаковщик — живым 7-Zip; БД и цепочка целиком не проверялись):
   общие мелочи — `common\components\files\Dirs` (remove/stats/linkTree) и `common\components\worker\JobLog` (limit/retryDelay) вместо `PacsDownloadService::removeDir/dirStats/limitLog/retryDelay` и копий removeDir в CabinetService/VideoPipeline;
   подготовка (DICOMDIR, просмотрщик) — из `PacsDownloadService` в `PacsPrepareService::prepareFiles()`, проверка инструментов — `PrepareProfile::assertTools()`;
