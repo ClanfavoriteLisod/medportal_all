@@ -111,6 +111,10 @@ html[data-bs-theme="dark"] .fe-content-card:has(> .ma-page) { background: transp
 .pv-bar { height: .6rem; border-radius: 999px; font-size: .72rem; }
 .pv-barcap { display: flex; justify-content: space-between; gap: .5rem; font-size: .76rem; color: var(--ma-muted); margin-bottom: .15rem; }
 .pv-bar .progress-bar { transition: width .6s ease; }
+.pv-sub { margin: .3rem 0 0 .1rem; }
+.pv-sub-line { display: flex; justify-content: space-between; gap: .5rem; font-size: .7rem; color: var(--ma-muted); line-height: 1.2; }
+.pv-sub-line span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-bar-sub { height: .3rem; }
 .pv-steps { padding: 0; }
 .pv-step { display: flex; gap: .5rem; align-items: flex-start; padding: .2rem 0; font-size: .82rem; }
 .pv-mark { flex: 0 0 1.35rem; height: 1.35rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 600; background: #e9ecef; color: #6c757d; }

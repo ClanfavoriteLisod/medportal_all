@@ -1540,12 +1540,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-tasks.git",
-                "reference": "6410e7fa61fbc38225543cc9a90883b9c626957d"
+                "reference": "f55311df1c92aa58605340fa5052b1e278ce87bb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-tasks/zipball/6410e7fa61fbc38225543cc9a90883b9c626957d",
-                "reference": "6410e7fa61fbc38225543cc9a90883b9c626957d",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-tasks/zipball/f55311df1c92aa58605340fa5052b1e278ce87bb",
+                "reference": "f55311df1c92aa58605340fa5052b1e278ce87bb",
                 "shasum": ""
             },
             "require": {
@@ -1569,7 +1569,7 @@
                 "source": "https://github.com/ClanfavoriteLisod/medportal-tasks/tree/main",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-tasks/issues"
             },
-            "time": "2026-12-13T15:37:30+00:00"
+            "time": "2026-12-13T15:45:24+00:00"
         },
         {
             "name": "medportal/templates",

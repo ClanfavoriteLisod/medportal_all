@@ -18,8 +18,9 @@ final class Steps
      * @param int[] $weights вес шагов в общей полосе (в сумме 100)
      * @param array<int,int|null> $percents процент идущего шага по номеру шага (null — неизвестен)
      * @param string|null $doneText итог, когда всё сделано
+     * @param array<int,list<array{label:string,state:string,percent:?int}>> $subs по номеру шага: ход по исследованиям (своя маленькая полоса у каждого, пока шаг идёт)
      */
-    public static function summarize(array $steps, array $weights, array $percents, ?string $doneText = null): array
+    public static function summarize(array $steps, array $weights, array $percents, ?string $doneText = null, array $subs = []): array
     {
         $states = array_column($steps, 1);
         $active = array_search('active', $states, true);
@@ -64,7 +65,7 @@ final class Steps
         }
 
         return [
-            'steps' => $steps, 'percents' => $each, 'overall' => $overall, 'overallState' => $os, 'current' => $current,
+            'steps' => $steps, 'percents' => $each, 'subs' => array_filter($subs, static fn (array $l, int $i): bool => count($l) > 1 && ($steps[$i][1] ?? '') === 'active', ARRAY_FILTER_USE_BOTH), 'overall' => $overall, 'overallState' => $os, 'current' => $current,
             'percent' => $os === 'done' ? 100 : (int) min(99, floor($sum)),
             'step' => $active === false ? null : ['name' => $steps[$active][0], 'count' => null, 'percent' => $percents[$active] ?? null, 'index' => $active],
         ];
@@ -79,7 +80,7 @@ final class Steps
     {
         return [
             'overall' => $pipe['overall'], 'state' => $pipe['overallState'], 'percent' => (int) $pipe['percent'], 'waiting' => (string) $pipe['current'],
-            'steps' => array_map(static fn (array $x, int $i): array => ['name' => $x[0], 'state' => $x[1], 'note' => $x[2], 'percent' => $pipe['percents'][$i] ?? null], $pipe['steps'], array_keys($pipe['steps'])),
+            'steps' => array_map(static fn (array $x, int $i): array => ['name' => $x[0], 'state' => $x[1], 'note' => $x[2], 'percent' => $pipe['percents'][$i] ?? null, 'items' => $pipe['subs'][$i] ?? []], $pipe['steps'], array_keys($pipe['steps'])),
             'current' => $pipe['step'] === null ? null : ['name' => $pipe['step']['name'], 'count' => $pipe['step']['count'] ?? null,
                 'percent' => $pipe['step']['percent'] === null ? null : (int) $pipe['step']['percent'], 'index' => $pipe['step']['index'] ?? null],
             'error' => $error,

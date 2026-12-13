@@ -129,7 +129,9 @@ final class StudyExportSteps
         $steps = [];
         $pct = [];
         $weights = [];
+        $subs = [];
         foreach ($groups as $i => $g) {
+            $subs[$i] = array_map(static fn (array $x): array => ['label' => mb_strimwidth($x['label'], 0, 40, '…'), 'state' => $x['state'], 'percent' => $x['percent']], $g['items']);
             $note = $g['per'] === 'item' && $g['count'] > 1 ? Yii::t('medadmin', '{k} из {n} иссл.', ['k' => $g['done'], 'n' => $g['count']]) : '';
             if ($g['state'] === 'active') {
                 $extra = $g['retrying'] ? Yii::t('medadmin', 'повтор после сбоя') : $g['note'];
@@ -154,7 +156,7 @@ final class StudyExportSteps
         $sum = array_sum($weights) ?: 1;
         $weights = array_map(static fn (int $w): float => 100 * $w / $sum, $weights);
 
-        return Steps::summarize($steps, $weights, $pct, Yii::t('medadmin', 'готово: письмо со ссылкой отправлено'));
+        return Steps::summarize($steps, $weights, $pct, Yii::t('medadmin', 'готово: письмо со ссылкой отправлено'), $subs);
     }
 
     /**
