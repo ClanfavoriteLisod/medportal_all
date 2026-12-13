@@ -135,6 +135,7 @@
 - Макет (Design): https://claude.ai/artifact/63JBBKNAL4rWAehTUZD6S3 — окно «Додати відео» и вкладка «Відео» в карточке пациента.
 
 ## Журнал изменений (последние)
+- 2026-12-13: ТЗ документов 6г — структура пакета mis (Максим): МИС → предмет (`doctoreleks|aria` / `patient|user|document`), общее предмета — папка предмета в корне пакета; пространство имён повторяет путь; misdoc → mis_documents (модуль, настройки, воркер mis-documents, таблицы mis_document*).
 - 2026-12-13: ТЗ документов — раздел 6г (предложение): убрать слово misdoc; папка МИС = одна МИС, внутри по предмету (DoctorEleksPatients, DoctorEleksDocuments, DoctorEleksLayout; AriaPatients), общее — mis/documents; модуль mis_documents, воркер mis-documents, таблицы mis_document*.
 - 2026-12-13: ТЗ документов — разделы 6а–6в: пакеты (documents ← uploads, mis, модули с прикреплениями; зависимость в одну сторону, источник patient объявляет пакет uploads), воркеры (новый task-docs, misdoc-sync и upload-intake остаются, без своих воркеров у документов), таблицы document / document_version / document_link / document_type, upload / upload_study, misdoc_*, study_export_document.
 - 2026-12-13: ТЗ документов: настройка «сразу отмечать в выгрузке документы, прикреплённые к выбранным исследованиям»; один документ к нескольким исследованиям/видео — оставляем.

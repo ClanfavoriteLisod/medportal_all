@@ -191,23 +191,37 @@ medportal/uploads   medportal/mis (misdoc)   модули «Исследован
 
 **Классы (пакет documents, `common\components\documents`):** `Documents` (вход: создать, новая версия, показать/скрыть, удалить, прикрепить), `DocumentSource` (интерфейс источника), `DocumentLinkTarget` (интерфейс вида прикрепления), `DocumentFile` (где файл: сервер / облако / собрать у источника), `DocumentVisibility` (видимость и причины), `convert\*` (сканы → PDF), задача `DocumentPublishTemplate` + шаги `document.build`, `document.upload`, `document.portal`.
 
-## 6г. Названия: МИС и документы из МИС (предложение 2026-12-13)
+## 6г. Пакет МИС: структура и названия (решено 2026-12-13)
 
-Слово `misdoc` убираем. Правило: **папка МИС — это одна МИС, внутри — по предмету** (пациенты, документы); общее для всех МИС — в общей папке.
+Слово `misdoc` убираем. Структура пакета `medportal/mis` (Максим): **МИС → предмет** (`patient`, `user`, `document`, дальше — что добавится). Общее для всех МИС по тому же предмету — папка предмета в корне.
+
+```
+medportal-mis/src/
+  Mis*.php              общее всех МИС: подключение, кодировки (CharsetFix), страницы списков
+  patient/              общее «пациенты из МИС»: интерфейс MisPatients, импорт
+  user/                 общее «пользователи МИС»: интерфейс MisUsers
+  document/             общее «документы из МИС»: интерфейс MisDocuments, правила, автозабор, сборка, воркер mis-documents, источник документов mis
+  doctoreleks/
+    patient/            DoctorEleksPatients
+    user/               DoctorEleksUsers
+    document/           DoctorEleksDocuments, DoctorEleksLayout (шаблоны, шапки, подвалы), DoctorEleksPdf, DoctorEleksMedia
+  aria/
+    patient/            AriaPatients
+    user/               AriaUsers
+    document/           — потом (AriaDocuments)
+```
+
+Пространство имён повторяет путь: `common\components\mis\doctoreleks\document\DoctorEleksDocuments`. Новая МИС — папка рядом; новый предмет — папка внутри каждой МИС, которая его умеет. Модели, миграции, страницы backend пакета — как у других пакетов (`common/models`, `console/migrations`, `backend/`).
 
 | Что | Было | Стало |
 | --- | --- | --- |
-| общее для всех МИС | `common/components/mis/` (`MisSourceInterface`, `BaseSource`, `CharsetFix`…) | так же; интерфейсы по предмету: `MisPatients` (импорт пациентов, был `MisSourceInterface`), `MisDocuments` (документы, был `MisDocSource`) |
-| «Документы из МИС» для любой МИС: правила, автозабор, сборка, воркер | `clinic/common/components/misdoc/` + `mis/common/components/misdoc/` | `mis/common/components/mis/documents/` (пакет mis) |
-| Doctor Eleks | `doctoreleks/…/components/mis/DoctorEleksSource.php` + `doctoreleks/…/components/misdoc/DoctorEleksSource.php` (два класса с одним именем), `MisDocPdf`, `MisDocChrome`, `MisDocMedia` | `doctoreleks/…/components/mis/doctoreleks/`: `DoctorEleksPatients`, `DoctorEleksDocuments`, `DoctorEleksLayout` (шаблоны, шапки, подвалы), `DoctorEleksPdf`, `DoctorEleksMedia` |
-| ARIA | `aria/…/components/mis/AriaSource.php` | `aria/…/components/mis/aria/`: `AriaPatients`; потом `AriaDocuments` |
-| модуль | `misdoc` «Документы из МИС» | `mis_documents` «Документы из МИС» |
+| модуль | `misdoc` | `mis_documents` («Документы из МИС») |
 | настройки | `misdoc.*` | `mis_documents.*` |
 | воркер | `misdoc-sync` | `mis-documents` |
 | таблицы | `misdoc_item`, `misdoc_rule`, `misdoc_template`, `misdoc_state`, `misdoc_log` | `mis_document` (документ МИС ↔ наш документ), `mis_document_rule`, `mis_document_template` (только МИС с шаблонами — DE), `mis_document_state`, `mis_document_log` |
-| источник документов | `mis` | `mis` (без изменений) |
-
-Путь в итоге читается сам: `medportal/mis` → `doctoreleks` → `mis/doctoreleks/DoctorEleksDocuments` — «МИС Doctor Eleks, документы».
+| источник документов | `mis` | `mis` |
+| классы Doctor Eleks | два `DoctorEleksSource` (пациенты и документы), `MisDocPdf`, `MisDocChrome`, `MisDocMedia`, `MisDocProbe` | `doctoreleks/patient/DoctorEleksPatients`, `doctoreleks/document/DoctorEleksDocuments`, `…/DoctorEleksLayout`, `…/DoctorEleksPdf`, `…/DoctorEleksMedia` |
+| классы ARIA | `AriaSource` | `aria/patient/AriaPatients` |
 
 ## 7. Что дальше (порядок, набросок)
 
