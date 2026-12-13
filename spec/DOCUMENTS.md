@@ -191,7 +191,7 @@ medportal/uploads   medportal/mis (misdoc)   модули «Исследован
 
 **Выгрузка для описания:** `study_export_document` — что положить в архив: документ из карточки (`document_id`), свой файл только для выгрузки (имя, путь в папке задачи) или документ МИС не из карточки (подразделение, № в МИС).
 
-**Классы (пакет documents, `common\components\documents`):** `Documents` (вход: создать, новая версия, показать/скрыть, удалить, прикрепить), `DocumentSource` (интерфейс источника), `DocumentLinkTarget` (интерфейс вида прикрепления), `DocumentFile` (где файл: сервер / облако / собрать у источника), `DocumentVisibility` (видимость и причины), `convert\*` (сканы → PDF), задача `DocumentPublishTemplate` + шаги `document.build`, `document.upload`, `document.portal`.
+**Классы (пакет documents, `Medportal\Documents\`)** — раздел 6.
 
 ## 6г. Пакет МИС: структура и названия (решено 2026-12-13)
 
