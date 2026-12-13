@@ -21,11 +21,11 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
             <?= Yii::t('medadmin', 'Новая выгрузка — в карточке пациента, вкладка «Выгрузка для описания»: отметьте исследования галочками.') ?></p>
     </div></div>
 
-    <?php foreach (['success' => 'success', 'danger' => 'danger'] as $k => $cls): ?>
+    <?php foreach (['danger' => 'danger'] as $k => $cls): // success показывает общий макет ?>
         <?php if (Yii::$app->session->hasFlash($k)): ?><div class="alert alert-<?= $cls ?> ma-flash" role="alert"><?= Html::encode(Yii::$app->session->getFlash($k)) ?></div><?php endif; ?>
     <?php endforeach; ?>
 
-    <div class="card"><div class="card-body">
+    <div class="card"><div class="card-body" id="se-list">
     <?php if ($provider->getTotalCount() === 0): ?>
         <p class="text-muted mb-0"><?= Yii::t('medadmin', 'Выгрузок нет.') ?></p>
     <?php else: ?>
@@ -71,3 +71,4 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
     <?php endif; ?>
     </div></div>
 </div>
+<?php \common\components\web\ViewScript::js($this, '@frontend/assets/js/list-refresh.js', ['id' => 'se-list', 'fastMs' => 1000 * max(1, min(60, (int) Yii::$app->settings->get('medadmin.refresh_seconds'))), 'slowMs' => 60000]); ?>

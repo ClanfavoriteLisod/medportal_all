@@ -59,7 +59,7 @@ final class Steps
         return [
             'steps' => $steps, 'overall' => $overall, 'overallState' => $os, 'current' => $current,
             'percent' => $os === 'done' ? 100 : (int) min(99, floor($sum)),
-            'step' => $active === false ? null : ['name' => $steps[$active][0], 'count' => null, 'percent' => $percents[$active] ?? null],
+            'step' => $active === false ? null : ['name' => $steps[$active][0], 'count' => null, 'percent' => $percents[$active] ?? null, 'index' => $active],
         ];
     }
 }

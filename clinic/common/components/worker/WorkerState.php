@@ -139,4 +139,32 @@ final class WorkerState
             // сведения для оператора вторичны: воркер из-за них не останавливается
         }
     }
+
+    /** @var array<string,array<string,mixed>>|null строки worker_state за запрос */
+    private static ?array $rows = null;
+
+    /**
+     * Воркер не работает (не запускался, нет сигнала или остановлен) — для подсказки «задание ждёт воркер, а его нет».
+     * Таблицы ещё нет или БД недоступна — считаем, что работает (подсказка не нужна).
+     */
+    public static function isDown(string $name): bool
+    {
+        if (self::$rows === null) {
+            try {
+                self::$rows = (new \yii\db\Query())->from('{{%worker_state}}')->indexBy('name')->all();
+            } catch (\Throwable $e) {
+                return false;
+            }
+        }
+
+        return in_array(self::health(self::$rows[$name] ?? null, time()), [self::NEVER, self::SILENT, self::STOPPED], true);
+    }
+
+    /** Подпись «ждёт воркер X» или «воркер X не работает — обратитесь в IT». */
+    public static function waitNote(string $name): string
+    {
+        return self::isDown($name)
+            ? \Yii::t('medadmin', 'воркер {name} не работает — обратитесь в IT', ['name' => $name])
+            : \Yii::t('medadmin', 'ждёт воркер {name}', ['name' => $name]);
+    }
 }

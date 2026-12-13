@@ -26,7 +26,7 @@ $title ??= Yii::t('medadmin', 'Ход подготовки: загрузка и�
                                         <?php endif; ?>
                                         <ol class="pv-steps list-unstyled mb-1">
                                             <?php foreach ($pipe['steps'] as $si => [$sn, $ss, $sd]): ?>
-                                                <?php $isCur = $ss === 'active' && $stt !== null; ?>
+                                                <?php $isCur = $ss === 'active' && $stt !== null && ($stt['index'] ?? $si) === $si; // идущих шагов может быть несколько (выгрузка: скачивание одного исследования и сжатие другого) — полоса у первого ?>
                                                 <li class="pv-step pv-step-<?= $ss ?>">
                                                     <span class="pv-mark"><?= ['done' => '✓', 'error' => '✗'][$ss] ?? ($si + 1) ?></span>
                                                     <div class="pv-step-body">
@@ -39,6 +39,8 @@ $title ??= Yii::t('medadmin', 'Ход подготовки: загрузка и�
                                                                     echo Html::encode($sd !== '' ? $sd : Yii::t('medadmin', 'готово'));
                                                                 } elseif ($ss === 'error') {
                                                                     echo Html::encode($sd !== '' ? $sd : Yii::t('medadmin', 'ошибка'));
+                                                                } elseif ($ss === 'active') {
+                                                                    echo Html::encode($sd !== '' ? $sd : Yii::t('medadmin', 'идёт'));
                                                                 } elseif ($ss === 'wait') {
                                                                     echo Html::encode($sd !== '' ? $sd : Yii::t('medadmin', 'ожидает'));
                                                                 }

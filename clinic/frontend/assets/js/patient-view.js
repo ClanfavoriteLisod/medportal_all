@@ -178,7 +178,9 @@
       var doc0 = new DOMParser().parseFromString(html, 'text/html'), changed = refresh(doc0);
       idle = (changed || doc0.querySelector('[data-pv-live]')) ? 0 : idle + 1; // пока идёт подготовка — опрашиваем часто
       if (stamp) { stamp.textContent = (liveOn ? mt('● онлайн · ') : '') + mt('обновлено') + ' ' + new Date().toLocaleTimeString(loc); }
-      timer = setTimeout(tick, liveOn ? Math.max(cfg.slowMs, 120000) : ((idle < 6 || doc0.querySelector('[data-pv-live]')) ? cfg.fastMs : cfg.slowMs)); // поток событий открыт — страница лишь изредка сверяется сама
+      // идёт обработка (data-pv-live: проценты исследования, видео, выгрузки) — опрос частый всегда: о процентах поток событий не сообщает;
+      // иначе при открытом потоке страница лишь изредка сверяется сама
+      timer = setTimeout(tick, doc0.querySelector('[data-pv-live]') ? cfg.fastMs : (liveOn ? Math.max(cfg.slowMs, 120000) : (idle < 6 ? cfg.fastMs : cfg.slowMs)));
       syncLive();
       if (deferred && deferTries < 12) { deferTries++; setTimeout(soon, 5000); } else if (!deferred) { deferTries = 0; } // вкладку «Документы» не заменили, пока сотрудник заполняет форму: повторяем
     }).catch(function () {

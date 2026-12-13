@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace common\components\export;
 
 use common\components\worker\Steps;
+use common\components\worker\WorkerState;
 use common\models\PacsDownloadJob;
 use common\models\StudyExport;
 use Yii;
@@ -58,7 +59,7 @@ final class StudyExportSteps
             $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'active', $cnt($dl)];
             $pct[0] = $exp > 0 ? (int) floor(100 * $got / $exp) : null;
         } else {
-            $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'wait', $dl > 0 ? $cnt($dl) : Yii::t('medadmin', 'в очереди')];
+            $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'wait', ($dl > 0 ? $cnt($dl) . ' · ' : '') . WorkerState::waitNote('pacs-download')];
         }
         if ($jobsReady || $prep === $n) {
             $steps[] = [Yii::t('medadmin', 'Сжатие'), 'done', ''];
@@ -68,7 +69,7 @@ final class StudyExportSteps
             $steps[] = [Yii::t('medadmin', 'Сжатие'), 'active', $cnt($prep)];
             $pct[1] = $cTotal > 0 ? (int) floor(100 * $cDone / $cTotal) : null;
         } else {
-            $steps[] = [Yii::t('medadmin', 'Сжатие'), 'wait', ''];
+            $steps[] = [Yii::t('medadmin', 'Сжатие'), 'wait', $dl === $n ? WorkerState::waitNote(count(array_filter($jobs, static fn ($j) => $j?->status === PacsDownloadJob::COMPRESSED)) > 0 ? 'pacs-prepare' : 'pacs-compress') : ''];
         }
 
         // 3–4. архив и выгрузка на сервер (FTP); сбой — по началу текста ошибки (StudyExportService::ERR_*)
@@ -81,7 +82,7 @@ final class StudyExportSteps
             $e->status === StudyExport::PACKING => 'active',
             $packFail && $e->status === StudyExport::ERROR => 'error',
             default => 'wait',
-        }, $packFail && $retry !== '' ? $retry : ''];
+        }, $packFail && $retry !== '' ? $retry : (!$packed && $e->status === StudyExport::QUEUED && ($prep === $n) ? WorkerState::waitNote('study-export') : '')];
         $steps[] = [Yii::t('medadmin', 'На сервер'), match (true) {
             $sent => 'done',
             $e->status === StudyExport::UPLOADING => 'active',

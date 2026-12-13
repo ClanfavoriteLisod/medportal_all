@@ -6,6 +6,7 @@ namespace common\components\video;
 
 use common\components\i18n\Tr;
 use common\components\worker\Steps;
+use common\components\worker\WorkerState;
 use common\models\VideoRecord;
 use Yii;
 
@@ -39,7 +40,7 @@ final class VideoSteps
             } elseif ($busy) {
                 $steps[] = [$n, 'active', ''];
             } else {
-                $steps[] = [$n, 'wait', $retry !== '' ? $retry : Yii::t('medadmin', 'в очереди')];
+                $steps[] = [$n, 'wait', $retry !== '' ? $retry : WorkerState::waitNote(['video-copy', 'video-prepare', 'video-upload'][$i])];
             }
         }
         $pub = Yii::t('medadmin', 'Публикация');

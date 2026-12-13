@@ -1529,4 +1529,6 @@ return [
     'готово: пациент видит видео на портале' => 'done: the patient sees the video on the portal',
     'готово: письмо со ссылкой отправлено' => 'done: email with the link sent',
     'повтор после сбоя' => 'retry after failure',
+    'воркер {name} не работает — обратитесь в IT' => 'worker {name} is not running — contact IT',
+    'ждёт воркер {name}' => 'waiting for worker {name}',
 ];
