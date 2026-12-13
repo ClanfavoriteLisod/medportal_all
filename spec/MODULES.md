@@ -46,7 +46,7 @@ final class VideoModule extends AppModule
     public function sections(): array;               // разделы-экраны для меню рабочего места: [['id' => 'videos', 'label' => 'Записи', 'route' => 'video/index', 'permission' => 'video.view']]
     public function blocks(): array;                 // блоки карточки пациента, см. 4.2
     public function settings(): array;               // настройки модуля (формат settings-schema.php), см. 2.4
-    public function workers(): array;                // ['video-upload'] — воркеры модуля (воркеры очередей задач объявляет модуль «Задачи»)
+    public function workers(): array;                // имена воркеров модуля, например ['mis-import'] (воркеры очередей задач объявляет модуль «Задачи»)
     public function portal(): bool;                  // есть раздел на портале пациента
     public function tables(): array;                 // свои таблицы БД (раздел 10)
 }

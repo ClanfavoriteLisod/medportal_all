@@ -39,7 +39,7 @@ class RetentionService
     public function run(?int $now = null): array
     {
         $now ??= time();
-        $res = ['archives' => 0, 'documents' => 0, 'videos' => 0, 'errors' => 0];
+        $res = ['archives' => 0, 'documents' => 0, 'videos' => 0, 'exports' => 0, 'purged' => 0, 'errors' => 0];
         $cfg = self::config('archive');
         foreach (StudyArchive::find()->where(['upload_status' => StudyArchive::UP_DONE])->andWhere(['not', ['storage_key' => null]])
             ->andWhere(['or', ['and', ['retention_state' => null], ['not', ['expires_at' => null]], ['<=', 'expires_at', $now + $cfg['lead']]], ['retention_state' => RetentionPolicy::STATE_HIDDEN]])->each(50) as $a) {
@@ -69,6 +69,26 @@ class RetentionService
                 } catch (\Throwable $e) {
                     $res['errors']++;
                     Yii::error('Срок хранения видео ' . $v->id . ': ' . $e->getMessage(), 'retention');
+                }
+            }
+        }
+
+        // выгрузки для описания: архив на FTP в DMZ — удалить, когда истёк срок (study_export.days)
+        if (class_exists(\common\components\export\StudyExportService::class) && Yii::$app->db->getTableSchema('{{%study_export}}') !== null) {
+            foreach (\common\components\export\StudyExportService::due($now) as $e) {
+                \common\components\export\StudyExportService::expire($e) ? $res['exports']++ : $res['errors']++;
+            }
+        }
+        // удалённые видео: копии на сервере и в облаке убираются (у пациента запись пропадает сразу при удалении)
+        if (Yii::$app->db->getTableSchema('{{%video_record}}') !== null) {
+            while (($gone = \common\components\video\VideoPipeline::nextPurge()) !== null) {
+                try {
+                    \common\components\video\VideoPipeline::purge($gone);
+                    $res['purged']++;
+                } catch (\Throwable $e) {
+                    $res['errors']++;
+                    Yii::error('Уборка удалённого видео ' . $gone->id . ': ' . $e->getMessage(), 'retention');
+                    break; // хранилище не отвечает — следующая проверка попробует снова
                 }
             }
         }

@@ -277,7 +277,8 @@ prepare_app_setup() {
     fi
 }
 
-# Прежние воркеры обработки убраны (2026-12-13, spec/TASKS.md): скачивание, сжатие, подготовка, упаковка, выгрузка архивов и видео — шаги задач.
+# Прежние воркеры обработки убраны (2026-12-13, spec/TASKS.md): скачивание, сжатие, подготовка, упаковка, выгрузка архивов и видео — шаги задач;
+# удаление выгрузок для описания по сроку и уборка удалённых видео (были study-export и video-upload) — воркер сроков хранения retention.
 # До миграций их службы останавливаются и выключаются (код этих воркеров уже удалён, а миграция переводит их незаконченную работу на задачи);
 # если они были включены — после миграций включаются воркеры очередей задач тех же шагов (LEGACY_WANT).
 LEGACY_WANT=""
@@ -285,11 +286,12 @@ retire_legacy_workers() {
     (( DO_SERVICE && ! DRY_RUN )) || return 0
     [[ "$PROJECT" == clinic && -d /etc/systemd/system ]] || return 0
     local w units=""
-    for w in pacs-download pacs-compress pacs-prepare archive-builder archive-upload video-copy video-prepare; do
+    for w in pacs-download pacs-compress pacs-prepare archive-builder archive-upload video-copy video-prepare video-upload study-export; do
         if systemctl is-enabled --quiet "${NAME}-worker@${w}" 2>/dev/null || systemctl is-active --quiet "${NAME}-worker@${w}" 2>/dev/null; then
             units="$units ${NAME}-worker@${w}"
             case "$w" in
-                video-*) LEGACY_WANT="$LEGACY_WANT task-video task-cloud" ;;
+                video-*) LEGACY_WANT="$LEGACY_WANT task-video task-cloud retention" ;;
+                study-export) LEGACY_WANT="$LEGACY_WANT task-pacs task-compress task-prepare task-archive task-ftp retention" ;;
                 *) LEGACY_WANT="$LEGACY_WANT task-pacs task-compress task-prepare task-archive task-cloud" ;;
             esac
         fi
@@ -817,9 +819,6 @@ elif [[ -f "$UNIT_SRC" && -d /etc/systemd/system ]]; then
             && ok "воркеры sms-sender и email-sender заменены одним: ${NAME}-worker@notification-sender" \
             || warn "включите воркер вручную: systemctl enable --now ${NAME}-worker@notification-sender"
     fi
-    # Выгрузка для описания делается задачами (spec/TASKS.md): если выгрузка используется (включён воркер study-export — он удаляет архивы по сроку),
-    # включаем воркеры очередей её шагов.
-    systemctl is-enabled --quiet "${NAME}-worker@study-export" 2>/dev/null && enable_task_workers "task-pacs task-compress task-prepare task-archive task-ftp"
     running="$(systemctl list-units --type=service --state=active --no-legend "${NAME}-worker@*" 2>/dev/null | awk '{print $1}')"
     if [[ -n "$running" ]] && (( ! DO_RESTART )); then
         warn "воркеры НЕ перезапущены (--no-worker-restart) и работают по старому коду. Перезапустить: systemctl restart $(echo $running | tr '\n' ' ')"
@@ -851,9 +850,9 @@ if [[ "$PROJECT" == "clinic" ]]; then
     else
         info "Позже: apt install ffmpeg. Без него записи видео остаются «ждёт подготовки» с ошибкой «программа ffmpeg не найдена»."
     fi
-    info "Видео процедур (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@task-video ${NAME}-worker@task-cloud ${NAME}-worker@video-upload (уборка удалённых записей)"
+    info "Видео процедур (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@task-video ${NAME}-worker@task-cloud ${NAME}-worker@retention"
     info "Воркер «Документы из МИС» (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@misdoc-sync"
-    info "Выгрузка для описания (задачи): systemctl enable --now ${NAME}-worker@study-export ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-ftp"
+    info "Выгрузка для описания (задачи): systemctl enable --now ${NAME}-worker@retention ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-ftp"
     info "Архив исследований для портала (задачи): systemctl enable --now ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-cloud"
 fi
 

@@ -173,7 +173,7 @@ if ($mode === 'live') {
     // video-prepare — теперь шаги задач; страницы «Скачивания» и вкладка «Загрузки из PACS» карточки
     foreach (['common/models/PacsDownloadJob.php', 'common/components/pacs/PrepareProfile.php', 'console/workers/PacsDownloadWorker.php',
         'console/workers/PacsCompressWorker.php', 'console/workers/PacsPrepareWorker.php', 'console/workers/ArchiveBuilderWorker.php',
-        'console/workers/ArchiveUploadWorker.php', 'console/workers/VideoCopyWorker.php', 'console/workers/VideoPrepareWorker.php',
+        'console/workers/ArchiveUploadWorker.php', 'console/workers/VideoCopyWorker.php', 'console/workers/VideoPrepareWorker.php', 'console/workers/VideoUploadWorker.php', 'console/workers/StudyExportWorker.php',
         'frontend/controllers/DownloadController.php', 'frontend/views/download', 'frontend/views/patient/_downloads.php', 'frontend/blocks/DownloadsBlock.php'] as $rel) {
         $remove[] = $rel;
     }

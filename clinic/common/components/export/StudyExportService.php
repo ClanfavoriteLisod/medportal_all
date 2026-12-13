@@ -24,7 +24,7 @@ use Yii;
  *
  *  create()  — сотрудник отметил исследования пациента: запись выгрузки (результат) и задача «Выгрузка исследований для рентгенолога»
  *              (spec/TASKS.md: скачивание, сжатие, подготовка, архив, FTP в DMZ, письмо — шаги задачи);
- *  tick()    — воркер study-export: удаление архивов с сервера по сроку.
+ *  expire()  — воркер сроков хранения retention: удаление архивов с сервера по сроку.
  * Здесь — только ход выгрузки и её состояние; упаковка, ссылка и письмо — в своих классах.
  */
 final class StudyExportService
@@ -189,22 +189,25 @@ final class StudyExportService
         StudyExportMail::send($e);
     }
 
-    /** Один шаг воркера: удаление по сроку одной выгрузки. Возвращает строку для журнала воркера или null. */
-    public static function tick(): ?string
+    /** Выгрузки, у которых истёк срок на сервере (для воркера сроков хранения retention). @return StudyExport[] */
+    public static function due(int $now): array
     {
-        $old = StudyExport::find()->where(['status' => StudyExport::SENT])->andWhere(['<', 'expires_at', time()])->orderBy(['id' => SORT_ASC])->one();
-        if ($old !== null) {
-            try {
-                self::remove($old, StudyExport::EXPIRED);
+        return StudyExport::find()->where(['status' => StudyExport::SENT])->andWhere(['<', 'expires_at', $now])->orderBy(['id' => SORT_ASC])->all();
+    }
 
-                return "выгрузка {$old->id}: удалена с сервера по сроку";
-            } catch (\Throwable $ex) {
-                $old->updateAttributes(['expires_at' => time() + 3600, 'error' => mb_strimwidth('удаление по сроку: ' . $ex->getMessage(), 0, 1000, '…')]);
+    /** Удалить архив выгрузки с сервера по сроку; не вышло — повтор через час (причина — в выгрузке). @return bool удалено */
+    public static function expire(StudyExport $e): bool
+    {
+        try {
+            self::remove($e, StudyExport::EXPIRED);
 
-                return "выгрузка {$old->id}: не удалось удалить по сроку — {$ex->getMessage()} (повтор через час)";
-            }
+            return true;
+        } catch (\Throwable $ex) {
+            $e->updateAttributes(['expires_at' => time() + 3600, 'error' => mb_strimwidth('удаление по сроку: ' . $ex->getMessage(), 0, 1000, '…')]);
+            Yii::warning('Выгрузка ' . $e->id . ': не удалось удалить по сроку — ' . $ex->getMessage(), 'retention');
+
+            return false;
         }
-        return null;
     }
 
 }

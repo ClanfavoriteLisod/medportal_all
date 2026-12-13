@@ -119,7 +119,7 @@ final class VideoActions
         $r->updateAttributes(['task_id' => (int) $task->id]);
     }
 
-    /** Удалить запись (исходник в общей папке не трогается; копии на сервере и в облаке удалит воркер, шаг 4). */
+    /** Удалить запись (исходник в общей папке не трогается; копии на сервере и в облаке уберёт воркер retention). */
     public static function delete(VideoRecord $r, int $userId): string
     {
         if ($r->status === VideoRecord::DELETED) {
@@ -128,7 +128,7 @@ final class VideoActions
         $r->updateAttributes(['status' => VideoRecord::DELETED, 'deleted_at' => time(), 'deleted_by' => $userId, 'updated_at' => time()]);
         $task = $r->task();
         if ($task !== null && in_array($task->status, [\Medportal\Tasks\Models\Task::ACTIVE, \Medportal\Tasks\Models\Task::ERROR], true)) {
-            \Medportal\Tasks\Engine::cancel($task, 'Запись видео удалили.'); // обработка останавливается; копии убирает воркер video-upload (уборка)
+            \Medportal\Tasks\Engine::cancel($task, 'Запись видео удалили.'); // обработка останавливается; копии убирает воркер retention
         }
         PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'delete', Tr::fmt('видео удалено: {title}', ['title' => $r->title]));
         VideoPortal::sync($r); // у пациента пропадает сразу
