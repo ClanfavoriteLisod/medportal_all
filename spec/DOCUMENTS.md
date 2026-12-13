@@ -117,24 +117,26 @@
 
 В задаче выгрузки — шаг **«Документы»** (общий, перед «Архивом»): кладёт PDF отмеченных документов в `Документы/` папки задачи (загруженный — с сервера или из облака; МИС — собирает; МИС недоступна — повтор). В архиве — папка `Документы/`, в письме — список документов.
 
-## 6. Где лежит код — один пакет `medportal/documents` (пространство имён `Medportal\\Documents\\`, `spec/PACKAGES.md`)
+## 6. Где лежит код — один пакет `medportal/documents` (пространство имён `Medportal\Documents\`, `spec/PACKAGES.md`)
 
 ```
 medportal-documents/
-  common/models/        Document, DocumentVersion, DocumentLink
-  common/components/documents/
-    DocumentService      создать, новая версия, видимость, удалить
-    DocumentSource       интерфейс источника; sources/staff, sources/patient
-    DocumentFiles        где лежит файл: сервер клиники (до выгрузки) или облако; у МИС — сборка через источник
-    convert/             в PDF: сканы → PDF, HTML → PDF, RTF → PDF
-    delivery/            задача «Публикация документа» (облако → портал)
-    links/               прикрепления (исследование, видео, выгрузка — по точке расширения)
-  console/migrations/
-  frontend/              блок «Документы» карточки, окна «Загрузить», «Взять из МИС»
-  backend/               типы документов, правила МИС, журнал
+  src/
+    Documents.php        вход: создать, новая версия, показать/скрыть, удалить, прикрепить
+    Source.php           интерфейс источника; Source/Staff.php (сотрудник)
+    LinkTarget.php       интерфейс вида прикрепления (исследование, видео, выгрузка объявляют свои)
+    File.php             где файл: сервер клиники (до выгрузки) или облако; у МИС — сборка через источник
+    Visibility.php       видимость и причины
+    Convert/             сканы → PDF
+    Publish/             задача «Публикация документа»: шаблон и шаги document.build, document.upload, document.portal
+    Models/              Document, Version, Link, Type
+    Backend/             типы документов, журнал
+    Frontend/            блок «Документы» карточки, окна «Загрузить», «Взять из МИС»
+    Module.php           модуль «Документы»
+  views/  migrations/  messages/  assets/
 ```
 
-Источник `mis` — **в пакете `medportal/mis`** (там уже адаптеры МИС по папкам: `doctoreleks/`, `aria/`): `mis/<МИС>/…/MisDocAdapter` + общий `MisDocSource` (правила, автозабор, воркер `misdoc-sync`). Модули «Исследования», «Видео», «Выгрузка для описания» добавляют свои виды прикреплений через точку расширения, документы о них не знают.
+Источник `mis` — **в пакете `medportal/mis`** (раздел 6г): общее — `Medportal\Mis\Document\…` (правила, автозабор, воркер `mis-documents`), своё у каждой МИС — `Medportal\Mis\<МИС>\Document\…`. Модули «Исследования», «Видео», «Выгрузка для описания» добавляют свои виды прикреплений через точку расширения, документы о них не знают.
 
 ## 6а. Пакеты и связи между ними
 
@@ -197,21 +199,21 @@ medportal/uploads   medportal/mis (misdoc)   модули «Исследован
 
 ```
 medportal-mis/src/
-  Mis*.php              общее всех МИС: подключение, кодировки (CharsetFix), страницы списков
-  patient/              общее «пациенты из МИС»: интерфейс MisPatients, импорт
-  user/                 общее «пользователи МИС»: интерфейс MisUsers
-  document/             общее «документы из МИС»: интерфейс MisDocuments, правила, автозабор, сборка, воркер mis-documents, источник документов mis
-  doctoreleks/
-    patient/            DoctorEleksPatients
-    user/               DoctorEleksUsers
-    document/           DoctorEleksDocuments, DoctorEleksLayout (шаблоны, шапки, подвалы), DoctorEleksPdf, DoctorEleksMedia
-  aria/
-    patient/            AriaPatients
-    user/               AriaUsers
-    document/           — потом (AriaDocuments)
+  Connection.php, Charset.php …   общее всех МИС: подключение, кодировки, страницы списков
+  Patient/            общее «пациенты из МИС»: интерфейс Patients, импорт
+  User/               общее «пользователи МИС»: интерфейс Users
+  Document/           общее «документы из МИС»: интерфейс Documents, правила, автозабор, сборка, воркер mis-documents, источник документов mis
+  DoctorEleks/
+    Patient/          Patients
+    User/             Users
+    Document/         Documents, Layout (шаблоны, шапки, подвалы), Pdf, Media
+  Aria/
+    Patient/          Patients
+    User/             Users
+    Document/         — потом
 ```
 
-Пространство имён повторяет путь: `common\components\mis\doctoreleks\document\DoctorEleksDocuments`. Новая МИС — папка рядом; новый предмет — папка внутри каждой МИС, которая его умеет. Модели, миграции, страницы backend пакета — как у других пакетов (`common/models`, `console/migrations`, `backend/`).
+Пространство имён — `Medportal\Mis\…`, путь = имя (`spec/PACKAGES.md`): например `Medportal\Mis\DoctorEleks\Document\Layout`; имена классов короткие — пакет и МИС видны из пространства имён. Новая МИС — папка рядом; новый предмет — папка внутри каждой МИС, которая его умеет. Модели, миграции, страницы backend — по общему правилу пакетов (`src/Models`, `migrations/`, `src/Backend`, `spec/PACKAGES.md`).
 
 | Что | Было | Стало |
 | --- | --- | --- |
@@ -220,8 +222,8 @@ medportal-mis/src/
 | воркер | `misdoc-sync` | `mis-documents` |
 | таблицы | `misdoc_item`, `misdoc_rule`, `misdoc_template`, `misdoc_state`, `misdoc_log` | `mis_document` (документ МИС ↔ наш документ), `mis_document_rule`, `mis_document_template` (только МИС с шаблонами — DE), `mis_document_state`, `mis_document_log` |
 | источник документов | `mis` | `mis` |
-| классы Doctor Eleks | два `DoctorEleksSource` (пациенты и документы), `MisDocPdf`, `MisDocChrome`, `MisDocMedia`, `MisDocProbe` | `doctoreleks/patient/DoctorEleksPatients`, `doctoreleks/document/DoctorEleksDocuments`, `…/DoctorEleksLayout`, `…/DoctorEleksPdf`, `…/DoctorEleksMedia` |
-| классы ARIA | `AriaSource` | `aria/patient/AriaPatients` |
+| классы Doctor Eleks | два `DoctorEleksSource` (пациенты и документы), `MisDocPdf`, `MisDocChrome`, `MisDocMedia`, `MisDocProbe` | `Medportal\Mis\DoctorEleks\Patient\Patients`, `…\DoctorEleks\Document\Documents`, `…\Document\Layout`, `…\Document\Pdf`, `…\Document\Media` |
+| классы ARIA | `AriaSource` | `Medportal\Mis\Aria\Patient\Patients` |
 
 ## 7. Что дальше (порядок, набросок)
 
