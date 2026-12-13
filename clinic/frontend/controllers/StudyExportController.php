@@ -15,6 +15,11 @@ use yii\web\NotFoundHttpException;
  */
 class StudyExportController extends PatientBaseController
 {
+    public function actions(): array
+    {
+        return ['live-ticket' => \frontend\components\LiveTicketAction::class]; // живые обновления страницы (docs/LIVE.md)
+    }
+
     /** «Мои выгрузки»: свои (с правом study_export.view_all — все), новые сверху. */
     public function actionIndex()
     {

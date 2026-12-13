@@ -21,6 +21,11 @@ use yii\data\ActiveDataProvider;
  */
 class PatientController extends PatientBaseController
 {
+    public function actions(): array
+    {
+        return ['live-ticket' => \frontend\components\LiveTicketAction::class]; // живые обновления страницы (docs/LIVE.md)
+    }
+
     /**
      * Параметры (GET): q — поиск; admin — mine | none | all (чьи пациенты; по умолчанию мои, none — «Без администратора»);
      * adminId — конкретный администратор (перекрывает admin); branch — подразделение; deceased, test — показать только умерших / только тестовых (обе — тех и других; без них те и другие скрыты).
@@ -237,31 +242,5 @@ class PatientController extends PatientBaseController
     private function medadminUsers(): array
     {
         return \common\models\MedadminPersonal::adminNames();
-    }
-
-    /**
-     * Живые обновления карточки: POST /patient/live-ticket (темы в теле) → JSON {ticket, path, expires_in}.
-     * Не /live/ticket: всё под /live/ Apache отдаёт хабу живых обновлений (docs/LIVE.md), до приложения запрос не дошёл бы.
-     */
-    public function actionLiveTicket()
-    {
-        $response = Yii::$app->response;
-        $response->format = \yii\web\Response::FORMAT_JSON;
-        $response->headers->set('Cache-Control', 'no-store');
-        $topics = Yii::$app->request->post('topics');
-        if (!is_array($topics)) {
-            $response->statusCode = 422;
-
-            return ['enabled' => true, 'error' => Yii::t('medadmin', 'Нужен список topics.')];
-        }
-        try {
-            $ticket = \common\components\live\LiveTickets::issue(Yii::$app->user->identity, $topics, null);
-        } catch (\InvalidArgumentException $e) {
-            $response->statusCode = 422;
-
-            return ['enabled' => true, 'error' => $e->getMessage()];
-        }
-
-        return ['enabled' => true, 'ticket' => $ticket, 'path' => \common\components\live\LiveTickets::STREAM_PATH, 'expires_in' => \common\components\live\LiveTickets::TTL];
     }
 }

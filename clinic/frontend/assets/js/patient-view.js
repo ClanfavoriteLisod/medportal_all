@@ -178,9 +178,9 @@
       var doc0 = new DOMParser().parseFromString(html, 'text/html'), changed = refresh(doc0);
       idle = (changed || doc0.querySelector('[data-pv-live]')) ? 0 : idle + 1; // пока идёт подготовка — опрашиваем часто
       if (stamp) { stamp.textContent = (liveOn ? mt('● онлайн · ') : '') + mt('обновлено') + ' ' + new Date().toLocaleTimeString(loc); }
-      // идёт обработка (data-pv-live: проценты исследования, видео, выгрузки) — опрос частый всегда: о процентах поток событий не сообщает;
-      // иначе при открытом потоке страница лишь изредка сверяется сама
-      timer = setTimeout(tick, doc0.querySelector('[data-pv-live]') ? cfg.fastMs : (liveOn ? Math.max(cfg.slowMs, 120000) : (idle < 6 ? cfg.fastMs : cfg.slowMs)));
+      // поток событий открыт — проценты и смены состояний приходят по нему (исследования, видео, выгрузки), страница лишь изредка сверяется сама;
+      // без потока — опрос: часто, пока что-то в работе (data-pv-live)
+      timer = setTimeout(tick, liveOn ? Math.max(cfg.slowMs, 120000) : ((idle < 6 || doc0.querySelector('[data-pv-live]')) ? cfg.fastMs : cfg.slowMs));
       syncLive();
       if (deferred && deferTries < 12) { deferTries++; setTimeout(soon, 5000); } else if (!deferred) { deferTries = 0; } // вкладку «Документы» не заменили, пока сотрудник заполняет форму: повторяем
     }).catch(function () {
@@ -213,30 +213,7 @@
   // перечитать страницу сразу. Пока поток открыт, обычный опрос идёт редко; оборвался — страница снова опрашивает как раньше.
   var live = null, liveOn = false, seen = {}, soonTimer = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
-  function pipeHtml(p) {
-    var bs = p.state, h = '', act = bs === 'active' || bs === 'wait';
-    if (act) {
-      h += '<div class="pv-barcap"><span>Загалом</span><span>' + p.percent + '%</span></div>' +
-        '<div class="progress pv-bar mb-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p.percent + '"><div class="progress-bar progress-bar-striped ' +
-        (bs === 'active' ? 'bg-primary progress-bar-animated' : 'bg-info') + '" style="width: ' + Math.max(p.percent, 2) + '%"></div></div>';
-    }
-    h += '<ol class="pv-steps list-unstyled mb-1">';
-    p.steps.forEach(function (st, i) {
-      var cur = st.state === 'active' && p.current ? p.current : null, note = '';
-      if (cur) { note = (cur.count ? cur.count + ' · ' : '') + (cur.percent !== null ? cur.percent + '%' : mt('идёт')); }
-      else if (st.state === 'done') { note = st.note || mt('готово'); } else if (st.state === 'error') { note = st.note || mt('ошибка'); } else if (st.state === 'wait') { note = st.note || mt('ожидает'); }
-      h += '<li class="pv-step pv-step-' + esc(st.state) + '"><span class="pv-mark">' + (st.state === 'done' ? '✓' : st.state === 'error' ? '✗' : (i + 1)) + '</span><div class="pv-step-body"><div class="pv-step-line">' +
-        '<span class="pv-step-name">' + esc(cur ? cur.name : st.name) + '</span><span class="pv-step-note">' + esc(note) + '</span></div>';
-      if (cur) {
-        h += '<div class="progress pv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: ' +
-          (cur.percent !== null ? Math.max(cur.percent, 2) : 100) + '%"></div></div>';
-      }
-      h += '</div></li>';
-    });
-    h += '</ol>';
-    if (bs === 'wait') { h += '<div class="small mt-1 text-muted">' + esc(p.waiting || p.overall) + '</div>'; }
-    return h;
-  }
+  function pipeHtml(p) { return window.PvSteps.html(p); } // разметка хода по шагам — steps-render.js
   // Журналы вкладки «Активність»: прокручиваемые блоки, следующие порции подгружаются, когда прокрутка доходит до конца (или по кнопке).
   function feedMore(box) {
     if (!cfg.feedUrl || box.getAttribute('data-loading') === '1' || box.getAttribute('data-more') !== '1') { return; }
@@ -313,6 +290,7 @@
       if (d && d.rev !== docsRev) { var first = docsRev === null; docsRev = d.rev; if (!first) { deferTries = 0; soon(); } }
       return;
     }
+    if (msg.topic && (msg.topic.indexOf('video:') === 0 || msg.topic.indexOf('export:') === 0)) { onSteps(d); return; }
     if (!d || !d.pipeline) { return; }
     var uid = d.study_iuid;
     if (d.rev !== undefined) { // изменилось решение, архив или журнал исследования: блок (решение, действия) перерисовывается целиком
@@ -333,8 +311,26 @@
       if (stamp) { stamp.textContent = mt('● онлайн · ') + mt('обновлено') + ' ' + new Date().toLocaleTimeString(loc); }
     }
   }
+  // видео и выгрузки: проценты — сразу в блок [data-pv-live]; сменилось состояние (rev) или работа закончилась — перечитываем страницу
+  var stepsRev = {}, stepsRun = {};
+  function onSteps(d) {
+    if (!d || !d.pipeline) { return; }
+    var id = d.block, block = document.querySelector('[data-pv-block="' + id + '"]'), el = block && block.querySelector('[data-pv-live]');
+    var was = stepsRun[id], now = window.PvSteps.running(d.pipeline.state), prevRev = stepsRev[id];
+    stepsRun[id] = now; stepsRev[id] = d.rev;
+    if ((prevRev !== undefined && prevRev !== d.rev) || (was === true && !now) || (now && block && !el)) { deferTries = 0; soon(); return; }
+    if (el && now && !busy(block)) {
+      var html = pipeHtml(d.pipeline);
+      if (el.innerHTML !== html) { el.innerHTML = html; }
+      if (stamp) { stamp.textContent = mt('● онлайн · ') + mt('обновлено') + ' ' + new Date().toLocaleTimeString(loc); }
+    }
+  }
+  function blockTopics(prefix, topic) {
+    return Array.prototype.map.call(document.querySelectorAll('[data-pv-block^="' + prefix + '-"]'), function (e) { return topic + ':' + e.getAttribute('data-pv-block').slice(prefix.length + 1); });
+  }
   function liveTopics() {
-    return Array.prototype.map.call(document.querySelectorAll('[data-pv-block^="study-"]'), function (e) { return 'study:' + cfg.pid + ':' + e.getAttribute('data-pv-block').slice(6); }).concat(['docs:' + cfg.pid, 'patient:' + cfg.pid]);
+    return Array.prototype.map.call(document.querySelectorAll('[data-pv-block^="study-"]'), function (e) { return 'study:' + cfg.pid + ':' + e.getAttribute('data-pv-block').slice(6); })
+      .concat(cfg.liveVideo ? blockTopics('video', 'video') : [], cfg.liveExport ? blockTopics('export', 'export') : [], ['docs:' + cfg.pid, 'patient:' + cfg.pid]);
   }
   function syncLive() { if (live) { live.setTopics(liveTopics()); } }
   if (cfg.liveUrl && window.Live) {

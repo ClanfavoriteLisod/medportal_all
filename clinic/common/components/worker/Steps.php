@@ -62,4 +62,20 @@ final class Steps
             'step' => $active === false ? null : ['name' => $steps[$active][0], 'count' => null, 'percent' => $percents[$active] ?? null, 'index' => $active],
         ];
     }
+
+    /**
+     * Итог summarize() — в виде для живых обновлений (как pipeline у исследований, StudyProgress::payload): шаблон рисует его на странице (steps-render.js).
+     *
+     * @return array{overall:string,state:string,percent:int,waiting:string,steps:list<array{name:string,state:string,note:string}>,current:?array,error:?string}
+     */
+    public static function payload(array $pipe, ?string $error = null): array
+    {
+        return [
+            'overall' => $pipe['overall'], 'state' => $pipe['overallState'], 'percent' => (int) $pipe['percent'], 'waiting' => (string) $pipe['current'],
+            'steps' => array_map(static fn (array $x): array => ['name' => $x[0], 'state' => $x[1], 'note' => $x[2]], $pipe['steps']),
+            'current' => $pipe['step'] === null ? null : ['name' => $pipe['step']['name'], 'count' => $pipe['step']['count'] ?? null,
+                'percent' => $pipe['step']['percent'] === null ? null : (int) $pipe['step']['percent'], 'index' => $pipe['step']['index'] ?? null],
+            'error' => $error,
+        ];
+    }
 }

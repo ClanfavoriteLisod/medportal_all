@@ -64,8 +64,9 @@ $fastMs = 1000 * max(1, min(60, (int) Yii::$app->settings->get('medadmin.refresh
 $slowMs = max(10000, $fastMs * 5);
 ViewScript::js($this, '@frontend/assets/js/datepicker.js'); // календарь полей даты
 ViewScript::js($this, '@frontend/assets/js/live.js');
+ViewScript::js($this, '@frontend/assets/js/steps-render.js'); // ход по шагам из живых обновлений
 if (\frontend\components\Cabinet::can('study-export/create')) {
     ViewScript::js($this, '@frontend/assets/js/study-export.js'); // вкладка «Выгрузка для описания»: галочки
 }
-ViewScript::js($this, '@frontend/assets/js/patient-view.js', ['pid' => $pid, 'firstTab' => $firstTab, 'fastMs' => $fastMs, 'slowMs' => $slowMs, 'liveUrl' => \yii\helpers\Url::to(['patient/live-ticket']), 'blockUrl' => \yii\helpers\Url::to(['patient/study-block']), 'feedUrl' => \yii\helpers\Url::to(['patient/feed'])]);
+ViewScript::js($this, '@frontend/assets/js/patient-view.js', ['pid' => $pid, 'firstTab' => $firstTab, 'fastMs' => $fastMs, 'slowMs' => $slowMs, 'liveUrl' => \yii\helpers\Url::to(['patient/live-ticket']), 'liveVideo' => \frontend\components\Cabinet::can('video/index'), 'liveExport' => \frontend\components\Cabinet::can('study-export/create'), 'blockUrl' => \yii\helpers\Url::to(['patient/study-block']), 'feedUrl' => \yii\helpers\Url::to(['patient/feed'])]);
 ?>

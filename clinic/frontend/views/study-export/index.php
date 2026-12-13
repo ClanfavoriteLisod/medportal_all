@@ -36,7 +36,7 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
             </tr></thead>
             <tbody>
             <?php foreach ($provider->getModels() as $e): /** @var StudyExport $e */ ?>
-                <tr>
+                <tr data-pv-block="export-<?= (int) $e->id ?>">
                     <td class="small text-nowrap"><?= $fmt->asDatetime($e->created_at, 'php:d.m.Y H:i') ?><?php if ($all && $e->creator !== null): ?><div class="text-muted"><?= Html::encode($e->creator->getDisplayName()) ?></div><?php endif; ?></td>
                     <td><?= $e->patient !== null ? Html::a(Html::encode((string) $e->patient->fullname ?: ('#' . $e->patient_id)), ['/patient/view', 'id' => $e->patient_id, '#' => 'pv-export']) : '#' . (int) $e->patient_id ?>
                         <div class="small text-muted">MOID <?= Html::encode((string) $e->patient?->moid) ?></div></td>
@@ -64,4 +64,11 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
     <?php endif; ?>
     </div></div>
 </div>
-<?php \common\components\web\ViewScript::js($this, '@frontend/assets/js/list-refresh.js', ['id' => 'se-list', 'fastMs' => 1000 * max(1, min(60, (int) Yii::$app->settings->get('medadmin.refresh_seconds'))), 'slowMs' => 60000]); ?>
+<?php
+\common\components\web\ViewScript::js($this, '@frontend/assets/js/live.js');
+\common\components\web\ViewScript::js($this, '@frontend/assets/js/steps-render.js');
+\common\components\web\ViewScript::js($this, '@frontend/assets/js/list-refresh.js', [
+    'id' => 'se-list', 'topic' => 'export', 'liveUrl' => \yii\helpers\Url::to(['/study-export/live-ticket']),
+    'fastMs' => 1000 * max(1, min(60, (int) Yii::$app->settings->get('medadmin.refresh_seconds'))), 'slowMs' => 60000,
+]);
+?>

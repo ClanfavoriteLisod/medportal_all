@@ -140,8 +140,9 @@ final class WorkerState
         }
     }
 
-    /** @var array<string,array<string,mixed>>|null строки worker_state за запрос */
+    /** @var array<string,array<string,mixed>>|null строки worker_state (перечитываются раз в 30 с — хаб живых обновлений работает долго) */
     private static ?array $rows = null;
+    private static int $rowsAt = 0;
 
     /**
      * Воркер не работает (не запускался, нет сигнала или остановлен) — для подсказки «задание ждёт воркер, а его нет».
@@ -149,7 +150,8 @@ final class WorkerState
      */
     public static function isDown(string $name): bool
     {
-        if (self::$rows === null) {
+        if (self::$rows === null || time() - self::$rowsAt > 30) {
+            self::$rowsAt = time();
             try {
                 self::$rows = (new \yii\db\Query())->from('{{%worker_state}}')->indexBy('name')->all();
             } catch (\Throwable $e) {

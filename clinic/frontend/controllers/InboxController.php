@@ -14,6 +14,11 @@ use yii\web\Response;
  */
 class InboxController extends StaffController
 {
+    public function actions(): array
+    {
+        return ['live-ticket' => \frontend\components\LiveTicketAction::class]; // живые обновления страницы (docs/LIVE.md)
+    }
+
     private const PER_PAGE = 30;
 
     public function actionIndex(string $filter = 'all', int $page = 1)
