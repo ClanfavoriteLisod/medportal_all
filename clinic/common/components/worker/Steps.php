@@ -56,8 +56,15 @@ final class Steps
             }
         }
 
+        $each = []; // процент каждого идущего шага: у каждого своя полоса (выгрузка: одно исследование качается, другое уже сжимается)
+        foreach ($steps as $i => [, $s]) {
+            if ($s === 'active' && isset($percents[$i])) {
+                $each[$i] = (int) $percents[$i];
+            }
+        }
+
         return [
-            'steps' => $steps, 'overall' => $overall, 'overallState' => $os, 'current' => $current,
+            'steps' => $steps, 'percents' => $each, 'overall' => $overall, 'overallState' => $os, 'current' => $current,
             'percent' => $os === 'done' ? 100 : (int) min(99, floor($sum)),
             'step' => $active === false ? null : ['name' => $steps[$active][0], 'count' => null, 'percent' => $percents[$active] ?? null, 'index' => $active],
         ];
@@ -72,7 +79,7 @@ final class Steps
     {
         return [
             'overall' => $pipe['overall'], 'state' => $pipe['overallState'], 'percent' => (int) $pipe['percent'], 'waiting' => (string) $pipe['current'],
-            'steps' => array_map(static fn (array $x): array => ['name' => $x[0], 'state' => $x[1], 'note' => $x[2]], $pipe['steps']),
+            'steps' => array_map(static fn (array $x, int $i): array => ['name' => $x[0], 'state' => $x[1], 'note' => $x[2], 'percent' => $pipe['percents'][$i] ?? null], $pipe['steps'], array_keys($pipe['steps'])),
             'current' => $pipe['step'] === null ? null : ['name' => $pipe['step']['name'], 'count' => $pipe['step']['count'] ?? null,
                 'percent' => $pipe['step']['percent'] === null ? null : (int) $pipe['step']['percent'], 'index' => $pipe['step']['index'] ?? null],
             'error' => $error,

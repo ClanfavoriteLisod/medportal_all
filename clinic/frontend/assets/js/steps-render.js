@@ -16,7 +16,9 @@
     p.steps.forEach(function (st, i) {
       // идущих шагов может быть несколько — полоса и проценты у того, что в current (index), у остальных — пояснение
       var cur = st.state === 'active' && p.current && (p.current.index == null || p.current.index === i) ? p.current : null, note = '';
+      var own = !cur && st.state === 'active' && st.percent != null ? st.percent : null; // у каждого идущего шага своя полоса
       if (cur) { note = (cur.count ? cur.count + ' · ' : '') + (cur.percent !== null ? cur.percent + '%' : mt('идёт')); }
+      else if (own !== null) { note = (st.note ? st.note + ' · ' : '') + own + '%'; }
       else if (st.state === 'active') { note = st.note || mt('идёт'); }
       else if (st.state === 'done') { note = st.note || mt('готово'); } else if (st.state === 'error') { note = st.note || mt('ошибка'); } else if (st.state === 'wait') { note = st.note || mt('ожидает'); }
       h += '<li class="pv-step pv-step-' + esc(st.state) + '"><span class="pv-mark">' + (st.state === 'done' ? '✓' : st.state === 'error' ? '✗' : (i + 1)) + '</span><div class="pv-step-body"><div class="pv-step-line">' +
@@ -24,6 +26,8 @@
       if (cur) {
         h += '<div class="progress pv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: ' +
           (cur.percent !== null ? Math.max(cur.percent, 2) : 100) + '%"></div></div>';
+      } else if (own !== null) {
+        h += '<div class="progress pv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: ' + Math.max(own, 2) + '%"></div></div>';
       }
       h += '</div></li>';
     });

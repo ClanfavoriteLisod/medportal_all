@@ -26,7 +26,11 @@ $title ??= Yii::t('medadmin', 'Ход подготовки: загрузка и�
                                         <?php endif; ?>
                                         <ol class="pv-steps list-unstyled mb-1">
                                             <?php foreach ($pipe['steps'] as $si => [$sn, $ss, $sd]): ?>
-                                                <?php $isCur = $ss === 'active' && $stt !== null && ($stt['index'] ?? $si) === $si; // идущих шагов может быть несколько (выгрузка: скачивание одного исследования и сжатие другого) — полоса у первого ?>
+                                                <?php
+                                                $isCur = $ss === 'active' && $stt !== null && ($stt['index'] ?? $si) === $si;
+                                                // идущих шагов может быть несколько (выгрузка: скачивание одного исследования и сжатие другого) — у каждого своя полоса, если процент известен
+                                                $ownPct = !$isCur && $ss === 'active' && isset($pipe['percents'][$si]) ? (int) $pipe['percents'][$si] : null;
+                                                ?>
                                                 <li class="pv-step pv-step-<?= $ss ?>">
                                                     <span class="pv-mark"><?= ['done' => '✓', 'error' => '✗'][$ss] ?? ($si + 1) ?></span>
                                                     <div class="pv-step-body">
@@ -39,6 +43,8 @@ $title ??= Yii::t('medadmin', 'Ход подготовки: загрузка и�
                                                                     echo Html::encode($sd !== '' ? $sd : Yii::t('medadmin', 'готово'));
                                                                 } elseif ($ss === 'error') {
                                                                     echo Html::encode($sd !== '' ? $sd : Yii::t('medadmin', 'ошибка'));
+                                                                } elseif ($ss === 'active' && $ownPct !== null) {
+                                                                    echo Html::encode(($sd !== '' ? $sd . ' · ' : '') . $ownPct . '%');
                                                                 } elseif ($ss === 'active') {
                                                                     echo Html::encode($sd !== '' ? $sd : Yii::t('medadmin', 'идёт'));
                                                                 } elseif ($ss === 'wait') {
@@ -49,6 +55,11 @@ $title ??= Yii::t('medadmin', 'Ход подготовки: загрузка и�
                                                         <?php if ($isCur): ?>
                                                             <div class="progress pv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"<?= $stt['percent'] !== null ? ' aria-valuenow="' . (int) $stt['percent'] . '"' : '' ?>>
                                                                 <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: <?= $stt['percent'] !== null ? max((int) $stt['percent'], 2) : 100 ?>%"></div>
+                                                            </div>
+                                                        <?php endif; ?>
+                                                        <?php if ($ownPct !== null): ?>
+                                                            <div class="progress pv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?= $ownPct ?>">
+                                                                <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" style="width: <?= max($ownPct, 2) ?>%"></div>
                                                             </div>
                                                         <?php endif; ?>
                                                     </div>
