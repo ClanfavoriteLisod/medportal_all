@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace common\components\export;
+
+use common\components\worker\Steps;
+use common\models\PacsDownloadJob;
+use common\models\StudyExport;
+use Yii;
+
+/**
+ * Ход выгрузки для описания по шагам (как у исследований): скачивание из PACS → сжатие → архив → на сервер → письмо.
+ * Первые два шага — по заданиям скачивания всех исследований выгрузки, остальные — по самой выгрузке. Только показ.
+ */
+final class StudyExportSteps
+{
+    private const AFTER_DOWNLOAD = [PacsDownloadJob::DOWNLOADED, PacsDownloadJob::COMPRESSING, PacsDownloadJob::COMPRESSED, PacsDownloadJob::PREPARING, PacsDownloadJob::DONE];
+
+    public static function of(StudyExport $e): array
+    {
+        $jobs = array_map(static fn ($it) => $it->job, $e->items);
+        $n = count($jobs);
+        $sent = in_array($e->status, [StudyExport::SENT, StudyExport::EXPIRED, StudyExport::DELETED], true) && $e->name !== null;
+        $packed = $sent || in_array($e->status, [StudyExport::UPLOADING], true);
+        $err = (string) $e->error;
+        $jobsReady = $sent || $packed || $e->status === StudyExport::PACKING;
+
+        // 1. скачивание: файлов получено из ожидаемых по всем заданиям
+        $got = $exp = $dl = $dlActive = $dlErr = 0;
+        $prep = $prepActive = $prepErr = 0;
+        $cDone = $cTotal = 0;
+        foreach ($jobs as $j) {
+            if ($j === null) {
+                continue;
+            }
+            $after = in_array($j->status, self::AFTER_DOWNLOAD, true);
+            $dl += $after ? 1 : 0;
+            $dlActive += $j->status === PacsDownloadJob::RUNNING ? 1 : 0;
+            $got += (int) $j->files_got;
+            $exp += (int) $j->files_expected;
+            $prep += $j->status === PacsDownloadJob::DONE ? 1 : 0;
+            $prepActive += in_array($j->status, [PacsDownloadJob::COMPRESSING, PacsDownloadJob::PREPARING], true) ? 1 : 0;
+            $cDone += (int) $j->compress_done;
+            $cTotal += (int) $j->compress_total;
+            if ($j->status === PacsDownloadJob::ERROR || $j->status === PacsDownloadJob::CANCELLED) {
+                $after ? $prepErr++ : $dlErr++;
+            }
+        }
+        $cnt = static fn (int $k) => Yii::t('medadmin', '{k} из {n} иссл.', ['k' => $k, 'n' => $n]);
+        $steps = [];
+        $pct = [];
+        if ($jobsReady || $dl === $n) {
+            $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'done', $cnt($n)];
+        } elseif ($dlErr > 0) {
+            $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'error', $cnt($dl)];
+        } elseif ($dlActive > 0) {
+            $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'active', $cnt($dl)];
+            $pct[0] = $exp > 0 ? (int) floor(100 * $got / $exp) : null;
+        } else {
+            $steps[] = [Yii::t('medadmin', 'Скачивание из PACS'), 'wait', $dl > 0 ? $cnt($dl) : Yii::t('medadmin', 'в очереди')];
+        }
+        if ($jobsReady || $prep === $n) {
+            $steps[] = [Yii::t('medadmin', 'Сжатие'), 'done', ''];
+        } elseif ($prepErr > 0) {
+            $steps[] = [Yii::t('medadmin', 'Сжатие'), 'error', $cnt($prep)];
+        } elseif ($prepActive > 0) {
+            $steps[] = [Yii::t('medadmin', 'Сжатие'), 'active', $cnt($prep)];
+            $pct[1] = $cTotal > 0 ? (int) floor(100 * $cDone / $cTotal) : null;
+        } else {
+            $steps[] = [Yii::t('medadmin', 'Сжатие'), 'wait', ''];
+        }
+
+        // 3–4. архив и выгрузка на сервер (FTP); сбой — по началу текста ошибки (StudyExportService::ERR_*)
+        $failed = $e->status === StudyExport::ERROR || ($e->status === StudyExport::QUEUED && $err !== '');
+        $upFail = $failed && str_starts_with($err, StudyExportService::ERR_UPLOAD);
+        $packFail = $failed && str_starts_with($err, StudyExportService::ERR_PACK);
+        $retry = $e->status === StudyExport::QUEUED ? Yii::t('medadmin', 'повтор после сбоя') : '';
+        $steps[] = [Yii::t('medadmin', 'Архив'), match (true) {
+            $packed => 'done',
+            $e->status === StudyExport::PACKING => 'active',
+            $packFail && $e->status === StudyExport::ERROR => 'error',
+            default => 'wait',
+        }, $packFail && $retry !== '' ? $retry : ''];
+        $steps[] = [Yii::t('medadmin', 'На сервер'), match (true) {
+            $sent => 'done',
+            $e->status === StudyExport::UPLOADING => 'active',
+            $upFail && $e->status === StudyExport::ERROR => 'error',
+            default => 'wait',
+        }, $upFail && $retry !== '' ? $retry : ''];
+        $steps[] = [Yii::t('medadmin', 'Письмо'), match (true) {
+            $e->mail_status === 'sent' => 'done',
+            $e->mail_status === 'failed' => 'error',
+            default => 'wait',
+        }, $e->mail_status === 'sent' ? (string) $e->recipient_email : ''];
+
+        return Steps::summarize($steps, [35, 25, 15, 20, 5], $pct, Yii::t('medadmin', 'готово: письмо со ссылкой отправлено'));
+    }
+
+    /** Причина ошибки для показа под шагами. */
+    public static function error(StudyExport $e): ?string
+    {
+        if ($e->mail_status === 'failed' && (string) $e->mail_error !== '') {
+            return Yii::t('medadmin', 'Письмо: {msg}', ['msg' => (string) $e->mail_error]);
+        }
+
+        return (string) $e->error !== '' ? (string) $e->error : null;
+    }
+}

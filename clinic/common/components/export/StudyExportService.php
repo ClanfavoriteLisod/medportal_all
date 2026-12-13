@@ -34,6 +34,10 @@ final class StudyExportService
 {
     public const PURPOSE = 'export';
 
+    /** Начало текста ошибки: на каком шаге сбой (для хода по шагам — StudyExportSteps). */
+    public const ERR_PACK = 'Архив: ';
+    public const ERR_UPLOAD = 'Выгрузка на сервер: ';
+
     /**
      * @param string[] $iuids StudyInstanceUID исследований пациента (одна выгрузка — один пациент)
      * @throws ActionException
@@ -238,7 +242,8 @@ final class StudyExportService
                 $log .= $ex->log();
             }
             $max = max(1, (int) $settings->get('pacs.download_attempts'));
-            $err = mb_strimwidth($ex->getMessage(), 0, 1000, '…');
+            // на каком шаге сбой — видно по началу текста (StudyExportSteps): «Архив: …» или «Выгрузка на сервер: …»
+            $err = mb_strimwidth(($e->status === StudyExport::UPLOADING ? self::ERR_UPLOAD : self::ERR_PACK) . $ex->getMessage(), 0, 1000, '…');
             if ((int) $e->attempts < $max) {
                 $e->updateAttributes(['status' => StudyExport::QUEUED, 'error' => $err, 'retry_after' => time() + JobLog::retryDelay((int) $e->attempts)]);
 

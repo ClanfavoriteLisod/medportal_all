@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace common\components\worker;
+
+use Yii;
+
+/**
+ * Ход обработки по шагам для показа сотруднику — общий вид для видео и выгрузки для описания (как у исследований, StudyPipeline):
+ * шаги [название, состояние, пояснение] → итог для шаблона patient/_study-steps (overall, overallState, percent, current, step).
+ * Состояния — как у StudyPipeline: done, active, wait, error, skip.
+ */
+final class Steps
+{
+    /**
+     * @param list<array{0:string,1:string,2:string}> $steps
+     * @param int[] $weights вес шагов в общей полосе (в сумме 100)
+     * @param array<int,int|null> $percents процент идущего шага по номеру шага (null — неизвестен)
+     * @param string|null $doneText итог, когда всё сделано
+     */
+    public static function summarize(array $steps, array $weights, array $percents, ?string $doneText = null): array
+    {
+        $states = array_column($steps, 1);
+        $active = array_search('active', $states, true);
+        if (in_array('error', $states, true)) {
+            $os = 'error';
+            $overall = Yii::t('medadmin', 'ошибка — см. причину ниже');
+        } elseif (count(array_filter($states, static fn ($s) => $s !== 'done' && $s !== 'skip')) === 0) {
+            $os = 'done';
+            $overall = $doneText ?? Yii::t('medadmin', 'готово');
+        } elseif ($active !== false) {
+            $os = 'active';
+            $overall = Yii::t('medadmin', 'выполняется: {step}{note}', ['step' => mb_strtolower($steps[$active][0]), 'note' => $steps[$active][2] !== '' ? ' — ' . $steps[$active][2] : '']);
+        } else {
+            $os = 'wait';
+            $i = array_search('wait', $states, true);
+            $overall = $i === false ? Yii::t('medadmin', 'ожидает обработки') : Yii::t('medadmin', 'ожидает: {step}{note}', ['step' => mb_strtolower($steps[$i][0]), 'note' => $steps[$i][2] !== '' ? ' (' . $steps[$i][2] . ')' : '']);
+        }
+        $sum = 0.0;
+        foreach ($steps as $i => [, $s]) {
+            $f = match ($s) {
+                'done', 'skip' => 1.0,
+                'active' => isset($percents[$i]) ? min(1.0, max(0.0, $percents[$i] / 100)) : 0.3,
+                default => 0.0,
+            };
+            $sum += ($weights[$i] ?? 0) * $f;
+        }
+        $current = '';
+        foreach (['active', 'wait', 'error'] as $want) {
+            foreach ($steps as [$n, $s, $d]) {
+                if ($s === $want) {
+                    $current = $n . ($d !== '' ? ' — ' . $d : '');
+                    break 2;
+                }
+            }
+        }
+
+        return [
+            'steps' => $steps, 'overall' => $overall, 'overallState' => $os, 'current' => $current,
+            'percent' => $os === 'done' ? 100 : (int) min(99, floor($sum)),
+            'step' => $active === false ? null : ['name' => $steps[$active][0], 'count' => null, 'percent' => $percents[$active] ?? null],
+        ];
+    }
+}

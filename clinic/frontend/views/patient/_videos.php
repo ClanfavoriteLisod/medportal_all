@@ -53,7 +53,7 @@ $canDocFile = Cabinet::can('document/file');
         <?php else: ?>
             <div class="d-grid gap-3">
             <?php foreach ($records as $r): $attached = array_values(array_filter(array_map(static fn ($id) => $docById[$id] ?? null, $docLinks[$r->id] ?? []))); ?>
-                <div class="card pv-study" id="video-<?= (int) $r->id ?>"><div class="card-body"><div class="row g-3">
+                <div class="card pv-study" id="video-<?= (int) $r->id ?>" data-pv-block="video-<?= (int) $r->id ?>"><div class="card-body"><div class="row g-3">
                     <div class="col-xl-3 col-md-6"><div class="pv-sub">
                         <div class="pv-cap"><?= Yii::t('medadmin', 'Видео') ?></div>
                         <?php if ($r->poster_key !== null): ?>
@@ -71,12 +71,15 @@ $canDocFile = Cabinet::can('document/file');
 
                     <div class="col-xl-3 col-md-6"><div class="pv-sub">
                         <div class="pv-cap"><?= Yii::t('medadmin', 'Статус') ?></div>
-                        <span class="badge text-bg-<?= $r->statusTone() ?>"><?= Html::encode($r->statusLabel()) ?><?= $r->progress !== null && in_array($r->status, VideoRecord::ACTIVE, true) ? ' ' . (int) $r->progress . '%' : '' ?></span>
-                        <?php if ($r->progress !== null && in_array($r->status, VideoRecord::ACTIVE, true)): ?>
-                            <div class="progress mt-2" style="height:4px"><div class="progress-bar" style="width:<?= (int) $r->progress ?>%"></div></div>
+                        <?php if (in_array($r->status, VideoRecord::ACTIVE, true) || in_array($r->status, [VideoRecord::FAILED, VideoRecord::REVIEW], true)): // в работе, ошибка или ждёт публикации — ход по шагам, как у исследований ?>
+                            <?= $this->render('_study-steps', [
+                                'pipe' => \common\components\video\VideoSteps::of($r),
+                                'pipeErr' => $r->status === VideoRecord::FAILED && (string) $r->error !== '' ? \common\components\i18n\Tr::out((string) $r->error) : null,
+                                'title' => Yii::t('medadmin', 'Ход обработки: копирование из папки, подготовка, выгрузка в хранилище, публикация'),
+                            ]) ?>
+                        <?php else: ?>
+                            <span class="badge text-bg-<?= $r->statusTone() ?>"><?= Html::encode($r->statusLabel()) ?></span>
                         <?php endif; ?>
-                        <?php if (in_array($r->status, VideoRecord::ACTIVE, true) && (string) $r->error !== ''): ?><div class="small text-warning mt-1"><?= Yii::t('medadmin', 'повтор: {msg}', ['msg' => Html::encode(\common\components\i18n\Tr::out((string) $r->error))]) ?></div><?php endif; ?>
-                        <?php if ($r->status === VideoRecord::FAILED && (string) $r->error !== ''): ?><div class="small text-danger mt-1"><?= Html::encode(\common\components\i18n\Tr::out((string) $r->error)) ?></div><?php endif; ?>
                         <dl class="pv-kv mt-2">
                             <dt><?= Yii::t('medadmin', 'Привязано') ?></dt><dd><?= $fmt->asDatetime($r->created_at, 'php:d.m.Y H:i') ?><?= $r->creator !== null ? ', ' . Html::encode($r->creator->getDisplayName()) : '' ?></dd>
                             <?php if ($r->published_at): ?><dt><?= Yii::t('medadmin', 'Опубликовано') ?></dt><dd><?= $fmt->asDatetime($r->published_at, 'php:d.m.Y H:i') ?></dd><?php endif; ?>

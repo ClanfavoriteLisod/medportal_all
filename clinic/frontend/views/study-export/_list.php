@@ -73,8 +73,9 @@ foreach (array_reverse($exports) as $e0) {
     <?php if ($exports !== []): ?>
     <div class="card"><div class="card-body">
         <h2 class="h6"><?= Yii::t('medadmin', 'Выгрузки этого пациента') ?></h2>
-        <table class="table table-sm align-middle mb-0"><tbody>
-        <?php foreach ($exports as $e): ?>
+        <table class="table table-sm align-middle mb-0">
+        <?php foreach ($exports as $e): $pipe = \common\components\export\StudyExportSteps::of($e); ?>
+            <tbody data-pv-block="export-<?= (int) $e->id ?>">
             <tr>
                 <td class="small text-nowrap"><?= $fmt->asDatetime((int) $e->created_at, 'php:d.m.Y H:i') ?></td>
                 <td class="small"><?= Html::encode(implode('; ', array_map(static fn ($it) => $it->line(), $e->items))) ?></td>
@@ -82,7 +83,14 @@ foreach (array_reverse($exports) as $e0) {
                 <td><span class="badge text-bg-<?= ['sent' => 'success', 'error' => 'danger', 'expired' => 'secondary', 'deleted' => 'secondary'][$e->status] ?? 'info' ?>"><?= Html::encode($e->statusLabel()) ?></span></td>
                 <td class="small"><?= $e->status === StudyExport::SENT && $e->link ? Html::a(Yii::t('medadmin', 'скачать'), $e->link, ['target' => '_blank', 'rel' => 'noopener']) : '' ?></td>
             </tr>
+            <?php if (in_array($e->status, [StudyExport::QUEUED, StudyExport::PACKING, StudyExport::UPLOADING, StudyExport::ERROR], true) || $e->mail_status === 'failed'): ?>
+            <tr><td></td><td colspan="4"><?= $this->render('@frontend/views/patient/_study-steps', [
+                'pipe' => $pipe, 'pipeErr' => \common\components\export\StudyExportSteps::error($e),
+                'title' => Yii::t('medadmin', 'Ход выгрузки: скачивание из PACS, сжатие, архив, на сервер, письмо'),
+            ]) ?></td></tr>
+            <?php endif; ?>
+            </tbody>
         <?php endforeach; ?>
-        </tbody></table>
+        </table>
     </div></div>
     <?php endif; ?>

@@ -6,9 +6,11 @@ use yii\helpers\Html;
 /** @var yii\web\View $this */
 /** @var array $pipe ход подготовки (StudyPipeline::steps) */
 /** @var string|null $pipeErr первая ошибка цепочки */
+/** @var string|null $title подсказка к ходу (по умолчанию — для исследования) */
+$title ??= Yii::t('medadmin', 'Ход подготовки: загрузка из PACS, упаковка, выгрузка в хранилище, передача на портал');
 ?>
                             <?php if ($pipe['overallState'] !== 'skip' && ($pipe['overallState'] !== 'done' || $pipeErr !== null)): // готово и без ошибок — ход подготовки не показываем: итог виден по подписи архива ?>
-                                <div class="mb-1" title="<?= Yii::t('medadmin', 'Ход подготовки: загрузка из PACS, упаковка, выгрузка в хранилище, передача на портал') ?>">
+                                <div class="mb-1" title="<?= Html::encode($title) ?>">
                                     <?php
                                     // общая полоса прогресса — пока подготовка идёт; когда готово, ошибка или не опубликовано — только текст статуса
                                     $bs = $pipe['overallState'];

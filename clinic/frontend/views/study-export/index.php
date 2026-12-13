@@ -44,8 +44,14 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
                         <?php if ($e->comment): ?><div class="text-muted fst-italic"><?= Html::encode($e->comment) ?></div><?php endif; ?></td>
                     <td class="small"><?= Html::encode((string) $e->recipient_email) ?>
                         <?php if ($e->mail_status === 'failed'): ?><div class="text-danger" title="<?= Html::encode((string) $e->mail_error) ?>"><?= Yii::t('medadmin', 'письмо не отправлено') ?></div><?php endif; ?></td>
-                    <td><span class="badge text-bg-<?= $badge[$e->status] ?? 'info' ?>"><?= Html::encode($e->statusLabel()) ?></span>
-                        <?php if ($e->error && in_array($e->status, [StudyExport::ERROR, StudyExport::QUEUED], true)): ?><div class="small <?= $e->status === StudyExport::ERROR ? 'text-danger' : 'text-muted' ?>"><?= Html::encode((string) $e->error) ?></div><?php endif; ?></td>
+                    <td style="min-width:16rem"><?php if (in_array($e->status, [StudyExport::QUEUED, StudyExport::PACKING, StudyExport::UPLOADING, StudyExport::ERROR], true) || $e->mail_status === 'failed'): ?>
+                        <?= $this->render('@frontend/views/patient/_study-steps', [
+                            'pipe' => \common\components\export\StudyExportSteps::of($e), 'pipeErr' => \common\components\export\StudyExportSteps::error($e),
+                            'title' => Yii::t('medadmin', 'Ход выгрузки: скачивание из PACS, сжатие, архив, на сервер, письмо'),
+                        ]) ?>
+                    <?php else: ?>
+                        <span class="badge text-bg-<?= $badge[$e->status] ?? 'info' ?>"><?= Html::encode($e->statusLabel()) ?></span>
+                    <?php endif; ?></td>
                     <td class="small"><?php if ($e->status === StudyExport::SENT && $e->link): ?>
                         <?= Html::a(Yii::t('medadmin', 'скачать'), $e->link, ['target' => '_blank', 'rel' => 'noopener']) ?> · <?= sprintf('%.1f', (int) $e->size / 1048576) ?> <?= Yii::t('medadmin', 'МБ') ?>
                         <div class="text-muted"><?= Yii::t('medadmin', 'до {date}', ['date' => $fmt->asDatetime((int) $e->expires_at, 'php:d.m.Y H:i')]) ?></div>
