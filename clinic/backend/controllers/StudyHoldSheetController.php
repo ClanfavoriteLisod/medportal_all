@@ -36,7 +36,7 @@ class StudyHoldSheetController extends SecuredController
         ]);
     }
 
-    /** Прочитать таблицу сейчас (кнопка): колонки и первые 10 строк. Разрешения не ставит. */
+    /** Прочитать таблицу сейчас (кнопка): нужные колонки целиком, показ — последние 10 строк. Разрешения не ставит. */
     public function actionCheck()
     {
         if (!Yii::$app->request->isPost) {

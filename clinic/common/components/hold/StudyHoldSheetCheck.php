@@ -15,7 +15,8 @@ use Yii;
 
 /**
  * Таблица врачей Google Sheets → ожидания разрешения (spec/STUDY-HOLD.md, раздел 6): строка по MOID пациента и дате исследования (±1 день;
- * без колонки даты — у пациента должна быть одна строка), проверка ФИО (фамилия и первая буква имени), галочка → разрешение (`allowed_via = sheet`). Таблицу читает только пока есть задачи на шаге «Ожидание
+ * без колонки даты — у пациента должна быть одна строка), галочка → разрешение (`allowed_via = sheet`). ФИО (фамилия и первая буква имени) — только пометка.
+ * Большая таблица: читаются только нужные колонки и последние study_hold.sheet_tail строк (fromRow()). Таблицу читает только пока есть задачи на шаге «Ожидание
  * разрешения» (run(); иначе к Google ни одного запроса). Галочку сняли у разрешённого — отметка unchecked_at (только пока таблица читается).
  * Итог чтения (время, ошибка, сколько строк) — в study_hold_sheet: страница «Ожидают разрешения» и backend.
  */
@@ -42,24 +43,44 @@ final class StudyHoldSheetCheck
             return $none;
         }
         try {
-            $sheet = self::read();
+            $sheet = self::read(self::fromRow());
         } catch (SheetException $e) {
-            StudyHoldSheet::saveRead(false, $e->getMessage(), 0);
+            StudyHoldSheet::saveRead(false, $e->getMessage(), 0, null);
 
             return ['read' => true, 'error' => $e->getMessage()] + $none;
         }
         $r = self::apply($sheet['rows']);
-        StudyHoldSheet::saveRead(true, null, count($sheet['rows']));
+        StudyHoldSheet::saveRead(true, null, count($sheet['rows']), $sheet['last_row']);
 
         return ['read' => true, 'rows' => count($sheet['rows']), 'error' => null] + $r;
     }
 
     /**
-     * Прочитать таблицу по настройкам.
-     *
-     * @return array{header: array<int,mixed>, columns: array<string,string>, rows: array<int,array<string,mixed>>}
+     * С какой строки читать: последние study_hold.sheet_tail строк от прошлого конца таблицы и строки уже найденных исследований
+     * (ждущих и недавно разрешённых — чтобы заметить снятую галочку). Первое чтение — с начала.
      */
-    public static function read(): array
+    public static function fromRow(): int
+    {
+        $last = StudyHoldSheet::state()?->last_row;
+        if ($last === null) {
+            return 1;
+        }
+        $from = (int) $last - max(100, (int) Yii::$app->settings->get('study_hold.sheet_tail'));
+        $tracked = StudyHold::find()->where(['not', ['sheet_row' => null]])->andWhere(['or', ['allowed_at' => null, 'cancelled_at' => null],
+            ['>=', 'allowed_at', time() - StudyHoldView::RECENT_DAYS * 86400]])->min('sheet_row');
+
+        return max(1, $tracked !== null ? min($from, (int) $tracked) : $from);
+    }
+
+    /** @var array<string,SheetReader> читатель на настройки: буквы колонок по заголовку запоминаются между проходами воркера */
+    private static array $readers = [];
+
+    /**
+     * Прочитать по настройкам только нужные колонки, начиная со строки $fromRow (1 — вся таблица).
+     *
+     * @return array{columns: array<string,string>, rows: array<int,array<string,mixed>>, last_row: int}
+     */
+    public static function read(int $fromRow = 1): array
     {
         $s = Yii::$app->settings;
         $cols = ['moid' => trim((string) $s->get('study_hold.col_moid')), 'ok' => trim((string) $s->get('study_hold.col_ok'))];
@@ -68,9 +89,10 @@ final class StudyHoldSheetCheck
                 $cols[$k] = trim((string) $s->get($setting));
             }
         }
-        $reader = new SheetReader(ServiceAccount::fromJson((string) $s->get('study_hold.sheet_key')), (string) $s->get('study_hold.sheet_url'));
+        $key = md5((string) $s->get('study_hold.sheet_key') . '|' . $s->get('study_hold.sheet_url'));
+        $reader = self::$readers[$key] ??= new SheetReader(ServiceAccount::fromJson((string) $s->get('study_hold.sheet_key')), (string) $s->get('study_hold.sheet_url'));
 
-        return $reader->read(trim((string) $s->get('study_hold.sheet_name')), max(1, (int) $s->get('study_hold.sheet_header_row')), $cols);
+        return $reader->readColumns(trim((string) $s->get('study_hold.sheet_name')), max(1, (int) $s->get('study_hold.sheet_header_row')), $cols, $fromRow);
     }
 
     /**
@@ -136,8 +158,7 @@ final class StudyHoldSheetCheck
             $mismatch = $row['name'] !== '' && !self::sameName($row['name'], (string) $p->fullname) ? mb_substr($row['name'], 0, 255) : null;
             $h->updateAttributes(['sheet_row' => $row['n'], 'sheet_checked' => $row['ok'] ? 1 : 0, 'sheet_mismatch' => $mismatch, 'sheet_note' => null, 'sheet_seen_at' => $now]);
             if ($mismatch !== null) {
-                $out['mismatch']++;
-                continue;
+                $out['mismatch']++; // только пометка: разрешению не мешает (строку определяют MOID и дата)
             }
             if ($row['ok']) {
                 try {

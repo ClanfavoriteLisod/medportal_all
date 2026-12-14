@@ -1540,7 +1540,6 @@ return [
     'Разрешены за последние {n} дней' => 'Approved in the last {n} days',
     'Таблица врачей' => 'Doctors\' sheet',
     'Таблица врачей не подключена: разрешение — только кнопкой.' => 'The doctors\' sheet is not connected: approval is by button only.',
-    'ФИО в таблице не совпадает: {name}' => 'Name in the sheet does not match: {name}',
     'Это исследование не ждёт разрешения.' => 'This study is not awaiting approval.',
     'галочка стоит (строка {n})' => 'checked (row {n})',
     'галочку сняли {date}' => 'unchecked {date}',
@@ -1563,4 +1562,5 @@ return [
     'Таблица врачей прочитана {date}: строк {n}.' => 'The doctors\' sheet was read {date}: {n} rows.',
     'строки пациента есть, но с другой датой' => 'the patient\'s rows exist, but with a different date',
     'несколько строк пациента: нужна колонка даты, пока — только кнопкой' => 'several rows for the patient: a date column is needed, button only for now',
+    'ФИО в таблице другое: {name}' => 'the name in the sheet differs: {name}',
 ];

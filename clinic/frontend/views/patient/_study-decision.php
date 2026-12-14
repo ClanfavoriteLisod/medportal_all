@@ -17,6 +17,10 @@ use yii\helpers\Html;
                             <?= $dec === 'approved' ? '<span class="badge text-bg-success">' . Yii::t('medadmin', 'Подтверждено для пациента') . '</span>' : ($dec === 'hidden' ? '<span class="badge text-bg-secondary">' . Yii::t('medadmin', 'Скрыто от пациента') . '</span>' : '<span class="badge text-bg-warning">' . Yii::t('medadmin', 'Ожидает решения') . '</span>') ?>
                             <?php if (!empty($st['decided_at'])): ?><div class="small text-muted mt-1"><?= Html::encode(date('d.m.Y H:i', (int) $st['decided_at'])) ?></div><?php endif; ?>
                         </div>
+                        <?php // ожидание разрешения врача (модуль study_hold, spec/STUDY-HOLD.md): предупреждение и кнопки — рядом с решением ?>
+                        <?php if ($dec === 'approved' && \common\modules\ModuleRegistry::isEnabled('study_hold') && ($hold = \common\components\hold\StudyHoldView::waitingFor((int) $patient->id, (string) $st['study_iuid'])) !== null): ?>
+                            <?= $this->render('@frontend/views/study-hold/_card', ['hold' => $hold, 'patient' => $patient]) ?>
+                        <?php endif; ?>
                         <div class="pv-foot">
                             <?php
                             $histSummary = '<div><strong>' . Yii::t('medadmin', 'Для пациента:') . '</strong> ' . ($dec === 'approved' ? Yii::t('medadmin', 'подтверждено') : ($dec === 'hidden' ? Yii::t('medadmin', 'скрыто') : Yii::t('medadmin', 'не рассмотрено'))) . '</div>'

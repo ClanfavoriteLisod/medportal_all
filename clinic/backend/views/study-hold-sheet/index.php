@@ -27,6 +27,7 @@ $s = Yii::$app->settings;
             <dt class="col-sm-3">Лист / строка заголовка</dt><dd class="col-sm-9"><?= Html::encode(((string) $s->get('study_hold.sheet_name')) ?: 'первый лист') ?> / <?= (int) $s->get('study_hold.sheet_header_row') ?></dd>
             <dt class="col-sm-3">Колонки</dt><dd class="col-sm-9">MOID: <code><?= Html::encode((string) $s->get('study_hold.col_moid')) ?: '—' ?></code>, ФИО: <code><?= Html::encode((string) $s->get('study_hold.col_name')) ?: '—' ?></code>, дата: <code><?= Html::encode((string) $s->get('study_hold.col_date')) ?: '—' ?></code>, галочка: <code><?= Html::encode((string) $s->get('study_hold.col_ok')) ?: '—' ?></code></dd>
             <dt class="col-sm-3">Сервисный аккаунт</dt><dd class="col-sm-9"><?php if ($email !== null): ?><code><?= Html::encode($email) ?></code> — с этим адресом нужно «поделиться» таблицей (право «Читатель»)<?php elseif ($keyError !== null): ?><span class="text-danger"><?= Html::encode($keyError) ?></span><?php else: ?><span class="text-muted">ключ не задан</span><?php endif; ?></dd>
+            <dt class="col-sm-3">Окно чтения</dt><dd class="col-sm-9">последние <?= (int) $s->get('study_hold.sheet_tail') ?> строк<?= $state !== null && $state->last_row !== null ? ' (конец таблицы — строка ' . (int) $state->last_row . '; следующее чтение — со строки ' . \common\components\hold\StudyHoldSheetCheck::fromRow() . ')' : ' (первое чтение — вся таблица)' ?></dd>
             <dt class="col-sm-3">Последнее чтение</dt><dd class="col-sm-9">
                 <?php if ($state === null || $state->read_at === null): ?><span class="text-muted">ещё не читалась</span>
                 <?php elseif ($state->ok): ?><?= Html::encode(date('d.m.Y H:i:s', (int) $state->read_at)) ?>, строк <?= (int) $state->rows ?>
@@ -36,15 +37,15 @@ $s = Yii::$app->settings;
     </div></div>
 
     <?= Html::beginForm(['check'], 'post', ['class' => 'mb-3']) ?><?= Html::submitButton('Проверить подключение', ['class' => 'btn btn-primary', 'disabled' => !$configured]) ?>
-    <span class="text-muted small ms-2"><?= $configured ? 'Прочитать таблицу сейчас и показать найденные колонки и первые строки; разрешения не ставятся.' : 'Заполните адрес, ключ и колонки MOID и галочки.' ?></span><?= Html::endForm() ?>
+    <span class="text-muted small ms-2"><?= $configured ? 'Прочитать таблицу сейчас (только нужные колонки) и показать найденные колонки и последние строки; разрешения не ставятся.' : 'Заполните адрес, ключ и колонки MOID и галочки.' ?></span><?= Html::endForm() ?>
 
     <?php if ($checkError !== null): ?><div class="alert alert-danger"><?= Html::encode($checkError) ?></div><?php endif; ?>
     <?php if ($check !== null): ?>
-        <div class="alert alert-success">Таблица прочитана: строк данных <?= count($check['rows']) ?>. Колонки: <?php foreach ($check['columns'] as $name => $letter): ?><code><?= Html::encode($name) ?> = <?= Html::encode($letter) ?></code> <?php endforeach; ?></div>
+        <div class="alert alert-success">Таблица прочитана: строк данных <?= count($check['rows']) ?>, последняя — <?= (int) $check['last_row'] ?>; ниже — последние 10. Колонки: <?php foreach ($check['columns'] as $name => $letter): ?><code><?= Html::encode($name) ?> = <?= Html::encode($letter) ?></code> <?php endforeach; ?></div>
         <table class="table table-sm table-bordered">
             <thead><tr><th>Строка</th><th>MOID</th><th>ФИО</th><th>Дата</th><th>Галочка</th></tr></thead>
             <tbody>
-            <?php foreach (array_slice($check['rows'], 0, 10, true) as $n => $row): ?>
+            <?php foreach (array_slice($check['rows'], -10, 10, true) as $n => $row): ?>
                 <tr><td><?= (int) $n ?></td><td><?= Html::encode((string) ($row['moid'] ?? '')) ?></td><td><?= Html::encode((string) ($row['name'] ?? '')) ?></td>
                     <td><?= Html::encode(SheetReader::date($row['date'] ?? null) ?? '—') ?> <span class="text-muted small"><?= Html::encode(var_export($row['date'] ?? null, true)) ?></span></td>
                     <td><?= SheetReader::checked($row['ok'] ?? null) ? '✓' : '—' ?> <span class="text-muted small"><?= Html::encode(var_export($row['ok'] ?? null, true)) ?></span></td></tr>

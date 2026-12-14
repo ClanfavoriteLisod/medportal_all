@@ -66,9 +66,6 @@ final class StudyHoldView
         if (!self::sheetConfigured()) {
             return ['secondary', Yii::t('medadmin', 'таблица не подключена')];
         }
-        if ($h->sheet_mismatch !== null) {
-            return ['danger', Yii::t('medadmin', 'ФИО в таблице не совпадает: {name}', ['name' => $h->sheet_mismatch])];
-        }
         if ($h->sheet_seen_at === null) {
             return match ((string) $h->sheet_note) {
                 'other_date' => ['warning', Yii::t('medadmin', 'строки пациента есть, но с другой датой')],
@@ -76,11 +73,12 @@ final class StudyHoldView
                 default => ['secondary', Yii::t('medadmin', 'строка не найдена')],
             };
         }
+        $name = $h->sheet_mismatch !== null ? ' — ' . Yii::t('medadmin', 'ФИО в таблице другое: {name}', ['name' => $h->sheet_mismatch]) : '';
         if ((int) $h->sheet_checked === 1) {
-            return ['success', Yii::t('medadmin', 'галочка стоит (строка {n})', ['n' => (int) $h->sheet_row])];
+            return ['success', Yii::t('medadmin', 'галочка стоит (строка {n})', ['n' => (int) $h->sheet_row]) . $name];
         }
 
-        return ['warning', Yii::t('medadmin', 'строка {n}, галочки нет', ['n' => (int) $h->sheet_row])];
+        return [$name !== '' ? 'danger' : 'warning', Yii::t('medadmin', 'строка {n}, галочки нет', ['n' => (int) $h->sheet_row]) . $name];
     }
 
     /** Таблица врачей подключена (настройки study_hold.sheet_*). */
