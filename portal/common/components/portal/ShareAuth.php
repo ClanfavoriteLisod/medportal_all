@@ -53,7 +53,7 @@ final class ShareAuth
         if ($share === null || !self::usable($share)) {
             $auth->recordFailure($failKey, $ip);
 
-            return ['share' => null, 'error' => Yii::t('portal', 'Ссылка недействительна или срок её действия истёк. Попросите пациента создать новую.')];
+            return ['share' => null, 'error' => Yii::t('portal', 'Ссылка сейчас недоступна: она недействительна, срок её действия истёк или исследование временно скрыто. Обратитесь к тому, кто дал вам ссылку, — в клинику или к пациенту.')];
         }
 
         return ['share' => $share, 'error' => null];

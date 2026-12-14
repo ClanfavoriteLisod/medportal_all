@@ -64,6 +64,7 @@ use yii\helpers\Html;
                     <div class="mb-1">
                         <?php if ($sh->isActive()): ?><span class="badge text-bg-success"><?= Yii::t('medadmin', 'действует') ?></span>
                         <?php elseif ($sh->revoked_at): ?><span class="badge text-bg-secondary"><?= Yii::t('medadmin', 'закрыта') ?></span>
+                        <?php elseif ($sh->suspended_at): ?><span class="badge text-bg-warning" title="<?= Html::encode(Yii::t('medadmin', 'Исследование скрыто: на портале ссылки нет. Подтвердите исследование снова — ссылка заработает, если её срок не истёк.')) ?>"><?= Yii::t('medadmin', 'приостановлена') ?></span>
                         <?php else: ?><span class="badge text-bg-secondary"><?= Yii::t('medadmin', 'истёк срок') ?></span><?php endif; ?>
                         <span class="small text-muted"><?= Yii::t('medadmin', 'открыто {n}', ['n' => (int) $sh->opens()]) ?></span></div>
                     <div class="small"><?= Yii::t('medadmin', 'Создано {date}', ['date' => Html::encode(Yii::$app->formatter->asDatetime((int) $sh->created_at, 'php:d.m.Y H:i'))]) ?><br><?= Yii::t('medadmin', 'До {date}', ['date' => Html::encode(Yii::$app->formatter->asDatetime((int) $sh->expires_at, 'php:d.m.Y H:i'))]) ?></div>

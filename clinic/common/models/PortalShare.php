@@ -6,7 +6,9 @@ use common\components\i18n\Tr;
 use yii\db\ActiveRecord;
 
 /**
- * Ссылка «поделиться» исследованием, созданная пациентом на портале.
+ * Ссылка на исследование: выданная клиникой (source = clinic, одна на пару «пациент + исследование», не меняется — spec/GUEST-LINKS.md)
+ * или созданная пациентом на портале («поделиться»). Пока исследование скрыто, ссылки приостановлены (suspended_at): на портале их нет,
+ * при повторном подтверждении клиника выдаёт их снова (GuestLinks::resume).
  *
  * @property int $id
  * @property int $patient_id
@@ -17,6 +19,7 @@ use yii\db\ActiveRecord;
  * @property int $created_at
  * @property int $expires_at
  * @property int|null $revoked_at
+ * @property int|null $suspended_at приостановлена, пока исследование скрыто
  */
 class PortalShare extends ActiveRecord
 {
@@ -32,7 +35,7 @@ class PortalShare extends ActiveRecord
 
     public function isActive(): bool
     {
-        return $this->revoked_at === null && (int) $this->expires_at > time();
+        return $this->revoked_at === null && $this->suspended_at === null && (int) $this->expires_at > time();
     }
 
     /** Ссылка для передачи врачу: тот же вид, что строит портал. */
@@ -70,7 +73,7 @@ class PortalShare extends ActiveRecord
     }
 
 /**
-     * Закрыть ссылки пациента на исследование (администратор или политика share.on_unpublish): сразу помечает их закрытыми
+     * Закрыть ссылки пациента на исследование (администратор, кнопка «Закрыть»): сразу помечает их закрытыми
      * в клинике и ставит команду на портал. Возвращает число закрытых. Без кабинета/портала команда не уходит, но ссылки закрыты у нас.
      */
     public static function close(int $patientId, string $studyUid, ?string $tag, string $why): int
@@ -81,7 +84,7 @@ class PortalShare extends ActiveRecord
         }
         $n = 0;
         foreach ($q->all() as $s) {
-            $s->updateAttributes(['revoked_at' => time()]);
+            $s->updateAttributes(['revoked_at' => time(), 'suspended_at' => null]);
             $n++;
         }
         if ($n > 0) {
@@ -94,21 +97,6 @@ class PortalShare extends ActiveRecord
         }
 
         return $n;
-    }
-
-    /**
-     * Политика share.on_unpublish = archive: архив исследования удалён — если публикация отменена (решения «approved» нет),
-     * ссылки закрываются. У опубликованного исследования (пересоздание архива, срок хранения) ссылки не трогаем.
-     */
-    public static function closeAfterArchiveRemoved(int $patientId, string $studyUid): void
-    {
-        if ((string) \Yii::$app->settings->get('share.on_unpublish') !== 'archive') {
-            return;
-        }
-        $published = PatientStudyApproval::find()->where(['patient_id' => $patientId, 'study_iuid' => $studyUid, 'decision' => PatientStudyApproval::APPROVED])->exists();
-        if (!$published) {
-            static::close($patientId, $studyUid, null, Tr::src('архив удалён, публикация отменена'));
-        }
     }
 
     /** Приём события share.created: сохраняет ссылку (ключ — из конверта, если он открылся). Повтор безопасен. */

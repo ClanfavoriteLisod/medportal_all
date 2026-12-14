@@ -22,7 +22,7 @@ final class StudyArchiveReuploadTemplate implements Tasks\Template
 
     public function description(): string
     {
-        return 'Готовый архив исследования — снова в хранилище (новая ссылка и срок хранения) и на портал. Кнопка «Выгрузить заново» в карточке исследования.';
+        return 'Готовый архив исследования — снова в хранилище (новый срок хранения; ссылка и пароль для пациента прежние) и на портал. Кнопка «Выгрузить заново» в карточке исследования.';
     }
 
     public function params(): array

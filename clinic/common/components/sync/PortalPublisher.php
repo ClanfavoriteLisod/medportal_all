@@ -264,15 +264,25 @@ final class PortalPublisher
         return PortalOutbox::enqueue(PortalCommand::PATIENT_UNLOCK, ['patient_id' => (int) $patient->id], 'unlock:' . $patient->id) !== null;
     }
 
-    /** Закрыть ссылки «поделиться» исследованием на портале (одну по метке или все действующие). */
-    /** Ссылка клиники на исследование (мини-портал): на портал уходит только SHA-256 ключа. false — портал не настроен. */
-    public static function shareIssue(int $patientId, string $studyUid, string $keyHash): bool
+    /**
+     * Ссылка на исследование (spec/GUEST-LINKS.md). Ссылка клиники — только SHA-256 ключа. Ссылка пациента (восстанавливается после повторного
+     * подтверждения) — SHA-256, срок и сам ключ: портал знал его и раньше, пациент снова сможет скопировать ссылку. false — портал не настроен.
+     */
+    public static function shareIssue(int $patientId, string $studyUid, string $keyHash, ?array $patientShare = null): bool
     {
-        $payload = ['patient_id' => $patientId, 'study_uid' => $studyUid, 'key_hash' => $keyHash];
+        $payload = ['patient_id' => $patientId, 'study_uid' => $studyUid, 'key_hash' => $keyHash]
+            + ($patientShare !== null ? ['source' => 'patient', 'expires_at' => (int) $patientShare['expires_at'], 'key' => (string) $patientShare['key']] : []);
 
-        return PortalOutbox::enqueue(PortalCommand::SHARE_ISSUE, $payload, 'guestlink:' . $patientId . ':' . substr($keyHash, 0, 8)) !== null;
+        return PortalOutbox::enqueue(PortalCommand::SHARE_ISSUE, $payload, self::shareKey($patientId, $studyUid, substr($keyHash, 0, 8))) !== null;
     }
 
+    /** Ключ очереди для команды ссылки: по нему GuestLinks::suspend находит неотправленные выдачи ссылок исследования. */
+    public static function shareKey(int $patientId, string $studyUid, string $tag): string
+    {
+        return 'share:' . $patientId . ':' . $studyUid . ':' . $tag;
+    }
+
+    /** Закрыть ссылки «поделиться» исследованием на портале (одну по метке или все действующие). */
     public static function shareRevoke(int $patientId, string $studyUid, ?string $tag = null): bool
     {
         $payload = ['patient_id' => $patientId, 'study_uid' => $studyUid] + ($tag !== null ? ['tag' => $tag] : []);
@@ -289,7 +299,7 @@ final class PortalPublisher
         PortalOutbox::enqueue(PortalCommand::PATIENT_UPSERT, self::patientPayload($patient), 'patient:' . $patient->id);
     }
 
-    /** Исследование подтверждено: пациент (если ещё не передан) и исследование в состоянии «готовится». */
+    /** Исследование подтверждено: пациент (если ещё не передан), исследование в состоянии «готовится» (или «готово», если архив есть) и ссылки на него. */
     public static function approved(Patient $patient, array $study): void
     {
         PortalOutbox::enqueue(PortalCommand::PATIENT_UPSERT, self::patientPayload($patient), 'patient:' . $patient->id);
@@ -299,6 +309,7 @@ final class PortalPublisher
         if ($ready !== null) {
             self::archiveReady($ready);
         }
+        \common\components\cabinet\GuestLinks::resume($patient, (string) $study['study_iuid']); // ссылка клиники (новая или прежняя) и приостановленные ссылки пациента
     }
 
     /** Пациент известен порталу: у него есть кабинет или включены гостевые ссылки (исследования идут и без кабинета). */
@@ -307,13 +318,19 @@ final class PortalPublisher
         return $patient->cabinet !== null || \common\components\cabinet\GuestLinks::enabled();
     }
 
-    /** Исследование скрыто или решение снято: портал убирает его у пациента. */
-    public static function revoked(Patient $patient, array $study): void
+    /**
+     * Исследование скрыто или решение снято: портал удаляет исследование и все ссылки на него (spec/GUEST-LINKS.md). Неотправленные выдачи ссылок
+     * этого исследования убираются из очереди, иначе они ушли бы после удаления. Ключ очереди тот же, что у study.upsert: команды уходят по порядку.
+     */
+    public static function studyDeleted(Patient $patient, string $studyUid): void
     {
         if (!self::onPortal($patient)) {
             return; // кабинета нет — порталу пациент не передавался, снимать нечего (команда осталась бы в очереди с ответом «пациент не передан»)
         }
-        PortalOutbox::enqueue(PortalCommand::STUDY_UPSERT, self::studyPayload($study, (int) $patient->id, PortalCommand::STUDY_REVOKED), 'study:' . $study['study_iuid']);
+        PortalOutbox::deleteAll(['and', ['type' => PortalCommand::SHARE_ISSUE, 'status' => PortalOutbox::QUEUED],
+            ['or', ['like', 'entity_key', self::shareKey((int) $patient->id, $studyUid, '') . '%', false],
+                ['and', ['like', 'entity_key', 'guestlink:' . (int) $patient->id . ':%', false], ['like', 'payload', '"study_uid":"' . $studyUid . '"']]]]); // прежний вид ключа
+        PortalOutbox::enqueue(PortalCommand::STUDY_DELETE, ['patient_id' => (int) $patient->id, 'study_uid' => $studyUid], 'study:' . $studyUid);
     }
 
     /** Архив удалён администратором: пациент видит, что файл больше недоступен (срок истёк — обратитесь в клинику); ссылка и пароль на портале стираются. */
@@ -342,7 +359,7 @@ final class PortalPublisher
         $queued = PortalOutbox::enqueue(PortalCommand::STUDY_UPSERT, $payload, 'study:' . $a->study_iuid) !== null;
         $patient = Patient::findOne((int) $a->patient_id);
         if ($queued && $patient !== null) {
-            \common\components\cabinet\GuestLinks::ensure($patient, (string) $a->study_iuid); // архив готов — всегда выдаём ссылку (есть кабинет или нет) на «урезанный» портал с этим исследованием
+            \common\components\cabinet\GuestLinks::ensure($patient, (string) $a->study_iuid); // обычно ссылка уже выдана при подтверждении; у прежних исследований — здесь
         }
 
         return $queued;

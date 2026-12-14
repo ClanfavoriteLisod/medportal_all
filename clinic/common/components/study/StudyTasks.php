@@ -46,7 +46,7 @@ final class StudyTasks
         self::create($patient, $st, $userId);
     }
 
-    /** Новая задача и запись архива (пароль создаётся здесь и хранится зашифрованным). */
+    /** Новая задача и запись архива (пароль — постоянный пароль пары StudyPassword, хранится зашифрованным). */
     public static function create(Patient $patient, array $st, ?int $userId): Tasks\Models\Task
     {
         $iuid = (string) $st['study_iuid'];
@@ -57,7 +57,7 @@ final class StudyTasks
                 'job_id' => null, 'patient_id' => (int) $patient->id, 'study_iuid' => $iuid,
                 'status' => StudyArchive::QUEUED, 'attempts' => 0, 'created_at' => time(),
             ]);
-            $a->password = \common\components\security\SecretBox::encrypt(ArchivePassword::generate((int) Yii::$app->settings->get('archive.password_length')));
+            $a->password = \common\models\StudyPassword::encryptedFor((int) $patient->id, $iuid, static fn (): string => ArchivePassword::generate((int) Yii::$app->settings->get('archive.password_length'))); // пароль пары постоянный (spec/GUEST-LINKS.md)
             $a->save(false);
             $task = Tasks\Engine::create(StudyArchiveTemplate::KIND, [
                 'patient_id' => (int) $patient->id, 'created_by' => $userId, 'ref_type' => 'study_archive', 'ref_id' => (int) $a->id, 'title' => mb_strimwidth($label, 0, 255, '…'),

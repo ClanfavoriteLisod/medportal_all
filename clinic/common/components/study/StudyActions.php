@@ -64,7 +64,7 @@ final class StudyActions
             $row?->delete();
             \common\models\PatientEvent::study((int) $patient->id, $iuid, 'decision_reset', Tr::fmt('решение снято (было: {was})', ['was' => $row?->decision === 'approved' ? Tr::src('подтверждено') : ($row?->decision === 'hidden' ? Tr::src('скрыто') : Tr::src('не было'))]));
             try {
-                \common\components\sync\PortalPublisher::revoked($patient, $st);
+                \common\components\cabinet\GuestLinks::suspend($patient, $iuid); // портал удаляет исследование, ссылки ждут в клинике (spec/GUEST-LINKS.md)
             } catch (\Throwable $e) {
                 Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
             }
@@ -89,7 +89,7 @@ final class StudyActions
             }
             try {
                 // сообщить порталу (ставится в очередь; если портал не настроен — ничего не происходит, проблемы портала не мешают работе администратора)
-                $decision === \common\models\PatientStudyApproval::APPROVED ? \common\components\sync\PortalPublisher::approved($patient, $st) : \common\components\sync\PortalPublisher::revoked($patient, $st);
+                $decision === \common\models\PatientStudyApproval::APPROVED ? \common\components\sync\PortalPublisher::approved($patient, $st) : \common\components\cabinet\GuestLinks::suspend($patient, $iuid);
             } catch (\Throwable $e) {
                 Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
             }
@@ -103,7 +103,7 @@ final class StudyActions
                     StudyPublication::cancel($patient, $iuid);
             }
             $cabinetNote = $decision === \common\models\PatientStudyApproval::APPROVED ? \common\components\cabinet\CabinetAuto::onPublish($patient, $userId) : null; // кабинет создаётся сам при публикации
-            $result = ['success', $decision === 'approved' ? ($patient->cabinet === null && \common\components\cabinet\GuestLinks::enabled() ? Yii::t('medadmin', 'Исследование подтверждено: загрузка поставлена в очередь, ссылка для пациента без кабинета появится в блоке исследования, когда архив будет готов.') : Yii::t('medadmin', 'Исследование подтверждено: пациент увидит его в кабинете, загрузка поставлена в очередь.')) : Yii::t('medadmin', 'Исследование скрыто от пациента.')];
+            $result = ['success', $decision === 'approved' ? ($patient->cabinet === null && \common\components\cabinet\GuestLinks::enabled() ? Yii::t('medadmin', 'Исследование подтверждено: ссылка для пациента без кабинета уже в блоке исследования — буклет можно печатать сразу; архив готовится.') : Yii::t('medadmin', 'Исследование подтверждено: пациент увидит его в кабинете, загрузка поставлена в очередь.')) : Yii::t('medadmin', 'Исследование скрыто от пациента.')];
             if ($cabinetNote !== null) {
                 $result[1] .= ' ' . $cabinetNote;
             }
@@ -147,7 +147,7 @@ final class StudyActions
 
     /**
      * Выгрузить архив в хранилище заново (хранилище сменили или объект пропал): нужен локальный файл архива на сервере клиники.
-     * Ссылка будет новой; пациент пока видит «Готується».
+     * Ссылка и пароль для пациента прежние; пациент пока видит «Готується».
      */
     public static function reupload(Patient $patient, array $st): string
     {
@@ -174,12 +174,12 @@ final class StudyActions
         StudyTasks::reupload($a); // задача «Выгрузить архив заново»: хранилище, затем портал
         PatientEvent::study((int) $patient->id, $iuid, 'archive_reupload', Tr::src('повторная выгрузка архива в хранилище'));
         try {
-            PortalPublisher::approved($patient, $st); // пациенту «Готується», пока не будет новой ссылки
+            PortalPublisher::approved($patient, $st); // пациенту «Готується», пока архив не выгружен заново
         } catch (\Throwable $e) {
             Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
         }
 
-        return Yii::t('medadmin', 'Выгрузка поставлена в очередь: будет новая ссылка и срок хранения.');
+        return Yii::t('medadmin', 'Выгрузка поставлена в очередь: ссылка и пароль для пациента прежние, срок хранения — новый.');
     }
 
     /** Повторить задачу архива с ошибкой: с шага, на котором остановилась (скачанное и упакованное не повторяется). */
@@ -197,7 +197,7 @@ final class StudyActions
         return Yii::t('medadmin', 'Подготовка архива продолжится с шага, на котором была ошибка.');
     }
 
-    /** Создать архив заново: старый удаляется, исследование снова скачивается из PACS, упаковывается (новый пароль) и выгружается. */
+    /** Создать архив заново: старый удаляется, исследование снова скачивается из PACS, упаковывается (пароль прежний) и выгружается. */
     public static function rebuild(Patient $patient, array $st, int $userId): string
     {
         $iuid = (string) $st['study_iuid'];
@@ -207,14 +207,14 @@ final class StudyActions
         }
         ArchiveRemoval::remove($patient, $iuid, Tr::src('удалено для пересоздания'));
         PatientEvent::study((int) $patient->id, $iuid, 'archive_rebuild', Tr::src('архив создаётся заново (загрузка из PACS)'));
-        StudyTasks::create($patient, $st, $userId); // новая задача: скачать, обработать, упаковать (новый пароль), выгрузить
+        StudyTasks::create($patient, $st, $userId); // новая задача: скачать, обработать, упаковать (пароль прежний), выгрузить
         try {
             PortalPublisher::approved($patient, $st);
         } catch (\Throwable $e) {
             Yii::warning('Очередь портала: ' . $e->getMessage(), 'portal');
         }
 
-        return Yii::t('medadmin', 'Старый архив удалён, исследование поставлено на повторную загрузку из PACS. Дальше всё автоматически: упаковка, выгрузка, новая ссылка и пароль для пациента.');
+        return Yii::t('medadmin', 'Старый архив удалён, исследование поставлено на повторную загрузку из PACS. Дальше всё автоматически: упаковка и выгрузка; ссылка и пароль для пациента прежние.');
     }
 
     /** Удалить архив исследования (хранилище, сервер клиники, база): пациент увидит, что файл недоступен; исследование остаётся подтверждённым. */

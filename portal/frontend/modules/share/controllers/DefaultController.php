@@ -57,7 +57,7 @@ class DefaultController extends SecuredController
     {
         Yii::$app->response->statusCode = 403;
 
-        return $this->render('gone', ['reason' => Yii::t('portal', 'Ссылка недействительна или срок её действия истёк. Попросите пациента создать новую.')]);
+        return $this->render('gone', ['reason' => Yii::t('portal', 'Ссылка сейчас недоступна: она недействительна, срок её действия истёк или исследование временно скрыто. Обратитесь к тому, кто дал вам ссылку, — в клинику или к пациенту.')]);
     }
 
     public function actionExit()

@@ -37,13 +37,15 @@ final class StudyBooklet
         }
         $archive = StudyArchive::find()->where(['patient_id' => $patient->id, 'study_iuid' => $studyUid])->orderBy(['id' => SORT_DESC])->one();
         $until = $archive !== null && $archive->expires_at !== null ? (int) $archive->expires_at : null;
-        if ($archive === null || $archive->retention_state === 'deleted' || ($until !== null && $until <= time())) {
+        $gone = $archive !== null ? ($archive->retention_state === 'deleted' || ($until !== null && $until <= time()))
+            : \common\models\HistoryWorkerArchive::retentionRemoval((int) $patient->id, $studyUid) !== null;
+        if ($gone) { // архива ещё нет — готовится: буклет печатается сразу (spec/GUEST-LINKS.md)
             throw new CabinetActionException(Yii::t('medadmin', 'Срок хранения исследования вышел: буклет недоступен.'));
         }
         $share = GuestLinks::active((int) $patient->id, $studyUid);
         $url = $share !== null && $portal !== null ? $share->url((string) $portal->url) : null;
         if ($url === null) {
-            throw new CabinetActionException(Yii::t('medadmin', 'Ссылка на исследование ещё не создана: она появляется, когда архив выгружен.'));
+            throw new CabinetActionException(Yii::t('medadmin', 'Ссылки на исследование нет: портал не настроен.'));
         }
 
         return ['approval' => $approval, 'url' => $url, 'until' => $until];

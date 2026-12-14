@@ -220,7 +220,6 @@ class RetentionService
         \common\models\PatientEvent::study((int) $a->patient_id, (string) $a->study_iuid, 'archive_delete', Tr::fmt('архив удалён: {why}', ['why' => $why]));
         $copy = clone $a;
         $a->remove($why);
-        \common\models\PortalShare::closeAfterArchiveRemoved((int) $copy->patient_id, (string) $copy->study_iuid);
         $this->tellPortalRemoved($copy, $canRebuild);
     }
 
@@ -372,8 +371,8 @@ class RetentionService
         try {
             $patient = $a->patient_id !== null ? Patient::findOne((int) $a->patient_id) : null;
             $snap = $a->patient_id !== null ? PatientStudyApproval::findOne(['patient_id' => $a->patient_id, 'study_iuid' => $a->study_iuid]) : null;
-            if ($patient === null || $snap === null) {
-                return;
+            if ($patient === null || $snap === null || $snap->decision !== PatientStudyApproval::APPROVED) {
+                return; // скрытого исследования на портале нет (spec/GUEST-LINKS.md): сообщать нечего
             }
             PortalPublisher::archiveRemoved($patient, ['study_iuid' => $a->study_iuid, 'study_datetime' => $snap->study_datetime, 'mods_in_study' => $snap->modality, 'study_desc' => $snap->description], $canRebuild);
         } catch (\Throwable $e) {

@@ -17,7 +17,8 @@ use Yii;
 class StudyPublication
 {
     /**
-     * Публикацию исследования отменили (решение «приховано» или «знято»):
+     * Публикацию исследования отменили (решение «приховано» или «знято»). Ссылки на исследование не закрываются, а приостанавливаются
+     * (GuestLinks::suspend, вызывает StudyActions::decide; spec/GUEST-LINKS.md). Здесь — архивы:
      *  1) всё незавершённое останавливается: задания скачивания/сжатия/подготовки отменяются, архивы, которые ещё упаковываются или выгружаются, убираются
      *     (воркеры сами сверяются с этим и бросают начатое);
      *  2) уже выгруженный архив — по настройке storage.unpublish_days: 0 — удалить сразу (хранилище, локальный файл, запись); N — срок хранения «сегодня + N дней»
@@ -26,9 +27,6 @@ class StudyPublication
     public static function cancel(Patient $patient, string $iuid): void
     {
         $A = \common\models\StudyArchive::class;
-        if ((string) Yii::$app->settings->get('share.on_unpublish') === 'now') {
-            \common\models\PortalShare::close((int) $patient->id, $iuid, null, Tr::src('публикация отменена'));
-        }
         StudyTasks::cancel((int) $patient->id, $iuid, Tr::src('публикация отменена')); // задача архива останавливается, недоделанный архив убирает её шаблон
         foreach (ArchiveRemoval::archives($patient, $iuid) as $a) {
             if ($a->status === $A::READY && $a->upload_status === $A::UP_DONE) {

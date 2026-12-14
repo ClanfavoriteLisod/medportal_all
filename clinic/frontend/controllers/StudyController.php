@@ -103,7 +103,7 @@ class StudyController extends PatientBaseController
 
     /**
      * Выгрузить архив в хранилище заново (хранилище сменили или объект пропал): нужен локальный файл архива на сервере клиники
-     * (он остаётся, если выключено archive.delete_local_after_upload). Ссылка будет новой; пациент пока видит «Готується».
+     * (он остаётся, если выключено archive.delete_local_after_upload). Ссылка и пароль для пациента прежние; пациент пока видит «Готується».
      */
     public function actionArchiveReupload(int $id)
     {
@@ -122,7 +122,7 @@ class StudyController extends PatientBaseController
         return $this->done($patient, static fn () => StudyActions::retry($patient, $st));
     }
 
-    /** Создать архив заново: старый удаляется, исследование снова скачивается из PACS, упаковывается (новый пароль) и выгружается. */
+    /** Создать архив заново: старый удаляется, исследование снова скачивается из PACS, упаковывается (пароль прежний) и выгружается. */
     public function actionArchiveRebuild(int $id)
     {
         $patient = $this->findPatient($id);

@@ -132,7 +132,7 @@ class PortalController extends Controller
             }
             $study = ['study_iuid' => $ap->study_iuid, 'study_datetime' => $ap->study_datetime, 'mods_in_study' => $ap->modality, 'study_desc' => $ap->description];
             if ($ap->decision !== PatientStudyApproval::APPROVED) {
-                PortalPublisher::revoked($patient, $study);
+                \common\components\cabinet\GuestLinks::suspend($patient, (string) $ap->study_iuid);
                 $n++;
                 continue;
             }

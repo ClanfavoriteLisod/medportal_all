@@ -88,6 +88,13 @@ final class CommandApplier
                 case PortalCommand::SHARE_ISSUE:
                     $this->shareIssue($envelope['payload']);
                     break;
+                case PortalCommand::STUDY_DELETE:
+                    // исследование скрыто или решение снято (spec/GUEST-LINKS.md): на портале не остаётся ни исследования, ни ссылок на него;
+                    // ссылки хранит клиника и выдаёт снова при повторном подтверждении
+                    $q = ['patient_id' => (int) $envelope['payload']['patient_id'], 'study_uid' => (string) $envelope['payload']['study_uid']];
+                    \common\models\StudyShare::deleteAll($q);
+                    Study::deleteAll($q);
+                    break;
                 case PortalCommand::SHARE_REVOKE:
                     $q = ['patient_id' => (int) $envelope['payload']['patient_id'], 'study_uid' => (string) $envelope['payload']['study_uid'], 'revoked_at' => null];
                     $tag = $envelope['payload']['tag'] ?? null;
@@ -121,20 +128,38 @@ final class CommandApplier
     }
 
     /** Ссылка клиники на исследование (без срока: как кабинет, живёт, пока доступно исследование): одна действующая на исследование (прежние ссылки клиники закрываются); повтор той же команды безопасен. */
+    /**
+     * Ссылка на исследование (spec/GUEST-LINKS.md). Ссылка клиники — только отпечаток ключа, без срока; прежние ссылки клиники на это исследование закрываются.
+     * Ссылка пациента, восстановленная после повторного подтверждения, — отпечаток, срок и ключ (пациент снова может её скопировать в кабинете).
+     * Уже известный отпечаток: ссылка снова действует (закрытие снимается, срок ссылки пациента обновляется).
+     */
     private function shareIssue(array $p): void
     {
         $patientId = (int) $p['patient_id'];
         $uid = (string) $p['study_uid'];
         $hash = (string) $p['key_hash'];
-        if (\common\models\StudyShare::find()->where(['key_hash' => $hash])->exists()) {
+        $source = (string) ($p['source'] ?? 'clinic');
+        $expires = $source === 'patient' ? (int) $p['expires_at'] : \common\models\StudyShare::NO_EXPIRY;
+        $known = \common\models\StudyShare::findOne(['key_hash' => $hash]);
+        if ($known !== null) {
+            if ((int) $known->patient_id === $patientId && (string) $known->study_uid === $uid) {
+                $known->updateAttributes(['revoked_at' => null, 'expires_at' => $expires]);
+            }
+
             return;
         }
         if (Patient::findOne($patientId) === null) {
             throw new CommandException(409, 'patient_missing', 'Пациент не передан на портал.');
         }
         $now = time();
-        \common\models\StudyShare::updateAll(['revoked_at' => $now], ['patient_id' => $patientId, 'study_uid' => $uid, 'source' => 'clinic', 'revoked_at' => null]);
-        (new \common\models\StudyShare(['patient_id' => $patientId, 'study_uid' => $uid, 'key_hash' => $hash, 'source' => 'clinic', 'created_at' => $now, 'expires_at' => \common\models\StudyShare::NO_EXPIRY]))->save(false);
+        if ($source === 'clinic') {
+            \common\models\StudyShare::updateAll(['revoked_at' => $now], ['patient_id' => $patientId, 'study_uid' => $uid, 'source' => 'clinic', 'revoked_at' => null]);
+        }
+        $share = new \common\models\StudyShare(['patient_id' => $patientId, 'study_uid' => $uid, 'key_hash' => $hash, 'source' => $source, 'created_at' => $now, 'expires_at' => $expires]);
+        if ($source === 'patient') {
+            $share->setKey((string) $p['key']);
+        }
+        $share->save(false);
     }
 
     private function patient(array $p): void

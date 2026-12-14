@@ -82,7 +82,7 @@ final class VideoModule extends AppModule
 | `document` | documents + тексты SMS/email про документ | 8 |
 | `upload` | uploads, intake, буфер отправок (`buffer.*`) | 22 |
 | `cabinet` | cabinet, consent | 8 |
-| `retention` | сроки хранения и снятие с публикации (`storage.retention_*`, `storage.expiry_policy`, `document.expiry_policy`, `share.on_unpublish` …) | 14 |
+| `retention` | сроки хранения и снятие с публикации (`storage.retention_*`, `storage.expiry_policy`, `document.expiry_policy` …) | 14 |
 | `storage` | ссылки на файлы, прокси (files) | 2 |
 | `pacs` | pacs | 12 |
 | `mis` | mis | 12 |

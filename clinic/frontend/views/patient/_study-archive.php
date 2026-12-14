@@ -69,9 +69,12 @@ use yii\helpers\Html;
                                 <?php endif; ?>
                             <?php endif; ?>
                         <?php
-                        // ссылка клиники на исследование и её QR: есть, когда исследование подтверждено и архив выгружен и не просрочен
+                        // ссылка клиники на исследование: есть с подтверждения (spec/GUEST-LINKS.md) — буклет печатается сразу, пока архив готовится;
+                        // архив удалён или срок хранения вышел — не показываем
                         $ar0 = \common\models\StudyArchive::latestByStudy((int) $patient->id)[(string) $st['study_iuid']] ?? null;
-                        $gl = ($st['decision'] ?? null) === 'approved' && $ar0 !== null && $ar0->status === 'ready' && $ar0->upload_status === 'uploaded' && $ar0->retention_state !== 'deleted' ? \common\components\cabinet\GuestLinks::active((int) $patient->id, (string) $st['study_iuid']) : null;
+                        $arGone = $ar0 !== null ? ($ar0->retention_state === 'deleted' || ($ar0->expires_at !== null && (int) $ar0->expires_at <= time()))
+                            : \common\models\HistoryWorkerArchive::retentionRemoval((int) $patient->id, (string) $st['study_iuid']) !== null;
+                        $gl = ($st['decision'] ?? null) === 'approved' && !$arGone ? \common\components\cabinet\GuestLinks::active((int) $patient->id, (string) $st['study_iuid']) : null;
                         $glp = \common\models\PortalServer::current();
                         $glUrl = $gl !== null && $glp !== null ? $gl->url((string) $glp->url) : null;
                         ?>

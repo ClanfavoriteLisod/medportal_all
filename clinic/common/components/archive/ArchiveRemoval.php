@@ -10,7 +10,7 @@ use common\models\Patient;
 
 /**
  * Удаление архивов исследования вместе с файлами (spec/NAMING.md, роль «Removal»): объект в хранилище, локальный файл, запись (след — в истории
- * архивов); идущая задача архива отменяется, ссылки пациента на исследование закрываются.
+ * архивов); идущая задача архива отменяется. Ссылки на исследование не меняются (spec/GUEST-LINKS.md).
  */
 final class ArchiveRemoval
 {
@@ -28,10 +28,6 @@ final class ArchiveRemoval
             $a->remove($why);
             $n++;
         }
-        if ($n > 0) {
-            \common\models\PortalShare::closeAfterArchiveRemoved((int) $patient->id, $iuid);
-        }
-
         return $n;
     }
 
