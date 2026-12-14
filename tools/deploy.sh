@@ -10,7 +10,7 @@
 #   ./tools/deploy.sh dev --dry-run        сухой прогон: проект на сервере не меняется
 #   ./tools/deploy.sh prod --no-build      без пересборки (взять уже собранный dist/medportal-install)
 #   ./tools/deploy.sh prod --yes           без вопроса подтверждения (для prod)
-#   ./tools/deploy.sh prod --no-backup     без резервной копии перед обновлением (по умолчанию у prod и portal-prod она делается)
+#   ./tools/deploy.sh prod --no-backup     без резервной копии перед обновлением (по умолчанию она делается всегда, кроме --fast)
 #   ./tools/deploy.sh prod --no-worker-restart  не перезапускать воркеры (идёт долгая задача: скачивание, сжатие, выгрузка);
 #                                    они останутся на старом коде — команду для перезапуска установщик выведет в конце
 #   дополнительно переопределяют конфиг: --host H --user U --name N --remote-dir D --ssh-port P
@@ -24,8 +24,9 @@
 # deploy.sh prod сам переключится на main (composer install), выложит и вернёт прежнюю ветку. Перед сборкой — проверка tools/pkg.php check:
 # для prod ошибки (клон пакета не на коммите из composer.lock, правки, не запушено, не версия) останавливают выкладку, для dev — предупреждения.
 # Окружение с RELEASE=1 в конфиге (prod, portal-prod) — основное: только из main, с подтверждением, без --fast.
-# Перед обновлением основного окружения — резервная копия базы и настроек: backup-db.sh из набора с меткой before-<версия>
-#   (BACKUP_ARGS в конфиге — где проект и куда копии; по умолчанию --name <проект> → /var/backups/<проект>/). Не удалась — выкладка останавливается.
+# Перед обновлением (кроме --fast) — резервная копия базы и настроек: backup-db.sh из набора с меткой before-<версия> (выпуск)
+#   или before-<ветка>-<коммит>; у тестовых окружений хранятся 10 последних, у основных — 30. BACKUP_ARGS в конфиге — где проект
+#   и куда копии (по умолчанию --name <проект> → /var/backups/<проект>/). Не удалась — выкладка останавливается.
 # UPDATE_ARGS в конфиге — свои параметры установщика при обновлении вместо «--skip-core --name …» (хостинг: --update --dir …).
 # Нужны: ssh-доступ по ключу, bash, zip; желательно rsync (если на сервере его нет — передача через tar). Правки только в репозитории: на dev их можно заливать сразу автозагрузкой PhpStorm (tools/phpstorm-deploy.sh), но источник — git.
 set -Eeuo pipefail
@@ -103,13 +104,16 @@ if (( INSTALL )); then
     echo "== первая установка окружения $ENV_ (интерактивно)"
     ssh -t -p "$SSH_PORT" "$SSH_USER@$HOST" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER --name '$NAME' $INSTALL_ARGS $( ((DRY)) && echo --dry-run )"
 else
-    if (( ${BACKUP:-$RELEASE} )); then
-        ver="$(git -C "$here" describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null || git -C "$here" rev-parse --short HEAD)"
+    [[ -n "$BACKUP" ]] || { (( RELEASE || ! FAST )) && BACKUP=1 || BACKUP=0; }  # быстрое обновление dev — без копии
+    if (( BACKUP )); then
+        ver="$(git -C "$here" describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null \
+            || echo "$(git -C "$here" rev-parse --abbrev-ref HEAD | tr '/' '-')-$(git -C "$here" rev-parse --short HEAD)")"
+        keep=$( (( RELEASE )) && echo 30 || echo 10 )
         echo "== резервная копия базы и настроек перед обновлением (before-$ver)"
         if (( DRY )); then
-            echo "[dry-run] ./backup-db.sh ${BACKUP_ARGS:---name $NAME} --label before-$ver"
+            echo "[dry-run] ./backup-db.sh ${BACKUP_ARGS:---name $NAME} --keep $keep --label before-$ver"
         else
-            "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./backup-db.sh ${BACKUP_ARGS:---name '$NAME'} --label 'before-$ver'" \
+            "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./backup-db.sh ${BACKUP_ARGS:---name '$NAME'} --keep $keep --label 'before-$ver'" \
                 || { echo "резервная копия не создана — обновление не начато. Причина выше; без копии: --no-backup" >&2; exit 1; }
         fi
     fi
