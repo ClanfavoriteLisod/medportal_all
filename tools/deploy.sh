@@ -4,6 +4,7 @@
 #   ./tools/deploy.sh dev                  сборка + выкладка в тестовое окружение (tools/deploy/dev.conf)
 #   ./tools/deploy.sh portal-dev           тестовый портал пациента на том же сервере (tools/deploy/portal-dev.conf: PACKAGE, INSTALLER)
 #   ./tools/deploy.sh prod                 то же в основное окружение (tools/deploy/prod.conf); спросит подтверждение
+#   ./tools/deploy.sh portal-prod          портал пациента на хостинге (tools/deploy/portal-prod.conf: из main, установщик хостинга --update)
 #   ./tools/deploy.sh dev --install        ПЕРВАЯ установка окружения (виртуальный хост, БД, воркеры) — интерактивно
 #   ./tools/deploy.sh dev --fast           быстро (dev): файлы, миграции, воркеры, кэш кода — без проверок Apache, прав, служб
 #   ./tools/deploy.sh dev --dry-run        сухой прогон: проект на сервере не меняется
@@ -21,14 +22,16 @@
 # Версии: prod выкладывается только из ветки main medportal_all (версии пакетов с тегом, tools/release.sh): если сейчас другая ветка,
 # deploy.sh prod сам переключится на main (composer install), выложит и вернёт прежнюю ветку. Перед сборкой — проверка tools/pkg.php check:
 # для prod ошибки (клон пакета не на коммите из composer.lock, правки, не запушено, не версия) останавливают выкладку, для dev — предупреждения.
-# Нужны: ssh-доступ по ключу, bash, zip; желательно rsync. Правки только в репозитории: на dev их можно заливать сразу автозагрузкой PhpStorm (tools/phpstorm-deploy.sh), но источник — git.
+# Окружение с RELEASE=1 в конфиге (prod, portal-prod) — основное: только из main, с подтверждением, без --fast.
+# UPDATE_ARGS в конфиге — свои параметры установщика при обновлении вместо «--skip-core --name …» (хостинг: --update --dir …).
+# Нужны: ssh-доступ по ключу, bash, zip; желательно rsync (если на сервере его нет — передача через tar). Правки только в репозитории: на dev их можно заливать сразу автозагрузкой PhpStorm (tools/phpstorm-deploy.sh), но источник — git.
 set -Eeuo pipefail
 tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же deploy.sh)
 here="$(dirname "$tools")"                   # корень репозитория (dist/ — в нём)
 ENV_="${1:-}"; [[ "$ENV_" =~ ^[a-z0-9-]+$ && -f "$tools/deploy/$ENV_.conf" ]] || { sed -n 2,20p "$0"; echo; echo "Укажите окружение: имя файла tools/deploy/<имя>.conf ($(cd "$tools/deploy" && ls *.conf 2>/dev/null | sed 's/\.conf$//' | tr '\n' ' '))." >&2; exit 2; }
 shift
 [[ -f "$tools/deploy/$ENV_.conf" ]] || { echo "нет $tools/deploy/$ENV_.conf" >&2; exit 1; }
-HOST="" SSH_USER=root SSH_PORT=22 NAME="" REMOTE_DIR="" INSTALL_ARGS="" PACKAGE=medportal-install INSTALLER=install-medportal.sh
+HOST="" SSH_USER=root SSH_PORT=22 NAME="" REMOTE_DIR="" INSTALL_ARGS="" PACKAGE=medportal-install INSTALLER=install-medportal.sh RELEASE="" UPDATE_ARGS="" TITLE=""
 # shellcheck disable=SC1090
 source "$tools/deploy/$ENV_.conf"
 BUILD=1 DRY=0 INSTALL=0 YES=0 RESTART=1 FAST=0
@@ -54,12 +57,13 @@ done
 SRC="$here/dist/$PACKAGE"
 SSH=(ssh -p "$SSH_PORT" -o ConnectTimeout=10 "$SSH_USER@$HOST")
 
-echo "== окружение: $ENV_  ($SSH_USER@$HOST, проект $NAME, /var/www/$NAME/public)$( ((RESTART)) || echo ', воркеры НЕ перезапускаются')"
-[[ "$ENV_" == prod && $FAST -eq 1 ]] && { echo "--fast — только для тестовых окружений, не для prod" >&2; exit 2; }
-if [[ "$ENV_" == prod && $YES -eq 0 && $DRY -eq 0 ]]; then
-    read -r -p "Обновить ОСНОВНУЮ клинику ($NAME)? Введите prod: " a; [[ "$a" == prod ]] || { echo "отменено"; exit 1; }
+echo "== окружение: $ENV_  ($SSH_USER@$HOST, проект $NAME, $( [[ -n "$UPDATE_ARGS" ]] && echo "$INSTALLER $UPDATE_ARGS" || echo "/var/www/$NAME/public"))$( ((RESTART)) || echo ', воркеры НЕ перезапускаются')"
+[[ -n "$RELEASE" ]] || { [[ "$ENV_" == prod ]] && RELEASE=1 || RELEASE=0; }
+(( RELEASE )) && (( FAST )) && { echo "--fast — только для тестовых окружений, не для $ENV_" >&2; exit 2; }
+if (( RELEASE && ! YES && ! DRY )); then
+    read -r -p "Обновить ОСНОВНОЕ окружение $ENV_ (${TITLE:-$NAME})? Введите prod: " a; [[ "$a" == prod ]] || { echo "отменено"; exit 1; }
 fi
-if [[ "$ENV_" == prod ]]; then
+if (( RELEASE )); then
     cur="$(git -C "$here" rev-parse --abbrev-ref HEAD)"
     if [[ "$cur" != main ]]; then
         [[ -z "$(git -C "$here" status --porcelain --untracked-files=no)" ]] || { echo "в medportal_all незакоммиченные правки (ветка $cur): prod выкладывается из main" >&2; exit 1; }
@@ -71,7 +75,7 @@ if [[ "$ENV_" == prod ]]; then
         git -C "$here" merge -q --ff-only origin/main
         (cd "$here" && composer install --no-interaction --no-scripts --prefer-source -q)
     fi
-    php "$tools/pkg.php" check prod || { echo "prod не выложен: исправьте ошибки выше (выпуск — tools/release.sh, срочная правка — tools/hotfix.sh)" >&2; exit 1; }
+    php "$tools/pkg.php" check prod || { echo "$ENV_ не выложен: исправьте ошибки выше (выпуск — tools/release.sh, срочная правка — tools/hotfix.sh)" >&2; exit 1; }
 else
     php "$tools/pkg.php" check dev || true
 fi
@@ -80,10 +84,10 @@ fi
 "${SSH[@]}" true || { echo "нет ssh-доступа к $SSH_USER@$HOST (нужен вход по ключу)" >&2; exit 1; }
 
 echo "== передача на $SSH_USER@$HOST:$REMOTE_DIR"
-if command -v rsync >/dev/null 2>&1; then
+if command -v rsync >/dev/null 2>&1 && "${SSH[@]}" "command -v rsync" >/dev/null 2>&1; then
     rsync -az --delete --info=stats1 -e "ssh -p $SSH_PORT" "$SRC/" "$SSH_USER@$HOST:$REMOTE_DIR/"
 else
-    echo "(rsync не найден: передаю целиком через tar)"
+    echo "(rsync нет здесь или на сервере: передаю целиком через tar)"
     tar -C "$SRC" -cf - . | "${SSH[@]}" "rm -rf '$REMOTE_DIR' && mkdir -p '$REMOTE_DIR' && tar -xf - -C '$REMOTE_DIR'"
 fi
 
@@ -92,6 +96,10 @@ if (( INSTALL )); then
     ssh -t -p "$SSH_PORT" "$SSH_USER@$HOST" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER --name '$NAME' $INSTALL_ARGS $( ((DRY)) && echo --dry-run )"
 else
     echo "== обновление на сервере"
-    "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER $( ((FAST)) && echo --fast || echo --skip-core ) --name '$NAME' --yes $( ((DRY)) && echo --dry-run ) $( ((RESTART)) || echo --no-worker-restart )"
+    if [[ -n "$UPDATE_ARGS" ]]; then # свой установщик (хостинг портала): свои параметры обновления
+        "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER $UPDATE_ARGS --yes $( ((DRY)) && echo --dry-run )"
+    else
+        "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER $( ((FAST)) && echo --fast || echo --skip-core ) --name '$NAME' --yes $( ((DRY)) && echo --dry-run ) $( ((RESTART)) || echo --no-worker-restart )"
+    fi
 fi
 echo "== готово ($ENV_)"

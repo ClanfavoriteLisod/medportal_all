@@ -15,6 +15,7 @@
 | **IdeSetup** | `tools/ide-setup.sh` | Настроить рабочую копию: `composer install`, автозагрузка на dev, репозитории в PhpStorm. После нового пакета или смены ветки пакетов |
 | **ReleaseDryRun** | `tools/release.sh --dry-run` | Показать, что сделает выпуск (теги пакетов, `dev` → `main`), ничего не меняя |
 | **Release** | `tools/release.sh` | Выпуск в prod: теги пакетам, `dev` → `main`, тег версии. Только по решению Максима |
+| **PortalProdDeploy** | `tools/deploy.sh portal-prod` | Выложить **основной портал** пациента на хостинг из `main` (спросит подтверждение; SSH-ключ и параметры — `tools/deploy/portal-prod.conf`, DEV-START.md «Ключ SSH для хостинга портала»). При выпуске — **перед** ProdDeploy |
 | **ProdDeploy** | `tools/deploy.sh prod --no-worker-restart` | Выложить **prod** из `main` (спросит подтверждение). Воркеры **не перезапускаются** — остаются на старом коде, пока их не перезапустить (команду выводит установщик в конце; `tools/remote.sh prod restart`) |
 
 Ещё без задачи запуска: `tools/remote.sh <окружение> status | log [имя]` (состояние и журнал воркеров), `tools/deploy/clone-prod-to-dev.sh` (данные prod → dev, на сервере), `tools/deploy/load-portal-dump.sh` (дамп портала с хостинга → portal-dev).
@@ -30,3 +31,4 @@
 | Код воркеров, а файлы залиты автозагрузкой | **DevRestart** |
 | Новый пакет medportal или библиотека composer | **IdeSetup**, затем **DevDeploy** |
 | Данные, которые нужно передать порталу заново (ссылки, адреса, исследования) | после выкладки — команда на сервере клиники, её называет задача (например, `php yii portal/resync`) |
+| Выпуск в prod (по решению Максима) | **Release** → **PortalProdDeploy** → **ProdDeploy** → `tools/remote.sh prod restart` (воркеры на новый код) → команды на сервере, если их называют задачи выпуска |

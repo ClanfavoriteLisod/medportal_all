@@ -45,7 +45,8 @@ PhpStorm показывает «Ветки разошлись», когда medp
 
 1. `./tools/release.sh --dry-run` (ReleaseDryRun) — посмотреть, что будет сделано.
 2. `./tools/release.sh` (Release): пакетам — теги, `dev` сливается в `main`, `composer.lock` в `main` — на эти теги, тег версии medportal_all (`--minor`, `--major` — не patch-версия).
-3. `./tools/deploy.sh prod` (ProdDeploy): выкладывает только из `main`, перед сборкой проверяет, что пакеты ровно на коммитах из `composer.lock`, без правок, запушены и с тегами.
+3. `./tools/deploy.sh portal-prod` (PortalProdDeploy): портал пациента на хостинге — первым, из `main`, установщик хостинга `--update`.
+4. `./tools/deploy.sh prod` (ProdDeploy): выкладывает только из `main`, перед сборкой проверяет, что пакеты ровно на коммитах из `composer.lock`, без правок, запушены и с тегами.
 
 ## Срочная правка prod
 
@@ -70,6 +71,7 @@ PhpStorm показывает «Ветки разошлись», когда medp
 | `tools/release.sh` | Release, ReleaseDryRun | выпуск: теги, `dev` → `main` |
 | `tools/hotfix.sh` | — | срочная правка prod (`start` / `finish`) |
 | `tools/deploy.sh prod` | ProdDeploy | выкладка на prod, только из `main` |
+| `tools/deploy.sh portal-prod` | PortalProdDeploy | портал пациента на хостинге (по SSH-ключу), только из `main`; перед ProdDeploy |
 | `tools/phpstorm-deploy.sh` | — | только переписать соответствия автозагрузки (обычно его вызывает `ide-setup.sh`) |
 | `tools/pkg.php` | — | помощник скриптов: список пакетов, проверка клонов против `composer.lock` |
 
