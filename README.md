@@ -31,7 +31,7 @@
 | `tools/installer/` | шаблон установщика `install-project.sh.tpl`, `project-setup.php` (ключи и обновление установленного проекта), `fix-permissions.sh`, `backup-db.sh` |
 | `tools/apps/<проект>/` | `installer.conf` (значения установщика), `scripts/` (README набора, `setup-data-disk.sh`, установщик портала для хостинга), у портала `remove.txt` |
 | `tools/apps/empty/` | основа без приложения: `build.sh` проверяет, что основа (medportal-core + скелет) самостоятельна |
-| `tools/deploy/` | настройки окружений `dev.conf`, `prod.conf` для `deploy.sh`, служебные скрипты стенда |
+| `tools/deploy/` | настройки окружений для `deploy.sh` (`dev`, `prod`, `portal-dev`, `portal-prod`; свои параметры ПК — `*.local.conf`, не в git), служебные скрипты стенда, `BACKUPS.md` — копии базы при выкладке |
 | `tools/*.py` | `i18n-check.py` (переводы), `gen-codes.py` (коды текстов БД), `core-check.py` (основа и пакеты самостоятельны), `venv.sh` (Python из `.venv`) |
 | `spec/` | ТЗ разработки (на сервер не ставится) |
 | `STATE.md` | состояние проекта, правила, журнал |

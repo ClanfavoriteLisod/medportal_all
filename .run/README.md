@@ -20,6 +20,8 @@
 
 Ещё без задачи запуска: `tools/remote.sh <окружение> status | log [имя]` (состояние и журнал воркеров), `tools/deploy/clone-prod-to-dev.sh` (данные prod → dev, на сервере), `tools/deploy/load-portal-dump.sh` (дамп портала с хостинга → portal-dev).
 
+Резервные копии базы и настроек при выкладке (что, где, как вернуть) — [`tools/deploy/BACKUPS.md`](../tools/deploy/BACKUPS.md).
+
 ## Что запускать после изменений
 
 | Что изменилось | Что запустить |
