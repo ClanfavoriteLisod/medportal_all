@@ -19,7 +19,7 @@ cmd="${1:-}"; shift || true
 case "$cmd" in
 start)
     clean "$here"
-    git fetch -q origin --tags
+    git fetch -q --force origin --tags || die "medportal_all: не удалось git fetch"
     git checkout -q "$MAIN"
     git merge -q --ff-only "origin/$MAIN"
     "${COMPOSER[@]}" install   # клоны пакетов — на версиях prod
@@ -45,7 +45,7 @@ finish)
         clean "$dir"
         base="${b#hotfix/}"
         [ "$(git -C "$dir" rev-list --count "$base..HEAD")" != 0 ] || die "$name: в $b нет коммитов после $base"
-        git -C "$dir" fetch -q origin --tags
+        git -C "$dir" fetch -q --force origin --tags || die "$name: не удалось git fetch"
         last="$(git -C "$dir" tag -l 'v*' --sort=-v:refname | head -1)"
         new="$(php tools/pkg.php next "$last" patch)"
         git -C "$dir" tag -a "$new" -m "Срочная правка от $base"
@@ -65,7 +65,7 @@ finish)
         git commit -q -m "Срочная правка: ${changed[*]}"
     fi
     [ "$(git rev-list --count "origin/$MAIN..HEAD")" != 0 ] || die "в $MAIN нет новых коммитов — нечего выпускать"
-    git fetch -q origin --tags
+    git fetch -q --force origin --tags || die "medportal_all: не удалось git fetch"
     last_main="$(git tag -l 'v*' --sort=-v:refname | head -1)"
     new_main="$(php tools/pkg.php next "${last_main:--}" patch)"
     git tag -a "$new_main" -m "Срочная правка $new_main"

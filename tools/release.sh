@@ -36,7 +36,8 @@ COMPOSER=(composer --no-interaction --no-scripts --prefer-source)
 # 1. проверки
 [ "$(git rev-parse --abbrev-ref HEAD)" = "$DEV" ] || die "medportal_all должен быть на ветке $DEV"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || die "в medportal_all незакоммиченные правки"
-git fetch -q origin --tags
+# --force: CI переставляет тег предрелиза branch-dev на каждый push; без него fetch падает (would clobber existing tag)
+git fetch -q --force origin --tags || die "medportal_all: не удалось git fetch"
 [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$DEV")" ] || die "$DEV не совпадает с origin/$DEV: сначала pull/push"
 git rev-parse -q --verify "origin/$MAIN" >/dev/null || die "нет ветки origin/$MAIN"
 php tools/pkg.php check release || die "исправьте ошибки выше (пакеты и composer.lock dev)"
@@ -45,7 +46,7 @@ php tools/pkg.php check release || die "исправьте ошибки выше
 declare -a PLAN_NEW=()   # "<каталог> <тег> <коммит>"
 echo "== пакеты"
 while IFS=$'\t' read -r name short dir ref ver; do
-    git -C "$dir" fetch -q origin --tags
+    git -C "$dir" fetch -q --force origin --tags || die "$name: не удалось git fetch"
     have="$(git -C "$dir" tag --points-at "$ref" -l 'v*' --sort=-v:refname | head -1)"
     last="$(git -C "$dir" tag -l 'v*' --sort=-v:refname | head -1)"
     if [ -n "$have" ]; then
