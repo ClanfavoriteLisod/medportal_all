@@ -26,6 +26,7 @@ class StudyPublication
      */
     public static function cancel(Patient $patient, string $iuid): void
     {
+        \common\components\hold\StudyHoldActions::cancel((int) $patient->id, $iuid); // ожидание разрешения уходит со страницы (spec/STUDY-HOLD.md)
         $A = \common\models\StudyArchive::class;
         StudyTasks::cancel((int) $patient->id, $iuid, Tr::src('публикация отменена')); // задача архива останавливается, недоделанный архив убирает её шаблон
         foreach (ArchiveRemoval::archives($patient, $iuid) as $a) {

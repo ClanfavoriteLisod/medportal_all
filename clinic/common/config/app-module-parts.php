@@ -72,6 +72,12 @@ return [
                 ],
             ],
     ],
+    'study_hold' => [
+        'extensions' => [
+                // шаг «Ожидание разрешения» задачи архива (spec/STUDY-HOLD.md)
+                'task.step' => ['hold.wait' => \common\components\hold\steps\HoldWaitStep::class],
+            ],
+    ],
     'patient' => [
         'blocks' => [
                 'medadmin.patient' => [

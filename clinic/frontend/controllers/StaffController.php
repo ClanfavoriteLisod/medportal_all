@@ -58,6 +58,8 @@ abstract class StaffController extends SecuredController
             'portal-unlock' => ['post'],
             'portal-open' => ['post'],
             'sms-toggle' => ['post'],
+            'allow' => ['post'],
+            'skip' => ['post'],
             'contacts-save' => ['post'],
             'email-save' => ['post'],
             'email-mis' => ['post'],

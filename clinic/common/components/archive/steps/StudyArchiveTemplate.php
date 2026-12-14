@@ -45,6 +45,8 @@ final class StudyArchiveTemplate implements Tasks\Template
     public function steps(array $params): array
     {
         return [
+            // ожидание разрешения врача (модуль study_hold, spec/STUDY-HOLD.md): параметр hold ставит StudyTasks::create по правилу группы
+            ['kind' => 'hold.wait', 'per' => 'task', 'enabled' => !empty($params['hold']), 'why' => 'исследование не ждёт разрешения'],
             ['kind' => 'pacs.download', 'per' => 'item'],
             ['kind' => 'dicom.compress', 'per' => 'item', 'enabled' => RecompressFormat::codec((string) ($params['recompress'] ?? '')) !== null, 'why' => '«Сжимать снимки» — нет'],
             ['kind' => 'dicom.dicomdir', 'per' => 'item', 'enabled' => (bool) ($params['dicomdir'] ?? false), 'why' => '«Создавать DICOMDIR» выключено'],

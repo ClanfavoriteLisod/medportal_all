@@ -107,6 +107,9 @@ final class StudyActions
             if ($cabinetNote !== null) {
                 $result[1] .= ' ' . $cabinetNote;
             }
+            if ($decision === \common\models\PatientStudyApproval::APPROVED && \common\models\StudyHold::of((int) $patient->id, $iuid)?->isWaiting()) {
+                $result[1] .= ' ' . Yii::t('medadmin', 'Архив будет подготовлен после разрешения врача (страница «Ожидают разрешения»).');
+            }
         }
 
         return $result;

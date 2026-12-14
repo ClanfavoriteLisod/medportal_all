@@ -59,12 +59,14 @@ final class StudyTasks
             ]);
             $a->password = \common\models\StudyPassword::encryptedFor((int) $patient->id, $iuid, static fn (): string => ArchivePassword::generate((int) Yii::$app->settings->get('archive.password_length'))); // пароль пары постоянный (spec/GUEST-LINKS.md)
             $a->save(false);
+            // исследование группы «ждать разрешения» (spec/STUDY-HOLD.md): первый шаг задачи — ожидание разрешения врача
+            $params = (new StudyArchiveTemplate())->params() + ['hold' => \common\components\hold\StudyHoldActions::holdFor($patient, $st, $userId)];
             $task = Tasks\Engine::create(StudyArchiveTemplate::KIND, [
                 'patient_id' => (int) $patient->id, 'created_by' => $userId, 'ref_type' => 'study_archive', 'ref_id' => (int) $a->id, 'title' => mb_strimwidth($label, 0, 255, '…'),
             ], [[
                 'study_iuid' => $iuid, 'pacs_server_id' => isset($st['server_id']) ? (int) $st['server_id'] : null,
                 'units' => (int) ($st['num_instances'] ?? 0) ?: null, 'label' => $label,
-            ]]);
+            ]], $params);
             $a->updateAttributes(['task_id' => (int) $task->id]);
             $tx->commit();
         } catch (\Throwable $e) {

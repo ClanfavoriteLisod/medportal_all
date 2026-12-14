@@ -12,6 +12,9 @@ use yii\helpers\Html;
 ?>
                     <div class="col-xl-3 col-md-6"><div class="pv-sub"><div class="pv-cap"><?= Yii::t('medadmin', 'Архив для пациента') ?></div>
 <?= $this->render('_study-steps', ['pipe' => $pipe, 'pipeErr' => $pipeErr]) ?>
+                            <?php if (($st['decision'] ?? null) === 'approved' && \common\modules\ModuleRegistry::isEnabled('study_hold') && ($hold = \common\components\hold\StudyHoldView::waitingFor((int) $patient->id, (string) $st['study_iuid'])) !== null): ?>
+                                <?= $this->render('@frontend/views/study-hold/_card', ['hold' => $hold, 'patient' => $patient]) ?>
+                            <?php endif; ?>
                             <?php if ($ar !== null): ?>
                                 <?php
                                 // подпись состояния архива, размер, срок, открытия и действия
