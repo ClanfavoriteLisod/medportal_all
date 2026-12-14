@@ -26,6 +26,7 @@
 # UPDATE_ARGS в конфиге — свои параметры установщика при обновлении вместо «--skip-core --name …» (хостинг: --update --dir …).
 # Нужны: ssh-доступ по ключу, bash, zip; желательно rsync (если на сервере его нет — передача через tar). Правки только в репозитории: на dev их можно заливать сразу автозагрузкой PhpStorm (tools/phpstorm-deploy.sh), но источник — git.
 set -Eeuo pipefail
+{ # весь скрипт в скобках: bash читает его целиком до запуска — при переключении на main файл в рабочей копии меняется, а выполнение идёт по прочитанному
 tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же deploy.sh)
 here="$(dirname "$tools")"                   # корень репозитория (dist/ — в нём)
 ENV_="${1:-}"; [[ "$ENV_" =~ ^[a-z0-9-]+$ && -f "$tools/deploy/$ENV_.conf" ]] || { sed -n 2,20p "$0"; echo; echo "Укажите окружение: имя файла tools/deploy/<имя>.conf ($(cd "$tools/deploy" && ls *.conf 2>/dev/null | sed 's/\.conf$//' | tr '\n' ' '))." >&2; exit 2; }
@@ -103,3 +104,5 @@ else
     fi
 fi
 echo "== готово ($ENV_)"
+exit 0
+}
