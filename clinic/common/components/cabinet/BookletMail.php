@@ -230,6 +230,8 @@ final class BookletMail
         (new Notification([
             'patient_id' => (int) $patient->id, 'channel' => Notification::EMAIL, 'ref_uid' => $ref, 'kind' => $kind . '-' . (int) (microtime(true) * 1000), 'address' => $to,
             'subject' => $subject, 'text' => trim($tpl->renderer($lang, ['mask' => true])->text() . "\n" . implode("\n", array_column($extra, 'name'))), 'status' => Notification::SENT, 'attempts' => 1, 'created_at' => time(), 'sent_at' => time(),
+            // как у воркера рассылки: почта пишет в файл — письмо «отправлено», но с предупреждением
+            'error' => $r['fileTransport'] ? 'ВНИМАНИЕ: почта пишет письма в файл (useFileTransport=true) — наружу не отправлено.' : null,
         ]))->save(false);
     }
 }
