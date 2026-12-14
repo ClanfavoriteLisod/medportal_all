@@ -35,6 +35,12 @@ class PatientCabinet extends ActiveRecord
         return '{{%patient_cabinet}}';
     }
 
+    /** Пациент должен сменить выданный пароль, прежде чем пользоваться кабинетом: признак от клиники и настройка auth.force_password_change. */
+    public function mustChangePassword(): bool
+    {
+        return (int) $this->must_change_password === 1 && (bool) \Yii::$app->settings->get('auth.force_password_change');
+    }
+
     public function getPatient()
     {
         return $this->hasOne(Patient::class, ['id' => 'patient_id']);
