@@ -79,10 +79,10 @@ final class StudyHoldView
         return ['warning', Yii::t('medadmin', 'строка {n}, галочки нет', ['n' => (int) $h->sheet_row])];
     }
 
-    /** Таблица врачей подключена (часть 3 spec/STUDY-HOLD.md). */
+    /** Таблица врачей подключена (настройки study_hold.sheet_*). */
     public static function sheetConfigured(): bool
     {
-        return false;
+        return StudyHoldSheetCheck::configured();
     }
 
     /** Кто и как разрешил. */

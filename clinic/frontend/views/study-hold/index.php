@@ -24,7 +24,14 @@ $study = static function (?common\models\PatientStudyApproval $ap): string {
     <div class="card ma-head mb-3"><div class="card-body">
     <h1><?= Html::encode($this->title) ?></h1>
     <p class="text-muted"><?= Yii::t('medadmin', 'Подтверждённые исследования, которые выгружаются пациенту только после разрешения врача. Ссылка и буклет у пациента уже есть, он видит «Готовится». Разрешение — галочка врача в его таблице или кнопка «Разрешаю выдачу»; мед.администратор может отметить «Врач разрешил».') ?></p>
-    <?php if (!$configured): ?><p class="small text-muted mb-0"><?= Yii::t('medadmin', 'Таблица врачей не подключена: разрешение — только кнопкой.') ?></p><?php endif; ?>
+    <?php if (!$configured): ?><p class="small text-muted mb-0"><?= Yii::t('medadmin', 'Таблица врачей не подключена: разрешение — только кнопкой.') ?></p>
+    <?php else: $sheetState = \common\models\StudyHoldSheet::state(); ?>
+        <p class="small mb-0 <?= $sheetState !== null && !$sheetState->ok ? 'text-danger' : 'text-muted' ?>">
+            <?php if ($sheetState === null || $sheetState->read_at === null): ?><?= Yii::t('medadmin', 'Таблица врачей ещё не читалась: она читается, только пока кто-то ждёт разрешения.') ?>
+            <?php elseif ($sheetState->ok): ?><?= Yii::t('medadmin', 'Таблица врачей прочитана {date}: строк {n}.', ['date' => date('d.m.Y H:i', (int) $sheetState->read_at), 'n' => (int) $sheetState->rows]) ?>
+            <?php else: ?><?= Yii::t('medadmin', 'Таблица врачей не прочитана {date}: {error}', ['date' => date('d.m.Y H:i', (int) $sheetState->read_at), 'error' => (string) $sheetState->error]) ?><?php endif; ?>
+        </p>
+    <?php endif; ?>
     </div></div>
 
     <?php if (Yii::$app->session->hasFlash('danger')): ?>

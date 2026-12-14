@@ -28,6 +28,7 @@ return [
             'pacs' => ['label' => Yii::t('app', 'PACS'), 'route' => 'pacs/index'],
             'portal' => ['label' => Yii::t('app', 'Портал пациента'), 'route' => 'portal/index'],
             'misdoc' => ['label' => Yii::t('app', 'Документы из МИС'), 'route' => 'misdoc/index', 'module' => 'misdoc'],
+            'study-hold-sheet' => ['label' => Yii::t('app', 'Таблица врачей (Google)'), 'route' => 'study-hold-sheet/index', 'module' => 'study_hold'],
         ],
     ],
     'monitoring' => [

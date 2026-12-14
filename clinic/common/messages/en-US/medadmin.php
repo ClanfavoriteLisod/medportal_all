@@ -1558,4 +1558,7 @@ return [
     'Разрешить выдачу исследования пациенту? Архив начнёт готовиться и будет выгружен пациенту.' => 'Approve releasing the study to the patient? The archive will be prepared and uploaded to the patient.',
     'врач в кабинете — {who}' => 'doctor in the cabinet — {who}',
     'врач разрешил выдачу в кабинете: «Разрешаю выдачу»' => 'the doctor approved release in the cabinet: “I approve release”',
+    'Таблица врачей ещё не читалась: она читается, только пока кто-то ждёт разрешения.' => 'The doctors\' sheet has not been read yet: it is read only while something is awaiting approval.',
+    'Таблица врачей не прочитана {date}: {error}' => 'The doctors\' sheet could not be read {date}: {error}',
+    'Таблица врачей прочитана {date}: строк {n}.' => 'The doctors\' sheet was read {date}: {n} rows.',
 ];

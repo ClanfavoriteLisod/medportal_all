@@ -13,6 +13,7 @@ declare(strict_types=1);
  *   retention       политика хранения (Син-12)                  — ЕСТЬ
  *   upload-intake   забор отправок пациентов с портала, проверка файлов (zip-бомбы, DICOM, дубли), состояния порталу (Син-5, Б-10, А-15) — ЕСТЬ
  *   live-hub        хаб живых событий (SSE): ход подготовки исследований без постоянных запросов браузера — ЕСТЬ
+ *   study-hold-sheet  таблица врачей Google Sheets → разрешения на выдачу (модуль study_hold; читает только при ждущих задачах) — ЕСТЬ
  *   portal-fetch    забор событий портала: скачивания, заявки «Підготувати образ» (Син-13) — ЕСТЬ
  */
 return [
@@ -42,6 +43,10 @@ return [
     'misdoc-sync' => [
         'class' => \console\workers\MisdocSyncWorker::class,
         'intervalSetting' => 'misdoc.interval',
+    ],
+    'study-hold-sheet' => [
+        'class' => \console\workers\StudyHoldSheetWorker::class,
+        'intervalSetting' => 'study_hold.poll_sec',
     ],
     'staff-notifier' => [
         'class' => \console\workers\StaffNotifierWorker::class,

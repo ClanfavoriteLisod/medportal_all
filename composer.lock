@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "29d185ca8728de4688954ed877894ed7",
+    "content-hash": "59058c6cb7fb5853bb60c22b4bdfcbdc",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "6f9dc648d6474c48eb082d5273dea9e4af344ab0"
+                "reference": "3daf34011d9c3227ad376f427a0f7980e779d24c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/6f9dc648d6474c48eb082d5273dea9e4af344ab0",
-                "reference": "6f9dc648d6474c48eb082d5273dea9e4af344ab0",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/3daf34011d9c3227ad376f427a0f7980e779d24c",
+                "reference": "3daf34011d9c3227ad376f427a0f7980e779d24c",
                 "shasum": ""
             },
             "require": {
@@ -1234,6 +1234,42 @@
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-dicomtools/issues"
             },
             "time": "2026-12-13T16:34:19+00:00"
+        },
+        {
+            "name": "medportal/google-sheets",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:ClanfavoriteLisod/medportal-google-sheets.git",
+                "reference": "2fa5e5051df1efd551c51bc71dc022d5288d3610"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-google-sheets/zipball/2fa5e5051df1efd551c51bc71dc022d5288d3610",
+                "reference": "2fa5e5051df1efd551c51bc71dc022d5288d3610",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.2",
+                "ext-curl": "*",
+                "ext-json": "*",
+                "ext-openssl": "*"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Medportal\\GoogleSheets\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "Чтение таблиц Google Sheets для medportal: сервисный аккаунт Google (JWT, токен), values.get, колонки по букве или заголовку. Только чтение, без библиотеки google/apiclient; ничего не знает о пациентах.",
+            "support": {
+                "source": "https://github.com/ClanfavoriteLisod/medportal-google-sheets/tree/main",
+                "issues": "https://github.com/ClanfavoriteLisod/medportal-google-sheets/issues"
+            },
+            "time": "2026-12-14T13:52:03+02:00"
         },
         {
             "name": "medportal/ldap",
