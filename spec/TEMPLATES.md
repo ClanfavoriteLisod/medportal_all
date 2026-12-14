@@ -1,5 +1,7 @@
 # Шаблоны документов пациенту — конструктор из блоков
 
+> **Раскладка кода изменилась (2026-12-11 — 2026-12-12):** основа и инфраструктура — composer-пакеты `medportal/<имя>` (репозитории `medportal-<имя>`, в разработке `vendor/medportal/<имя>`), общее клиники и портала — пакет `medportal/common`, `clinic/` и `portal/` — полные приложения Yii2; папок `platform/`, `skeleton/`, `shared/`, `modules/` больше нет, пути с ними ниже — исторические (пространства имён классов те же). Где что лежит сейчас — `README.md` и `STATE.md`.
+
 Модуль «Печать и отправка пациенту» (`handout`). Цель — все документы пациенту (буклеты, инструкция, письма) правятся в backend без разработчика:
 состав и порядок блоков, тексты на трёх языках, вид блоков (их шаблоны — код), общее оформление.
 
@@ -11,7 +13,7 @@
 | Что | Где правят | Где лежит |
 |---|---|---|
 | Документ — дерево блоков, тексты по языкам, тема письма | backend → Шаблоны документов → документ (конструктор, `handout-doc/edit`) | по умолчанию — JSON у модуля-владельца (`TplSource::defaultDocument()`); изменённый — `handout_document` |
-| Тип блока — поля + шаблоны Twig: печать и PDF, письмо, текст письма, CSS | backend → Шаблоны документов → Типы блоков (`handout-block/edit`) | встроенные — `modules/handout/clinic/common/components/handout/tpl/blocks/<код>/` (`block.json`, `print.twig`, `mail.twig`, `text.twig`, `style.css`); изменённые и свои — `handout_block_type` |
+| Тип блока — поля + шаблоны Twig: печать и PDF, письмо, текст письма, CSS | backend → Шаблоны документов → Типы блоков (`handout-block/edit`) | встроенные — `clinic/common/components/handout/tpl/blocks/<код>/` (`block.json`, `print.twig`, `mail.twig`, `text.twig`, `style.css`); изменённые и свои — `handout_block_type` |
 | Оформление — цвета, шрифты, письмо, свой CSS | backend → Оформление (`handout-block/theme`) | `handout_document`, код `_theme`; по умолчанию — `Tpl::THEME_DEFAULT` |
 | Рамка документа (CSS листа, оболочка письма, текста) | тип блока `frame` | `tpl/blocks/frame/` |
 | Версии (всё, что сохраняли) | «Версии» на каждой странице | `handout_version` (`kind`: document, block, theme; `body` NULL — «вернули по умолчанию») |

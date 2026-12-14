@@ -1,0 +1,128 @@
+{
+    "name": "medportal/medportal-all-dev",
+    "description": "Только для разработки (в наборы установки не входит): composer install в корне репозитория ставит основу medportal/core git-клоном в vendor/medportal/core (правки — там, коммиты — в medportal-core) и пакеты клиники, чтобы IDE видела классы. Ветку основы держим той же, что у medportal_all.",
+    "type": "project",
+    "license": "proprietary",
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.2",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "yiisoft/yii2": "~2.0.54",
+        "medportal/core": "^1.0",
+        "medportal/common": "^1.0",
+        "medportal/storage": "^1.0",
+        "medportal/backup": "^1.0",
+        "medportal/portal-link": "^1.0",
+        "medportal/netshare": "^1.0",
+        "medportal/ldap": "^1.0",
+        "medportal/mis": "^1.0",
+        "medportal/pacs": "^1.0",
+        "medportal/live": "^1.0",
+        "medportal/tasks": "^1.0",
+        "medportal/dicomtools": "^1.0",
+        "medportal/archive": "^1.0",
+        "medportal/viewer": "^1.0",
+        "medportal/sms": "^1.0",
+        "medportal/templates": "^1.0",
+        "medportal/google-sheets": "^1.0",
+        "yiisoft/yii2-bootstrap5": "^2.0",
+        "yiisoft/yii2-symfonymailer": "~2.0.3",
+        "aws/aws-sdk-php": "^3.300",
+        "symfony/process": "^6.3 || ^7.0",
+        "dompdf/dompdf": "^3.0",
+        "twig/twig": "^3.21"
+    },
+    "require-dev": {
+        "yiisoft/yii2-debug": "~2.1.0",
+        "yiisoft/yii2-gii": "~2.2.0"
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-google-sheets"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-core"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-common"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-live"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-tasks"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-viewer"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-sms"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-templates"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-archive"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-dicomtools"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-pacs"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-mis"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-portal-link"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-ldap"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-backup"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-storage"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-netshare"
+        },
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org"
+        }
+    ],
+    "config": {
+        "platform": {
+            "php": "8.2.0"
+        },
+        "preferred-install": {
+            "medportal/*": "source",
+            "*": "dist"
+        },
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true
+        },
+        "process-timeout": 1800
+    }
+}

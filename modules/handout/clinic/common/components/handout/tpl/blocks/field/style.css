@@ -1,3 +1,0 @@
-.t-lbl { font-size: 8.5pt; text-transform: uppercase; letter-spacing: .04em; color: {{ theme.faint }}; margin-top: 8px; text-align: left; }
-.t-val { font-size: 12pt; word-break: break-all; text-align: left; }
-.t-pw { font-family: {{ theme.mono }}; font-weight: bold; font-size: 16pt; letter-spacing: .06em; background: {{ theme.soft }}; border: 1.5px dashed {{ theme.primary }}; border-radius: 8px; padding: 4px 8px; }

@@ -1,0 +1,180 @@
+{
+    "name": "local/clinic",
+    "description": "Клиника — проект на базе Yii2 Core (backend + frontend + console)",
+    "type": "project",
+    "license": "proprietary",
+    "minimum-stability": "dev",
+    "require": {
+        "php": ">=8.2",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "yiisoft/yii2": "~2.0.54",
+        "medportal/core": "@dev",
+        "medportal/common": "@dev",
+        "medportal/storage": "@dev",
+        "medportal/backup": "@dev",
+        "medportal/portal-link": "@dev",
+        "medportal/netshare": "@dev",
+        "medportal/ldap": "@dev",
+        "medportal/mis": "@dev",
+        "medportal/pacs": "@dev",
+        "medportal/live": "@dev",
+        "medportal/tasks": "@dev",
+        "medportal/dicomtools": "@dev",
+        "medportal/archive": "@dev",
+        "medportal/viewer": "@dev",
+        "medportal/sms": "@dev",
+        "medportal/templates": "@dev",
+        "medportal/google-sheets": "@dev",
+        "yiisoft/yii2-bootstrap5": "^2.0",
+        "yiisoft/yii2-symfonymailer": "~2.0.3",
+        "aws/aws-sdk-php": "^3.300",
+        "symfony/process": "^6.3 || ^7.0",
+        "dompdf/dompdf": "^3.0",
+        "twig/twig": "^3.21"
+    },
+    "require-dev": {
+        "yiisoft/yii2-debug": "~2.1.0",
+        "yiisoft/yii2-gii": "~2.2.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true
+        },
+        "process-timeout": 1800,
+        "fxp-asset": {
+            "enabled": false
+        }
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/medportal-common",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-templates",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-google-sheets",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-sms",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-viewer",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-archive",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-dicomtools",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-core",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-live",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-tasks",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-pacs",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-mis",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-portal-link",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-ldap",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-backup",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-storage",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/medportal-netshare",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org"
+        }
+    ],
+    "suggest": {
+        "ext-ldap": "нужно только если включён вход через LDAP / Active Directory",
+        "ext-pdo_dblib": "чтение МИС (MS SQL и Sybase) через FreeTDS — нужно воркеру импорта карточек (А-19) на сервере клиники",
+        "ext-pcntl": "плавная остановка воркеров по SIGTERM"
+    },
+    "prefer-stable": true
+}

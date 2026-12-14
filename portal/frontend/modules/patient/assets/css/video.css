@@ -1,0 +1,5 @@
+/* «Мои видео» (patient/video/index): карточки как у исследований (.study в portal.css), миниатюра и плеер под рядом записи. */
+.vid-what{display:flex;align-items:center;gap:.75rem;min-width:0}
+.vid-thumb{width:96px;height:54px;object-fit:cover;border-radius:3px;background:#000;flex:none}
+.vid-player{padding:0 1rem .85rem}
+.vid-player video{display:block;width:100%;max-width:720px;max-height:60vh;background:#000;border-radius:4px}

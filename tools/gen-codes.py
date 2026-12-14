@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Коды текстов, которые пишутся в БД: дополняет shared/overlay/common/messages/codes.php.
+"""Коды текстов, которые пишутся в БД: дополняет codes.php пакета medportal/common (vendor/medportal/common/common/messages).
 
     python3 tools/gen-codes.py            найти новые тексты Tr::src / Tr::fmt и дописать им коды
     python3 tools/gen-codes.py --check    только проверить: код выхода 1, если у какого-то текста нет кода
@@ -23,10 +23,16 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CODES = os.path.join(ROOT, 'shared/overlay/common/messages/codes.php')
-DICTS = {'medadmin': 'apps/clinic/overlay/common/messages', 'portal': 'shared/overlay/common/messages'}
+CODES = os.path.join(ROOT, 'vendor/medportal/common/common/messages/codes.php')
+DICTS = {'medadmin': 'clinic/common/messages', 'portal': 'vendor/medportal/common/common/messages'}
 CATEGORIES = ('medadmin', 'portal')
-PHP_DIRS = ('platform', 'shared/overlay', 'modules', 'apps/clinic/overlay', 'apps/patient-portal/overlay')
+# основа и пакеты medportal: vendor/medportal/<имя> (composer install в корне); основу можно указать CORE_DIR
+CORE_DIR = os.environ.get('CORE_DIR') or os.path.join(ROOT, 'vendor', 'medportal', 'core')
+_PKG = os.path.join(ROOT, 'vendor', 'medportal')
+PACKAGE_DIRS = tuple(sorted(({os.path.abspath(CORE_DIR)} if os.path.isdir(CORE_DIR) else set())
+                            | {os.path.abspath(os.path.join(_PKG, d)) for d in (os.listdir(_PKG) if os.path.isdir(_PKG) else [])
+                               if d != 'core' and os.path.isfile(os.path.join(_PKG, d, 'composer.json'))}))
+PHP_DIRS = ('clinic', 'portal') + PACKAGE_DIRS
 SKIP_DIRS = {'node_modules', 'vendor', 'site', 'messages', 'third-party'}
 MAXLEN = 36
 STOP = set('a an the in to was were is are be been being of on at by for with has have had it its as '

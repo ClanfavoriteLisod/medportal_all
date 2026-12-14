@@ -1,5 +1,7 @@
 # Документы пациента из МИС (Doctor Eleks) — ТЗ (черновик, 2026-12-07)
 
+> **Раскладка кода изменилась (2026-12-11 — 2026-12-12):** основа и инфраструктура — composer-пакеты `medportal/<имя>` (репозитории `medportal-<имя>`, в разработке `vendor/medportal/<имя>`), общее клиники и портала — пакет `medportal/common`, `clinic/` и `portal/` — полные приложения Yii2; папок `platform/`, `skeleton/`, `shared/`, `modules/` больше нет, пути с ними ниже — исторические (пространства имён классов те же). Где что лежит сейчас — `README.md` и `STATE.md`.
+
 ## Что известно (Максим)
 - МИС — Doctor Eleks (MS SQL). Документы лежат в базе: HTML, сжатый deflate; готового PDF нет.
 - Отправная точка — таблица «коммуникаций»: запись, когда администратор отправил документ пациенту на почту. От неё строится поиск самого документа.
@@ -110,9 +112,10 @@
 - Консоль: `misdoc/render <подразделение> <документ> [файл]` (сверка с письмом МИС), `misdoc/templates <подразделение>`, `misdoc/sync [--dry]`, `misdoc/fonts` (каких шрифтов не хватает).
 
 ### 9. Как сделано (2026-12-08)
+- (2026-12-12) Источник документов Doctor Eleks, PDF (`MisDocPdf`, `MisDocChrome`, `MisDocMedia`), `DocLayout`, `MisDocCache` и шрифты МИС — в пакете medportal/mis (`doctoreleks/`); тип МИС с документами объявляется в `medportal.php` пакета (`mis-types` → `documents`), `MisDocSources` клиники берёт источник через `MisTypes::documents()`.
 - Модуль `modules/misdoc`: `MisdocModule`, настройки `misdoc.*`; источник `MisDocSource` → `DoctorEleksSource` (выбор — `MisDocSources` по `branch.mis_type`); `DocLayout` (разбор настроек версии/шаблона + переопределения); `MisDocPdf` (dompdf); `MisDocService` (взять, обновить, убрать, публикация); `MisDocSync` (воркер `misdoc-sync`, `misdoc/sync`); `MisDocCache` (кеш приложения, `misdoc.cache_minutes`, колонтитул — по дате изменения).
 - Таблицы (миграция `m261208_100001`): `misdoc_item`, `misdoc_template`, `misdoc_rule`, `misdoc_state`, `misdoc_log`; удаляет `mis_doc_part`, `mis_doc_layout`; права `misdoc.view` / `misdoc.take` — ролям с `document.view` / `document.upload`.
-- PDF сверен с письмом МИС 741069 (наложение): поля — значения МИС в мм (сверху/снизу −3,3 мм), ширина вёрстки + 17 px на ширину между полями; `height="25"` у ячеек → px (dompdf считал pt); `font: 12pt Microsoft Sans Serif` → семейство в кавычках; «Сторінка N з M» — Times 10 pt справа внизу. Шрифты МИС лежат в `modules/misdoc/clinic/common/fonts` (Times New Roman, Tahoma, Arial, Arial Narrow, Calibri, Microsoft Sans Serif, HeliosC/HeliosCondC — OTF переведены в TTF); `Helios` → HeliosC.
+- PDF сверен с письмом МИС 741069 (наложение): поля — значения МИС в мм (сверху/снизу −3,3 мм), ширина вёрстки + 17 px на ширину между полями; `height="25"` у ячеек → px (dompdf считал pt); `font: 12pt Microsoft Sans Serif` → семейство в кавычках; «Сторінка N з M» — Times 10 pt справа внизу. Шрифты МИС лежат в `clinic/common/fonts` (Times New Roman, Tahoma, Arial, Arial Narrow, Calibri, Microsoft Sans Serif, HeliosC/HeliosCondC — OTF переведены в TTF); `Helios` → HeliosC.
 - Колонтитул на каждой странице — `position: fixed`, место под него — по высоте, измеренной отдельной отрисовкой; «не на первой странице» (`AddHeaderOnFirstPage=false`) соблюдается для номера и левых текстов, HTML-колонтитулы dompdf ставит на все страницы.
 - Документы, взятые сотрудником, публикует сотрудник; правила публикации — только для взятых автоматически. Наш документ удалил сотрудник — при изменении в МИС заново не берётся.
 - Проверено (подставная МИС, MariaDB): первый запуск — водяной знак; взятие по правилу (APR), PND не берётся, «нет пациента» → пациент появился → взят; изменение в МИС — версия 2, печать без изменений — без замены; закрыт / удалён в МИС — удалён, файлы убраны; публикация «показать» / «скрыть»; ручное взятие и повтор; страницы backend, сохранение правил и переопределений; `DoctorEleksSource` на подставных ответах SQL (распаковка документа 741069, колонтитул с картинкой).

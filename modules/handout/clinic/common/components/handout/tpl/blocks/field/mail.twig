@@ -1,6 +1,0 @@
-<div style="margin-top:10px;font-size:12px;line-height:17px;letter-spacing:.04em;text-transform:uppercase;color:{{ theme.faint }};text-align:left;font-family:{{ theme.mail_font }};">{{ b.label }}</div>
-{% if b.style == 'secret' %}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td bgcolor="{{ theme.soft }}" style="padding:6px 10px;font-size:22px;line-height:28px;font-weight:bold;letter-spacing:.06em;color:{{ theme.text }};background-color:{{ theme.soft }};border:2px dashed {{ theme.primary }};border-radius:8px;text-align:left;font-family:'Courier New',Courier,monospace;">{{ b.value ?: '—' }}</td></tr></table>
-{% else %}
-<div style="margin-top:2px;font-size:16px;line-height:24px;color:{{ theme.text }};word-break:break-all;text-align:left;font-family:{{ theme.mail_font }};">{{ b.value ?: '—' }}</div>
-{% endif %}

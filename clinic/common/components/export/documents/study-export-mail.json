@@ -1,0 +1,113 @@
+{
+ "subject": {
+  "uk": "Дослідження для опису: {patient}",
+  "ru": "Исследования для описания: {patient}",
+  "en": "Studies for reporting: {patient}"
+ },
+ "blocks": [
+  {
+   "type": "header",
+   "if": "",
+   "set": {}
+  },
+  {
+   "type": "text",
+   "if": "",
+   "set": {
+    "text": {
+     "uk": "**{patient}**",
+     "ru": "**{patient}**",
+     "en": "**{patient}**"
+    },
+    "style": "hello"
+   }
+  },
+  {
+   "type": "text",
+   "if": "",
+   "set": {
+    "text": {
+     "uk": "MOID {moid} · дата народження {dob}",
+     "ru": "MOID {moid} · дата рождения {dob}",
+     "en": "MOID {moid} · date of birth {dob}"
+    },
+    "style": "lead"
+   }
+  },
+  {
+   "type": "box",
+   "if": "",
+   "set": {
+    "title": {
+     "uk": "Дослідження: {count}",
+     "ru": "Исследования: {count}",
+     "en": "Studies: {count}"
+    },
+    "numbered": "none"
+   },
+   "children": [
+    {
+     "type": "text",
+     "if": "",
+     "set": {
+      "text": {
+       "uk": "{studies}",
+       "ru": "{studies}",
+       "en": "{studies}"
+      },
+      "style": "normal"
+     }
+    },
+    {
+     "type": "text",
+     "if": "comment",
+     "set": {
+      "text": {
+       "uk": "Коментар: *{comment}*",
+       "ru": "Комментарий: *{comment}*",
+       "en": "Comment: *{comment}*"
+      },
+      "style": "note"
+     }
+    }
+   ]
+  },
+  {
+   "type": "button",
+   "if": "",
+   "set": {
+    "label": {
+     "uk": "Завантажити архів",
+     "ru": "Скачать архив",
+     "en": "Download archive"
+    },
+    "url": "{link}",
+    "color": ""
+   }
+  },
+  {
+   "type": "text",
+   "if": "until",
+   "set": {
+    "text": {
+     "uk": "Архів ({size}) доступний до {until}, потім буде видалений із сервера.",
+     "ru": "Архив ({size}) доступен до {until}, потом будет удалён с сервера.",
+     "en": "The archive ({size}) is available until {until}, then it will be deleted from the server."
+    },
+    "style": "note"
+   }
+  },
+  {
+   "type": "text",
+   "if": "author",
+   "set": {
+    "text": {
+     "uk": "Вивантаження зробив(ла): {author}",
+     "ru": "Выгрузку сделал(а): {author}",
+     "en": "Export made by: {author}"
+    },
+    "style": "small"
+   }
+  }
+ ]
+}
