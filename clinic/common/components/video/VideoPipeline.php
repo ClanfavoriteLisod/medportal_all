@@ -45,7 +45,15 @@ final class VideoPipeline
             throw new \Medportal\Tasks\StepCancelled('Запись удалили.');
         }
         $r->updateAttributes(['status' => $busy, 'progress' => null, 'updated_at' => time()]);
-        $progress = static function (int $pct) use ($r, $ctx): void {
+        // ход и заодно проверка отмены (не чаще раза в 2 с): запись удалили или задачу отменили — шаг прерывается (ffmpeg останавливается)
+        $checked = 0;
+        $progress = static function (int $pct) use ($r, $ctx, &$checked): void {
+            if (time() - $checked >= 2) {
+                $checked = time();
+                if ($ctx->cancelled() || self::deletedMeanwhile($r)) {
+                    throw new \Medportal\Tasks\StepCancelled('Запись удалили или задачу отменили.');
+                }
+            }
             VideoRecord::updateAll(['progress' => $pct], ['id' => $r->id]);
             $ctx->progress($pct, 100);
         };
@@ -56,6 +64,9 @@ final class VideoPipeline
                 'upload' => self::upload($r, $progress),
             };
         } catch (\Throwable $e) {
+            if ($e instanceof \Medportal\Tasks\StepCancelled) {
+                throw $e;
+            }
             if (self::deletedMeanwhile($r)) {
                 throw new \Medportal\Tasks\StepCancelled('Запись удалили.');
             }
@@ -219,12 +230,16 @@ final class VideoPipeline
         return self::media(static fn (): array => self::ffmpeg()->probe($file));
     }
 
-    /** ffmpeg и ffprobe по настройкам модуля «Видео процедур» (video.ffmpeg, video.ffprobe). */
+    /** ffmpeg и ffprobe по настройкам модуля «Видео процедур» (video.ffmpeg, video.ffprobe, video.threads, video.low_priority, video.copy_hevc). */
     private static function ffmpeg(): Ffmpeg
     {
         $s = Yii::$app->settings;
+        $ff = new Ffmpeg((string) $s->get('video.ffmpeg'), (string) $s->get('video.ffprobe'));
+        $ff->threads = max(0, (int) $s->get('video.threads'));
+        $ff->lowPriority = (bool) $s->get('video.low_priority');
+        $ff->copyHevc = (bool) $s->get('video.copy_hevc');
 
-        return new Ffmpeg((string) $s->get('video.ffmpeg'), (string) $s->get('video.ffprobe'));
+        return $ff;
     }
 
     /** Ошибка ffmpeg/ffprobe — ошибка записи (VideoFailure: без повторов), текст тот же. */
