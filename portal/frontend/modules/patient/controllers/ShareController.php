@@ -48,11 +48,11 @@ class ShareController extends SecuredController
         if ($expires <= $now + 60) {
             return ['ok' => false, 'message' => Yii::t('portal', 'Срок хранения исследования почти истёк: поделиться им уже нельзя.')] + $this->state($study, null);
         }
-        if (StudyShare::find()->where(['patient_id' => $patient->id])->andWhere(['>=', 'created_at', $now - 86400])->count() >= self::MAX_CREATED_PER_DAY) {
+        if (StudyShare::find()->where(['patient_id' => $patient->id, 'source' => 'patient'])->andWhere(['>=', 'created_at', $now - 86400])->count() >= self::MAX_CREATED_PER_DAY) {
             return ['ok' => false, 'message' => Yii::t('portal', 'Слишком много новых ссылок за сутки. Попробуйте завтра.')] + $this->state($study, null);
         }
         // ссылки прежнего вида (без сохранённого ключа) закрываем: у исследования должна быть одна копируемая ссылка
-        StudyShare::updateAll(['revoked_at' => $now], ['patient_id' => $patient->id, 'study_uid' => $study->study_uid, 'revoked_at' => null]);
+        StudyShare::updateAll(['revoked_at' => $now], ['patient_id' => $patient->id, 'study_uid' => $study->study_uid, 'source' => 'patient', 'revoked_at' => null]); // ссылку клиники не трогаем
         $key = AccessKey::generate();
         $share = new StudyShare(['patient_id' => (int) $patient->id, 'study_uid' => (string) $study->study_uid, 'key_hash' => AccessKey::hash($key), 'created_at' => $now, 'expires_at' => $expires]);
         $share->setKey($key);
@@ -70,7 +70,8 @@ class ShareController extends SecuredController
         Yii::$app->response->format = Response::FORMAT_JSON;
         $study = $this->ownStudy($uid);
         $patient = PatientAuth::current();
-        foreach (StudyShare::find()->where(['patient_id' => $patient->id, 'study_uid' => $study->study_uid, 'revoked_at' => null])->andWhere(['>', 'expires_at', time()])->all() as $sh) {
+        // закрывает только ссылки пациента: ссылка клиники (буклет, QR) постоянная, её пациент не закрывает (spec/GUEST-LINKS.md)
+        foreach (StudyShare::find()->where(['patient_id' => $patient->id, 'study_uid' => $study->study_uid, 'source' => 'patient', 'revoked_at' => null])->andWhere(['>', 'expires_at', time()])->all() as $sh) {
             $sh->updateAttributes(['revoked_at' => time()]);
             PortalEvent::action(EventApi::TYPE_SHARE_REVOKED, (int) $patient->id, (string) $study->study_uid, ['share' => $sh->tag()]);
         }
@@ -82,7 +83,7 @@ class ShareController extends SecuredController
     private function activeShare(Study $study): ?StudyShare
     {
         $patient = PatientAuth::current();
-        $share = StudyShare::find()->where(['patient_id' => $patient->id, 'study_uid' => $study->study_uid, 'revoked_at' => null])
+        $share = StudyShare::find()->where(['patient_id' => $patient->id, 'study_uid' => $study->study_uid, 'source' => 'patient', 'revoked_at' => null])
             ->andWhere(['>', 'expires_at', time()])->andWhere(['IS NOT', 'key_enc', null])->orderBy(['id' => SORT_DESC])->one();
 
         return $share !== null && $share->key() !== null ? $share : null;

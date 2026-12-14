@@ -96,7 +96,8 @@ final class CommandApplier
                     Study::deleteAll($q);
                     break;
                 case PortalCommand::SHARE_REVOKE:
-                    $q = ['patient_id' => (int) $envelope['payload']['patient_id'], 'study_uid' => (string) $envelope['payload']['study_uid'], 'revoked_at' => null];
+                    // закрываются ссылки пациента; ссылка клиники постоянная (spec/GUEST-LINKS.md), её убирает только study.delete
+                    $q = ['patient_id' => (int) $envelope['payload']['patient_id'], 'study_uid' => (string) $envelope['payload']['study_uid'], 'source' => 'patient', 'revoked_at' => null];
                     $tag = $envelope['payload']['tag'] ?? null;
                     foreach (\common\models\StudyShare::find()->where($q)->all() as $sh) {
                         if ($tag === null || $sh->tag() === $tag) {

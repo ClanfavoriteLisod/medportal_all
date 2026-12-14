@@ -123,7 +123,8 @@ class PortalShare extends ActiveRecord
     public static function revoked(int $patientId, string $uid, int $at, ?array $data): void
     {
         if (isset($data['share']) && is_string($data['share'])) {
-            static::updateAll(['revoked_at' => $at], ['patient_id' => $patientId, 'tag' => $data['share'], 'revoked_at' => null]);
+            // только ссылка пациента: ссылку клиники пациент не закрывает (прежний портал присылал и её — spec/GUEST-LINKS.md)
+            static::updateAll(['revoked_at' => $at], ['and', ['patient_id' => $patientId, 'tag' => $data['share'], 'revoked_at' => null], ['<>', 'source', 'clinic']]);
         }
     }
 }
