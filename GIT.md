@@ -46,7 +46,7 @@ PhpStorm показывает «Ветки разошлись», когда medp
 1. `./tools/release.sh --dry-run` (ReleaseDryRun) — посмотреть, что будет сделано.
 2. `./tools/release.sh` (Release): пакетам — теги, `dev` сливается в `main`, `composer.lock` в `main` — на эти теги, тег версии medportal_all (`--minor`, `--major` — не patch-версия).
 3. `./tools/deploy.sh portal-prod` (PortalProdDeploy): портал пациента на хостинге — первым, из `main`, установщик хостинга `--update`.
-4. `./tools/deploy.sh prod` (ProdDeploy): выкладывает только из `main`, перед сборкой проверяет, что пакеты ровно на коммитах из `composer.lock`, без правок, запушены и с тегами.
+4. `./tools/deploy.sh prod` (ProdDeploy): выкладывает только из `main`; перед обновлением (и у portal-prod) — резервная копия базы и настроек с меткой `before-<версия>` (не удалась — выкладка останавливается, `--no-backup` — без неё); перед сборкой проверяет, что пакеты ровно на коммитах из `composer.lock`, без правок, запушены и с тегами.
 
 ## Срочная правка prod
 

@@ -10,6 +10,7 @@
 #   ./tools/deploy.sh dev --dry-run        сухой прогон: проект на сервере не меняется
 #   ./tools/deploy.sh prod --no-build      без пересборки (взять уже собранный dist/medportal-install)
 #   ./tools/deploy.sh prod --yes           без вопроса подтверждения (для prod)
+#   ./tools/deploy.sh prod --no-backup     без резервной копии перед обновлением (по умолчанию у prod и portal-prod она делается)
 #   ./tools/deploy.sh prod --no-worker-restart  не перезапускать воркеры (идёт долгая задача: скачивание, сжатие, выгрузка);
 #                                    они останутся на старом коде — команду для перезапуска установщик выведет в конце
 #   дополнительно переопределяют конфиг: --host H --user U --name N --remote-dir D --ssh-port P
@@ -23,6 +24,8 @@
 # deploy.sh prod сам переключится на main (composer install), выложит и вернёт прежнюю ветку. Перед сборкой — проверка tools/pkg.php check:
 # для prod ошибки (клон пакета не на коммите из composer.lock, правки, не запушено, не версия) останавливают выкладку, для dev — предупреждения.
 # Окружение с RELEASE=1 в конфиге (prod, portal-prod) — основное: только из main, с подтверждением, без --fast.
+# Перед обновлением основного окружения — резервная копия базы и настроек: backup-db.sh из набора с меткой before-<версия>
+#   (BACKUP_ARGS в конфиге — где проект и куда копии; по умолчанию --name <проект> → /var/backups/<проект>/). Не удалась — выкладка останавливается.
 # UPDATE_ARGS в конфиге — свои параметры установщика при обновлении вместо «--skip-core --name …» (хостинг: --update --dir …).
 # Нужны: ssh-доступ по ключу, bash, zip; желательно rsync (если на сервере его нет — передача через tar). Правки только в репозитории: на dev их можно заливать сразу автозагрузкой PhpStorm (tools/phpstorm-deploy.sh), но источник — git.
 set -Eeuo pipefail
@@ -32,13 +35,13 @@ here="$(dirname "$tools")"                   # корень репозитори
 ENV_="${1:-}"; [[ "$ENV_" =~ ^[a-z0-9-]+$ && -f "$tools/deploy/$ENV_.conf" ]] || { sed -n 2,20p "$0"; echo; echo "Укажите окружение: имя файла tools/deploy/<имя>.conf ($(cd "$tools/deploy" && ls *.conf 2>/dev/null | grep -v "\.local\.conf$" | sed 's/\.conf$//' | tr '\n' ' '))." >&2; exit 2; }
 shift
 [[ -f "$tools/deploy/$ENV_.conf" ]] || { echo "нет $tools/deploy/$ENV_.conf" >&2; exit 1; }
-HOST="" SSH_USER=root SSH_PORT=22 NAME="" REMOTE_DIR="" INSTALL_ARGS="" PACKAGE=medportal-install INSTALLER=install-medportal.sh RELEASE="" UPDATE_ARGS="" TITLE=""
+HOST="" SSH_USER=root SSH_PORT=22 NAME="" REMOTE_DIR="" INSTALL_ARGS="" PACKAGE=medportal-install INSTALLER=install-medportal.sh RELEASE="" UPDATE_ARGS="" TITLE="" BACKUP_ARGS=""
 # shellcheck disable=SC1090
 source "$tools/deploy/$ENV_.conf"
 # Своё для этого ПК, не в git (адрес и логин хостинга и т. п.): tools/deploy/<окружение>.local.conf — переопределяет общий конфиг
 # shellcheck disable=SC1090
 [[ -f "$tools/deploy/$ENV_.local.conf" ]] && source "$tools/deploy/$ENV_.local.conf"
-BUILD=1 DRY=0 INSTALL=0 YES=0 RESTART=1 FAST=0
+BUILD=1 DRY=0 INSTALL=0 YES=0 RESTART=1 FAST=0 BACKUP=
 while (( $# )); do
     case "$1" in
         --host) HOST="${2:?}"; shift 2 ;;
@@ -52,6 +55,7 @@ while (( $# )); do
         --install) INSTALL=1; shift ;;
         --yes|-y) YES=1; shift ;;
         --no-worker-restart) RESTART=0; shift ;;
+        --no-backup) BACKUP=0; shift ;;
         -h|--help) sed -n 2,20p "$0"; exit 0 ;;
         *) echo "неизвестный параметр: $1" >&2; exit 2 ;;
     esac
@@ -99,6 +103,16 @@ if (( INSTALL )); then
     echo "== первая установка окружения $ENV_ (интерактивно)"
     ssh -t -p "$SSH_PORT" "$SSH_USER@$HOST" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER --name '$NAME' $INSTALL_ARGS $( ((DRY)) && echo --dry-run )"
 else
+    if (( ${BACKUP:-$RELEASE} )); then
+        ver="$(git -C "$here" describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null || git -C "$here" rev-parse --short HEAD)"
+        echo "== резервная копия базы и настроек перед обновлением (before-$ver)"
+        if (( DRY )); then
+            echo "[dry-run] ./backup-db.sh ${BACKUP_ARGS:---name $NAME} --label before-$ver"
+        else
+            "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./backup-db.sh ${BACKUP_ARGS:---name '$NAME'} --label 'before-$ver'" \
+                || { echo "резервная копия не создана — обновление не начато. Причина выше; без копии: --no-backup" >&2; exit 1; }
+        fi
+    fi
     echo "== обновление на сервере"
     if [[ -n "$UPDATE_ARGS" ]]; then # свой установщик (хостинг портала): свои параметры обновления
         "${SSH[@]}" "chmod +x '$REMOTE_DIR'/*.sh && cd '$REMOTE_DIR' && ./$INSTALLER $UPDATE_ARGS --yes $( ((DRY)) && echo --dry-run )"
