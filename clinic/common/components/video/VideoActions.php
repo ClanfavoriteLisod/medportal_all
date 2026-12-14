@@ -136,6 +136,25 @@ final class VideoActions
         return Yii::t('medadmin', 'Видео «{title}» удалено.', ['title' => $r->title]);
     }
 
+    /**
+     * Отменить обработку, пока она идёт (копирование, подготовка, выгрузка): задача отменяется, шаг останавливается в течение ~2 с (ffmpeg тоже);
+     * запись остаётся с ошибкой «обработку отменили» — дальше «Повторить» (с начала) или «Удалить».
+     */
+    public static function cancel(VideoRecord $r, int $userId): string
+    {
+        if (!in_array($r->status, VideoRecord::ACTIVE, true)) {
+            throw new ActionException(Yii::t('medadmin', 'Отменить можно только обработку, которая ещё идёт.'), 409);
+        }
+        $task = $r->task();
+        if ($task !== null && in_array($task->status, [\Medportal\Tasks\Models\Task::ACTIVE, \Medportal\Tasks\Models\Task::ERROR], true)) {
+            \Medportal\Tasks\Engine::cancel($task, 'Обработку видео отменили.');
+        }
+        $r->updateAttributes(['status' => VideoRecord::FAILED, 'progress' => null, 'error' => Tr::src('обработку отменили: «Повторить» запустит её заново'), 'updated_at' => time()]);
+        PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'cancel', Tr::fmt('видео: обработку отменили — {title}', ['title' => $r->title]));
+
+        return Yii::t('medadmin', 'Обработка видео «{title}» отменена.', ['title' => $r->title]);
+    }
+
     /** Опубликовать: пациент увидит видео на портале (раздел «Відео»); при первой публикации — SMS и письмо. */
     public static function publish(VideoRecord $r, int $userId): string
     {

@@ -37,12 +37,12 @@ $this->title = Yii::t('portal', 'Мои видео');
                 <?php if ($u === null): ?>
                     <div class="alert alert-warning mb-0"><?= Yii::t('portal', 'Видео временно недоступно. Обратитесь к своему администратору.') ?></div>
                 <?php elseif ($player): // preload="none": файл из хранилища грузится только после «Play» ?>
-                    <video class="w-100 rounded bg-black" style="max-height:70vh" controls playsinline preload="none" controlsList="nodownload"
+                    <video class="w-100 rounded bg-black d-block" style="max-width:640px;max-height:60vh" controls playsinline preload="none" controlsList="nodownload"
                            src="<?= Html::encode($u['src']) ?>"<?= $u['poster'] ? ' poster="' . Html::encode($u['poster']) . '"' : '' ?>
                            data-played="<?= Html::encode(Url::to(['/patient/video/played', 'id' => $v->video_uid])) ?>"></video>
                 <?php elseif ($u['poster']): ?>
                     <a href="<?= Html::encode(Url::to(['/patient/video/download', 'id' => $v->video_uid])) ?>" title="<?= Html::encode(Yii::t('portal', 'Скачать')) ?>">
-                        <img class="w-100 rounded" style="max-height:50vh;object-fit:contain;background:#000" src="<?= Html::encode($u['poster']) ?>" alt="" loading="lazy">
+                        <img class="w-100 rounded d-block" style="max-width:640px;max-height:50vh;object-fit:contain;background:#000" src="<?= Html::encode($u['poster']) ?>" alt="" loading="lazy">
                     </a>
                 <?php endif; ?>
                 <?php if (!empty($docs[$v->video_uid])): ?>

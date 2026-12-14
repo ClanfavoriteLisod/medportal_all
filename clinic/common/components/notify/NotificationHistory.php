@@ -39,8 +39,13 @@ final class NotificationHistory
                 'id' => (int) $r['id'],
                 'channel' => (string) $r['channel'],
                 'kind' => (string) $r['kind'],
-                'kind_label' => str_starts_with((string) $r['kind'], 'booklet') ? Yii::t('medadmin', 'Буклет пациенту')
-                    : (str_starts_with((string) $r['kind'], 'handout') ? Yii::t('medadmin', 'Документ пациенту (окно печати)') : ($isDoc ? Yii::t('medadmin', 'Новый документ') : Yii::t('medadmin', 'Исследование готово'))),
+                'kind_label' => match (true) {
+                    str_starts_with((string) $r['kind'], 'booklet') => Yii::t('medadmin', 'Буклет пациенту'),
+                    str_starts_with((string) $r['kind'], 'handout') => Yii::t('medadmin', 'Документ пациенту (окно печати)'),
+                    str_starts_with((string) $r['kind'], 'video') => Yii::t('medadmin', 'Новое видео процедуры'),
+                    $isDoc => Yii::t('medadmin', 'Новый документ'),
+                    default => Yii::t('medadmin', 'Исследование готово'),
+                },
                 'ref_label' => $isDoc || $r['ref_uid'] === 'cabinet' || str_starts_with((string) $r['kind'], 'handout') ? null : ($labels[(string) $r['ref_uid']] ?? null),
                 'address' => (string) $r['address'],
                 'subject' => $r['subject'] !== null ? (string) $r['subject'] : null,

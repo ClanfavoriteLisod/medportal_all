@@ -76,8 +76,8 @@ final class VideoPipeline
             Yii::warning('Видео ' . $r->uid . ', шаг задачи ' . $step . ': ' . $e->getMessage(), 'video');
             throw $e instanceof VideoFailure ? new \Medportal\Tasks\StepFailed(Tr::out($msg)) : $e;
         }
-        if (self::deletedMeanwhile($r)) {
-            throw new \Medportal\Tasks\StepCancelled('Запись удалили.');
+        if (self::deletedMeanwhile($r) || $ctx->cancelled()) {
+            throw new \Medportal\Tasks\StepCancelled('Запись удалили или задачу отменили.');
         }
         $attrs = ['attempts' => 0, 'retry_after' => null, 'progress' => null, 'error' => null, 'updated_at' => time()];
         if ($done !== null) {

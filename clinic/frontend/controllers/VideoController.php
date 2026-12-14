@@ -174,6 +174,13 @@ class VideoController extends PatientBaseController
         return $this->doAction($r, static fn () => VideoActions::detachDocument($r, (int) Yii::$app->request->post('doc')));
     }
 
+    public function actionCancel(int $id)
+    {
+        $r = $this->findRecord($id);
+
+        return $this->doAction($r, static fn () => VideoActions::cancel($r, (int) Yii::$app->user->id));
+    }
+
     public function actionRetry(int $id)
     {
         $r = $this->findRecord($id);

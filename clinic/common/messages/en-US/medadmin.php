@@ -1569,4 +1569,10 @@ return [
     'У пациента нет личных адресов и личного администратора в первичной карточке МИС: письма не уходят.' => 'The patient has no personal addresses and no personal administrator in the primary MIS card: emails are not sent.',
     'Адрес на домене клиники: пациенту на портале не показывается; письма на него — только если у пациента нет отмеченных личных адресов.' => 'An address on the clinic domain: not shown to the patient on the portal; emails go to it only if the patient has no checked personal addresses.',
     'email сотрудника' => 'staff email',
+    'Новое видео процедуры' => 'New procedure video',
+    'Отменить можно только обработку, которая ещё идёт.' => 'Only processing that is still running can be cancelled.',
+    'Обработка видео «{title}» отменена.' => 'Processing of video “{title}” cancelled.',
+    'Отменить обработку видео «{title}»? Запись останется: её можно будет повторить или удалить.' => 'Cancel processing of video “{title}”? The record stays: you can retry or delete it.',
+    'обработку отменили: «Повторить» запустит её заново' => 'processing cancelled: “Retry” will start it again',
+    'видео: обработку отменили — {title}' => 'video: processing cancelled — {title}',
 ];

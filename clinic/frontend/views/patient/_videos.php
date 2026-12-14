@@ -93,6 +93,9 @@ $canDocFile = Cabinet::can('document/file');
                             <?php elseif ($canPublish && $r->status === VideoRecord::PUBLISHED): ?>
                                 <?= Html::beginForm(['video/hide', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Скрыть'), ['class' => 'btn btn-outline-secondary btn-sm', 'data-confirm' => Yii::t('medadmin', 'Скрыть видео «{title}» от пациента?', ['title' => $r->title])]) ?><?= Html::endForm() ?>
                             <?php endif; ?>
+                            <?php if ($canRetry && in_array($r->status, VideoRecord::ACTIVE, true)): ?>
+                                <?= Html::beginForm(['video/cancel', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Отменить'), ['class' => 'btn btn-outline-secondary btn-sm', 'data-confirm' => Yii::t('medadmin', 'Отменить обработку видео «{title}»? Запись останется: её можно будет повторить или удалить.', ['title' => $r->title])]) ?><?= Html::endForm() ?>
+                            <?php endif; ?>
                             <?php if ($canRetry && $r->status === VideoRecord::FAILED): ?>
                                 <?= Html::beginForm(['video/retry', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Повторить'), ['class' => 'btn btn-outline-primary btn-sm']) ?><?= Html::endForm() ?>
                             <?php endif; ?>
