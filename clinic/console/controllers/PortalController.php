@@ -137,6 +137,7 @@ class PortalController extends Controller
                 continue;
             }
             PortalPublisher::approved($patient, $study);
+            \common\components\cabinet\GuestLinks::resend($patient, (string) $ap->study_iuid); // портал мог потерять или закрыть ссылки — выдаём те же снова
             $a = StudyArchive::find()->where(['study_iuid' => $ap->study_iuid, 'patient_id' => $ap->patient_id, 'status' => StudyArchive::READY, 'upload_status' => StudyArchive::UP_DONE])->orderBy(['id' => SORT_DESC])->one();
             if ($a !== null) {
                 PortalPublisher::archiveReady($a);

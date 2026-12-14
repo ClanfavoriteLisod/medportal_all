@@ -138,6 +138,30 @@ final class GuestLinks
     }
 
     /**
+     * Выдать порталу снова действующие ссылки исследования — те же ключи (portal/resync): ссылку клиники и ссылки пациента со сроком и ключом.
+     * Портал по известному отпечатку снимает закрытие (spec/GUEST-LINKS.md); так чинится портал, который потерял ссылки или закрыл их прежней версией.
+     */
+    public static function resend(Patient $patient, string $studyUid): int
+    {
+        if (!self::enabled()) {
+            return 0;
+        }
+        $n = 0;
+        foreach (PortalShare::find()->where(['patient_id' => $patient->id, 'study_uid' => $studyUid, 'revoked_at' => null, 'suspended_at' => null])
+            ->andWhere(['>', 'expires_at', time()])->andWhere(['not', ['key_enc' => null]])->all() as $s) {
+            $key = $s->key();
+            if ($key === null || substr(AccessKey::hash($key), 0, 8) !== (string) $s->tag) {
+                continue;
+            }
+            $ok = (string) $s->source === 'clinic' ? PortalPublisher::shareIssue((int) $patient->id, $studyUid, AccessKey::hash($key))
+                : PortalPublisher::shareIssue((int) $patient->id, $studyUid, AccessKey::hash($key), ['expires_at' => (int) $s->expires_at, 'key' => $key]);
+            $n += $ok ? 1 : 0;
+        }
+
+        return $n;
+    }
+
+    /**
      * Догоняет ссылки: подтверждённым исследованиям без действующей ссылки клиники (подтверждены до появления постоянных ссылок) выдаёт её.
      * Идемпотентно и дёшево, вызывается при открытии карточки пациента.
      */
