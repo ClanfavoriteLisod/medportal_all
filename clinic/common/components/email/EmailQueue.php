@@ -59,7 +59,7 @@ final class EmailQueue
     {
         $s = Yii::$app->settings;
         $cabinet = $p->cabinet;
-        $to = $cabinet !== null ? $cabinet->activeEmails() : [];
+        $to = $cabinet !== null ? EmailRecipientRule::for($p)['to'] : []; // личные → сотрудника → личный администратор (spec/PATIENT-EMAIL.md)
         if (!(bool) $s->get('email.enabled') || $cabinet === null || !$cabinet->isActive() || $to === []) {
             return false;
         }

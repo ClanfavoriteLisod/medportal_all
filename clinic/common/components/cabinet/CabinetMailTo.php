@@ -99,10 +99,10 @@ final class CabinetMailTo
         return $to;
     }
 
-    /** @return string[] отмеченные адреса кабинета; письмо уходит на каждый */
+    /** @return string[] получатели «на все адреса» (EmailRecipientRule); письмо уходит на каждый */
     public static function addresses(Patient $patient): array
     {
-        $to = $patient->cabinet?->activeEmails() ?? [];
+        $to = $patient->cabinet !== null ? \common\components\email\EmailRecipientRule::for($patient)['to'] : []; // личные → сотрудника → личный администратор (spec/PATIENT-EMAIL.md)
         if ($to === []) {
             throw new CabinetActionException(Yii::t('medadmin', 'У пациента не указан адрес электронной почты: внесите его в кабинете пациента.'));
         }

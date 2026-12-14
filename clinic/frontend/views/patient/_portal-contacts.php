@@ -46,6 +46,7 @@ use yii\helpers\Url;
                     <td class="text-break">
                         <label for="f-em-<?= $i ?>" class="d-block mb-0"><?= Html::encode($row['email']) ?></label>
                         <?php if ($badge !== null): ?><span class="badge rounded-pill text-bg-secondary fw-normal"><?= Html::encode($badge) ?></span><?php endif; ?>
+                        <?php if (\common\components\email\EmailRecipientRule::isStaff($row['email'])): ?><span class="badge rounded-pill text-bg-warning fw-normal" title="<?= Html::encode(Yii::t('medadmin', 'Адрес на домене клиники: пациенту на портале не показывается; письма на него — только если у пациента нет отмеченных личных адресов.')) ?>"><?= Yii::t('medadmin', 'email сотрудника') ?></span><?php endif; ?>
                     </td>
                     <td class="text-center">
                         <div class="form-check form-switch d-inline-block mb-0" title="<?= Html::encode(Yii::t('medadmin', 'Присылать письма на этот адрес')) ?>">

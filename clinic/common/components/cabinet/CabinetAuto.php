@@ -66,7 +66,7 @@ final class CabinetAuto
             return $msg;
         }
         $out = Yii::t('medadmin', 'Кабинет пациента на портале создан автоматически: ссылка для входа выдана, телефон-логин и пароль — во вкладке «Кабинет на портале».');
-        if ((bool) Yii::$app->settings->get('cabinet.auto_booklet_email') && ($patient->cabinet?->activeEmails() ?? []) !== []) {
+        if ((bool) Yii::$app->settings->get('cabinet.auto_booklet_email') && $patient->cabinet !== null && \common\components\email\EmailRecipientRule::for($patient)['to'] !== []) {
             try {
                 $out .= ' ' . BookletMail::cabinet($patient);
             } catch (\Throwable $e) {

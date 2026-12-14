@@ -1563,4 +1563,10 @@ return [
     'строки пациента есть, но с другой датой' => 'the patient\'s rows exist, but with a different date',
     'несколько строк пациента: нужна колонка даты, пока — только кнопкой' => 'several rows for the patient: a date column is needed, button only for now',
     'ФИО в таблице другое: {name}' => 'the name in the sheet differs: {name}',
+    'У пациента нет личных адресов: письма уходят на почту сотрудника {email}.' => 'The patient has no personal addresses: emails go to the staff address {email}.',
+    'У пациента нет личных адресов: письма уходят личному администратору «{name}» ({email}).' => 'The patient has no personal addresses: emails go to the personal administrator “{name}” ({email}).',
+    'У пациента нет личных адресов, а у личного администратора «{name}» нет почты: письма не уходят.' => 'The patient has no personal addresses and the personal administrator “{name}” has no email: emails are not sent.',
+    'У пациента нет личных адресов и личного администратора в первичной карточке МИС: письма не уходят.' => 'The patient has no personal addresses and no personal administrator in the primary MIS card: emails are not sent.',
+    'Адрес на домене клиники: пациенту на портале не показывается; письма на него — только если у пациента нет отмеченных личных адресов.' => 'An address on the clinic domain: not shown to the patient on the portal; emails go to it only if the patient has no checked personal addresses.',
+    'email сотрудника' => 'staff email',
 ];
