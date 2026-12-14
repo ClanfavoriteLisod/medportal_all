@@ -43,11 +43,13 @@ $logo = \common\components\portal\Branding::url();
         <?php endforeach; ?>
         <?= $content ?>
     </main>
+    <?php if (isset($this->params['fromClinic'])): // кто дал ссылку, известно только на странице исследования; на входе и «недоступна» — без подписи ?>
     <footer class="portal-foot">
-        <div><?= !empty($this->params['fromClinic'])
+        <div><?= $this->params['fromClinic']
             ? Yii::t('portal', 'Исследование подготовлено клиникой для вас и доступно по временной ссылке. Не передавайте ссылку посторонним.')
             : Yii::t('portal', 'Материалы предоставлены пациентом по временной ссылке. Они предназначены только для врача, которому их передали.') ?></div>
     </footer>
+    <?php endif; ?>
 </div>
 <?php $this->endBody() ?>
 </body>
