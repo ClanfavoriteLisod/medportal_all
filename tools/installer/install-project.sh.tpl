@@ -107,8 +107,31 @@ ask() { local var="$1" q="$2" def="${3-}" a; [[ -n "${!var}" ]] && return 0
 
 # ----------------------------------------------------------------------------- подготовка
 TMP_DIR=""
-cleanup() { [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]] && rm -rf "$TMP_DIR"; true; }
+MAINT=0
+cleanup() { [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]] && rm -rf "$TMP_DIR"
+    # обновление прервалось посреди (файлы или миграции не доведены) — режим обслуживания НЕ снимаем: воркеры не должны работать с полуобновлённым
+    (( MAINT )) && printf '\n%sРежим обслуживания оставлен включённым%s (обновление не закончено): исправьте причину и запустите обновление снова — он снимется сам; или вручную: sudo -u %s php %s/yii ops/maintenance off\n' "$C_Y" "$C_0" "$WEB_USER" "$DOC_ROOT" >&2
+    true; }
 trap cleanup EXIT
+# Режим обслуживания на время обновления (не --fast): сайт отвечает «Технічні роботи» (503), воркеры пропускают проходы —
+# никто не работает с наполовину обновлёнными файлами и базой во время миграций. Снимается перед проверкой; если обновление прервалось — остаётся.
+maintenance_on() {
+    (( FAST || DRY_RUN )) && return 0
+    if (cd "$DOC_ROOT" && runuser -u "$WEB_USER" -- php yii ops/maintenance on "обновление проекта (установщик)" >/dev/null 2>&1); then
+        MAINT=1; ok "режим обслуживания включён: сайт — «Технічні роботи», воркеры ждут"
+    else
+        warn "режим обслуживания не включён (php yii ops/maintenance on): обновляю без него"
+    fi
+}
+maintenance_off() {
+    (( MAINT )) || return 0
+    MAINT=0
+    if (cd "$DOC_ROOT" && runuser -u "$WEB_USER" -- php yii ops/maintenance off >/dev/null 2>&1); then
+        ok "режим обслуживания снят"
+    else
+        warn "режим обслуживания не снят — снимите: sudo -u $WEB_USER php $DOC_ROOT/yii ops/maintenance off"
+    fi
+}
 
 step "Подготовка"
 [[ $EUID -eq 0 ]] || (( DRY_RUN )) || die "Запустите от root: sudo $0"
@@ -569,6 +592,7 @@ if (( ! SKIP_CORE )); then
 else
     step "Обновляю установленный проект"
     [[ -f "$DOC_ROOT/yii" ]] || die "Нет $DOC_ROOT/yii: проект не установлен (или другое имя)."
+    maintenance_on
     if (( DRY_RUN )); then
         info "[dry-run] php tools/project-setup.php --mode=live --root=$DOC_ROOT --app=app --project=$PROJECT"
         php "$SCRIPT_DIR/tools/project-setup.php" --mode=live --root="$DOC_ROOT" --app="$APP_DIR" --remove="$SCRIPT_DIR/tools/remove.txt" --project="$PROJECT" --dry-run | tail -3
@@ -873,6 +897,7 @@ if [[ "$PROJECT" == "clinic" ]]; then
 fi
 
 # ----------------------------------------------------------------------------- проверка
+maintenance_off
 step "Проверка"
 if (( ! DRY_RUN )); then
     as_web "$PHP_BIN" "$YII" settings/list >/dev/null && ok "настройки системы читаются (settings/list)" || warn "settings/list не выполнился: php yii migrate, затем повторите."

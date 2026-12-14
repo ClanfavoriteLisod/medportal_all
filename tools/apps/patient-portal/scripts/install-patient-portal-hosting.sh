@@ -51,7 +51,11 @@ ok()   { printf '    %sOK%s  %s\n' "$C_G" "$C_0" "$*"; }
 warn() { printf '    %sВНИМАНИЕ:%s %s\n' "$C_Y" "$C_0" "$*" >&2; WARNINGS=$((WARNINGS+1)); }
 die()  { printf '%sОШИБКА:%s %s\n' "$C_R" "$C_0" "$*" >&2; exit 1; }
 usage() { awk 'NR>1 && /^set -E/ {exit} NR>1 {sub(/^# ?/,""); print}' "${BASH_SOURCE[0]}"; }
-cleanup() { [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]] && rm -rf "$TMP_DIR"; true; }
+MAINT=0
+cleanup() { [[ -n "$TMP_DIR" && -d "$TMP_DIR" ]] && rm -rf "$TMP_DIR"
+    # обновление прервалось посреди — режим обслуживания НЕ снимаем (сайт на полуобновлённых файлах и базе)
+    (( MAINT )) && printf '\n%sРежим обслуживания оставлен включённым%s (обновление не закончено): исправьте причину и запустите --update снова — он снимется сам; или вручную: cd %s && php yii ops/maintenance off\n' "${C_Y:-}" "${C_0:-}" "${DIR:-<каталог проекта>}" >&2
+    true; }
 trap cleanup EXIT
 trap 'trap - ERR; printf "\n%sУстановка прервана на строке %s.%s Уже созданное не удалялось (каталог %s); после исправления причины запустите заново с --update или в пустой каталог.\n" "$C_R" "$LINENO" "$C_0" "${DIR:-?}" >&2' ERR
 
@@ -253,6 +257,11 @@ EOF
     fi
 else
     step "Обновление установленного проекта"
+    # режим обслуживания на время обновления: портал отвечает «Технічні роботи» (503), команды клиники повторятся позже
+    if (( ! DRY_RUN )); then
+        if as_yii ops/maintenance on "обновление портала (установщик)" >/dev/null 2>&1; then MAINT=1; ok "режим обслуживания включён: портал — «Технічні роботи»"
+        else warn "режим обслуживания не включён (php yii ops/maintenance on): обновляю без него"; fi
+    fi
     if (( DRY_RUN )); then info "[dry-run] project-setup (live): изменившиеся файлы app/ → $DIR; composer update (если нужны пакеты)"; else
         phpq "$HERE/tools/project-setup.php" --mode=live --root="$DIR" --app="$HERE/app" --remove="$HERE/tools/remove.txt" --project="$PROJECT" --list="$LIST_FILE" | tail -2
         missing="$(phpq -r '$req = (array) (json_decode((string) @file_get_contents($argv[1] . "/composer.json"), true)["require"] ?? []); foreach ((array) glob($argv[1] . "/packages/*/composer.json") as $f) { $req += (array) (json_decode((string) file_get_contents($f), true)["require"] ?? []); } foreach (array_keys($req) as $p) { if (strpos($p, "/") !== false && !is_dir($argv[1] . "/vendor/" . $p)) echo $p, " "; }' "$DIR")"   # пакеты composer.json, которых нет в vendor/
@@ -381,6 +390,10 @@ fi
 (( DO_MIGRATE )) && db_fix || true
 
 # ----------------------------------------------------------------------------- проверка
+if (( MAINT )); then
+    MAINT=0
+    as_yii ops/maintenance off >/dev/null 2>&1 && ok "режим обслуживания снят" || warn "режим обслуживания не снят: cd $DIR && php yii ops/maintenance off"
+fi
 step "Проверка"
 if (( DRY_RUN )); then info "[dry-run] settings/list, ping"; else
     as_yii settings/list >/dev/null 2>&1 && ok "настройки системы читаются (settings/list)" || warn "settings/list не выполнился: проверьте подключение к БД и миграции."
