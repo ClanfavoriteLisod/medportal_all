@@ -305,7 +305,7 @@ enable_task_workers() { # enable_task_workers "task-pacs task-cloud …"
     (( DO_SERVICE && ! DRY_RUN )) || return 0
     [[ -n "${1// /}" && -d /etc/systemd/system ]] || return 0
     local known task_units="" w
-    known="$(cd "$DOC_ROOT" && runuser -u "$WEB_USER" -- "$PHP_BIN" "$YII" worker/list 2>/dev/null)"
+    known="$(cd "$DOC_ROOT" && runuser -u "$WEB_USER" -- "$PHP_BIN" "$YII" worker/list 2>/dev/null)" || { warn "список воркеров не получен (php yii worker/list): включите воркеры задач вручную"; return 0; }
     for w in $1; do
         if grep -qx "$w" <<<"$known" && ! systemctl is-enabled --quiet "${NAME}-worker@${w}" 2>/dev/null && [[ " $task_units " != *" ${NAME}-worker@${w} "* ]]; then
             task_units="$task_units ${NAME}-worker@${w}"
@@ -578,6 +578,9 @@ else
         # пакеты из composer.json, которых нет в vendor/ (новые зависимости версии: dompdf и т.п.) — докачать
         if (( DO_COMPOSER )); then
             missing="$(php -r '$req = (array) (json_decode((string) @file_get_contents($argv[1] . "/composer.json"), true)["require"] ?? []); foreach ((array) glob($argv[1] . "/packages/*/composer.json") as $f) { $req += (array) (json_decode((string) file_get_contents($f), true)["require"] ?? []); } foreach (array_keys($req) as $p) { if (strpos($p, "/") !== false && !is_dir($argv[1] . "/vendor/" . $p)) echo $p, " "; }' "$DOC_ROOT")"
+            # локальные пакеты, у которых в новой версии другая автозагрузка (пространство имён или каталоги): composer помнит прежнюю
+            # (vendor/composer/installed.json) — без composer update классы пакета не найдутся
+            missing="$missing $(php -r '$inst = json_decode((string) @file_get_contents($argv[1] . "/vendor/composer/installed.json"), true); $inst = isset($inst["packages"]) ? $inst["packages"] : (array) $inst; $by = []; foreach ($inst as $i) { if (is_array($i) && isset($i["name"])) $by[$i["name"]] = $i["autoload"] ?? []; } foreach ((array) glob($argv[1] . "/packages/*/composer.json") as $f) { $j = json_decode((string) file_get_contents($f), true); $n = $j["name"] ?? ""; if ($n !== "" && isset($by[$n]) && json_encode($by[$n]["psr-4"] ?? []) !== json_encode($j["autoload"]["psr-4"] ?? [])) echo $n, " "; }' "$DOC_ROOT")"
             if [[ -n "${missing// /}" ]]; then
                 command -v composer >/dev/null || die "Нет composer: установите его и выполните в $DOC_ROOT: composer update $missing"
                 info "докачиваю пакеты composer: $missing"
