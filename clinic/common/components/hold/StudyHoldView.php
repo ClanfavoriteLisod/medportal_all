@@ -96,6 +96,7 @@ final class StudyHoldView
         return match ((string) $h->allowed_via) {
             StudyHold::VIA_SHEET => Yii::t('medadmin', 'таблица врачей ({note})', ['note' => (string) $h->allowed_note]),
             StudyHold::VIA_SKIP => Yii::t('medadmin', '«Не ждать» — {who}', ['who' => $who]),
+            StudyHold::VIA_DOCTOR => Yii::t('medadmin', 'врач в кабинете — {who}', ['who' => $who]),
             default => Yii::t('medadmin', '«Врач разрешил» — {who}', ['who' => $who]),
         };
     }

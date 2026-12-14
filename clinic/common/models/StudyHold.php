@@ -18,8 +18,8 @@ use yii\db\ActiveRecord;
  * @property int $created_at
  * @property int|null $created_by
  * @property int|null $allowed_at
- * @property int|null $allowed_by сотрудник (кнопка) или null (таблица)
- * @property string|null $allowed_via sheet | manual | skip
+ * @property int|null $allowed_by сотрудник (врач или мед.администратор) или null (таблица)
+ * @property string|null $allowed_via sheet (таблица врачей) | doctor (врач в кабинете) | manual («Врач разрешил» мед.администратора) | skip («Не ждать»)
  * @property string|null $allowed_note «таблица, строка 12»
  * @property int|null $sheet_row последняя найденная строка таблицы
  * @property int|null $sheet_checked галочка в найденной строке (1/0)
@@ -33,6 +33,7 @@ class StudyHold extends ActiveRecord
     public const VIA_SHEET = 'sheet';
     public const VIA_MANUAL = 'manual';
     public const VIA_SKIP = 'skip';
+    public const VIA_DOCTOR = 'doctor';
 
     public static function tableName()
     {

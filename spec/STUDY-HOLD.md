@@ -14,6 +14,8 @@
 7. Галочку сняли после начала выгрузки — не останавливать, только показать отметку.
 8. Долгое ожидание — подсвечивать на странице.
 9. Пациент, пока ждём врача, видит «Готовится».
+11. Разрешил врач один раз — исследование больше никогда не ждёт (скрыть/подтвердить, «Создать заново»).
+12. Кнопка для врачей на странице «Ожидают разрешения» — по отдельному праву (роль врачей): разрешение через наш кабинет, не только через таблицу.
 10. Воркер опрашивает таблицу, только когда есть исследования, ждущие врача; нет таких в задачах — таблицу не трогать.
 
 ## 1. Зачем
@@ -109,7 +111,7 @@ steps/HoldWaitStep.php       шаг hold.wait (первый в шаблоне po
 
 **Связь с существующим кодом** — две точки: `StudyTasks::create` (правило сработало — запись ожидания и параметр задачи `hold`), `StudyArchiveTemplate::steps` (первый шаг `hold.wait`, включён по параметру). Модуль выключен (`php yii module/disable study_hold`) — шага нет, всё как сейчас.
 
-**Как сделано (части 1–2):** правило `StudyHoldRule::matches` — модальности `study_hold.modalities` (пусто — модуль никого не задерживает) и отправители `study_hold.source_aets` (пусто — любой); отправителей не узнать — ждём. `StudyTasks::create` → `StudyHoldActions::holdFor` (параметр задачи `hold`) → `StudyArchiveTemplate::steps` первым шагом `hold.wait` (очередь `cloud`, `StepRetry` раз в 60 с без попытки). «Врач разрешил» / «Не ждать» — `StudyHoldActions::allow` / `skip`: шаг будится сразу (`retry_after = null`). `StudyPublication::cancel` → `StudyHoldActions::cancel`. Права `study_hold.view`, `study_hold.allow` — миграция выдаёт ролям с `study.decide` и IT. Страница — `StudyHoldController` (`study-hold/index`, раздел кабинета «Ожидают разрешения»), блок — `views/study-hold/_card.php` в блоке архива исследования. Для dev: backend → Настройки → «Выдача после разрешения»: модальности `CT`, аппараты `CT01`.
+**Как сделано (части 1–2):** правило `StudyHoldRule::matches` — модальности `study_hold.modalities` (пусто — модуль никого не задерживает) и отправители `study_hold.source_aets` (пусто — любой); отправителей не узнать — ждём. `StudyTasks::create` → `StudyHoldActions::holdFor` (параметр задачи `hold`) → `StudyArchiveTemplate::steps` первым шагом `hold.wait` (очередь `cloud`, `StepRetry` раз в 60 с без попытки). «Врач разрешил» / «Не ждать» — `StudyHoldActions::allow` / `skip`: шаг будится сразу (`retry_after = null`). `StudyPublication::cancel` → `StudyHoldActions::cancel`. Права `study_hold.view`, `study_hold.allow` — миграция выдаёт ролям с `study.decide` и IT; `study_hold.doctor` («Разрешаю выдачу», `allowed_via = doctor`) — IT, группе врачей — галочками (вместе с `study_hold.view` и входом `staff.cabinet`); без права на карточку пациента врач видит имя без ссылки. Отправители не узнаны (сбой запроса серий при доступном PACS) — ждём; если PACS недоступен, исследование и так не видно и не подтверждается. Страница — `StudyHoldController` (`study-hold/index`, раздел кабинета «Ожидают разрешения»), блок — `views/study-hold/_card.php` в блоке архива исследования. Для dev: backend → Настройки → «Выдача после разрешения»: модальности `CT`, аппараты `CT01`.
 
 ## Что не меняется
 

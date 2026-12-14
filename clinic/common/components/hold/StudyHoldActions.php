@@ -51,14 +51,16 @@ final class StudyHoldActions
         return true;
     }
 
-    /** «Врач разрешил» (кнопка) или галочка в таблице ($via = sheet). @return string сообщение */
+    /** «Врач разрешил» мед.администратора (manual), «Разрешаю выдачу» самого врача (doctor) или галочка в таблице (sheet). @return string сообщение */
     public static function allow(Patient $patient, string $iuid, string $via = StudyHold::VIA_MANUAL, ?int $userId = null, ?string $note = null): string
     {
         $h = self::waiting($patient, $iuid);
         $h->updateAttributes(['allowed_at' => time(), 'allowed_by' => $userId, 'allowed_via' => $via, 'allowed_note' => $note !== null ? mb_substr($note, 0, 255) : null]);
-        PatientEvent::study((int) $patient->id, $iuid, 'hold_allow', $via === StudyHold::VIA_SHEET
-            ? Tr::fmt('врач разрешил выдачу (таблица врачей: {note})', ['note' => (string) $note])
-            : Tr::src('выдача разрешена: «Врач разрешил»'));
+        PatientEvent::study((int) $patient->id, $iuid, 'hold_allow', match ($via) {
+            StudyHold::VIA_SHEET => Tr::fmt('врач разрешил выдачу (таблица врачей: {note})', ['note' => (string) $note]),
+            StudyHold::VIA_DOCTOR => Tr::src('врач разрешил выдачу в кабинете: «Разрешаю выдачу»'),
+            default => Tr::src('выдача разрешена: «Врач разрешил»'),
+        });
         self::wake((int) $patient->id, $iuid);
 
         return Yii::t('medadmin', 'Выдача разрешена: архив готовится.');

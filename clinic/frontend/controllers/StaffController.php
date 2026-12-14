@@ -60,6 +60,7 @@ abstract class StaffController extends SecuredController
             'sms-toggle' => ['post'],
             'allow' => ['post'],
             'skip' => ['post'],
+            'doctor' => ['post'],
             'contacts-save' => ['post'],
             'email-save' => ['post'],
             'email-mis' => ['post'],

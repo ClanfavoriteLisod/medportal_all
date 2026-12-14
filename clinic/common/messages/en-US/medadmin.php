@@ -1535,7 +1535,7 @@ return [
     'Ожидание разрешения' => 'Awaiting approval',
     'Ожидание снято: архив готовится.' => 'Wait removed: the archive is being prepared.',
     'Ожидают разрешения' => 'Awaiting approval',
-    'Подтверждённые исследования, которые выгружаются пациенту только после разрешения врача. Ссылка и буклет у пациента уже есть, он видит «Готовится». Разрешение — галочка врача в его таблице или кнопка «Врач разрешил».' => 'Confirmed studies that are uploaded to the patient only after the doctor\'s approval. The patient already has the link and booklet and sees “Preparing”. Approval is the doctor\'s checkbox in their sheet or the “Doctor approved” button.',
+    'Подтверждённые исследования, которые выгружаются пациенту только после разрешения врача. Ссылка и буклет у пациента уже есть, он видит «Готовится». Разрешение — галочка врача в его таблице или кнопка «Разрешаю выдачу»; мед.администратор может отметить «Врач разрешил».' => 'Confirmed studies that are uploaded to the patient only after the doctor\'s approval. The patient already has the link and booklet and sees “Preparing”. Approval is the doctor\'s checkbox in their sheet or the “I approve release” button; a medical administrator can mark “Doctor approved”.',
     'Разрешено' => 'Approved',
     'Разрешены за последние {n} дней' => 'Approved in the last {n} days',
     'Таблица врачей' => 'Doctors\' sheet',
@@ -1554,4 +1554,8 @@ return [
     'врач разрешил выдачу (таблица врачей: {note})' => 'the doctor approved release (doctors\' sheet: {note})',
     'выдача разрешена: «Врач разрешил»' => 'release approved: “Doctor approved”',
     'выдача без разрешения врача: «Не ждать»' => 'release without the doctor\'s approval: “Don\'t wait”',
+    'Разрешаю выдачу' => 'I approve release',
+    'Разрешить выдачу исследования пациенту? Архив начнёт готовиться и будет выгружен пациенту.' => 'Approve releasing the study to the patient? The archive will be prepared and uploaded to the patient.',
+    'врач в кабинете — {who}' => 'doctor in the cabinet — {who}',
+    'врач разрешил выдачу в кабинете: «Разрешаю выдачу»' => 'the doctor approved release in the cabinet: “I approve release”',
 ];
