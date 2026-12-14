@@ -1,4 +1,5 @@
-# Сборка наборов установки (spec/BACKUP-UPDATE.md, 3.1): на push в dev и main и на теги v*.
+# Сборка наборов установки (spec/BACKUP-UPDATE.md, 3.1): на push в dev и на теги v*. main меняется только выпуском или срочной
+# правкой, и у каждого такого коммита есть тег v* — его сборка и есть сборка main (отдельный предрелиз branch-main был бы её копией).
 #   пакеты medportal (закрытые репозитории medportal-<имя>, секрет MEDPORTAL_CORE_TOKEN) → vendor/medportal/<имя>; bash tools/build.sh all (с проверками) → medportal-install.zip, patient-portal-install.zip, *.sha256, build.json
 #   тег v* → релиз; ветка → «скользящий» предрелиз branch-<ветка> (заменяется при каждой сборке).
 # Модуль «Обновление» на сервере берёт версии отсюда (ключ GitHub только на чтение). Тот же файл подойдёт для Gitea Actions.
@@ -6,7 +7,7 @@ name: build
 
 on:
   push:
-    branches: [dev, main]
+    branches: [dev]
     tags: ['v*']
   workflow_dispatch:
 

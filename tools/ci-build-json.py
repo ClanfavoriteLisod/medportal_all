@@ -26,8 +26,17 @@ def main():
     ap.add_argument('--prev', default='')
     a = ap.parse_args()
     commit = git('rev-parse', 'HEAD')
-    rng = f'{a.prev}..HEAD' if a.prev and git('cat-file', '-t', a.prev) == 'commit' else 'HEAD~30..HEAD'
-    log = [l.split('\t', 3) for l in git('log', '--format=%H%x09%ct%x09%an%x09%s', rng).splitlines() if l]
+    prev = a.prev
+    if not prev and a.kind == 'tag':
+        # релиз: что вошло с прошлого выпуска (прошлый тег v*), у первого — что пришло в main этим слиянием
+        prev = git('describe', '--tags', '--abbrev=0', '--match', 'v*', 'HEAD^') or git('rev-parse', '--verify', '-q', 'HEAD^1')
+    base = git('rev-parse', '--verify', '-q', prev + '^{commit}') if prev else ''  # тег выпуска — аннотированный: берём его коммит
+    if base:
+        rng = [f'{base}..HEAD']
+    else:
+        rng = ['-n', '30', 'HEAD']  # прошлой сборки нет (HEAD~30 у короткой истории main не существует — тогда список был пустой)
+    # без коммитов слияния («Выпуск v1.0.1», слияния веток задач): в списке — сами изменения
+    log = [l.split('\t', 3) for l in git('log', '--no-merges', '--format=%H%x09%ct%x09%an%x09%s', *rng).splitlines() if l]
     sets = {}
     for name, side in SETS.items():
         z = os.path.join(here, 'dist', name + '.zip')
@@ -41,7 +50,7 @@ def main():
     out = {
         'format': 1, 'ref': a.ref, 'kind': a.kind, 'commit': commit, 'short': commit[:7],
         'commit_date': git('show', '-s', '--format=%cI', 'HEAD'), 'built_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
-        'build': int(os.environ.get('GITHUB_RUN_NUMBER', '0') or 0), 'prev': a.prev or None,
+        'build': int(os.environ.get('GITHUB_RUN_NUMBER', '0') or 0), 'prev': prev or None,
         'commits': [{'commit': c[0], 'time': int(c[1]), 'author': c[2], 'subject': c[3]} for c in log if len(c) == 4][:200],
         'sets': sets,
     }

@@ -24,8 +24,13 @@ NOTES="$(python3 - <<'PY'
 import json
 b = json.load(open('dist/build.json'))
 print(f"Сборка {b['build']}: {b['ref']} · {b['short']} · {b['built_at']}\n")
-for c in b['commits'][:50]:
+if b['kind'] == 'tag':  # у выпуска — что вошло с прошлого выпуска (у первого — что пришло в main этим слиянием)
+    prev = b['prev'] or ''
+    print((f"Изменения с {prev}:" if prev.startswith('v') else "Изменения:") + "\n" if b['commits'] else "Изменений в коде нет.\n")
+for c in b['commits'][:100]:
     print(f"- {c['subject']} ({c['commit'][:7]})")
+if len(b['commits']) > 100:
+    print(f"- … и ещё {len(b['commits']) - 100} (полный список — build.json)")
 for n, s in b['sets'].items():
     print(f"\n{n}: {s['size']} байт, sha256 {s['sha256']}")
 PY
