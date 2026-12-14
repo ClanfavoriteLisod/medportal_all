@@ -49,7 +49,7 @@ prod-сервер — тот же адрес (192.168.5.19): ключ на нё�
 2. В панели хостинга — раздел SSH (у cPanel: «SSH Access» → «Manage SSH Keys» → «Import Key»): вставить строку в поле открытого ключа (Public Key), поле закрытого ключа оставить пустым, сохранить. В cPanel после импорта ещё **Manage → Authorize** — без этого ключ не работает. Если в панели можно вставить ключ только в `authorized_keys` — вставить ту же строку.
    Если хостинг пускает по SSH с паролем, можно и так (один раз спросит пароль): `ssh-copy-id -p <порт> <логин>@<хост>`.
 3. Проверить: `ssh -p <порт> <логин>@<хост> 'echo ok; which php rsync'` — `ok` без вопроса пароля (заодно видно, есть ли там `rsync`; нет — скрипт передаст набор через tar).
-4. Записать хост, порт, логин и каталог портала (`--dir`, обычно `~/patient-portal`) в `tools/deploy/portal-prod.conf`, закоммитить. Проверка без изменений: `./tools/deploy.sh portal-prod --dry-run`.
+4. Создать на ПК файл `tools/deploy/portal-prod.local.conf` (в git не попадает — `.gitignore`) с хостом, логином, портом и каталогом портала — пример в шапке `tools/deploy/portal-prod.conf`. Проверка без изменений: `./tools/deploy.sh portal-prod --dry-run`.
 
 ## 3. Токен GitHub для composer
 

@@ -29,12 +29,15 @@ set -Eeuo pipefail
 { # весь скрипт в скобках: bash читает его целиком до запуска — при переключении на main файл в рабочей копии меняется, а выполнение идёт по прочитанному
 tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же deploy.sh)
 here="$(dirname "$tools")"                   # корень репозитория (dist/ — в нём)
-ENV_="${1:-}"; [[ "$ENV_" =~ ^[a-z0-9-]+$ && -f "$tools/deploy/$ENV_.conf" ]] || { sed -n 2,20p "$0"; echo; echo "Укажите окружение: имя файла tools/deploy/<имя>.conf ($(cd "$tools/deploy" && ls *.conf 2>/dev/null | sed 's/\.conf$//' | tr '\n' ' '))." >&2; exit 2; }
+ENV_="${1:-}"; [[ "$ENV_" =~ ^[a-z0-9-]+$ && -f "$tools/deploy/$ENV_.conf" ]] || { sed -n 2,20p "$0"; echo; echo "Укажите окружение: имя файла tools/deploy/<имя>.conf ($(cd "$tools/deploy" && ls *.conf 2>/dev/null | grep -v "\.local\.conf$" | sed 's/\.conf$//' | tr '\n' ' '))." >&2; exit 2; }
 shift
 [[ -f "$tools/deploy/$ENV_.conf" ]] || { echo "нет $tools/deploy/$ENV_.conf" >&2; exit 1; }
 HOST="" SSH_USER=root SSH_PORT=22 NAME="" REMOTE_DIR="" INSTALL_ARGS="" PACKAGE=medportal-install INSTALLER=install-medportal.sh RELEASE="" UPDATE_ARGS="" TITLE=""
 # shellcheck disable=SC1090
 source "$tools/deploy/$ENV_.conf"
+# Своё для этого ПК, не в git (адрес и логин хостинга и т. п.): tools/deploy/<окружение>.local.conf — переопределяет общий конфиг
+# shellcheck disable=SC1090
+[[ -f "$tools/deploy/$ENV_.local.conf" ]] && source "$tools/deploy/$ENV_.local.conf"
 BUILD=1 DRY=0 INSTALL=0 YES=0 RESTART=1 FAST=0
 while (( $# )); do
     case "$1" in
@@ -53,7 +56,7 @@ while (( $# )); do
         *) echo "неизвестный параметр: $1" >&2; exit 2 ;;
     esac
 done
-[[ -n "$HOST" && -n "$NAME" ]] || { echo "в deploy/$ENV_.conf не заданы HOST и NAME" >&2; exit 1; }
+[[ -n "$HOST" && -n "$NAME" && -n "$SSH_USER" ]] || { echo "не заданы HOST, SSH_USER или NAME: tools/deploy/$ENV_.conf или $ENV_.local.conf (не в git)" >&2; exit 1; }
 [[ -n "$REMOTE_DIR" ]] || REMOTE_DIR="/root/$NAME-install"
 SRC="$here/dist/$PACKAGE"
 SSH=(ssh -p "$SSH_PORT" -o ConnectTimeout=10 "$SSH_USER@$HOST")
