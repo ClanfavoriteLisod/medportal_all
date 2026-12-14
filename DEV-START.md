@@ -124,7 +124,7 @@ git push
 
 ## 8. Работа каждый день
 
-Ветки, теги и скрипты — [GIT.md](GIT.md).
+Ветки, теги и скрипты — [GIT.md](GIT.md). Задачи запуска PhpStorm и что запускать после каких изменений — [.run/README.md](.run/README.md).
 
 1. **Обновиться:** Git → Update Project (Ctrl+T) — подтягивает medportal_all и все пакеты. Не `composer update`: при незакоммиченных правках в пакете он предложит их выбросить.
 2. **Ветка под задачу:** `max/<тема>` — в medportal_all от `dev`, в пакетах от `main`. С «Execute branch operations on all roots» ветка создаётся сразу везде — имя одно во всех репозиториях. `main` medportal_all не трогаем (выпуск — tools/release.sh). Задача готова → `./tools/merge.sh` (MergeTask): слияние в `dev` / `main` пакетов, push, composer.lock, удаление ветки.
