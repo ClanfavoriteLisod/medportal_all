@@ -127,11 +127,16 @@ assemble() { # каталог_проекта каталог_назначения
   fi
 }
 
-# Какая сборка: ветка, коммит, время — в набор (common/config/build.php; в git его нет). Показывается в шапке backend и `php yii version`.
+# Какая сборка: версия (тег v* на коммите, если это выпуск), ветка, коммит, время — в набор (common/config/build.php; в git его нет). Показывается в шапке backend и `php yii version`.
 write_build_info() { # файл
   local branch commit cdate dirty
+  local version
   branch="$(git -C "$here" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+  # CI собирает выпуск из тега (отделённый HEAD): ветки нет — берём имя ссылки из CI
+  [[ "$branch" == HEAD && -n "${GITHUB_REF_NAME:-}" && "${GITHUB_REF_TYPE:-}" == branch ]] && branch="$GITHUB_REF_NAME"
+  [[ "$branch" == HEAD ]] && branch=""
   commit="$(git -C "$here" rev-parse HEAD 2>/dev/null || echo '')"
+  version="$(git -C "$here" describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null || echo '')"  # выпуск: тег v* на этом коммите
   cdate="$(git -C "$here" log -1 --format=%cd --date=format:'%d.%m.%Y %H:%M' 2>/dev/null || echo '')"
   dirty="$(git -C "$here" status --porcelain --untracked-files=no -- clinic portal tools/apps tools/installer 2>/dev/null | wc -l | tr -d ' ')"
   local cbranch ccommit cdirty
@@ -142,6 +147,7 @@ write_build_info() { # файл
 <?php
 // Создано build.sh: какая сборка установлена (шапка backend, php yii version). Не править вручную.
 return [
+    'version' => '${version//\'/}',
     'branch' => '${branch//\'/}',
     'commit' => '${commit//\'/}',
     'commit_date' => '${cdate}',
