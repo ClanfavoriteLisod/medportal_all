@@ -24,6 +24,7 @@ use yii\db\ActiveRecord;
  * @property int|null $sheet_row последняя найденная строка таблицы
  * @property int|null $sheet_checked галочка в найденной строке (1/0)
  * @property string|null $sheet_mismatch ФИО в строке, если не совпало с пациентом
+ * @property string|null $sheet_note почему строка не подошла: other_date (строки пациента есть, но с другой датой) | several (несколько строк, колонки даты нет)
  * @property int|null $sheet_seen_at когда строку видели в последний раз
  * @property int|null $unchecked_at галочку сняли после разрешения (только отметка)
  * @property int|null $cancelled_at подтверждение отменено — ожидание снято

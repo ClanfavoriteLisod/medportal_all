@@ -1561,4 +1561,6 @@ return [
     'Таблица врачей ещё не читалась: она читается, только пока кто-то ждёт разрешения.' => 'The doctors\' sheet has not been read yet: it is read only while something is awaiting approval.',
     'Таблица врачей не прочитана {date}: {error}' => 'The doctors\' sheet could not be read {date}: {error}',
     'Таблица врачей прочитана {date}: строк {n}.' => 'The doctors\' sheet was read {date}: {n} rows.',
+    'строки пациента есть, но с другой датой' => 'the patient\'s rows exist, but with a different date',
+    'несколько строк пациента: нужна колонка даты, пока — только кнопкой' => 'several rows for the patient: a date column is needed, button only for now',
 ];

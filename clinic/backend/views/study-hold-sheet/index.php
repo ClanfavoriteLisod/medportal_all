@@ -25,7 +25,7 @@ $s = Yii::$app->settings;
         <dl class="row mb-0">
             <dt class="col-sm-3">Таблица</dt><dd class="col-sm-9"><?= trim((string) $s->get('study_hold.sheet_url')) !== '' ? Html::encode((string) $s->get('study_hold.sheet_url')) : '<span class="text-muted">не задана</span>' ?></dd>
             <dt class="col-sm-3">Лист / строка заголовка</dt><dd class="col-sm-9"><?= Html::encode(((string) $s->get('study_hold.sheet_name')) ?: 'первый лист') ?> / <?= (int) $s->get('study_hold.sheet_header_row') ?></dd>
-            <dt class="col-sm-3">Колонки</dt><dd class="col-sm-9">MOID: <code><?= Html::encode((string) $s->get('study_hold.col_moid')) ?: '—' ?></code>, ФИО: <code><?= Html::encode((string) $s->get('study_hold.col_name')) ?: '—' ?></code>, галочка: <code><?= Html::encode((string) $s->get('study_hold.col_ok')) ?: '—' ?></code></dd>
+            <dt class="col-sm-3">Колонки</dt><dd class="col-sm-9">MOID: <code><?= Html::encode((string) $s->get('study_hold.col_moid')) ?: '—' ?></code>, ФИО: <code><?= Html::encode((string) $s->get('study_hold.col_name')) ?: '—' ?></code>, дата: <code><?= Html::encode((string) $s->get('study_hold.col_date')) ?: '—' ?></code>, галочка: <code><?= Html::encode((string) $s->get('study_hold.col_ok')) ?: '—' ?></code></dd>
             <dt class="col-sm-3">Сервисный аккаунт</dt><dd class="col-sm-9"><?php if ($email !== null): ?><code><?= Html::encode($email) ?></code> — с этим адресом нужно «поделиться» таблицей (право «Читатель»)<?php elseif ($keyError !== null): ?><span class="text-danger"><?= Html::encode($keyError) ?></span><?php else: ?><span class="text-muted">ключ не задан</span><?php endif; ?></dd>
             <dt class="col-sm-3">Последнее чтение</dt><dd class="col-sm-9">
                 <?php if ($state === null || $state->read_at === null): ?><span class="text-muted">ещё не читалась</span>
@@ -42,10 +42,11 @@ $s = Yii::$app->settings;
     <?php if ($check !== null): ?>
         <div class="alert alert-success">Таблица прочитана: строк данных <?= count($check['rows']) ?>. Колонки: <?php foreach ($check['columns'] as $name => $letter): ?><code><?= Html::encode($name) ?> = <?= Html::encode($letter) ?></code> <?php endforeach; ?></div>
         <table class="table table-sm table-bordered">
-            <thead><tr><th>Строка</th><th>MOID</th><th>ФИО</th><th>Галочка</th></tr></thead>
+            <thead><tr><th>Строка</th><th>MOID</th><th>ФИО</th><th>Дата</th><th>Галочка</th></tr></thead>
             <tbody>
             <?php foreach (array_slice($check['rows'], 0, 10, true) as $n => $row): ?>
                 <tr><td><?= (int) $n ?></td><td><?= Html::encode((string) ($row['moid'] ?? '')) ?></td><td><?= Html::encode((string) ($row['name'] ?? '')) ?></td>
+                    <td><?= Html::encode(SheetReader::date($row['date'] ?? null) ?? '—') ?> <span class="text-muted small"><?= Html::encode(var_export($row['date'] ?? null, true)) ?></span></td>
                     <td><?= SheetReader::checked($row['ok'] ?? null) ? '✓' : '—' ?> <span class="text-muted small"><?= Html::encode(var_export($row['ok'] ?? null, true)) ?></span></td></tr>
             <?php endforeach; ?>
             </tbody>

@@ -70,7 +70,11 @@ final class StudyHoldView
             return ['danger', Yii::t('medadmin', 'ФИО в таблице не совпадает: {name}', ['name' => $h->sheet_mismatch])];
         }
         if ($h->sheet_seen_at === null) {
-            return ['secondary', Yii::t('medadmin', 'строка не найдена')];
+            return match ((string) $h->sheet_note) {
+                'other_date' => ['warning', Yii::t('medadmin', 'строки пациента есть, но с другой датой')],
+                'several' => ['warning', Yii::t('medadmin', 'несколько строк пациента: нужна колонка даты, пока — только кнопкой')],
+                default => ['secondary', Yii::t('medadmin', 'строка не найдена')],
+            };
         }
         if ((int) $h->sheet_checked === 1) {
             return ['success', Yii::t('medadmin', 'галочка стоит (строка {n})', ['n' => (int) $h->sheet_row])];
