@@ -1126,16 +1126,16 @@
         },
         {
             "name": "medportal/common",
-            "version": "v1.0.0",
+            "version": "v1.0.1",
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "e67bb8547b8a1f27b169546a91ef61b2b43cd9f4"
+                "reference": "a19b5d3a2cbff6ee48d38dec6e2203699175c81f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/e67bb8547b8a1f27b169546a91ef61b2b43cd9f4",
-                "reference": "e67bb8547b8a1f27b169546a91ef61b2b43cd9f4",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/a19b5d3a2cbff6ee48d38dec6e2203699175c81f",
+                "reference": "a19b5d3a2cbff6ee48d38dec6e2203699175c81f",
                 "shasum": ""
             },
             "require": {
@@ -1156,10 +1156,10 @@
             ],
             "description": "Общее клиники и портала пациента medportal: модули продукта и их настройки (список модулей у каждого приложения свой), язык и тексты пациента (словарь portal, коды текстов БД), правила загрузок от пациентов, инструкция для пациента, логотип портала, выдача файлов LocalStorage по подписанной ссылке.",
             "support": {
-                "source": "https://github.com/ClanfavoriteLisod/medportal-common/tree/v1.0.0",
+                "source": "https://github.com/ClanfavoriteLisod/medportal-common/tree/v1.0.1",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-common/issues"
             },
-            "time": "2026-12-14T15:15:49+00:00"
+            "time": "2026-12-14T18:56:15+00:00"
         },
         {
             "name": "medportal/core",

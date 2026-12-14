@@ -24,7 +24,7 @@ class AuthController extends SecuredController
                 PatientAuth::login($result['patient']);
                 PortalEvent::action(EventApi::TYPE_LOGIN_OK, (int) $result['patient']->id, null, ['method' => 'password', 'ip' => (string) $request->getUserIP()]);
 
-                return $this->redirect([(int) $result['patient']->cabinet->must_change_password === 1 ? '/patient/auth/change-password' : '/patient/default/index']);
+                return $this->redirect([$result['patient']->cabinet->mustChangePassword() ? '/patient/auth/change-password' : '/patient/default/index']);
             }
             $error = $result['error'];
         }
@@ -103,7 +103,7 @@ class AuthController extends SecuredController
         if ($cabinet->password_hash === null) { // вход только по ссылке: пароля нет
             return $this->redirect(['/patient/default/index']);
         }
-        $forced = (int) $cabinet->must_change_password === 1 && !PatientAuth::viaLink();
+        $forced = $cabinet->mustChangePassword() && !PatientAuth::viaLink();
         $errors = [];
         $request = Yii::$app->request;
         if ($request->isPost) {

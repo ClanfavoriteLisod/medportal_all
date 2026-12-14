@@ -41,6 +41,16 @@
 
 prod-сервер — тот же адрес (192.168.5.19): ключ на нём уже есть после шага 2. Скрипты берут адрес и пользователя из `tools/deploy/<окружение>.conf`.
 
+### Ключ SSH для хостинга портала (PortalProdDeploy)
+
+Тот же ключ `~/.ssh/id_ed25519` (новый не нужен). Добавляется только **открытая** часть — файл `.pub`; файл без `.pub` никому не передавать и никуда не загружать.
+
+1. Показать открытый ключ: в терминале PhpStorm `cat ~/.ssh/id_ed25519.pub` — одна строка `ssh-ed25519 AAAA… ваше-имя@пк`, скопировать её целиком.
+2. В панели хостинга — раздел SSH (у cPanel: «SSH Access» → «Manage SSH Keys» → «Import Key»): вставить строку в поле открытого ключа (Public Key), поле закрытого ключа оставить пустым, сохранить. В cPanel после импорта ещё **Manage → Authorize** — без этого ключ не работает. Если в панели можно вставить ключ только в `authorized_keys` — вставить ту же строку.
+   Если хостинг пускает по SSH с паролем, можно и так (один раз спросит пароль): `ssh-copy-id -p <порт> <логин>@<хост>`.
+3. Проверить: `ssh -p <порт> <логин>@<хост> 'echo ok; which php rsync'` — `ok` без вопроса пароля (заодно видно, есть ли там `rsync`; нет — скрипт передаст набор через tar).
+4. Создать на ПК файл `tools/deploy/portal-prod.local.conf` (в git не попадает — `.gitignore`) с хостом, логином, портом и каталогом портала — пример в шапке `tools/deploy/portal-prod.conf`. Проверка без изменений: `./tools/deploy.sh portal-prod --dry-run`.
+
 ## 3. Токен GitHub для composer
 
 Основа и пакеты лежат в закрытых репозиториях `medportal-*`, composer скачивает их по HTTPS — ему нужен токен.
@@ -79,7 +89,7 @@ git checkout dev              # рабочая ветка medportal_all (пак�
 1. **Репозитории git пакетов.** PhpStorm покажет «Unregistered VCS roots detected» → Add roots. Если не показал: Settings → Version Control → Directory Mappings → «+» по строке на каждую `vendor/medportal/<имя>` (VCS: Git). Проверка: окно Git → Log показывает 16 репозиториев.
 2. **Ветки во всех репозиториях сразу.** Settings → Version Control → Git → включить «Execute branch operations on all roots». Тогда создание и переключение ветки идёт сразу в medportal_all и во всех пакетах.
 3. **PHP.** Settings → PHP → CLI Interpreter → «…» → «+» → Local → путь к `php.exe`; PHP language level — 8.2. Settings → PHP → Composer → путь к `composer.phar` или `composer.bat`, «Synchronize IDE settings with composer.json» — включить.
-4. **Терминал и скрипты.** Settings → Tools → Terminal → Shell path: `C:\Program Files\Git\bin\bash.exe`. Конфигурации запуска из `.run/` (IdeSetup, BuildAll, DevDeploy, DevDeployFast, DevMigrate, DevRestart, PortalDevDeploy, ProdDeploy) уже используют этот bash.
+4. **Терминал и скрипты.** Settings → Tools → Terminal → Shell path: `C:\Program Files\Git\bin\bash.exe`. Конфигурации запуска из `.run/` (IdeSetup, BuildAll, DevDeploy, DevDeployFast, DevMigrate, DevRestart, PortalDevDeploy, PortalProdDeploy, ProdDeploy) уже используют этот bash.
 5. **Сервер dev для автозагрузки.** Settings → Build, Execution, Deployment → Deployment → «+» → SFTP:
    - Name: **medportal-dev** (ровно так: на это имя ссылается `.idea/deployment.xml`);
    - SSH configuration → «…» → Host `192.168.5.19`, Port 22, User `root`, Authentication type — Key pair, Private key file — `C:\Users\<вы>\.ssh\id_ed25519` → Test Connection;
@@ -137,7 +147,7 @@ git push
 5. **Коммит:** Ctrl+K — изменения сгруппированы по репозиториям, каждый коммитится в свой. Сообщение — по-русски, что и зачем. Дальше Push (Ctrl+Shift+K) — одно окно на все репозитории с новыми коммитами.
 6. **Проверка набора целиком** (перед слиянием или после большой правки): `./tools/deploy.sh dev` — сборка с проверками переводов, кодов и самостоятельности пакетов и полный установщик.
 7. **Слияние:** ветка задачи → рабочая ветка в каждом затронутом репозитории (`git merge --no-ff`). Пакет изменился → в medportal_all `composer update medportal/<имя>` и закоммитить `composer.lock`: на prod попадёт ровно тот коммит пакета, что в `composer.lock` dev. Порядок push: сначала пакет, потом medportal_all.
-8. **Выпуск в prod:** `./tools/release.sh` (Release; ReleaseDryRun — только показать) — версии пакетам ставятся сами, `dev` → `main`, тег версии; затем `./tools/deploy.sh prod` (ProdDeploy) — сам переключится на `main` и вернёт ветку; спросит подтверждение. Автозагрузки и `--fast` для prod нет. Долгая задача идёт (скачивание, сжатие) — `--no-worker-restart`.
+8. **Выпуск в prod:** `./tools/release.sh` (Release; ReleaseDryRun — только показать) — версии пакетам ставятся сами, `dev` → `main`, тег версии; затем сначала портал на хостинге `./tools/deploy.sh portal-prod` (PortalProdDeploy), потом `./tools/deploy.sh prod` (ProdDeploy) — оба сами переключатся на `main` и вернёт ветку; спросит подтверждение. Автозагрузки и `--fast` для prod нет. Долгая задача идёт (скачивание, сжатие) — `--no-worker-restart`.
 9. **Срочная правка prod**, пока в пакете незаконченное: `./tools/hotfix.sh start <пакет>` → правка и коммит → `./tools/hotfix.sh finish` → `./tools/deploy.sh prod`. Подробно — README.md, «Версии и выпуск».
 
 На сервере файлы не правим: автозагрузка идёт в одну сторону, и следующее сохранение или `deploy.sh` перезапишет правку с сервера.

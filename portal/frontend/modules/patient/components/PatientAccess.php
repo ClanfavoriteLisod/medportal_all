@@ -55,7 +55,7 @@ class PatientAccess extends ActionFilter
         // временный пароль меняется первым: до смены доступны только смена пароля и выход, согласия идут после неё
         // (иначе страницы согласий и смены пароля бесконечно отправляют друг друга друг к другу)
         // вошедшему по ссылке пароль не нужен (у такого пациента его может не быть вовсе)
-        if ((int) $patient->cabinet->must_change_password === 1 && !PatientAuth::viaLink()) {
+        if ($patient->cabinet->mustChangePassword() && !PatientAuth::viaLink()) { // auth.force_password_change
             if (in_array($route, $this->beforePasswordChange, true)) {
                 return true;
             }
