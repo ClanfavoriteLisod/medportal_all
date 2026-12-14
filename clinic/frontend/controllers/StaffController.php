@@ -48,6 +48,7 @@ abstract class StaffController extends SecuredController
             'study-decision' => ['post'],
             'retry' => ['post'],
             'cancel' => ['post'],
+            'update' => ['post'],
             'archive-retry' => ['post'],
             'upload-retry' => ['post'],
             'portal-password' => ['post'],

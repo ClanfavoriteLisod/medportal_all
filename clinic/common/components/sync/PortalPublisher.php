@@ -450,6 +450,7 @@ final class PortalPublisher
             'video_uid' => (string) $r->uid,
             'patient_id' => (int) $r->patient_id,
             'title' => mb_substr((string) $r->title, 0, 255),
+            'titles' => \common\components\video\VideoTitles::forRecord($r), // переводы из списка частых названий (null — своё название)
             'recorded_at' => $r->recorded_at !== null ? (int) $r->recorded_at : null,
             'duration' => $r->duration !== null ? (int) $r->duration : null,
             'width' => $r->width !== null ? (int) $r->width : null,

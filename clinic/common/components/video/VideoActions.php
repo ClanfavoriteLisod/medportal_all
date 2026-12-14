@@ -155,6 +155,48 @@ final class VideoActions
         return Yii::t('medadmin', 'Обработка видео «{title}» отменена.', ['title' => $r->title]);
     }
 
+    /**
+     * Изменить сведения о записи: название, дату записи, врача, комментарий (в любом статусе, кроме удалённой).
+     * Видео уже на портале (опубликовано или скрыто) — порталу сразу уходят новые сведения; уведомления пациенту не повторяются.
+     *
+     * @param array{title:string,recorded_at:?int,doctor_id:int,comment:string} $in
+     */
+    public static function update(VideoRecord $r, array $in, int $userId): string
+    {
+        if ($r->status === VideoRecord::DELETED) {
+            throw new ActionException(Yii::t('medadmin', 'Запись уже удалена.'), 409);
+        }
+        $title = trim((string) $in['title']);
+        if ($title === '' || mb_strlen($title) > 255) {
+            throw new ActionException(Yii::t('medadmin', 'Укажите название (до 255 знаков).'), 422);
+        }
+        $doctor = (int) $in['doctor_id'];
+        if ($doctor !== (int) $r->doctor_id && !isset(self::doctors($r->source, $userId)[$doctor])) {
+            throw new ActionException(Yii::t('medadmin', 'Выберите врача из списка.'), 422);
+        }
+        $comment = trim((string) $in['comment']);
+        $attrs = ['title' => $title, 'doctor_id' => $doctor, 'comment' => $comment !== '' ? mb_substr($comment, 0, 1000) : null];
+        if ($in['recorded_at'] !== null) {
+            $attrs['recorded_at'] = (int) $in['recorded_at'];
+        }
+        $changed = array_keys(array_filter($attrs, static fn ($v, $k) => (string) $r->$k !== (string) $v, ARRAY_FILTER_USE_BOTH));
+        if ($changed === []) {
+            return Yii::t('medadmin', 'Изменений нет.');
+        }
+        $old = $r->title;
+        $r->updateAttributes($attrs + ['updated_at' => time()]);
+        PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'update', Tr::fmt('видео изменено: {title} ({fields})', ['title' => $old === $title ? $title : $old . ' → ' . $title, 'fields' => implode(', ', $changed)]));
+        if (in_array($r->status, [VideoRecord::PUBLISHED, VideoRecord::HIDDEN], true)) {
+            try {
+                \common\components\sync\PortalPublisher::video($r);
+            } catch (\Throwable $e) {
+                Yii::warning('Видео ' . $r->uid . ' → портал после изменения: ' . $e->getMessage(), 'video');
+            }
+        }
+
+        return Yii::t('medadmin', 'Сведения о видео «{title}» сохранены.', ['title' => $title]);
+    }
+
     /** Опубликовать: пациент увидит видео на портале (раздел «Відео»); при первой публикации — SMS и письмо. */
     public static function publish(VideoRecord $r, int $userId): string
     {

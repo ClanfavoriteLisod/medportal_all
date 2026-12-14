@@ -1575,4 +1575,7 @@ return [
     'Отменить обработку видео «{title}»? Запись останется: её можно будет повторить или удалить.' => 'Cancel processing of video “{title}”? The record stays: you can retry or delete it.',
     'обработку отменили: «Повторить» запустит её заново' => 'processing cancelled: “Retry” will start it again',
     'видео: обработку отменили — {title}' => 'video: processing cancelled — {title}',
+    'изменить' => 'edit',
+    'Сведения о видео «{title}» сохранены.' => 'Video “{title}” details saved.',
+    'видео изменено: {title} ({fields})' => 'video changed: {title} ({fields})',
 ];

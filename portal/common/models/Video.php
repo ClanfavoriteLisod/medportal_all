@@ -13,6 +13,7 @@ use yii\db\ActiveRecord;
  * @property string $video_uid
  * @property int $patient_id
  * @property string $title
+ * @property string|null $titles JSON язык (uk, ru, en) => название — если клиника взяла название из списка частых
  * @property int|null $recorded_at
  * @property int|null $duration секунд
  * @property int|null $width
@@ -61,6 +62,18 @@ class Video extends ActiveRecord
             ->andWhere(['or', ['expires_at' => null], ['>', 'expires_at', time()]])->exists();
     }
 
+    /** Название на языке страницы (из переводов списка частых названий), иначе как написала клиника. */
+    public function titleText(?string $lang = null): string
+    {
+        $all = $this->titles !== null && $this->titles !== '' ? json_decode($this->titles, true) : null;
+        $want = substr($lang ?? \Yii::$app->language, 0, 2);
+        if (is_array($all) && isset($all[$want]) && is_string($all[$want]) && $all[$want] !== '') {
+            return $all[$want];
+        }
+
+        return (string) $this->title;
+    }
+
     /** Длительность «1:02:03» / «12:34». */
     public function durationText(): string
     {
@@ -75,7 +88,7 @@ class Video extends ActiveRecord
     /** Имя файла для скачивания: дата и название. */
     public function fileName(): string
     {
-        $t = trim(preg_replace('/[^\p{L}\p{N} ._-]+/u', ' ', $this->title) ?? '');
+        $t = trim(preg_replace('/[^\p{L}\p{N} ._-]+/u', ' ', $this->titleText()) ?? '');
 
         return ($this->recorded_at ? date('Y-m-d', (int) $this->recorded_at) . ' ' : '') . mb_substr($t !== '' ? $t : 'video', 0, 80) . '.mp4';
     }

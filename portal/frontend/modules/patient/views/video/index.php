@@ -26,7 +26,7 @@ $fmt = Yii::$app->formatter;
             <div class="study">
                 <div class="study-head">
                     <span class="date"><?= $v->recorded_at ? Html::encode(date('d-m-Y', (int) $v->recorded_at)) : '—' ?></span>
-                    <span><span class="modality"><?= Yii::t('portal', 'Видео') ?></span><?= Html::encode($v->title) ?></span>
+                    <span><span class="modality"><?= Yii::t('portal', 'Видео') ?></span><?= Html::encode($v->titleText()) ?></span>
                     <span class="state">
                         <?php if ($u !== null): ?><span class="badge text-bg-success"><?= Yii::t('portal', 'Готово') ?></span>
                         <?php else: ?><span class="badge text-bg-secondary"><?= Yii::t('portal', 'Недоступно') ?></span><?php endif; ?>

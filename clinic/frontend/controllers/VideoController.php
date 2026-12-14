@@ -174,6 +174,22 @@ class VideoController extends PatientBaseController
         return $this->doAction($r, static fn () => VideoActions::detachDocument($r, (int) Yii::$app->request->post('doc')));
     }
 
+    /** Изменить название, дату записи, врача и комментарий (POST). */
+    public function actionUpdate(int $id)
+    {
+        $r = $this->findRecord($id);
+        $req = Yii::$app->request;
+        $at = trim((string) $req->post('recorded_at'));
+        $ts = $at !== '' ? strtotime($at) : false;
+
+        return $this->doAction($r, static fn () => VideoActions::update($r, [
+            'title' => (string) $req->post('title'),
+            'recorded_at' => $ts !== false ? $ts : null,
+            'doctor_id' => (int) $req->post('doctor'),
+            'comment' => (string) $req->post('comment'),
+        ], (int) Yii::$app->user->id));
+    }
+
     public function actionCancel(int $id)
     {
         $r = $this->findRecord($id);

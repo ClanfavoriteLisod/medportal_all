@@ -19,6 +19,7 @@ $canAdd = Cabinet::can('video/add');
 $canDelete = Cabinet::can('video/delete');
 $canPublish = Cabinet::can('video/publish');
 $canRetry = Cabinet::can('video/retry');
+$canEdit = Cabinet::can('video/update');
 $userId = (int) Yii::$app->user->id;
 $sources = $canAdd ? VideoSource::forUser($userId) : [];
 $fmt = Yii::$app->formatter;
@@ -67,6 +68,23 @@ $canDocFile = Cabinet::can('document/file');
                             <dt><?= Yii::t('medadmin', 'Файл') ?></dt><dd class="small text-break"><?= Html::encode(($r->source?->title ?? '—') . ': ' . $r->source_path) ?> · <?= $fmt->asShortSize((int) $r->size, 1) ?></dd>
                             <?php if ((string) $r->comment !== ''): ?><dt><?= Yii::t('medadmin', 'Комментарий') ?></dt><dd><?= Html::encode((string) $r->comment) ?></dd><?php endif; ?>
                         </dl>
+                        <?php if ($canEdit): $docOpts = VideoActions::doctors($r->source, $userId); if ($r->doctor_id && !isset($docOpts[(int) $r->doctor_id])) { $docOpts = [(int) $r->doctor_id => $r->doctor?->getDisplayName() ?? '#' . $r->doctor_id] + $docOpts; } ?>
+                            <details class="small">
+                                <summary><?= Yii::t('medadmin', 'изменить') ?></summary>
+                                <?= Html::beginForm(['video/update', 'id' => $r->id], 'post', ['class' => 'mt-2']) ?>
+                                    <label class="form-label mb-1"><?= Yii::t('medadmin', 'Название') ?></label>
+                                    <?= Html::textInput('title', $r->title, ['class' => 'form-control form-control-sm mb-2', 'maxlength' => 255, 'required' => true, 'list' => 'vt-' . (int) $r->id]) ?>
+                                    <datalist id="vt-<?= (int) $r->id ?>"><?php foreach ($r->source !== null ? (\common\components\lists\Lists::strings('video.titles', $r->source->listScope()) ?? []) : [] as $t): ?><option value="<?= Html::encode($t) ?>"><?php endforeach; ?></datalist>
+                                    <label class="form-label mb-1"><?= Yii::t('medadmin', 'Дата записи') ?></label>
+                                    <?= Html::input('datetime-local', 'recorded_at', $r->recorded_at ? date('Y-m-d\\TH:i', (int) $r->recorded_at) : '', ['class' => 'form-control form-control-sm mb-2']) ?>
+                                    <label class="form-label mb-1"><?= Yii::t('medadmin', 'Врач') ?></label>
+                                    <?= Html::dropDownList('doctor', (int) $r->doctor_id, $docOpts, ['class' => 'form-select form-select-sm mb-2']) ?>
+                                    <label class="form-label mb-1"><?= Yii::t('medadmin', 'Комментарий') ?></label>
+                                    <?= Html::textInput('comment', (string) $r->comment, ['class' => 'form-control form-control-sm mb-2', 'maxlength' => 1000]) ?>
+                                    <?= Html::submitButton(Yii::t('medadmin', 'Сохранить'), ['class' => 'btn btn-primary btn-sm']) ?>
+                                <?= Html::endForm() ?>
+                            </details>
+                        <?php endif; ?>
                     </div></div>
 
                     <div class="col-xl-3 col-md-6"><div class="pv-sub">

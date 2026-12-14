@@ -158,6 +158,13 @@ class PortalController extends Controller
             }
         }
         $this->stdout("В очередь поставлено документов: $d.\n");
+        $vd = 0; // видео на портале (опубликованные и скрытые): сведения заново, без уведомлений
+        foreach (\common\models\VideoRecord::find()->where(['status' => [\common\models\VideoRecord::PUBLISHED, \common\models\VideoRecord::HIDDEN]])->orderBy('id')->each(200) as $vr) {
+            if (PortalPublisher::video($vr)) {
+                $vd++;
+            }
+        }
+        $this->stdout("В очередь поставлено видео: $vd.\n");
         $this->stdout("В очередь поставлено исследований: $n. Отправка: php yii portal/flush или воркер portal-sender.\n");
 
         return ExitCode::OK;

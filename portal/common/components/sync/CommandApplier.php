@@ -386,6 +386,7 @@ final class CommandApplier
         }
         $m->setAttributes([
             'patient_id' => (int) $p['patient_id'], 'title' => (string) $p['title'], 'recorded_at' => $p['recorded_at'] ?? null,
+            'titles' => !empty($p['titles']) ? json_encode($p['titles'], JSON_UNESCAPED_UNICODE) : null,
             'duration' => $p['duration'] ?? null, 'width' => $p['width'] ?? null, 'height' => $p['height'] ?? null, 'size' => (int) $p['size'],
             'storage_key' => (string) $p['storage_key'], 'poster_key' => $p['poster_key'] ?? null, 'storage_code' => $p['storage'] ?? null,
             'published' => $p['published'] ? 1 : 0, 'expires_at' => $p['expires_at'] ?? null, 'updated_at' => $now,
