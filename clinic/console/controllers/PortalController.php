@@ -124,6 +124,13 @@ class PortalController extends Controller
 
             return ExitCode::CONFIG;
         }
+        // данные пациентов с кабинетом (адреса для писем, телефон, администратор): и тех, у кого нет подтверждённых исследований
+        $pt = 0;
+        foreach (Patient::find()->innerJoinWith('cabinet', false)->orderBy('{{%patient}}.id')->each(200) as $patient) {
+            PortalPublisher::patientChanged($patient);
+            $pt++;
+        }
+        $this->stdout("В очередь поставлено пациентов: $pt.\n");
         $n = 0;
         foreach (PatientStudyApproval::find()->orderBy('id')->each(200) as $ap) {
             $patient = Patient::findOne($ap->patient_id);
