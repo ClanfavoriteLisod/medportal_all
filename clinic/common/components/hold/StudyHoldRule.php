@@ -9,8 +9,9 @@ use common\modules\ModuleRegistry;
 use Yii;
 
 /**
- * Входит ли исследование в группу «ждать разрешения» (spec/STUDY-HOLD.md, роль «Rule»): модальность из study_hold.modalities и, если список
- * не пуст, среди отправителей в PACS («Кем добавлено», AE Title) есть один из study_hold.source_aets. Модуль выключен или список
+ * Входит ли исследование в группу «ждать разрешения» (spec/STUDY-HOLD.md, роль «Rule»): модальность из study_hold.modalities, исследование
+ * сделано не раньше study_hold.since (дата начала работы правила) и, если список не пуст, среди отправителей в PACS («Кем добавлено», AE Title)
+ * есть один из study_hold.source_aets. Модуль выключен или список
  * модальностей пуст — никого не задерживает. Отправителей узнать не удалось (PACS недоступен) — задерживает: лучше подождать, чем выдать без реконструкции.
  */
 final class StudyHoldRule
@@ -29,6 +30,9 @@ final class StudyHoldRule
         if (array_intersect(self::split((string) ($st['mods_in_study'] ?? $st['modality'] ?? '')), self::modalities()) === []) {
             return false;
         }
+        if (!self::afterStart($st)) {
+            return false; // сделано до начала работы правила — выдаём как обычно
+        }
         $aets = self::list('study_hold.source_aets');
         if ($aets === []) {
             return true;
@@ -36,6 +40,18 @@ final class StudyHoldRule
         $added = self::addedBy($st);
 
         return $added === null || array_intersect($added, $aets) !== [];
+    }
+
+    /** Исследование сделано не раньше даты начала study_hold.since (пусто — все; даты исследования нет — считаем новым). */
+    public static function afterStart(array $st): bool
+    {
+        $since = trim((string) Yii::$app->settings->get('study_hold.since'));
+        $date = substr(trim((string) ($st['study_datetime'] ?? '')), 0, 10);
+        if ($since === '' || preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            return true;
+        }
+
+        return $date >= $since;
     }
 
     /** @return string[] */
