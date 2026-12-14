@@ -53,7 +53,7 @@ $s = Yii::$app->settings;
         </table>
     <?php endif; ?>
 
-    <h2 class="h6 mt-4">Подключение (один раз)</h2>
+    <h2 class="h6 mt-4">Подключение (один раз; подробно — clinic/docs/GOOGLE-SHEETS.md)</h2>
     <ol class="small">
         <li>Google Cloud (рабочий аккаунт клиники) → проект → «APIs &amp; Services» → включить <b>Google Sheets API</b>.</li>
         <li>IAM → Сервисные аккаунты → создать → «Ключи» → «Добавить ключ» → JSON. Содержимое файла — в настройку «ключ сервисного аккаунта» (хранится зашифрованным).</li>

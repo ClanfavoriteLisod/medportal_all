@@ -1241,12 +1241,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-google-sheets.git",
-                "reference": "93e1d106cb4b9440daa36ecc8a2ca805ce6b6e30"
+                "reference": "b9d04c3ee1444197509f3507960f3617b24d59df"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-google-sheets/zipball/93e1d106cb4b9440daa36ecc8a2ca805ce6b6e30",
-                "reference": "93e1d106cb4b9440daa36ecc8a2ca805ce6b6e30",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-google-sheets/zipball/b9d04c3ee1444197509f3507960f3617b24d59df",
+                "reference": "b9d04c3ee1444197509f3507960f3617b24d59df",
                 "shasum": ""
             },
             "require": {
