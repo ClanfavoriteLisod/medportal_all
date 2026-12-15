@@ -11,6 +11,7 @@ use yii\helpers\Url;
 /** @var yii\web\View $this */
 /** @var common\models\Patient $patient */
 /** @var VideoRecord[] $records записи пациента (без удалённых) */
+/** @var \Medportal\Documents\Models\Document[] $docs документы пациента (PatientCard::documents) */
 /** @var frontend\components\PatientViewHelper $ui общие куски разметки (диалоги) */
 
 $canAdd = Cabinet::can('video/add');
@@ -41,7 +42,7 @@ $fmt = Yii::$app->formatter;
             <div class="d-grid gap-3">
             <?php foreach ($records as $r): ?>
                 <div class="card pv-study" id="video-<?= (int) $r->id ?>" data-pv-block="video-<?= (int) $r->id ?>"><div class="card-body"><div class="row g-3">
-                    <div class="col-xl-4 col-md-6"><div class="pv-sub">
+                    <div class="col-xl-3 col-md-6"><div class="pv-sub">
                         <div class="pv-cap"><?= Yii::t('medadmin', 'Видео') ?></div>
                         <?php if ($r->poster_key !== null): ?>
                             <?= Html::a(Html::img(['video/watch', 'id' => $r->id, 'poster' => 1], ['alt' => '', 'loading' => 'lazy', 'class' => 'rounded mb-2 w-100', 'style' => 'aspect-ratio:16/9;object-fit:cover']), ['video/watch', 'id' => $r->id], ['target' => '_blank', 'rel' => 'noopener', 'title' => Yii::t('medadmin', 'Смотреть')]) ?>
@@ -73,7 +74,7 @@ $fmt = Yii::$app->formatter;
                         <?php endif; ?>
                     </div></div>
 
-                    <div class="col-xl-4 col-md-6"><div class="pv-sub">
+                    <div class="col-xl-3 col-md-6"><div class="pv-sub">
                         <div class="pv-cap"><?= Yii::t('medadmin', 'Статус') ?></div>
                         <?php if (in_array($r->status, VideoRecord::ACTIVE, true) || in_array($r->status, [VideoRecord::FAILED, VideoRecord::REVIEW], true)): // в работе, ошибка или ждёт публикации — ход по шагам, как у исследований ?>
                             <?= $this->render('_study-steps', [
@@ -111,7 +112,7 @@ $fmt = Yii::$app->formatter;
                         </div>
                     </div></div>
 
-                    <div class="col-xl-4 col-md-6"><div class="pv-sub">
+                    <div class="col-xl-3 col-md-6"><div class="pv-sub">
                         <div class="pv-cap"><?= Yii::t('medadmin', 'Для пациента') ?></div>
                         <?php if ($r->storage_key === null): ?>
                             <div class="text-muted small"><?= Yii::t('medadmin', 'Пациент увидит видео после подготовки и публикации.') ?></div>
@@ -130,6 +131,10 @@ $fmt = Yii::$app->formatter;
                             <?php endif; ?>
                         </div>
                     </div></div>
+<?php if (\common\modules\ModuleRegistry::isEnabled('document')): ?>
+<?= $this->render('_doc-links', ['patient' => $patient, 'docs' => $docs, 'target' => 'video', 'targetId' => (string) $r->id, 'ui' => $ui,
+    'hint' => Yii::t('medadmin', 'Видео: {label}', ['label' => '<strong>' . Html::encode($r->title) . '</strong>'])]) ?>
+<?php endif; ?>
                 </div></div></div>
             <?php endforeach; ?>
             </div>

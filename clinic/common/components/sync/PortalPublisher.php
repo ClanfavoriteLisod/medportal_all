@@ -368,7 +368,7 @@ final class PortalPublisher
 
     /**
      * Видео процедуры (video.upsert): только когда готово в облаке и решено, видит ли его пациент — «опубликовано» (published = true)
-     * или «скрыто» (false); «на проверке» порталу не передаётся. Документы под видео — пока пусто (spec/DOCUMENTS.md). Возвращает false, если команда не поставлена.
+     * или «скрыто» (false); «на проверке» порталу не передаётся. Документы под видео — UID прикреплённых документов (пакет documents; портал покажет только видимые пациенту). Возвращает false, если команда не поставлена.
      */
     public static function video(\common\models\VideoRecord $r): bool
     {
@@ -401,7 +401,8 @@ final class PortalPublisher
             'storage' => $r->storage_code !== null && $r->storage_code !== '' ? (string) $r->storage_code : null,
             'published' => $r->status === \common\models\VideoRecord::PUBLISHED && $r->retention_state !== 'hidden', // скрыто по сроку — как «Скрыть»
             'expires_at' => $r->expires_at !== null ? (int) $r->expires_at : null,
-            'document_uids' => [], // документы к видео — по spec/DOCUMENTS.md (пакет documents, прикрепления)
+            // документы, прикреплённые к видео (пакет documents); портал покажет только те, что видны пациенту по их собственной публикации
+            'document_uids' => class_exists(\Medportal\Documents\Finder::class) ? array_slice(array_map(static fn ($d) => (string) $d->uid, \Medportal\Documents\Finder::linkedTo('video', (string) $r->id)), 0, PortalCommand::VIDEO_MAX_DOCS) : [],
         ];
     }
 

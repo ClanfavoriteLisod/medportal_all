@@ -100,6 +100,12 @@ final class PatientCard
         return $this->once('ui', fn () => new PatientViewHelper($this->studyLabels()));
     }
 
+    /** Документы пациента (пакет documents; модуль выключен — пусто): вкладка «Документы» и колонки «Документы» исследований и видео. @return \Medportal\Documents\Models\Document[] */
+    public function documents(): array
+    {
+        return $this->once('documents', fn () => \common\modules\ModuleRegistry::isEnabled('document') ? \Medportal\Documents\Finder::forPatient($this->pid()) : []);
+    }
+
     /**
      * Есть ли файлы в текущем хранилище: для готовых архивов исследований (по одному запросу exists на архив).
      *

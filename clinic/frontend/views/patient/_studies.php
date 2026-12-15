@@ -3,6 +3,7 @@
 
 use yii\helpers\Html;
 
+/** @var \Medportal\Documents\Models\Document[] $docs документы пациента (PatientCard::documents) */
 /** @var yii\web\View $this */
 /** @var array{archive:array,doc:array} $avail наличие файлов в текущем хранилище: id => [ok|missing|unknown, ошибка] */
 /** @var array<string,string> $delivery study_iuid => queued|sent|dead|old (последняя команда исследования порталу) */
@@ -45,7 +46,7 @@ use yii\helpers\Html;
             <?php endif; ?>
             <div class="ma-rows">
             <?php foreach ($pacs['studies'] as $st): ?>
-<?= $this->render('_study', ['avail' => $avail, 'delivery' => $delivery, 'events' => $events, 'patient' => $patient, 'st' => $st, 'studyLabels' => $studyLabels, 'ui' => $ui]) ?>
+<?= $this->render('_study', ['avail' => $avail, 'delivery' => $delivery, 'docs' => $docs, 'events' => $events, 'patient' => $patient, 'st' => $st, 'studyLabels' => $studyLabels, 'ui' => $ui]) ?>
             <?php endforeach; ?>
             </div>
         <?php endif; ?>

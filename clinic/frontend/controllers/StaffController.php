@@ -47,6 +47,8 @@ abstract class StaffController extends SecuredController
             'cabinet-delete' => ['post'],
             'study-decision' => ['post'],
             'retry' => ['post'],
+            'link' => ['post'],
+            'unlink' => ['post'],
             'cancel' => ['post'],
             'update' => ['post'],
             'archive-retry' => ['post'],
@@ -88,9 +90,7 @@ abstract class StaffController extends SecuredController
             'add' => ['post'],
             'upload' => ['post'],
             'replace' => ['post'],
-            'update' => ['post'],
             'show' => ['post'],
-            'retry' => ['post'],
         ]);
 
         return $behaviors;

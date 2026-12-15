@@ -35,6 +35,14 @@ final class ClinicDocumentHooks implements \Medportal\Documents\HooksInterface
         return PortalOutbox::enqueue(PortalCommand::PATIENT_UPSERT, PortalPublisher::patientPayload($p), 'patient:' . $p->id) !== null;
     }
 
+    /** Документы под видео — в его команде порталу (document_uids): прикрепили или открепили — видео порталу заново. */
+    public function linksChanged(string $target, string $targetId): void
+    {
+        if ($target === \Medportal\Documents\Models\DocumentLink::VIDEO && ($r = \common\models\VideoRecord::findOne((int) $targetId)) !== null) {
+            PortalPublisher::video($r); // без уведомлений; видео, которого порталу не передавали, команда не ставит
+        }
+    }
+
     public function notify(int $patientId, string $documentUid): void
     {
         SmsQueue::newDocument(Patient::findOne($patientId), $documentUid); // одна SMS на документ

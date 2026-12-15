@@ -35,7 +35,7 @@ final class VideoBlock extends PatientBlock
     /** @param PatientCard $ctx */
     public function render(View $view, object $ctx): string
     {
-        return self::part($view, '_videos', ['patient' => $ctx->patient, 'records' => $this->records($ctx), 'ui' => $ctx->ui()]);
+        return self::part($view, '_videos', ['patient' => $ctx->patient, 'records' => $this->records($ctx), 'docs' => $ctx->documents(), 'ui' => $ctx->ui()]);
     }
 
     /** @return VideoRecord[] */

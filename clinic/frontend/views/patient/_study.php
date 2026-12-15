@@ -3,6 +3,7 @@
 
 use yii\helpers\Html;
 
+/** @var \Medportal\Documents\Models\Document[] $docs документы пациента (PatientCard::documents) */
 /** @var yii\web\View $this */
 /** @var array{archive:array,doc:array} $avail наличие файлов в текущем хранилище: id => [ok|missing|unknown, ошибка] */
 /** @var array<string,string> $delivery study_iuid => queued|sent|dead|old (последняя команда исследования порталу) */
@@ -28,4 +29,8 @@ if ($ar !== null && $ar->status === 'ready' && $ar->upload_status === 'uploaded'
 <?= $this->render('_study-info', ['patient' => $patient, 'st' => $st]) ?>
 <?= $this->render('_study-decision', ['canDl' => $canDl, 'events' => $events, 'patient' => $patient, 'pipe' => $pipe, 'st' => $st, 'ui' => $ui]) ?>
 <?= $this->render('_study-archive', ['ar' => $ar, 'patient' => $patient, 'pipe' => $pipe, 'pipeErr' => $pipeErr, 'st' => $st]) ?>
+<?php if (\common\modules\ModuleRegistry::isEnabled('document')): ?>
+<?= $this->render('_doc-links', ['patient' => $patient, 'docs' => $docs, 'target' => 'study', 'targetId' => (string) $st['study_iuid'], 'ui' => $ui,
+    'hint' => Yii::t('medadmin', 'Исследование: {label}', ['label' => '<strong>' . yii\helpers\Html::encode($studyLabels[(string) $st['study_iuid']] ?? '') . '</strong>'])]) ?>
+<?php endif; ?>
                 </div></div></div>

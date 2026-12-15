@@ -26,12 +26,47 @@ class DocumentController extends PatientBaseController
         $files = array_map(static fn (UploadedFile $f) => [$f->tempName, $f->name], UploadedFile::getInstancesByName('files'));
 
         return $this->done((int) $patient->id, static function () use ($patient, $req, $files): string {
+            $target = (string) $req->post('target', '');
+            $targetId = $target !== '' ? self::checkTarget($patient, $target, (string) $req->post('target_id')) : '';
             $docs = Actions::create((int) $patient->id, $files, [
                 'type' => (string) $req->post('type'), 'doc_date' => (string) $req->post('doc_date'), 'title' => (string) $req->post('title'), 'comment' => (string) $req->post('comment'),
             ], (bool) $req->post('merge'), $req->post('visible') === null ? null : (bool) $req->post('visible'), (int) Yii::$app->user->id);
+            if ($target !== '') {
+                Actions::link($docs, $target, $targetId, (int) Yii::$app->user->id); // загружено из колонки «Документы» исследования или видео
+            }
 
             return Yii::t('medadmin', 'Загружено документов: {n}.', ['n' => count($docs)]);
-        });
+        }, match ((string) $req->post('target', '')) { 'study' => 'studies', 'video' => 'videos', default => 'docs' });
+    }
+
+    /** Прикрепить документы пациента к исследованию или видео (POST: target, target_id, docs[]). */
+    public function actionLink(int $patientId)
+    {
+        $patient = $this->findPatient($patientId);
+        $req = Yii::$app->request;
+
+        return $this->done((int) $patient->id, static function () use ($patient, $req): string {
+            $target = (string) $req->post('target');
+            $targetId = self::checkTarget($patient, $target, (string) $req->post('target_id'));
+            $ids = array_map('intval', (array) $req->post('docs', []));
+            $docs = $ids === [] ? [] : Document::alive()->andWhere(['id' => $ids, 'patient_id' => (int) $patient->id])->all();
+            $n = Actions::link($docs, $target, $targetId, (int) Yii::$app->user->id);
+
+            return Yii::t('medadmin', 'Прикреплено документов: {n}.', ['n' => $n]);
+        }, $req->post('target') === 'video' ? 'videos' : 'studies');
+    }
+
+    /** Открепить документ (POST: target, target_id). */
+    public function actionUnlink(int $id)
+    {
+        $doc = $this->findDocument($id);
+        $req = Yii::$app->request;
+
+        return $this->done((int) $doc->patient_id, static function () use ($doc, $req): string {
+            Actions::unlink($doc, (string) $req->post('target'), (string) $req->post('target_id'), (int) Yii::$app->user->id);
+
+            return Yii::t('medadmin', 'Документ откреплён. Из документов пациента он не удаляется.');
+        }, $req->post('target') === 'video' ? 'videos' : 'studies');
     }
 
     /** Новая версия файла (POST: file). */
@@ -127,7 +162,22 @@ class DocumentController extends PatientBaseController
         return Document::alive()->andWhere(['id' => $id])->one() ?? throw new NotFoundHttpException(Yii::t('medadmin', 'Документ не найден.'));
     }
 
-    private function done(int $patientId, callable $fn)
+    /** Объект прикрепления принадлежит пациенту: исследование — UID из цифр и точек, видео — запись этого пациента. @throws ActionException */
+    private static function checkTarget(\common\models\Patient $patient, string $target, string $targetId): string
+    {
+        $ok = match ($target) {
+            'study' => preg_match('/^[0-9]+(\.[0-9]+){2,}$/', $targetId) === 1 && strlen($targetId) <= 64,
+            'video' => \common\models\VideoRecord::alive()->andWhere(['id' => (int) $targetId, 'patient_id' => (int) $patient->id])->exists(),
+            default => false,
+        };
+        if (!$ok) {
+            throw new ActionException(Yii::t('medadmin', 'Неизвестно, к чему прикреплять.'));
+        }
+
+        return $targetId;
+    }
+
+    private function done(int $patientId, callable $fn, string $tab = 'docs')
     {
         try {
             Yii::$app->session->setFlash('success', $fn());
@@ -135,6 +185,6 @@ class DocumentController extends PatientBaseController
             Yii::$app->session->setFlash('danger', $e->getMessage());
         }
 
-        return $this->redirect(['patient/view', 'id' => $patientId, 'tab' => 'docs']);
+        return $this->redirect(['patient/view', 'id' => $patientId, 'tab' => $tab]);
     }
 }

@@ -2,7 +2,6 @@
 // namespace frontend\views\patient
 
 use frontend\components\Cabinet;
-use Medportal\Documents\Actions;
 use Medportal\Documents\Models\Document;
 use Medportal\Documents\View as DocView;
 use yii\helpers\Html;
@@ -10,24 +9,27 @@ use yii\helpers\Html;
 /** @var yii\web\View $this */
 /** @var common\models\Patient $patient */
 /** @var Document[] $docs документы пациента (без удалённых) */
+/** @var array<string,string> $studyLabels study_iuid => подпись исследования («тип · дата») */
 /** @var frontend\components\PatientViewHelper $ui общие куски разметки (диалоги) */
 
 $canUpload = Cabinet::can('document/upload');
 $canPublish = Cabinet::can('document/show');
 $canDelete = Cabinet::can('document/delete');
 $canFile = Cabinet::can('document/file');
-$types = DocView::types();
-$maxMb = (int) (Actions::maxBytes() / 1048576);
-$visibleDefault = (bool) Yii::$app->settings->get('document.visible_on_upload');
-$metaFields = static function (?Document $d) use ($types): string {
-    return '<div class="row g-2 mb-2"><div class="col-6"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Тип')) . '</label>'
-        . Html::dropDownList('type', $d?->type, $types, ['class' => 'form-select form-select-sm', 'required' => true, 'prompt' => $d === null ? '' : null]) . '</div>'
-        . '<div class="col-6"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Дата документа')) . '</label>'
-        . Html::input('date', 'doc_date', $d !== null ? substr((string) $d->doc_date, 0, 10) : date('Y-m-d'), ['class' => 'form-control form-control-sm', 'required' => true]) . '</div></div>'
-        . '<div class="mb-2"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Название (необязательно)')) . '</label>'
-        . Html::textInput('title', $d?->title, ['class' => 'form-control form-control-sm', 'maxlength' => 255]) . '</div>'
-        . '<div class="mb-2"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Комментарий')) . '</label>'
-        . Html::textarea('comment', $d?->comment, ['class' => 'form-control form-control-sm', 'rows' => 2, 'maxlength' => 1000]) . '</div>';
+// подписи прикреплений: исследования — «тип · дата», видео — название
+$videoIds = [];
+foreach ($docs as $d) {
+    foreach ($d->links as $l) {
+        if ($l->target === 'video') {
+            $videoIds[] = (int) $l->target_id;
+        }
+    }
+}
+$videoTitles = $videoIds === [] ? [] : \common\models\VideoRecord::find()->select(['title', 'id'])->where(['id' => array_unique($videoIds)])->indexBy('id')->column();
+$linkText = static fn ($l): string => match ($l->target) {
+    'study' => Yii::t('medadmin', 'исследование') . ' ' . ($studyLabels[(string) $l->target_id] ?? (string) $l->target_id),
+    'video' => Yii::t('medadmin', 'видео') . ' «' . ($videoTitles[(int) $l->target_id] ?? '#' . $l->target_id) . '»',
+    default => Yii::t('medadmin', 'выгрузка') . ' #' . $l->target_id,
 };
 ?>
     <div class="pv-pane d-none" id="pv-docs">
@@ -39,13 +41,7 @@ $metaFields = static function (?Document $d) use ($types): string {
             </div>
             <?php if ($canUpload): ?>
                 <?= $ui->formDialog('dlg-doc-upload', Yii::t('medadmin', 'Загрузить'), Yii::t('medadmin', 'Загрузить документ'),
-                    Html::beginForm(['document/upload', 'patientId' => $patient->id], 'post', ['enctype' => 'multipart/form-data'])
-                    . $metaFields(null)
-                    . '<div class="mb-2"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Файлы (можно несколько; PDF, JPG, PNG, до {mb} МБ каждый)', ['mb' => $maxMb])) . '</label>'
-                    . Html::fileInput('files[]', null, ['class' => 'form-control form-control-sm', 'multiple' => true, 'required' => true, 'accept' => '.pdf,.jpg,.jpeg,.png']) . '</div>'
-                    . '<div class="form-check"><label>' . Html::checkbox('merge', false, ['class' => 'form-check-input', 'value' => 1]) . ' <span class="form-check-label">' . Html::encode(Yii::t('medadmin', 'несколько фото — одним PDF')) . '</span></label></div>'
-                    . '<div class="form-check mb-3"><label>' . Html::hiddenInput('visible', 0) . Html::checkbox('visible', $visibleDefault, ['class' => 'form-check-input', 'value' => 1, 'uncheck' => null]) . ' <span class="form-check-label">' . Html::encode(Yii::t('medadmin', 'показать пациенту')) . '</span></label></div>'
-                    . '<div class="text-end">' . Html::submitButton(Yii::t('medadmin', 'Загрузить'), ['class' => 'btn btn-primary btn-sm']) . '</div>' . Html::endForm(), 'btn-primary') ?>
+                    $this->render('_doc-upload', ['patient' => $patient, 'target' => '', 'targetId' => '']), 'btn-primary') ?>
             <?php endif; ?>
         </div>
         <?php if ($docs === []): ?>
@@ -59,6 +55,7 @@ $metaFields = static function (?Document $d) use ($types): string {
                         <td>
                             <div><?= $canFile ? Html::a(Html::encode(DocView::title($d)), ['document/file', 'id' => $d->id], ['target' => '_blank', 'rel' => 'noopener']) : Html::encode(DocView::title($d)) ?></div>
                             <div class="small text-muted"><?= Html::encode(DocView::typeLabel($d)) ?> · <?= Html::encode(date('d.m.Y', (int) strtotime($d->doc_date))) ?><?= $v !== null ? ' · ' . Html::encode($v->filename) . ' · ' . Yii::$app->formatter->asShortSize((int) $v->size, 1) : '' ?><?= (int) $d->version > 1 ? ' · ' . Yii::t('medadmin', 'версия {n}', ['n' => (int) $d->version]) : '' ?><?= $src !== '' ? ' · ' . Html::encode($src) : '' ?></div>
+                            <?php if ($d->links !== []): ?><div class="small"><?= Yii::t('medadmin', 'Прикреплён') ?>: <?= Html::encode(implode(', ', array_map($linkText, $d->links))) ?></div><?php endif; ?>
                             <?php if ((string) $d->comment !== ''): ?><div class="small">«<?= Html::encode((string) $d->comment) ?>»</div><?php endif; ?>
                         </td>
                         <td><span class="badge text-bg-<?= $visTone ?>"><?= Html::encode($visLabel) ?></span><?= $reason !== '' ? '<div class="small text-muted">' . Html::encode($reason) . '</div>' : '' ?></td>
@@ -75,7 +72,7 @@ $metaFields = static function (?Document $d) use ($types): string {
                             <?php endif; ?>
                             <?php if ($canUpload): ?>
                                 <?= $ui->formDialog('dlg-doc-edit-' . (int) $d->id, Yii::t('medadmin', 'Изменить'), Yii::t('medadmin', 'Изменить документ'),
-                                    Html::beginForm(['document/update', 'id' => $d->id], 'post') . $metaFields($d) . '<div class="text-end">' . Html::submitButton(Yii::t('medadmin', 'Сохранить'), ['class' => 'btn btn-primary btn-sm']) . '</div>' . Html::endForm(), 'btn-outline-primary') ?>
+                                    Html::beginForm(['document/update', 'id' => $d->id], 'post') . $this->render('_doc-meta', ['d' => $d, 'defaultType' => null]) . '<div class="text-end">' . Html::submitButton(Yii::t('medadmin', 'Сохранить'), ['class' => 'btn btn-primary btn-sm']) . '</div>' . Html::endForm(), 'btn-outline-primary') ?>
                                 <?php if ($d->source !== Document::MIS): ?>
                                     <?= $ui->formDialog('dlg-doc-replace-' . (int) $d->id, Yii::t('medadmin', 'Заменить файл'), Yii::t('medadmin', 'Заменить файл документа'),
                                         Html::beginForm(['document/replace', 'id' => $d->id], 'post', ['enctype' => 'multipart/form-data'])

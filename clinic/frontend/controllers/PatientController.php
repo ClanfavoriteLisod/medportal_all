@@ -115,6 +115,7 @@ class PatientController extends PatientBaseController
         return $this->renderPartial('_study', [
             'avail' => PatientCard::availability($pacs),
             'delivery' => \common\components\study\StudyProgress::delivery($pacs['studies'] ?? []),
+            'docs' => \common\modules\ModuleRegistry::isEnabled('document') ? \Medportal\Documents\Finder::forPatient((int) $patient->id) : [],
             'events' => \common\models\PatientEvent::forPatient((int) $patient->id),
             'patient' => $patient,
             'st' => $pacs['studies'][0],
