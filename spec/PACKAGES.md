@@ -22,7 +22,10 @@ medportal-mis/src/DoctorEleks/Document/Build.php
 namespace Medportal\Mis\DoctorEleks\Document;      → Medportal\Mis\DoctorEleks\Document\Build
 ```
 
-- `<Пакет>` — имя пакета в PascalCase: `Core`, `Common`, `Tasks`, `Documents`, `Uploads`, `Mis`, `Storage`, `Pacs`, `Live`, `Archive`, `Viewer`, `Templates`, `Portal Link` → `PortalLink`, `DicomTools` (только PHP-часть, если есть).
+- **Группа → предмет (решено 2026-12-16).** Стараемся делать общий пакет группы, а внутри — папки предметов, а не пакет на каждый предмет: `mis` → `DoctorEleks/Document/`, `portal-intake` → `File/` (потом другие предметы приёма с портала). Новый предмет группы — новая папка в её пакете. Отдельный пакет — когда у части другие зависимости или другая сторона: `portal-link` (канал клиника ↔ портал, лёгкий, нужен обеим сторонам) отдельно от `portal-intake` (что пришло с портала и решения по нему, только клиника). Имя пакета — «группа-…» (`portal-link`, `portal-intake`), чтобы пакеты одной группы стояли рядом.
+- **Модуль, таблицы, настройки, права, воркеры повторяют пакет и предмет:** модуль `portal_intake`, таблицы `portal_intake_file`, `portal_intake_file_study`, настройки и права `portal_intake.file.*`, воркеры `portal-intake-file-<вид>`. По имени таблицы или настройки сразу видно, чей это пакет и предмет.
+- **Воркеры — по виду работы:** быстрое не ждёт долгого (документы — отдельно от исследований и видео). Лишний воркер дешевле, чем очередь, где мелкое стоит за большим.
+- `<Пакет>` — имя пакета в PascalCase: `Core`, `Common`, `Tasks`, `Documents`, `PortalIntake`, `Mis`, `Storage`, `Pacs`, `Live`, `Archive`, `Viewer`, `Templates`, `Portal Link` → `PortalLink`, `DicomTools` (только PHP-часть, если есть).
 - Внутри `src/` — **по предмету**, не по слоям Yii: `Document/`, `Patient/`, `DoctorEleks/Document/` … Имена классов короткие: пакет и предмет уже видны из пространства имён (`Medportal\Tasks\Engine`, не `TaskEngine` в `common\components\tasks`).
 - Слои, которым нужен свой вид, — папками внутри пакета: `src/Models/`, `src/Backend/` (контроллеры backend), `src/Frontend/` (кабинет), `src/Console/` (консольные команды), `src/Workers/`, `src/Module.php` (модуль пакета).
 
@@ -84,7 +87,7 @@ medportal-<пакет>/
 
 | Когда | Пакеты |
 | --- | --- |
-| сразу (новые) | `documents`, `uploads` — создаются по правилу |
+| сразу (новые) | `documents`, `portal-intake` — создаются по правилу |
 | первым из существующих (пример, проверка на dev) | `tasks` — маленький, создан 2026-12-13 |
 | при перестройке под документы | `mis` (заодно структура МИС → предмет, `spec/DOCUMENTS.md`, раздел 6г) |
 | дальше — по одному, отдельной частью работы | `live`, `storage`, `archive`, `viewer`, `templates`, `pacs`, `portal-link`, `sms`, `ldap`, `netshare`, `backup`, `common`, в конце `core` |
@@ -96,5 +99,5 @@ medportal-<пакет>/
 ## 6. Что не меняется
 
 - Приложения `clinic/` и `portal/` остаются с пространствами имён Yii (`common\`, `backend\`, `frontend\`, `console\`).
-- Имена таблиц (правило «префикс модуля», `spec/MODULES.md`), ключи настроек, адреса страниц, имена воркеров.
+- Имена таблиц (правило «префикс модуля», `spec/MODULES.md`), ключи настроек, адреса страниц, имена воркеров — у переводимых пакетов; новые пакеты и переделки называются по правилу «группа → предмет» (раздел 2).
 - Миграции по пути: уже применённые не переименовываются (история миграций хранит имя класса).
