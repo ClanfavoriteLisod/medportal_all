@@ -16,7 +16,7 @@ use Yii;
 /**
  * Шаг export.ftp: архив из out/ — в хранилище назначения «Выгрузка для описания» (FTP в DMZ); выгрузка получает имя, ссылку и срок на сервере.
  */
-final class ExportFtpStep implements Tasks\Step, Tasks\StepUnits
+final class ExportFtpStep implements Tasks\Step, Tasks\StepUnitsInterface
 {
     public function units(): string
     {

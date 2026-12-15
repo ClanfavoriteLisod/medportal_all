@@ -18,8 +18,8 @@ namespace common\components\misdoc;          ← не видно ни пакет
 **Пространство имён пакета — `Medportal\<Пакет>\`, путь файла = имя класса** (PSR-4: `Medportal\<Пакет>\` → `src/`).
 
 ```
-medportal-mis/src/DoctorEleks/Document/Layout.php
-namespace Medportal\Mis\DoctorEleks\Document;      → Medportal\Mis\DoctorEleks\Document\Layout
+medportal-mis/src/DoctorEleks/Document/Build.php
+namespace Medportal\Mis\DoctorEleks\Document;      → Medportal\Mis\DoctorEleks\Document\Build
 ```
 
 - `<Пакет>` — имя пакета в PascalCase: `Core`, `Common`, `Tasks`, `Documents`, `Uploads`, `Mis`, `Storage`, `Pacs`, `Live`, `Archive`, `Viewer`, `Templates`, `Portal Link` → `PortalLink`, `DicomTools` (только PHP-часть, если есть).

@@ -13,7 +13,7 @@ use Yii;
  * Шаг export.pack: архив выгрузки без пароля в out/ папки задачи — папка на исследование с понятным именем («01_2023-12-29_MR_SPINE»).
  * Имя, путь и размер архива — в данные задачи (archive) для шага export.ftp.
  */
-final class ExportPackStep implements Tasks\Step, Tasks\StepUnits
+final class ExportPackStep implements Tasks\Step, Tasks\StepUnitsInterface
 {
     public function units(): string
     {

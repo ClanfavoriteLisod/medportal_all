@@ -1577,12 +1577,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-tasks.git",
-                "reference": "35070a7af07382c6437dee30808d9d612de9460e"
+                "reference": "ca344bc5de8191423179b151604051087cd8fbd6"
             },
             "dist": {
                 "type": "zip",
                 "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-tasks/zipball/6475cb3fb600fa347bbef13c12bb0600c2d5a4d3",
-                "reference": "35070a7af07382c6437dee30808d9d612de9460e",
+                "reference": "ca344bc5de8191423179b151604051087cd8fbd6",
                 "shasum": ""
             },
             "require": {

@@ -10,7 +10,7 @@ use common\models\Patient;
  * Пациента сотрудникам показываем по MOID (первичный MOID персоны), а не по внутреннему id. Подписи кэшируются на время запроса.
  * Он же — подписи пациентов задач для пакета medportal/tasks (параметр `tasks.patients`).
  */
-final class PatientMoid implements \Medportal\Tasks\PatientLabels
+final class PatientMoid implements \Medportal\Tasks\PatientLabelsInterface
 {
     /** @var array<int,string> */
     private static array $cache = [];

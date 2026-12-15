@@ -11,7 +11,7 @@ use common\models\VideoRecord;
 /**
  * Общее у шагов задачи «Видео процедуры»: запись видео задачи и запуск шага VideoPipeline (тот же код, что у прежних воркеров).
  */
-abstract class VideoTaskStep implements Tasks\Step, Tasks\StepUnits
+abstract class VideoTaskStep implements Tasks\Step, Tasks\StepUnitsInterface
 {
     /** Ход шагов видео — проценты (копирование, ffmpeg, выгрузка). */
     public function units(): string

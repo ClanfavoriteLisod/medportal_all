@@ -23,7 +23,7 @@ use Yii;
  * Скачивание и сверку числа снимков делает PacsDownload::fetchInto (тот же код, что у заданий). «База PACS догоняет число снимков» — ожидание,
  * попытка не тратится; попытки исчерпаны, а исследование есть на другом сервере — один раз переходим на него (попытки с нуля).
  */
-final class PacsDownloadStep implements Tasks\Step, Tasks\StepUnits, Tasks\StepLease
+final class PacsDownloadStep implements Tasks\Step, Tasks\StepUnitsInterface, Tasks\StepLease
 {
     /** Пауза между проверками, пока база PACS догоняет число снимков, секунд. */
     private const COUNT_RETRY_DELAY = 120;

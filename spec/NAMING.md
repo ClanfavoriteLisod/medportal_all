@@ -1,12 +1,13 @@
 # Именование классов, функций и папок (ТЗ)
 
-Статус: согласовано 2026-12-14. Сделано: правило; исследование, архив и PACS разложены по правилу (`study/`, `archive/`, `pacs/`) 2026-12-14. Не сделано: остальные классы с `…Service` — переименовываются, когда их трогаем (список — раздел 6).
+Статус: согласовано 2026-12-14; интерфейсы — 2026-12-15. Сделано: правило; исследование, архив и PACS разложены по правилу (`study/`, `archive/`, `pacs/`) 2026-12-14. Не сделано: остальные классы с `…Service` — переименовываются, когда их трогаем (список — раздел 6).
 Связано: `spec/PACKAGES.md` — пространство имён пакетов `Medportal\<Пакет>\` (это правило — об именах внутри приложения и пакетов).
 
 **Исходные условия (Максим, 2026-12-13/14):**
 1. Нужно одно правило именования классов и функций.
 2. Выбран вариант «по ролям»: у класса роль из списка, слово `Service` не используем.
 3. Исследование, архив и PACS переразложить сразу; остальное — по ходу работы.
+4. (2026-12-15) Интерфейс называется по тому, что он описывает, с окончанием `Interface`, как в Yii.
 
 ## 1. Зачем
 
@@ -29,6 +30,7 @@
 | 3 | Слово `Service` не используем | ничего не говорит о классе |
 | 4 | Одно действие — один глагол во всех модулях (раздел 5) | одинаковое выглядит одинаково |
 | 5 | Существующие имена меняются, когда класс трогаем; исследование, архив, PACS — сразу | без большого переименования за раз |
+| 6 | Интерфейс — по тому, что описывает, + `Interface` (`StorageInterface`, `FinderInterface`); класс, который его реализует, — по роли из списка (раздел 4). Отдельных ролей для интерфейсов (Adapter, Source, Target) нет | как в Yii (`IdentityInterface`); видно, где договор, а где реализация |
 
 ## 4. Папки и роли
 
@@ -55,6 +57,8 @@
 
 Нет подходящей роли — сначала обсудить и дописать роль в таблицу, потом заводить класс.
 
+**Интерфейс** — имя по тому, что он описывает, с окончанием `Interface`: `Medportal\Mis\Document\FinderInterface` (документы пациента в МИС), `BuildInterface` (собрать PDF), `StorageInterface`. Реализация — по роли: `Medportal\Mis\DoctorEleks\Document\Finder implements FinderInterface`. В пакете имя короткое — предмет виден из пространства имён (`spec/PACKAGES.md`).
+
 ## 5. Функции и прочие имена
 
 - **Функции** — глагол на английском, без сокращений. Одно действие — один глагол везде: `create`, `start`, `retry`, `cancel`, `remove` (не `delete`/`purge` для того же). Выборки — `find…`, `…For` (`latestFor`). Проверки — `is…`, `has…`, `can…`.
@@ -71,6 +75,7 @@
 | `consent/CabinetService` | `cabinet/CabinetRemoval` |
 | `mis/MisImportService`, `mis/MisUserSyncService` | `MisImport`, `MisUserSync` |
 | `document/DocumentService`, `misdoc/MisDocService` | по ролям при переделке документов (`spec/DOCUMENTS.md`) |
+| интерфейсы без `Interface`: пакет tasks — `Step`, `HandoffStep`, `StepLease`, `Template`; основа и пакеты — `CardBlock`, `DirectoryLogin`, `JobHandler`, `LiveTopic`, `LiveTopicAccess`, `NoDownloadLinks`, `PatientCardExtra`, `GuideCondition`, `HandoutDoc`, `HandoutOwnLayout`, `TplPublisher`, `TplSource`; клиника — `CabinetPortalTool`, `TaskMailStep`, `DocumentAddTool`, `DocumentRowTool`, `DocumentSourceHandler`, `MisDocSource` | `…Interface` (`StepInterface`, `CardBlockInterface` …); документы и МИС — уходят при переделке документов |
 
 ## 7. Сделано 2026-12-14: исследование, архив, PACS
 
@@ -88,6 +93,14 @@
 | `pacs/PacsDownloadService`, `PacsCompressService`, `PacsPrepareService::makeDicomdir` | `pacs/PacsDownload`, `PacsCompress`, `PacsDicomdir::make` |
 | `pacs/steps/Archive*Step`, `ArchiveStepSupport`, `StudyArchive*Template` | `archive/steps/…` |
 
+## 8. Сделано 2026-12-15: интерфейсы пакета tasks, добавленные в этот день
+
+| Было | Стало |
+| --- | --- |
+| `Medportal\Tasks\StepUnits` | `StepUnitsInterface` |
+| `Medportal\Tasks\PatientLabels` | `PatientLabelsInterface` |
+| `Medportal\Tasks\Patients` (подписи пациентов) | `PatientFinder` |
+
 ## Что не меняется
 
 - Пространства имён пакетов и правило `spec/PACKAGES.md`.
@@ -104,3 +117,4 @@
 
 1. ~~`Service` оставить со строгим смыслом или не использовать?~~ — решено (2026-12-14): не использовать, роли по списку.
 2. ~~Переименовать всё сразу или по ходу?~~ — решено (2026-12-14): исследование, архив, PACS — сразу; остальное — по ходу.
+3. ~~Роли для интерфейсов (Adapter, Source, Target)?~~ — решено (2026-12-15): ролей нет; интерфейс — по тому, что описывает, + `Interface`, как в Yii.
