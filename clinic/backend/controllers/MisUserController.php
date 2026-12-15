@@ -99,7 +99,7 @@ class MisUserController extends SecuredController
 
     /**
      * Телефон администратора для связи с пациентами: хранится на карточке пользователя МИС (одна запись на подразделение и сотрудника).
-     * Пациентам, у которых он указан администратором, уходит на портал в течение минуты. Пустое значение убирает номер.
+     * Пациентам с кабинетом, у которых он указан администратором, сразу уходит на портал (AdminContactSync). Пустое значение убирает номер.
      */
     public function actionPhone()
     {
@@ -118,8 +118,10 @@ class MisUserController extends SecuredController
         if ($old !== $new) {
             $m->updateAttributes(['contact_phone' => $new, 'updated_at' => time()]);
             AuditLog::log('mis_user', $m->id, AuditLog::ACTION_UPDATE, ['phone' => [$old, $new]]);
+            // updateAttributes событий не даёт — пациентам этого администратора с кабинетом контакт уходит сразу
+            $sent = \common\components\sync\AdminContactSync::misStaff((int) $m->branch_id, (string) $m->mis_id);
         }
-        Yii::$app->session->setFlash('success', $new === null ? 'Телефон убран.' : 'Телефон сохранён: ' . $new . '. Пациенты увидят его в кабинете в течение минуты.');
+        Yii::$app->session->setFlash('success', ($new === null ? 'Телефон убран.' : 'Телефон сохранён: ' . $new . '.') . (isset($sent) && $sent > 0 ? " Порталу передано пациентов с кабинетом: $sent." : ''));
 
         return $this->redirect(Yii::$app->request->referrer ?: ['index']);
     }

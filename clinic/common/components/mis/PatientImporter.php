@@ -62,6 +62,7 @@ final class PatientImporter
 
     private function importOne(PatientRecord $r, array &$stats): void
     {
+        $mergedBefore = (int) ($stats['merged'] ?? 0); // объединение персон в этой записи — контакт администратора мог смениться
         $isMain = in_array($r->branchId, $this->mainBranchIds, true);
         $cardMoid = trim($r->misMoid);
         if ($cardMoid === '') {
@@ -142,6 +143,24 @@ final class PatientImporter
         $this->refreshPerson($patientId, $stats);
         if ($card === null || (string) ($card['email'] ?? '') !== (string) $r->email) {
             $this->emailChanged($patientId);
+        }
+        // ответственный администратор карточки сменился (или персоны объединились) — контакт в кабинете пациента на портале
+        if ((string) ($card['admin_staff_id'] ?? '') !== (string) ($r->adminMisId ?? '') || (int) ($stats['merged'] ?? 0) > $mergedBefore) {
+            $this->adminChanged($patientId);
+        }
+    }
+
+    /** Контакт администратора в кабинете пациента на портале (AdminContactSync: только если кабинет есть и контакт действительно другой). */
+    private function adminChanged(int $patientId): void
+    {
+        if (!class_exists(\common\components\sync\AdminContactSync::class)) {
+            return;
+        }
+        try {
+            $p = \common\models\Patient::findOne($patientId);
+            \common\components\sync\AdminContactSync::patients([(int) ($p?->merged_into_id ?: $patientId)]);
+        } catch (\Throwable $e) {
+            \Yii::warning('Контакт администратора пациента ' . $patientId . ' → портал: ' . $e->getMessage(), 'mis');
         }
     }
 
