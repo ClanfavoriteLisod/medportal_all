@@ -145,12 +145,6 @@ class VideoRecord extends ActiveRecord
         return self::statusLabels()[$this->status] ?? $this->status;
     }
 
-    /** @return int[] документы пациента, прикреплённые к видео */
-    public function documentIds(): array
-    {
-        return array_map('intval', (new \yii\db\Query())->select('document_id')->from('{{%video_document}}')->where(['video_id' => $this->id])->column(static::getDb()));
-    }
-
     /** Задача обработки (новый путь); null — прежний путь или задачу уже убрала уборка. */
     public function task(): ?\Medportal\Tasks\Models\Task
     {

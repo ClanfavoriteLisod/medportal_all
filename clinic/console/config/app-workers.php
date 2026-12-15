@@ -40,10 +40,6 @@ return [
         'class' => \console\workers\PortalFetchWorker::class,
         'intervalSetting' => 'queue.poll_interval_sec',
     ],
-    'misdoc-sync' => [
-        'class' => \console\workers\MisdocSyncWorker::class,
-        'intervalSetting' => 'misdoc.interval',
-    ],
     'study-hold-sheet' => [
         'class' => \console\workers\StudyHoldSheetWorker::class,
         'intervalSetting' => 'study_hold.poll_sec',

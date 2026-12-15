@@ -36,11 +36,11 @@
     setTimeout(function () { el.classList.remove('pv-flash'); }, 2800);
   }
   links.forEach(function (l) { l.addEventListener('click', function (e) { e.preventDefault(); show(l.getAttribute('data-pv-tab')); history.replaceState(null, '', location.pathname + location.search); }); });
-  // ссылки внутри карточки на блоки других вкладок («прикреплён к исследованию» → вкладка «Исследования»)
+  // ссылки внутри карточки на исследования → вкладка «Исследования»
   document.addEventListener('click', function (e) {
-    var a = e.target.closest('a[href^="#study-"], a[href="#documents"]');
+    var a = e.target.closest('a[href^="#study-"]');
     if (a) {
-      show(a.getAttribute('href') === '#documents' ? 'docs' : 'studies');
+      show('studies');
       if (a.getAttribute('href').indexOf('#study-') === 0) { setTimeout(function () { flash(document.getElementById(a.getAttribute('href').slice(1))); }, 30); }
     }
   });
@@ -280,15 +280,11 @@
   }
   function soon() { clearTimeout(soonTimer); soonTimer = setTimeout(function () { idle = 0; tick(); }, 300); }
   var tried = {};
-  var docsRev = null, patientRev = null, studyRev = {};
+  var patientRev = null, studyRev = {};
   function onLive(msg) {
     var d = msg.data;
     if (msg.topic && msg.topic.indexOf('patient:') === 0) { // карточка пациента изменилась (кабинет, согласие, решение по исследованию, журнал): перечитываем страницу
       if (d && d.rev !== patientRev) { var firstP = patientRev === null; patientRev = d.rev; if (!firstP) { deferTries = 0; soon(); } }
-      return;
-    }
-    if (msg.topic && msg.topic.indexOf('docs:') === 0) { // список документов изменился (добавлен, заменён, опубликован, открыт пациентом…): перечитываем страницу
-      if (d && d.rev !== docsRev) { var first = docsRev === null; docsRev = d.rev; if (!first) { deferTries = 0; soon(); } }
       return;
     }
     if (msg.topic && (msg.topic.indexOf('video:') === 0 || msg.topic.indexOf('export:') === 0)) { onSteps(d); return; }
@@ -331,7 +327,7 @@
   }
   function liveTopics() {
     return Array.prototype.map.call(document.querySelectorAll('[data-pv-block^="study-"]'), function (e) { return 'study:' + cfg.pid + ':' + e.getAttribute('data-pv-block').slice(6); })
-      .concat(cfg.liveVideo ? blockTopics('video', 'video') : [], cfg.liveExport ? blockTopics('export', 'export') : [], ['docs:' + cfg.pid, 'patient:' + cfg.pid]);
+      .concat(cfg.liveVideo ? blockTopics('video', 'video') : [], cfg.liveExport ? blockTopics('export', 'export') : [], ['patient:' + cfg.pid]);
   }
   function syncLive() { if (live) { live.setTopics(liveTopics()); } }
   if (cfg.liveUrl && window.Live) {

@@ -2,7 +2,6 @@
 // namespace frontend\views\patient
 
 use common\components\video\VideoActions;
-use common\models\PatientDocument;
 use common\models\VideoRecord;
 use common\models\VideoSource;
 use frontend\components\Cabinet;
@@ -12,7 +11,6 @@ use yii\helpers\Url;
 /** @var yii\web\View $this */
 /** @var common\models\Patient $patient */
 /** @var VideoRecord[] $records записи пациента (без удалённых) */
-/** @var array $docs документы пациента (PatientCard::docs: all, byStudy) */
 /** @var frontend\components\PatientViewHelper $ui общие куски разметки (диалоги) */
 
 $canAdd = Cabinet::can('video/add');
@@ -23,18 +21,6 @@ $canEdit = Cabinet::can('video/update');
 $userId = (int) Yii::$app->user->id;
 $sources = $canAdd ? VideoSource::forUser($userId) : [];
 $fmt = Yii::$app->formatter;
-$docLinks = []; // id видео => id прикреплённых документов
-if ($records !== []) {
-    foreach ((new \yii\db\Query())->select(['video_id', 'document_id'])->from('{{%video_document}}')->where(['video_id' => array_map(static fn ($r) => $r->id, $records)])->all() as $row) {
-        $docLinks[(int) $row['video_id']][] = (int) $row['document_id'];
-    }
-}
-$docById = [];
-foreach ($docs['all'] ?? [] as $d) {
-    $docById[(int) $d->id] = $d;
-}
-$canAttach = Cabinet::can('video/doc-attach');
-$canDocFile = Cabinet::can('document/file');
 ?>
     <div class="pv-pane d-none" id="pv-videos">
     <div class="card mb-3" id="videos"><div class="card-body">
@@ -53,9 +39,9 @@ $canDocFile = Cabinet::can('document/file');
             <p class="text-muted mb-0"><?= Yii::t('medadmin', 'Видео пока нет.') ?></p>
         <?php else: ?>
             <div class="d-grid gap-3">
-            <?php foreach ($records as $r): $attached = array_values(array_filter(array_map(static fn ($id) => $docById[$id] ?? null, $docLinks[$r->id] ?? []))); ?>
+            <?php foreach ($records as $r): ?>
                 <div class="card pv-study" id="video-<?= (int) $r->id ?>" data-pv-block="video-<?= (int) $r->id ?>"><div class="card-body"><div class="row g-3">
-                    <div class="col-xl-3 col-md-6"><div class="pv-sub">
+                    <div class="col-xl-4 col-md-6"><div class="pv-sub">
                         <div class="pv-cap"><?= Yii::t('medadmin', 'Видео') ?></div>
                         <?php if ($r->poster_key !== null): ?>
                             <?= Html::a(Html::img(['video/watch', 'id' => $r->id, 'poster' => 1], ['alt' => '', 'loading' => 'lazy', 'class' => 'rounded mb-2 w-100', 'style' => 'aspect-ratio:16/9;object-fit:cover']), ['video/watch', 'id' => $r->id], ['target' => '_blank', 'rel' => 'noopener', 'title' => Yii::t('medadmin', 'Смотреть')]) ?>
@@ -87,7 +73,7 @@ $canDocFile = Cabinet::can('document/file');
                         <?php endif; ?>
                     </div></div>
 
-                    <div class="col-xl-3 col-md-6"><div class="pv-sub">
+                    <div class="col-xl-4 col-md-6"><div class="pv-sub">
                         <div class="pv-cap"><?= Yii::t('medadmin', 'Статус') ?></div>
                         <?php if (in_array($r->status, VideoRecord::ACTIVE, true) || in_array($r->status, [VideoRecord::FAILED, VideoRecord::REVIEW], true)): // в работе, ошибка или ждёт публикации — ход по шагам, как у исследований ?>
                             <?= $this->render('_study-steps', [
@@ -125,7 +111,7 @@ $canDocFile = Cabinet::can('document/file');
                         </div>
                     </div></div>
 
-                    <div class="col-xl-3 col-md-6"><div class="pv-sub">
+                    <div class="col-xl-4 col-md-6"><div class="pv-sub">
                         <div class="pv-cap"><?= Yii::t('medadmin', 'Для пациента') ?></div>
                         <?php if ($r->storage_key === null): ?>
                             <div class="text-muted small"><?= Yii::t('medadmin', 'Пациент увидит видео после подготовки и публикации.') ?></div>
@@ -143,35 +129,6 @@ $canDocFile = Cabinet::can('document/file');
                                 <?= Html::a(\common\components\video\VideoView::staffPlayer() ? Yii::t('medadmin', 'Смотреть') : Yii::t('medadmin', 'Скачать'), ['video/watch', 'id' => $r->id], ['class' => 'btn btn-outline-primary btn-sm', 'target' => '_blank', 'rel' => 'noopener']) ?>
                             <?php endif; ?>
                         </div>
-                    </div></div>
-
-                    <div class="col-xl-3 col-md-6"><div class="pv-sub">
-                        <div class="pv-cap"><?= Yii::t('medadmin', 'Документы') ?></div>
-                        <?php foreach ($attached as $d): ?>
-                            <div class="pv-doc">
-                                <?= $canDocFile ? Html::a(Html::encode($d->typeLabel . ' ' . $d->doc_date), ['document/file', 'id' => $d->id], ['class' => 'pv-doc-name', 'target' => '_blank', 'rel' => 'noopener', 'title' => $d->filename]) : '<span class="pv-doc-name">' . Html::encode($d->typeLabel . ' ' . $d->doc_date) . '</span>' ?>
-                                <?php if ($canAttach): ?><?= Html::beginForm(['video/doc-detach', 'id' => $r->id], 'post', ['class' => 'd-inline']) ?><?= Html::hiddenInput('doc', $d->id) ?><?= Html::submitButton(Yii::t('medadmin', 'открепить'), ['class' => 'btn btn-sm btn-outline-secondary', 'data-confirm' => Yii::t('medadmin', 'Открепить документ от видео? Из списка документов он не удаляется.')]) ?><?= Html::endForm() ?><?php endif; ?>
-                            </div>
-                        <?php endforeach; ?>
-                        <?php if ($attached === []): ?><div class="text-muted small"><?= Yii::t('medadmin', 'Документов к этому видео нет.') ?></div><?php endif; ?>
-                        <?php if ($canAttach): ?>
-                            <div class="pv-foot">
-                                <?php
-                                $have = array_flip($docLinks[$r->id] ?? []);
-                                $items = '';
-                                foreach ($docs['all'] ?? [] as $x) {
-                                    if (!isset($have[(int) $x->id])) {
-                                        $items .= '<label class="pv-pick"><input type="checkbox" class="form-check-input" name="docs[]" value="' . (int) $x->id . '"> <span>'
-                                            . Html::encode($x->typeLabel . ' ' . $x->doc_date . ' — ' . mb_strimwidth((string) $x->filename, 0, 48, '…')) . '</span></label>';
-                                    }
-                                }
-                                $body = $items === ''
-                                    ? '<div class="text-muted small">' . Html::encode(($docs['all'] ?? []) === [] ? Yii::t('medadmin', 'У пациента ещё нет документов — загрузите их во вкладке «Документы».') : Yii::t('medadmin', 'Все документы пациента уже прикреплены к этому видео.')) . '</div>'
-                                    : Html::beginForm(['video/doc-attach', 'id' => $r->id], 'post') . '<div class="pv-picklist mb-3">' . $items . '</div><div class="text-end">' . Html::submitButton(Yii::t('medadmin', 'Прикрепить'), ['class' => 'btn btn-primary btn-sm']) . '</div>' . Html::endForm();
-                                ?>
-                                <?= $ui->formDialog('dlg-vatt-' . (int) $r->id, Yii::t('medadmin', 'Прикрепить'), Yii::t('medadmin', 'Прикрепить документы к видео'), $body, 'btn-outline-primary', Yii::t('medadmin', 'Видео: {label}', ['label' => '<strong>' . Html::encode($r->title) . '</strong>'])) ?>
-                            </div>
-                        <?php endif; ?>
                     </div></div>
                 </div></div></div>
             <?php endforeach; ?>
@@ -194,10 +151,6 @@ $canDocFile = Cabinet::can('document/file');
         $bySource[(int) $s->id] = ['presets' => \common\components\lists\Lists::strings('video.titles', $s->listScope()) ?? [], 'doctors' => VideoActions::doctors($s, $userId)];
     }
     $presets = $bySource[(int) $source0->id]['presets'];
-    $docs = [];
-    foreach (PatientDocument::find()->where(['patient_id' => $patient->id, 'deleted_at' => null])->orderBy(['doc_date' => SORT_DESC, 'id' => SORT_DESC])->limit(100)->all() as $d) {
-        $docs[] = ['id' => (int) $d->id, 'label' => $d->getTypeLabel() . ' · ' . $fmt->asDate($d->doc_date, 'php:d.m.Y') . ' · ' . $d->filename];
-    }
     $doctors = $bySource[(int) $source0->id]['doctors'];
     \common\components\web\ViewScript::js($this, '@frontend/assets/js/video-add.js', [
         'browse' => Url::to(['video/browse', 'patientId' => $patient->id]),
@@ -243,12 +196,6 @@ $canDocFile = Cabinet::can('document/file');
                             <div class="col-6"><label class="form-label small mb-0"><?= Yii::t('medadmin', 'Дата и время записи') ?></label><input type="datetime-local" class="form-control form-control-sm" name="recorded_at" id="va-at"></div>
                             <div class="col-6"><label class="form-label small mb-0"><?= Yii::t('medadmin', 'Врач') ?></label><?= Html::dropDownList('doctor', isset($doctors[$userId]) ? $userId : null, $doctors, ['class' => 'form-select form-select-sm', 'required' => true, 'prompt' => isset($doctors[$userId]) ? null : Yii::t('medadmin', '— выберите врача —')]) ?></div>
                         </div>
-                        <?php if ($docs !== []): ?>
-                            <div class="mb-2"><label class="form-label small mb-0"><?= Yii::t('medadmin', 'Документы к видео (протокол, заключение) — необязательно') ?></label>
-                                <div class="border rounded p-2" style="max-height:9rem;overflow:auto">
-                                    <?php foreach ($docs as $d): ?><div class="form-check small"><input class="form-check-input" type="checkbox" name="documents[]" value="<?= $d['id'] ?>" id="va-doc-<?= $d['id'] ?>"><label class="form-check-label" for="va-doc-<?= $d['id'] ?>"><?= Html::encode($d['label']) ?></label></div><?php endforeach; ?>
-                                </div></div>
-                        <?php endif; ?>
                         <div class="mb-2"><label class="form-label small mb-0"><?= Yii::t('medadmin', 'Комментарий') ?></label><textarea class="form-control form-control-sm" name="comment" rows="2" maxlength="1000"></textarea></div>
                         <div class="form-check"><input class="form-check-input" type="checkbox" name="mute" value="1" id="va-mute"><label class="form-check-label" for="va-mute"><?= Yii::t('medadmin', 'Прибрать звук') ?></label></div>
                         <div id="va-error" class="alert alert-danger py-1 px-2 small mt-2 d-none"></div>

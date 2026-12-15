@@ -70,7 +70,7 @@
 
 ## 11. Воркеры и их мониторинг
 
-Реестр: `console/config/workers.php` основы + `app-workers.php` клиники (`mis-import`, `portal-sender`, `notification-sender`, `upload-intake`, `portal-fetch`, `retention` (и сроки выгрузок для описания, уборка удалённых видео), `misdoc-sync`, `staff-notifier`, `system-monitor`, `live-hub`, пробный `heartbeat`) + воркеры очередей задач `task-<очередь>` (пакет medportal/tasks, появляются сами). Описание, интервалы, systemd — `WORKERS.md`.
+Реестр: `console/config/workers.php` основы + `app-workers.php` клиники (`mis-import`, `portal-sender`, `notification-sender`, `upload-intake`, `portal-fetch`, `retention` (и сроки выгрузок для описания, уборка удалённых видео), `staff-notifier`, `system-monitor`, `live-hub`, пробный `heartbeat`) + воркеры очередей задач `task-<очередь>` (пакет medportal/tasks, появляются сами). Описание, интервалы, systemd — `WORKERS.md`.
 
 Мониторинг: каждый воркер пишет о себе в `worker_state` (`WorkerState`); страница backend «Воркеры и очереди» (`WorkerStatusController`) показывает жив ли воркер, очередь и проблемные задания (`WorkerOverview`, `WorkerJobList`) и даёт ручные действия (`WorkerJobs::actions/apply` — отменить, повторить, убрать из очереди).
 

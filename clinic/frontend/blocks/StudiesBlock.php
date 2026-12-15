@@ -31,7 +31,7 @@ final class StudiesBlock extends PatientBlock
     /** @param PatientCard $ctx */
     public function render(View $view, object $ctx): string
     {
-        return self::part($view, '_studies', ['avail' => $ctx->avail(), 'delivery' => $ctx->delivery(), 'docs' => $ctx->docs(), 'events' => $ctx->events(),
+        return self::part($view, '_studies', ['avail' => $ctx->avail(), 'delivery' => $ctx->delivery(), 'events' => $ctx->events(),
             'pacs' => $ctx->pacs(), 'patient' => $ctx->patient, 'studyLabels' => $ctx->studyLabels(), 'ui' => $ctx->ui()]);
     }
 }

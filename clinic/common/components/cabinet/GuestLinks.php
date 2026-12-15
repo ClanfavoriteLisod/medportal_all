@@ -213,13 +213,6 @@ final class GuestLinks
         foreach ($pacsStudies as $st) {
             $pacs[(string) ($st['study_iuid'] ?? '')] = $st;
         }
-        $docs = [];
-        $docRows = \common\models\PatientDocumentStudy::find()->alias('l')->select(['l.study_iuid', 'd.filename', 'd.doc_type'])
-            ->innerJoin('{{%patient_document}} d', 'd.id = l.document_id')
-            ->where(['d.patient_id' => $patientId, 'd.deleted_at' => null, 'l.study_iuid' => array_keys($latest)])->orderBy(['l.attached_at' => SORT_ASC])->asArray()->all();
-        foreach ($docRows as $r) {
-            $docs[(string) $r['study_iuid']][] = ['filename' => (string) $r['filename'], 'doc_type' => (string) $r['doc_type']];
-        }
         $sizes = [];
         foreach (\common\models\PacsStudySize::find()->where(['study_iuid' => array_keys($latest)])->all() as $z) {
             $sizes[(string) $z->study_iuid] = $z;
@@ -241,7 +234,6 @@ final class GuestLinks
                 'series' => isset($pacs[$uid]['num_series']) ? (int) $pacs[$uid]['num_series'] : null,
                 'images' => isset($pacs[$uid]['num_instances']) ? (int) $pacs[$uid]['num_instances'] : (isset($sizes[$uid]) ? (int) $sizes[$uid]->instances_count : null),
                 'archive_size' => $ar !== null && $ar->size !== null ? (int) $ar->size : null,
-                'docs' => $docs[$uid] ?? [],
             ];
         }
         usort($out, static fn (array $x, array $y): int => (int) $y['share']->created_at <=> (int) $x['share']->created_at);

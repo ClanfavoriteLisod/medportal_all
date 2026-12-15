@@ -21,13 +21,6 @@ return [
                 'handout.document' => ['cabinet-login' => \common\components\cabinet\LoginBookletDoc::class, 'study' => \common\components\cabinet\StudyBookletDoc::class],
             ],
     ],
-    'document' => [
-        'blocks' => [
-                'medadmin.patient' => [
-                    'docs' => [\frontend\blocks\DocsBlock::class, 20],
-                ],
-            ],
-    ],
     'guide' => [
         'extensions' => [
                 'handout.doc' => ['guide' => \common\components\guide\GuideHandout::class],
@@ -38,12 +31,6 @@ return [
     'handout' => [
         'extensions' => [
                 'patient.card-extra' => ['handout' => \frontend\components\HandoutCardExtra::class],
-            ],
-    ],
-    'misdoc' => [
-        'extensions' => [
-                'document.source' => ['mis' => \common\components\misdoc\MisSource::class],
-                'document.add-tool' => ['misdoc' => \frontend\components\MisDocAddTool::class],
             ],
     ],
     'notify' => [
@@ -125,7 +112,6 @@ return [
                 ],
             ],
         'extensions' => [
-                'document.row-tool' => ['video' => \frontend\components\VideoDocRowTool::class],
                 // задача «Видео процедуры» и её шаги (пакет medportal/tasks, spec/TASKS.md): копирование и подготовка — очередь video, хранилище — cloud
                 'task.template' => ['video' => \common\components\video\steps\VideoTemplate::class],
                 'task.step' => [

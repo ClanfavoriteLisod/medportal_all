@@ -101,44 +101,22 @@ final class PatientCard
     }
 
     /**
-     * Документы пациента: список с фильтром по типу, дате (GET dfrom, dto) и статусу (GET dstatus), состояние публикации, привязки к исследованиям.
-     * Фильтр читается вручную (форма присылает пустые значения).
-     */
-    public function docs(): array
-    {
-        return $this->once('docs', fn () => self::documentList($this->patient));
-    }
-
-    public static function documentList(Patient $patient): array
-    {
-        $r = Yii::$app->request;
-        $filter = ['dtype' => (string) $r->get('dtype', ''), 'dstatus' => (string) $r->get('dstatus', ''), 'dfrom' => (string) $r->get('dfrom', ''), 'dto' => (string) $r->get('dto', '')];
-
-        return \common\components\document\DocumentList::forPatient($patient, $filter);
-    }
-
-    /**
-     * Есть ли файлы в текущем хранилище: для готовых архивов исследований и облачных копий документов (по одному запросу exists на объект).
+     * Есть ли файлы в текущем хранилище: для готовых архивов исследований (по одному запросу exists на архив).
      *
-     * @return array{archive:array<int,array{0:string,1:?string}>,doc:array<int,array{0:string,1:?string}>}
+     * @return array{archive:array<int,array{0:string,1:?string}>}
      */
     public function avail(): array
     {
-        return $this->once('avail', fn () => self::availability($this->pacs(), $this->docs()));
+        return $this->once('avail', fn () => self::availability($this->pacs()));
     }
 
-    public static function availability(array $pacs, array $docs): array
+    public static function availability(array $pacs): array
     {
-        $out = ['archive' => [], 'doc' => []];
+        $out = ['archive' => []];
         foreach ($pacs['studies'] ?? [] as $st) {
             $ar = $st['archive'] ?? null;
             if ($ar !== null && $ar->status === \common\models\StudyArchive::READY && $ar->upload_status === \common\models\StudyArchive::UP_DONE && $ar->storage_key !== null) {
                 $out['archive'][(int) $ar->id] = \common\components\storage\StorageCheck::check((string) $ar->storage_key, $ar->storage_code);
-            }
-        }
-        foreach ($docs['all'] as $d) {
-            if ($d->cloudCurrent()) {
-                $out['doc'][(int) $d->id] = \common\components\storage\StorageCheck::check((string) $d->storage_key, $d->storage_code);
             }
         }
 

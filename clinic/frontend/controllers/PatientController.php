@@ -110,13 +110,11 @@ class PatientController extends PatientBaseController
         if ($pacs['studies'] === []) {
             throw new \yii\web\NotFoundHttpException(Yii::t('medadmin', 'Исследование не найдено.'));
         }
-        $docs = PatientCard::documentList($patient);
         Yii::$app->response->headers->set('Cache-Control', 'no-store');
 
         return $this->renderPartial('_study', [
-            'avail' => PatientCard::availability($pacs, $docs),
+            'avail' => PatientCard::availability($pacs),
             'delivery' => \common\components\study\StudyProgress::delivery($pacs['studies'] ?? []),
-            'docs' => $docs,
             'events' => \common\models\PatientEvent::forPatient((int) $patient->id),
             'patient' => $patient,
             'st' => $pacs['studies'][0],

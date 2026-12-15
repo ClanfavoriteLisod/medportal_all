@@ -10,7 +10,7 @@ use Yii;
 /**
  * Политика срока хранения (Син-12, Н-8): чистая логика без базы и хранилища — что делать с архивом или документом в данный момент.
  *
- * Варианты (настройки storage.expiry_policy, document.expiry_policy):
+ * Варианты (настройки storage.expiry_policy, video.expiry_policy):
  *   1 — удалить из хранилища;   2 — скрыть от пациента и позже удалить;   3 — продлить, если пациент не скачивал (иначе удалить);
  *   4 — удалить, а пациенту дать «Підготувати образ» (для документов не применяется — как 1);
  *   5 — только для документов: удалить с облака и с сервера клиники (оригинал тоже, без восстановления).
@@ -69,21 +69,6 @@ final class RetentionPolicy
     }
 
     /**
-     * Срок хранения облачной копии документа, дней (0 — бессрочно). У документов, присланных пациентом (source = patient), может быть свой срок
-     * (настройки upload.doc_retention*): «same» — как у остальных, «days» — свой, «unlimited» — бессрочно.
-     *
-     * @param array{storage_days:int,mode:string,days:int} $cfg
-     */
-    public static function documentRetentionDays(string $source, array $cfg): int
-    {
-        if ($source !== 'patient' || $cfg['mode'] === 'same') {
-            return max(0, $cfg['storage_days']);
-        }
-
-        return $cfg['mode'] === 'unlimited' ? 0 : max(1, $cfg['days']);
-    }
-
-    /**
      * Срок хранения архива исследования, дней (0 — бессрочно): общий (storage.retention_days) либо свой для исследований, принесённых пациентом,
      * и для исследований филиалов (storage.retention_external_*, storage.retention_branch_*; режим «same» — общий, «days» — свой, «unlimited» — бессрочно).
      *
@@ -109,12 +94,6 @@ final class RetentionPolicy
         }
 
         return $mode === 'days' ? max(1, $days) : $common;
-    }
-
-    /** Политика по истечении срока для документа: у присланных пациентом может быть своя («same» — общая документная). */
-    public static function documentPolicy(string $source, string $documentPolicy, string $uploadPolicy): string
-    {
-        return $source === 'patient' && $uploadPolicy !== 'same' ? $uploadPolicy : $documentPolicy;
     }
 
     /** Новый срок при продлении: от текущего срока, а если он уже прошёл — от сейчас. */

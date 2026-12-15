@@ -7,7 +7,6 @@ namespace common\components\sync;
 use common\components\i18n\Tr;
 use common\models\AuditLog;
 use common\models\Patient;
-use common\models\PatientDocument;
 use common\models\PatientStudyApproval;
 use common\models\PortalServer;
 use common\models\RetentionRequest;
@@ -92,13 +91,6 @@ class PortalEvents
                         $a->save(false);
                         PortalPublisher::archiveReady($a);
                     }
-                }
-                break;
-            case EventApi::TYPE_DOCUMENT_OPEN:
-            case EventApi::TYPE_SHARE_DOCUMENT: // документ по ссылке пациента для другого врача — тоже обращение к документу
-                $d = PatientDocument::findOne(['uid' => $uid, 'patient_id' => $patientId]);
-                if ($d !== null) {
-                    self::countOpen($d, $at);
                 }
                 break;
             case EventApi::TYPE_VIDEO_OPEN: // смотрел или скачивал видео — для варианта срока «продлить, если не смотрел»

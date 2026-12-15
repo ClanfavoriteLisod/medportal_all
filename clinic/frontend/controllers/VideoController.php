@@ -113,7 +113,6 @@ class VideoController extends PatientBaseController
                 'doctor_id' => (int) $req->post('doctor'),
                 'comment' => (string) $req->post('comment'),
                 'mute' => (bool) $req->post('mute'),
-                'documents' => (array) $req->post('documents', []),
                 'confirm' => $req->post('confirm') === '1',
             ], (int) Yii::$app->user->id);
         } catch (ActionException $e) {
@@ -148,30 +147,6 @@ class VideoController extends PatientBaseController
         $r = $this->findRecord($id);
 
         return $this->doAction($r, static fn () => VideoActions::hide($r));
-    }
-
-    /** Прикрепить документы пациента к видео (POST docs[]). */
-    public function actionDocAttach(int $id)
-    {
-        $r = $this->findRecord($id);
-
-        return $this->doAction($r, static fn () => VideoActions::attachDocuments($r, (array) Yii::$app->request->post('docs', []), (int) Yii::$app->user->id));
-    }
-
-    /** Прикрепить документ к видео из строки документа (POST video, doc) — кнопка «К видео» во вкладке «Документы». */
-    public function actionDocTo()
-    {
-        $r = $this->findRecord((int) Yii::$app->request->post('video'));
-
-        return $this->doAction($r, static fn () => VideoActions::attachDocuments($r, [(int) Yii::$app->request->post('doc')], (int) Yii::$app->user->id));
-    }
-
-    /** Открепить документ от видео (POST doc). */
-    public function actionDocDetach(int $id)
-    {
-        $r = $this->findRecord($id);
-
-        return $this->doAction($r, static fn () => VideoActions::detachDocument($r, (int) Yii::$app->request->post('doc')));
     }
 
     /** Изменить название, дату записи, врача и комментарий (POST). */

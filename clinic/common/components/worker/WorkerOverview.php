@@ -31,7 +31,6 @@ final class WorkerOverview
             'retention' => ['Сроки хранения', 'Проверяет сроки хранения архивов, документов и видео и по настройке продлевает, скрывает или удаляет их, сообщая порталу; удаляет с FTP архивы выгрузок для описания по сроку и убирает удалённые видео с сервера и из облака; всё пишет в журнал аудита.'],
             'portal-fetch' => ['События портала', 'Сама забирает с портала, что сделал пациент: скачал архив, открыл документ, попросил «Підготувати образ» (портал клинику не вызывает).'],
             'live-hub' => ['Живые обновления (SSE)', 'Держит потоки событий для страниц мед.администратора и backend: ход подготовки исследований приходит сам, без постоянных запросов браузера. Следит за базой только пока кто-то подписан; нужен ProxyPass /live/ в Apache (docs/LIVE.md); отдельного выключателя нет.'],
-            'misdoc-sync' => ['Документы из МИС', 'Берёт документы из МИС в карточки по правилам автозабора (настройка misdoc.auto), обновляет взятые при изменении в МИС и убирает удалённые и закрытые в МИС.'],
             'staff-notifier' => ['Уведомления сотрудникам', 'Следит за системой (воркеры, PACS, хранилища, портал, МИС, LDAP, диск, сроки) и пишет IT; отправляет сотрудникам письма об уведомлениях; обновляет их почту из LDAP.'],
             'system-monitor' => ['Мониторинг сервера', 'Раз в минуту замеряет диски (системный и диск данных), память, подкачку и нагрузку для панели управления; отмечает подключение и отключение диска данных.', 'system-monitor'],
             'heartbeat' => ['Проверочный', 'Пробный воркер: пишет в журнал «жив». Нужен только для проверки окружения.'],
@@ -164,10 +163,9 @@ final class WorkerOverview
         // ---- сроки хранения и события портала
         $now ??= time();
         $arc = \common\models\StudyArchive::find()->where(['upload_status' => 'uploaded'])->andWhere(['not', ['storage_key' => null]]);
-        $doc = \common\models\PatientDocument::find()->where(['deleted_at' => null])->andWhere(['not', ['storage_key' => null]]);
-        $overdue = (int) (clone $arc)->andWhere(['retention_state' => null])->andWhere(['<=', 'expires_at', $now])->count() + (int) (clone $doc)->andWhere(['retention_state' => null])->andWhere(['<=', 'expires_at', $now])->count();
-        $hidden = (int) (clone $arc)->andWhere(['retention_state' => 'hidden'])->count() + (int) (clone $doc)->andWhere(['retention_state' => 'hidden'])->count();
-        $soon = (int) (clone $arc)->andWhere(['retention_state' => null])->andWhere(['between', 'expires_at', $now + 1, $now + 7 * 86400])->count() + (int) (clone $doc)->andWhere(['retention_state' => null])->andWhere(['between', 'expires_at', $now + 1, $now + 7 * 86400])->count();
+        $overdue = (int) (clone $arc)->andWhere(['retention_state' => null])->andWhere(['<=', 'expires_at', $now])->count();
+        $hidden = (int) (clone $arc)->andWhere(['retention_state' => 'hidden'])->count();
+        $soon = (int) (clone $arc)->andWhere(['retention_state' => null])->andWhere(['between', 'expires_at', $now + 1, $now + 7 * 86400])->count();
         $q['retention'] = ['counts' => [['просрочено', $overdue, 'danger'], ['скрыто, ждёт удаления', $hidden, 'warning'], ['истекает за 7 дней', $soon, 'info']], 'items' => WorkerJobList::page('retention', self::PREVIEW, 0, 'all', $now)['items'], 'note' => null];
         $newReq = (int) \common\models\RetentionRequest::find()->where(['status' => 'new'])->count();
         $q['portal-fetch'] = ['counts' => [['заявок «заново» в работе', $newReq, 'info'], ['событий портала учтено', (int) (\common\models\PortalServer::current()->events_cursor ?? 0), 'secondary']], 'items' => [], 'note' => null];

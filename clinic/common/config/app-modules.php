@@ -12,7 +12,6 @@ declare(strict_types=1);
 return [
     \common\modules\patient\PatientModule::class,
     \common\modules\study\StudyModule::class,
-    \common\modules\document\DocumentModule::class,
     \common\modules\video\VideoModule::class,
     \common\modules\study_export\StudyExportModule::class,
     \common\modules\study_hold\StudyHoldModule::class,
@@ -26,6 +25,5 @@ return [
     \common\modules\live\LiveModule::class,
     \common\modules\pacs\PacsModule::class,
     \common\modules\mis\MisModule::class,
-    \common\modules\misdoc\MisdocModule::class,
     \common\modules\portal\PortalModule::class,
 ];

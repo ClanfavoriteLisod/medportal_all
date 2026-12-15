@@ -6,7 +6,6 @@ use yii\helpers\Html;
 /** @var yii\web\View $this */
 /** @var array{archive:array,doc:array} $avail наличие файлов в текущем хранилище: id => [ok|missing|unknown, ошибка] */
 /** @var array<string,string> $delivery study_iuid => queued|sent|dead|old (последняя команда исследования порталу) */
-/** @var array $docs документы пациента (PatientController::documentList) */
 /** @var array $events история действий: ['cabinet'|'study'|'upload'|'doc' => ...] (PatientEvent::forPatient) */
 /** @var array{configured:bool,ids:string[],studies:array,error:?string} $pacs */
 /** @var common\models\Patient $patient */
@@ -46,7 +45,7 @@ use yii\helpers\Html;
             <?php endif; ?>
             <div class="ma-rows">
             <?php foreach ($pacs['studies'] as $st): ?>
-<?= $this->render('_study', ['avail' => $avail, 'delivery' => $delivery, 'docs' => $docs, 'events' => $events, 'patient' => $patient, 'st' => $st, 'studyLabels' => $studyLabels, 'ui' => $ui]) ?>
+<?= $this->render('_study', ['avail' => $avail, 'delivery' => $delivery, 'events' => $events, 'patient' => $patient, 'st' => $st, 'studyLabels' => $studyLabels, 'ui' => $ui]) ?>
             <?php endforeach; ?>
             </div>
         <?php endif; ?>

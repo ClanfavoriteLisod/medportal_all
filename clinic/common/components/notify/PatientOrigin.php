@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace common\components\notify;
 
 use common\components\upload\UploadStatus;
-use common\models\PatientDocument;
 use common\models\PatientUpload;
 
 /**
@@ -23,11 +22,5 @@ final class PatientOrigin
 
         return PatientUpload::find()->where(['patient_id' => $patientId, 'kind' => UploadStatus::KIND_STUDY, 'status' => [UploadStatus::ACCEPTED, UploadStatus::DONE]])
             ->andWhere(['like', 'report', '"' . $studyUid . '"'])->exists();
-    }
-
-    /** Документ прислан пациентом и принят мед.администратором (по UID документа). */
-    public static function document(string $documentUid): bool
-    {
-        return PatientDocument::find()->where(['uid' => $documentUid, 'source' => 'patient'])->exists();
     }
 }

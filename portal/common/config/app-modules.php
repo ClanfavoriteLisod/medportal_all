@@ -24,6 +24,5 @@ return [
     \common\modules\live\LiveModule::class,
     \common\modules\pacs\PacsModule::class,
     \common\modules\mis\MisModule::class,
-    \common\modules\misdoc\MisdocModule::class,
     \common\modules\portal\PortalModule::class,
 ];

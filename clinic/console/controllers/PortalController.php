@@ -151,13 +151,6 @@ class PortalController extends Controller
             }
             $n++;
         }
-        $d = 0;
-        foreach (\common\models\PatientDocument::find()->where(['deleted_at' => null])->andWhere(['not', ['storage_key' => null]])->orderBy('id')->each(200) as $doc) {
-            if (PortalPublisher::document($doc)) {
-                $d++;
-            }
-        }
-        $this->stdout("В очередь поставлено документов: $d.\n");
         $vd = 0; // видео на портале (опубликованные и скрытые): сведения заново, без уведомлений
         foreach (\common\models\VideoRecord::find()->where(['status' => [\common\models\VideoRecord::PUBLISHED, \common\models\VideoRecord::HIDDEN]])->orderBy('id')->each(200) as $vr) {
             if (PortalPublisher::video($vr)) {

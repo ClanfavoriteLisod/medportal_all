@@ -6,8 +6,8 @@ use common\components\retention\RetentionService;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
-/** @var string $kind archive | document | video */
-/** @var common\models\StudyArchive|common\models\PatientDocument|common\models\VideoRecord $item */
+/** @var string $kind archive | video */
+/** @var common\models\StudyArchive|common\models\VideoRecord $item */
 /** @var string $return куда вернуться после действия: patient:<id> или index:<фильтр> */
 
 $hideDays = (int) Yii::$app->settings->get('storage.hide_days');

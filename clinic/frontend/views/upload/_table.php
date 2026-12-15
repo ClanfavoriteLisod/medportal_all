@@ -14,8 +14,6 @@ use yii\helpers\Html;
 $tone = [UploadStatus::UPLOADED => 'info', UploadStatus::CHECKING => 'primary', UploadStatus::REVIEW => 'warning', UploadStatus::ACCEPTED => 'success', UploadStatus::DONE => 'success', UploadStatus::REJECTED => 'danger',
     UploadStatus::DUPLICATE => 'secondary', UploadStatus::FAILED => 'danger'];
 $mb = static fn(int $b): string => $b >= 1073741824 ? round($b / 1073741824, 1) . ' ' . Yii::t('medadmin', 'ГБ') : max(1, round($b / 1048576, 1)) . ' ' . Yii::t('medadmin', 'МБ');
-// документы, созданные из принятых отправок (upload_id → ИД документа): файл есть в документах пациента — его можно скачать
-$docIds = $rows === [] ? [] : \common\models\PatientDocument::find()->select(['id', 'upload_id'])->where(['upload_id' => array_map(static fn($u) => (int) $u->id, $rows), 'deleted_at' => null])->indexBy('upload_id')->column();
 ?>
 <div class="ma-rows">
 <?php foreach ($rows as $u): ?>
@@ -59,17 +57,11 @@ $docIds = $rows === [] ? [] : \common\models\PatientDocument::find()->select(['i
                         <?php if ($studyUid !== null): ?>
                             <?= Html::a(Yii::t('medadmin', 'К исследованию'), ['patient/view', 'id' => $u->patient_id, '#' => 'study-' . $studyUid], ['class' => 'btn btn-sm btn-outline-secondary', 'title' => Yii::t('medadmin', 'Открыть вкладку исследований и подсветить это исследование')]) ?>
                         <?php endif; ?>
-                        <?php if (isset($docIds[(int) $u->id])): ?>
-                            <?= Html::a(Yii::t('medadmin', 'Скачать'), ['document/file', 'id' => $docIds[(int) $u->id], 'download' => 1], ['class' => 'btn btn-sm btn-outline-primary', 'title' => Yii::t('medadmin', 'Файл уже лежит в документах пациента')]) ?>
-                            <?= Html::a(Yii::t('medadmin', 'К документу'), ['patient/view', 'id' => $u->patient_id, '#' => 'doc-' . $docIds[(int) $u->id]], ['class' => 'btn btn-sm btn-outline-secondary', 'title' => Yii::t('medadmin', 'Открыть вкладку документов и подсветить этот документ')]) ?>
-                        <?php endif; ?>
                         <?php if ($u->canFetch()): ?>
                             <?php if ($u->previewMime() !== null): ?>
                                 <?= Html::a(Yii::t('medadmin', 'Просмотр'), ['upload/view', 'id' => $u->id], ['class' => 'btn btn-sm btn-outline-primary', 'target' => '_blank', 'rel' => 'noopener']) ?>
                             <?php endif; ?>
-                            <?php if (!isset($docIds[(int) $u->id])): ?>
                             <?= Html::a(Yii::t('medadmin', 'Скачать'), ['upload/download', 'id' => $u->id, 'back' => $back], ['class' => 'btn btn-sm btn-outline-primary']) ?>
-                            <?php endif; ?>
                         <?php endif; ?>
                         <?php if ($u->rejectedByAdmin()): ?>
                             <?php if (\frontend\components\Cabinet::can('upload/restore')): ?><?= Html::beginForm(['upload/restore', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Вернуть'), ['class' => 'btn btn-sm btn-outline-success', 'title' => Yii::t('medadmin', 'Вернуть на рассмотрение, чтобы принять и обработать'), 'data-confirm' => Yii::t('medadmin', 'Вернуть отправку на рассмотрение?')]) ?><?= Html::endForm() ?><?php endif; ?>

@@ -1,4 +1,4 @@
-# Документы пациента из МИС (Doctor Eleks) — ТЗ (черновик, 2026-12-07)
+# Документы пациента из МИС (Doctor Eleks) — ТЗ (черновик, 2026-12-07; модуль клиники удалён 2026-12-15, раздел 11)
 
 > **Раскладка кода изменилась (2026-12-11 — 2026-12-12):** основа и инфраструктура — composer-пакеты `medportal/<имя>` (репозитории `medportal-<имя>`, в разработке `vendor/medportal/<имя>`), общее клиники и портала — пакет `medportal/common`, `clinic/` и `portal/` — полные приложения Yii2; папок `platform/`, `skeleton/`, `shared/`, `modules/` больше нет, пути с ними ниже — исторические (пространства имён классов те же). Где что лежит сейчас — `README.md` и `STATE.md`.
 
@@ -145,3 +145,11 @@
 **История документа** — из МИС (`DocumentHistory`: действие, дата, пользователь), в карточке по кнопке «История в МИС», у нас не копируется. Наш журнал — только наши действия.
 
 **Удалён сотрудником у нас** — учёт → состояние `removed` (кто, когда); в списке «Документы из МИС» — «удалён сотрудником (дата)» и снова «Взять»; автозабор такой документ заново не берёт.
+
+### 11. Удалено 2026-12-15 (`spec/DOCUMENTS.md`)
+Модуль «Документы из МИС» клиники (`misdoc`: правила, наборы шаблонов, учёт, воркер `misdoc-sync`, страницы backend и кабинета, таблицы `misdoc_*`) удалён вместе с прежними документами пациента — делается заново по `spec/DOCUMENTS.md` (пакет mis: `Medportal\Mis\Document\…`, `Medportal\Mis\DoctorEleks\Document\…`).
+**Что осталось и пригодится:**
+- Всё про МИС Doctor Eleks в этом файле: таблицы и связи (разделы «Найдено», «Карта связей»), формат `DocumentHtmlArchived`, как МИС собирает документ для почты, шапки и подвалы, поля, колонтитулы, подтверждение и снятие, `DocumentHistory`, `Communication`.
+- Код Doctor Eleks в пакете medportal/mis **не удалялся** и работает сам по себе: `doctoreleks/common/components/misdoc/DoctorEleksSource.php` (список документов пациента, изменения, статус, история), `MisDocPdf.php` (сборка PDF «как на почту»: шаблон, шапка, подвал, поля), `MisDocChrome.php`, `MisDocMedia.php` (вложения из MediaCache), общие `common/components/misdoc/DocLayout.php`, `MisDocCache.php`, `MisDocSource.php`; разведка — `MisDocProbe` (`php yii mis/doc-probe <подразделение>`). При переносе по `spec/DOCUMENTS.md` они станут `Finder`, `Build`, `MediaFetch`.
+- Код клиники до удаления (правила, учёт, автозабор, страницы) — git `medportal_all`, коммит `f43f1f9`, папки `clinic/common/components/misdoc/`, `clinic/backend/views/misdoc/`, `clinic/frontend/views/mis-doc/`, модели `Misdoc*`.
+

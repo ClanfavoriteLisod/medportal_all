@@ -6,7 +6,6 @@ use yii\helpers\Html;
 /** @var yii\web\View $this */
 /** @var array{archive:array,doc:array} $avail наличие файлов в текущем хранилище: id => [ok|missing|unknown, ошибка] */
 /** @var array<string,string> $delivery study_iuid => queued|sent|dead|old (последняя команда исследования порталу) */
-/** @var array $docs документы пациента (PatientController::documentList) */
 /** @var array $events история действий: ['cabinet'|'study'|'upload'|'doc' => ...] (PatientEvent::forPatient) */
 /** @var common\models\Patient $patient */
 /** @var array $st исследование из PACS (строка $pacs['studies']) */
@@ -29,5 +28,4 @@ if ($ar !== null && $ar->status === 'ready' && $ar->upload_status === 'uploaded'
 <?= $this->render('_study-info', ['patient' => $patient, 'st' => $st]) ?>
 <?= $this->render('_study-decision', ['canDl' => $canDl, 'events' => $events, 'patient' => $patient, 'pipe' => $pipe, 'st' => $st, 'ui' => $ui]) ?>
 <?= $this->render('_study-archive', ['ar' => $ar, 'patient' => $patient, 'pipe' => $pipe, 'pipeErr' => $pipeErr, 'st' => $st]) ?>
-<?= $this->render('_study-docs', ['docs' => $docs, 'patient' => $patient, 'st' => $st, 'studyLabels' => $studyLabels, 'ui' => $ui]) ?>
                 </div></div></div>

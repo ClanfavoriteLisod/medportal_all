@@ -7,7 +7,6 @@ namespace common\components\sync;
 use common\components\email\EmailRecipientRule;
 use common\models\Patient;
 use common\models\PatientCabinet;
-use common\models\PatientDocument;
 use common\models\PatientStudyApproval;
 use common\models\PortalOutbox;
 use common\components\portal\Branding;
@@ -368,64 +367,8 @@ final class PortalPublisher
     }
 
     /**
-     * Состояние документа для портала (document.upsert). Принимает атрибуты записи и список Study UID, к которым документ прикреплён:
-     * привязка = полный список, поэтому прикрепить и открепить — одна и та же команда.
-     *
-     * @param array<string,mixed> $d атрибуты PatientDocument
-     * @param string[] $studyUids
-     */
-    public static function documentPayload(array $d, array $studyUids): array
-    {
-        return [
-            'document_uid' => (string) $d['uid'],
-            'patient_id' => (int) $d['patient_id'],
-            'doc_type' => (string) $d['doc_type'],
-            // подпись типа из списка «Типы документов» на всех языках (встроенные типы портал переводит сам)
-            'doc_type_labels' => PatientDocument::typeTexts((string) $d['doc_type']),
-            'doc_date' => substr((string) $d['doc_date'], 0, 10),
-            'comment' => isset($d['comment']) && trim((string) $d['comment']) !== '' ? mb_substr((string) $d['comment'], 0, 500) : null,
-            'filename' => (string) $d['filename'],
-            'mime' => (string) $d['mime'],
-            'size' => (int) $d['size'],
-            'storage_key' => (string) $d['storage_key'],
-            'published' => (bool) $d['published'],
-            'from_patient' => ($d['source'] ?? 'clinic') === 'patient', // портал подпишет «надіслано вами»
-            'expires_at' => isset($d['expires_at']) && $d['expires_at'] !== null ? (int) $d['expires_at'] : null,
-            'study_uids' => array_values(array_unique(array_map('strval', $studyUids))),
-            'storage' => isset($d['storage_code']) && $d['storage_code'] !== '' ? (string) $d['storage_code'] : null,
-        ];
-    }
-
-    /**
-     * Документ создан, скрыт/опубликован, заменён или изменилась привязка к исследованиям. Пока актуальной версии файла нет в облаке,
-     * порталу сообщать нечего. Возвращает false, если команда не поставлена (портал не настроен или копии в облаке нет).
-     */
-    public static function document(PatientDocument $d): bool
-    {
-        if (!$d->cloudCurrent() || $d->deleted_at !== null) {
-            return false;
-        }
-        $patient = Patient::findOne((int) $d->patient_id);
-        if ($patient === null) {
-            return false;
-        }
-        if (PortalOutbox::enqueue(PortalCommand::PATIENT_UPSERT, self::patientPayload($patient), 'patient:' . $patient->id) === null) {
-            return false;
-        }
-
-        return PortalOutbox::enqueue(PortalCommand::DOCUMENT_UPSERT, $d->portalPayload(), 'doc:' . $d->uid) !== null;
-    }
-
-    /** Документ удалён: портал убирает его у пациента. */
-    public static function documentDeleted(PatientDocument $d): bool
-    {
-        return PortalOutbox::enqueue(PortalCommand::DOCUMENT_DELETE, ['document_uid' => (string) $d->uid], 'docdel:' . $d->uid) !== null;
-    }
-
-    /**
      * Видео процедуры (video.upsert): только когда готово в облаке и решено, видит ли его пациент — «опубликовано» (published = true)
-     * или «скрыто» (false); «на проверке» порталу не передаётся. Документы под видео — UID прикреплённых документов (портал покажет
-     * только видимые пациенту по их собственной публикации). Возвращает false, если команда не поставлена.
+     * или «скрыто» (false); «на проверке» порталу не передаётся. Документы под видео — пока пусто (spec/DOCUMENTS.md). Возвращает false, если команда не поставлена.
      */
     public static function video(\common\models\VideoRecord $r): bool
     {
@@ -443,9 +386,6 @@ final class PortalPublisher
     /** @return array<string,mixed> */
     public static function videoPayload(\common\models\VideoRecord $r): array
     {
-        $ids = $r->documentIds();
-        $docs = $ids === [] ? [] : PatientDocument::find()->select('uid')->where(['id' => $ids, 'patient_id' => $r->patient_id, 'deleted_at' => null])->column();
-
         return [
             'video_uid' => (string) $r->uid,
             'patient_id' => (int) $r->patient_id,
@@ -461,7 +401,7 @@ final class PortalPublisher
             'storage' => $r->storage_code !== null && $r->storage_code !== '' ? (string) $r->storage_code : null,
             'published' => $r->status === \common\models\VideoRecord::PUBLISHED && $r->retention_state !== 'hidden', // скрыто по сроку — как «Скрыть»
             'expires_at' => $r->expires_at !== null ? (int) $r->expires_at : null,
-            'document_uids' => array_slice(array_values(array_unique(array_map('strval', $docs))), 0, PortalCommand::VIDEO_MAX_DOCS),
+            'document_uids' => [], // документы к видео — по spec/DOCUMENTS.md (пакет documents, прикрепления)
         ];
     }
 

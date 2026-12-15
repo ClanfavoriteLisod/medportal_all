@@ -142,18 +142,16 @@ class PortalActivity extends ActiveRecord
         };
     }
 
-    /** Подписи исследований и документов для списка событий (одним запросом на вид). */
+    /** Подписи исследований и видео для списка событий (одним запросом на вид). */
     public static function names(array $rows): array
     {
-        $studies = $docs = $videos = [];
+        $studies = $videos = [];
         foreach ($rows as $r) {
             if ($r->uid === null) {
                 continue;
             }
             if (in_array($r->type, ['study.download', 'study.password', 'study.rebuild', 'share.created', 'share.revoked', 'share.opened', 'share.download', 'share.password'], true)) {
                 $studies[(string) $r->uid] = true;
-            } elseif (in_array($r->type, ['document.open', 'share.document'], true)) {
-                $docs[(string) $r->uid] = true;
             } elseif ($r->type === 'video.open') {
                 $videos[(string) $r->uid] = true;
             }
@@ -162,11 +160,6 @@ class PortalActivity extends ActiveRecord
         if ($studies !== []) {
             foreach (PatientStudyApproval::find()->where(['study_iuid' => array_keys($studies)])->all() as $a) {
                 $out['study'][(string) $a->study_iuid] = trim(substr((string) $a->study_datetime, 0, 10) . ' ' . (string) $a->modality . ' ' . (string) $a->description);
-            }
-        }
-        if ($docs !== []) {
-            foreach (PatientDocument::find()->select(['uid', 'filename'])->where(['uid' => array_keys($docs)])->all() as $d) {
-                $out['doc'][(string) $d->uid] = (string) $d->filename;
             }
         }
         if ($videos !== [] && Yii::$app->db->getTableSchema('{{%video_record}}') !== null) {

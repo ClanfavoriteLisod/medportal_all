@@ -3,7 +3,6 @@
 namespace frontend\components;
 
 use common\components\i18n\Tr;
-use common\models\PatientDocument;
 use common\models\User;
 use Yii;
 use yii\helpers\Html;
@@ -84,38 +83,4 @@ class PatientViewHelper
     /** @var array<int, \common\models\Patient|null> */
     private array $patients = [];
 
-    /** Форма загрузки документов; `$iuid` задан — файлы сразу прикрепляются к этому исследованию. */
-    public function uploadForm(int $patientId, string $iuid, string $defType, string $defDate): string
-    {
-        $accept = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
-        $patient = $this->patients[$patientId] ??= \common\models\Patient::findOne($patientId); // форма — у каждого исследования
-        $gate = $patient !== null && class_exists(\common\components\cabinet\CabinetAuto::class) ? \common\components\cabinet\CabinetAuto::formAttrs(Yii::$app->view, $patient, true) : [];
-
-        return Html::beginForm(['document/upload', 'patientId' => $patientId], 'post', ['enctype' => 'multipart/form-data'] + $gate)
-            . ($iuid !== '' ? Html::hiddenInput('iuid', $iuid) : '')
-            . '<div class="mb-2"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Тип')) . '</label>' . Html::dropDownList('doc_type', $defType, PatientDocument::typeLabels(), ['class' => 'form-select form-select-sm']) . '</div>'
-            . '<div class="mb-2"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Дата документа')) . '</label>' . Html::input('date', 'doc_date', $defDate, ['class' => 'form-control form-control-sm', 'required' => true]) . '</div>'
-            . '<div class="mb-2"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Комментарий')) . '</label>' . Html::textInput('comment', '', ['class' => 'form-control form-control-sm', 'maxlength' => 500]) . '</div>'
-            . '<div class="mb-2"><label class="form-label small mb-0">' . Html::encode(Yii::t('medadmin', 'Файлы (можно несколько; PDF, JPG, PNG, до {mb} МБ каждый)', ['mb' => (int) Yii::$app->settings->get('document.max_size_mb')])) . '</label>'
-            . Html::fileInput('file[]', null, ['multiple' => true, 'class' => 'form-control form-control-sm', 'accept' => $accept, 'required' => true]) . '</div>'
-            . '<label class="form-check small mb-1"><input type="checkbox" class="form-check-input" name="merge" value="1"> <span class="form-check-label">' . Html::encode(Yii::t('medadmin', 'объединить фото (JPG, PNG) в один PDF')) . ' <span class="text-muted">— ' . Html::encode(Yii::t('medadmin', 'по странице на фото, в порядке выбора; PDF-файлы загружаются отдельно')) . '</span></span></label>'
-            . '<label class="form-check small mb-3"><input type="hidden" name="publish" value="0">'
-            . Html::checkbox('publish', (bool) Yii::$app->settings->get('document.publish_on_upload'), ['class' => 'form-check-input', 'value' => 1, 'uncheck' => null]) . ' <span class="form-check-label">' . Html::encode(Yii::t('medadmin', 'показать пациенту')) . '</span></label>'
-            . '<div class="text-end">' . Html::submitButton($iuid !== '' ? Yii::t('medadmin', 'Загрузить и прикрепить') : Yii::t('medadmin', 'Загрузить'), ['class' => 'btn btn-primary btn-sm']) . '</div>'
-            . Html::endForm();
-    }
-
-    /** Форма «прикрепить»: документ к исследованию (выбор из документов) или исследование к документу (выбор из исследований). */
-    public function attachForm(int $patientId, array $options, string $hiddenName, string $hiddenValue, string $pickName, string $empty): string
-    {
-        if ($options === []) {
-            return '<div class="text-muted small">' . Html::encode($empty) . '</div>';
-        }
-        $items = '';
-        foreach ($options as $val => $text) {
-            $items .= '<label class="pv-pick"><input type="radio" class="form-check-input" name="' . Html::encode($pickName) . '" value="' . Html::encode((string) $val) . '" required> <span>' . Html::encode($text) . '</span></label>';
-        }
-        return Html::beginForm(['document/attach', 'patientId' => $patientId], 'post') . Html::hiddenInput($hiddenName, $hiddenValue) . ($hiddenName === 'iuid' ? Html::hiddenInput('ret', 'study') : '')
-            . '<div class="pv-picklist mb-3">' . $items . '</div><div class="text-end">' . Html::submitButton(Yii::t('medadmin', 'Прикрепить'), ['class' => 'btn btn-primary btn-sm']) . '</div>' . Html::endForm();
-    }
 }

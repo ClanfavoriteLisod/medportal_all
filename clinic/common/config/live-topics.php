@@ -8,7 +8,6 @@ declare(strict_types=1);
  */
 return [
     'study' => \common\components\live\StudyTopic::class,
-    'docs' => \common\components\live\DocumentsTopic::class,
     'patient' => \common\components\live\PatientTopic::class,
     'workers' => \common\components\live\WorkersTopic::class,
     'video' => \common\components\live\VideoTopic::class,

@@ -43,24 +43,12 @@ final class UploadActions
     }
 
     /**
-     * Принять отправку. Документ при настройке upload.doc_accept_mode=documents сразу становится документом пациента, иначе — «принято»,
-     * дальше файл переносят в PACS/МИС вручную.
+     * Принять отправку: «принято», дальше файл переносят в PACS/МИС вручную (документом пациента отправка станет с пакетом uploads, spec/DOCUMENTS.md 3а).
      */
     public static function accept(PatientUpload $u, int $userId): string
     {
         if ($u->status !== UploadStatus::REVIEW) {
             throw new ActionException(Yii::t('medadmin', 'Принять можно только отправку, ожидающую решения.'));
-        }
-        if ($u->kind === UploadStatus::KIND_DOCUMENT && (string) Yii::$app->settings->get('upload.doc_accept_mode') === 'documents') {
-            // документ от пациента сразу становится документом пациента («от пациента») и показывается ему на портале; файл из буфера больше не нужен
-            try {
-                $doc = (new \common\components\document\DocumentService())->createFromUpload($u, $userId);
-            } catch (\Throwable $e) {
-                throw new ActionException(Yii::t('medadmin', 'Не удалось добавить документ к документам пациента: {error}', ['error' => $e->getMessage()]));
-            }
-            self::decide($u, UploadStatus::DONE, $userId); // файл остаётся в буфере на срок buffer.keep_days (повторное скачивание), потом его уберёт воркер
-
-            return Yii::t('medadmin', 'Принято: документ добавлен к документам пациента с пометкой «от пациента»{shown} В МИС при необходимости перенесите его вручную, скачав с карточки.', ['shown' => $doc->published ? Yii::t('medadmin', 'и показан ему на портале.') : Yii::t('medadmin', '(скрыт от пациента: см. настройку document.publish_on_upload).')]);
         }
         self::decide($u, UploadStatus::ACCEPTED, $userId);
 

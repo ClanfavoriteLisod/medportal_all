@@ -8,7 +8,6 @@ namespace common\components\video;
 use common\components\action\ActionException;
 use common\components\i18n\Tr;
 use common\models\Patient;
-use common\models\PatientDocument;
 use common\models\PatientEvent;
 use common\models\VideoRecord;
 use common\models\VideoSource;
@@ -23,7 +22,7 @@ final class VideoActions
     /**
      * Привязать файл к пациенту.
      *
-     * @param array{source_id:int,path:string,title:string,recorded_at:?int,doctor_id:?int,comment:string,mute:bool,documents:int[],confirm:bool} $in
+     * @param array{source_id:int,path:string,title:string,recorded_at:?int,doctor_id:?int,comment:string,mute:bool,confirm:bool} $in
      * @return array{record: ?VideoRecord, confirm: ?string} confirm — файл уже привязан: текст вопроса (запись не создана, повторить с confirm)
      * @throws ActionException
      */
@@ -69,10 +68,6 @@ final class VideoActions
                 ])];
             }
         }
-        $docs = array_values(array_unique(array_map('intval', (array) $in['documents'])));
-        if ($docs !== []) {
-            $docs = array_map('intval', PatientDocument::find()->select('id')->where(['id' => $docs, 'patient_id' => $patient->id, 'deleted_at' => null])->column());
-        }
         $r = new VideoRecord([
             'uid' => bin2hex(random_bytes(16)),
             'patient_id' => $patient->id,
@@ -91,9 +86,6 @@ final class VideoActions
         $tx = Yii::$app->db->beginTransaction();
         try {
             $r->save(false);
-            foreach ($docs as $d) {
-                Yii::$app->db->createCommand()->insert('{{%video_document}}', ['video_id' => $r->id, 'document_id' => $d, 'attached_by' => $userId, 'attached_at' => time()])->execute();
-            }
             PatientEvent::log((int) $patient->id, 'video', (string) $r->uid, 'add', Tr::fmt('видео привязано: {title} ({file})', ['title' => $title, 'file' => $source->title . ': ' . $rel]));
             $tx->commit();
         } catch (\Throwable $e) {
@@ -213,44 +205,6 @@ final class VideoActions
         VideoPortal::sync($r);
 
         return $msg;
-    }
-
-    /**
-     * Прикрепить документы пациента к видео (протокол, заключение). Чужие и удалённые отбрасываются; опубликованное видео — порталу заново
-     * (документы под видео видны пациенту по их собственной публикации).
-     *
-     * @param int[] $docIds
-     */
-    public static function attachDocuments(VideoRecord $r, array $docIds, int $userId): string
-    {
-        $have = $r->documentIds();
-        $ids = array_diff(array_map('intval', PatientDocument::find()->select('id')
-            ->where(['id' => array_map('intval', $docIds), 'patient_id' => (int) $r->patient_id, 'deleted_at' => null])->column()), $have);
-        if ($ids === []) {
-            throw new ActionException(Yii::t('medadmin', 'Выберите документ.'), 422);
-        }
-        if (count($have) + count($ids) > \common\components\sync\PortalCommand::VIDEO_MAX_DOCS) {
-            throw new ActionException(Yii::t('medadmin', 'К видео можно прикрепить не больше {n} документов.', ['n' => \common\components\sync\PortalCommand::VIDEO_MAX_DOCS]), 422);
-        }
-        foreach ($ids as $d) {
-            Yii::$app->db->createCommand()->insert('{{%video_document}}', ['video_id' => $r->id, 'document_id' => $d, 'attached_by' => $userId, 'attached_at' => time()])->execute();
-        }
-        PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'attach', Tr::fmt('к видео «{title}» прикреплено документов: {n}', ['title' => $r->title, 'n' => count($ids)]));
-        self::resync($r);
-
-        return Yii::t('medadmin', 'Документы прикреплены к видео «{title}».', ['title' => $r->title]);
-    }
-
-    public static function detachDocument(VideoRecord $r, int $docId): string
-    {
-        $n = Yii::$app->db->createCommand()->delete('{{%video_document}}', ['video_id' => $r->id, 'document_id' => $docId])->execute();
-        if ($n === 0) {
-            throw new ActionException(Yii::t('medadmin', 'Документ не прикреплён к этому видео.'), 404);
-        }
-        PatientEvent::log((int) $r->patient_id, 'video', (string) $r->uid, 'detach', Tr::fmt('от видео «{title}» откреплён документ', ['title' => $r->title]));
-        self::resync($r);
-
-        return Yii::t('medadmin', 'Документ откреплён от видео. Из списка документов он не удаляется.');
     }
 
     /** Видео уже на портале — передать новый состав документов (без повторных уведомлений). */

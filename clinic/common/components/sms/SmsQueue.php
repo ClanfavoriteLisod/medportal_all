@@ -26,7 +26,7 @@ final class SmsQueue
 
     public static function newDocument(?Patient $p, string $documentUid, ?string $variant = null): bool
     {
-        return $p !== null && !\common\components\notify\PatientOrigin::document($documentUid) && self::enqueue($p, $documentUid, 'document' . ($variant !== null ? '-' . $variant : ''));
+        return $p !== null && self::enqueue($p, $documentUid, 'document' . ($variant !== null ? '-' . $variant : ''));
     }
 
     /** Опубликовано видео процедуры (одна SMS на видео: повторная публикация после «скрыть» не дублирует). */

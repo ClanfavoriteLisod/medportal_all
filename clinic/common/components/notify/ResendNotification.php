@@ -10,7 +10,6 @@ use common\components\action\ActionException;
 use common\components\email\EmailQueue;
 use common\components\sms\SmsQueue;
 use common\models\Patient;
-use common\models\PatientDocument;
 use common\models\PatientEvent;
 use common\models\PatientStudyApproval;
 use common\models\StudyArchive;
@@ -42,28 +41,6 @@ final class ResendNotification
         $sms = SmsQueue::studyReady($patient, $iuid, $variant);
         $mail = EmailQueue::studyReady($patient, $iuid, $snap->study_datetime, $variant, $ready->expires_at !== null ? (int) $ready->expires_at : null);
         PatientEvent::study((int) $patient->id, $iuid, 'notify_resend', Tr::fmt('уведомление отправлено повторно{channels}', ['channels' => self::channelsRu($sms, $mail)]));
-
-        return self::result($sms, $mail);
-    }
-
-    /**
-     * Уведомить об опубликованном документе.
-     *
-     * @return array{0:string,1:string} уровень (success | warning) и сообщение
-     */
-    public static function document(Patient $patient, int $docId): array
-    {
-        $doc = PatientDocument::findOne(['id' => $docId, 'patient_id' => $patient->id, 'deleted_at' => null]) ?? throw new ActionException(Yii::t('medadmin', 'Документ не найден.'), 404);
-        if (!$doc->published || !$doc->cloudCurrent()) {
-            throw new ActionException(Yii::t('medadmin', 'Уведомить можно только об опубликованном документе, который уже в облаке.'));
-        }
-        if ($doc->source === 'patient') {
-            throw new ActionException(Yii::t('medadmin', 'Документ прислан самим пациентом: уведомления по нему не отправляются.'));
-        }
-        $variant = base_convert((string) time(), 10, 36);
-        $sms = SmsQueue::newDocument($patient, (string) $doc->uid, $variant);
-        $mail = false; // письма о новом документе нет — только SMS
-        PatientEvent::document((int) $patient->id, (int) $doc->id, 'notify_resend', Tr::fmt('уведомление отправлено повторно{channels}', ['channels' => self::channelsRu($sms, $mail)]));
 
         return self::result($sms, $mail);
     }
