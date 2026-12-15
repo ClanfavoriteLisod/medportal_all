@@ -1439,4 +1439,7 @@ return [
     'документ удалён: {title}' => 'document deleted: {title}',
     'пациента нет на портале (нет кабинета или портал не настроен)' => 'the patient is not on the portal (no account or the portal is not set up)',
     'не дошло: {error}' => 'not delivered: {error}',
+    'срок хранения истёк: документ удалён' => 'retention period expired: document deleted',
+    'истёк срок хранения' => 'retention period expired',
+    'срок хранения истёк: документ скрыт от пациента' => 'retention period expired: document hidden from the patient',
 ];

@@ -34,11 +34,11 @@ class RetentionService
         ];
     }
 
-    /** Один проход по просроченному и скрытому. @return array{archives:int,videos:int,errors:int} сколько объектов обработано */
+    /** Один проход по просроченному и скрытому. @return array{archives:int,documents:int,videos:int,errors:int} сколько объектов обработано */
     public function run(?int $now = null): array
     {
         $now ??= time();
-        $res = ['archives' => 0, 'videos' => 0, 'exports' => 0, 'purged' => 0, 'errors' => 0];
+        $res = ['archives' => 0, 'documents' => 0, 'videos' => 0, 'exports' => 0, 'purged' => 0, 'errors' => 0];
         $cfg = self::config('archive');
         foreach (StudyArchive::find()->where(['upload_status' => StudyArchive::UP_DONE])->andWhere(['not', ['storage_key' => null]])
             ->andWhere(['or', ['and', ['retention_state' => null], ['not', ['expires_at' => null]], ['<=', 'expires_at', $now + $cfg['lead']]], ['retention_state' => RetentionPolicy::STATE_HIDDEN]])->each(50) as $a) {
@@ -48,6 +48,9 @@ class RetentionService
                 $res['errors']++;
                 Yii::error('Срок хранения архива ' . $a->id . ': ' . $e->getMessage(), 'retention');
             }
+        }
+        if (\common\modules\ModuleRegistry::isEnabled('document') && class_exists(\Medportal\Documents\Retention::class)) {
+            $res['documents'] = \Medportal\Documents\Retention::run($now); // документы: пакет documents (document.retention_days, document.expiry_policy)
         }
         if (Yii::$app->db->getTableSchema('{{%video_record}}') !== null && isset(Yii::$app->db->getTableSchema('{{%video_record}}')->columns['retention_state'])) {
             $vcfg = self::config('video');

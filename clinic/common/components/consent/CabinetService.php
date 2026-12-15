@@ -57,7 +57,7 @@ final class CabinetService
     {
         $pid = (int) $patient->id;
         $cabinet = $patient->cabinet ?? throw new \RuntimeException(Yii::t('medadmin', 'Кабинет не зарегистрирован.'));
-        $out = ['archives' => 0, 'documents' => 0 /* документы — пакет documents (spec/DOCUMENTS.md), подключится к удалению кабинета */, 'uploads' => 0, 'skipped' => 0];
+        $out = ['archives' => 0, 'documents' => 0, 'uploads' => 0, 'skipped' => 0];
         self::$skipped = 0;
 
         // 1. Ничего не должно обрабатываться в этот момент: иначе воркер заново создаст файлы.
@@ -101,6 +101,13 @@ final class CabinetService
         }
         RetentionRequest::updateAll(['status' => RetentionRequest::ERROR, 'note' => Tr::store(Tr::src('кабинет удалён')), 'done_at' => $now], ['patient_id' => $pid, 'status' => RetentionRequest::NEW]);
 
+        // 3. Документы (пакет documents): облачные копии и файлы на сервере клиники стираются, документы — удалённые (записи остаются для журнала).
+        if (class_exists(\Medportal\Documents\Finder::class) && \common\modules\ModuleRegistry::isEnabled('document')) {
+            foreach (\Medportal\Documents\Finder::forPatient($pid) as $doc) {
+                \Medportal\Documents\Removal::remove($doc, $userId);
+                $out['documents']++;
+            }
+        }
 
         // 4. Файлы, присланные пациентом: буфер в хранилище и проверенная копия на сервере клиники; записи остаются, незавершённые отменяются.
         $open = [\common\components\upload\UploadStatus::CREATED, \common\components\upload\UploadStatus::UPLOADED, \common\components\upload\UploadStatus::CHECKING, \common\components\upload\UploadStatus::REVIEW, \common\components\upload\UploadStatus::ACCEPTED];
