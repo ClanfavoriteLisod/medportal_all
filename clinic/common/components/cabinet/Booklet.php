@@ -5,11 +5,8 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
-use common\components\i18n\PortalLang;
-use common\components\i18n\Tr;
 use common\components\sync\AccessKey;
 use common\models\Patient;
-use common\models\PatientEvent;
 use common\models\PortalServer;
 use Yii;
 
@@ -49,17 +46,4 @@ final class Booklet
         return self::data($patient, $cabinet, $portal, $linkUrl, $password);
     }
 
-    /**
-     * Страница печати буклета входа (API): документ конструктора «Буклет входа» в окне печати модуля «Печать и отправка» — три языка, «Печать».
-     *
-     * @throws CabinetActionException нет кабинета или нечего печатать (не выдан ни пароль, ни ссылка)
-     */
-    public static function html(Patient $patient, ?string $language = null): string
-    {
-        $d = self::context($patient);
-        $lang = PortalLang::normalize($language) ?? PortalLang::of($patient->language);
-        PatientEvent::cabinet((int) $patient->id, 'booklet', Tr::src('распечатан буклет с данными для входа'));
-
-        return \common\components\handout\HandoutPage::page('cabinet-login', new CabinetLoginHandout(), $patient, ['d' => $d, 'tpl' => BookletDocs::login($d)], $lang);
-    }
 }

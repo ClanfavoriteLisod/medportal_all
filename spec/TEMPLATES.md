@@ -43,9 +43,9 @@
 
 | Код | Модуль | Источник (`TplSource`) | Данные | Где используется |
 |---|---|---|---|---|
-| `cabinet-login` | cabinet | `LoginBookletDoc` | `BookletDocs::login()`: name, link, portal, login, password; флаги link, password | окно «Печать и отправка» (`CabinetLoginHandout`), `BookletMail::cabinet`, `Booklet::html` (API) |
+| `cabinet-login` | cabinet | `LoginBookletDoc` | `BookletDocs::login()`: name, link, portal, login, password; флаги link, password | окно «Печать и отправка» (`CabinetLoginHandout`), `BookletMail::cabinet` |
 | `guide` | guide | `GuideDoc` (+ `TplPublisher`) | `GuideDoc::data()`: portal; флаги — точка `guide.condition` (video, upload) | окно «Печать и отправка» (`GuideHandout`), приложение к буклету входа, страница портала (`guide.web_<язык>`) |
-| `study` | cabinet | `StudyBookletDoc` | `BookletDocs::study()`: name, link, what, date, until; флаги what, date, until | `StudyBooklet::html` (страница буклета, API), `BookletMail::study`, `BookletMail::studyNotice` (письмо «исследование готово») |
+| `study` | cabinet | `StudyBookletDoc` | `BookletDocs::study()`: name, link, what, date, until; флаги what, date, until | `StudyBooklet::html` (страница буклета; «распечатан» в журнал — `StudyBooklet::printed` по кнопке «Печать»), `BookletMail::study`, `BookletMail::studyNotice` (письмо «исследование готово») |
 
 Новый документ: класс `TplSource` (подстановки, условия, пример, документ по умолчанию — JSON) в `extensions()` модуля под `handout.document`,
 место сборки — `new TplDoc(код, ['vars' => …, 'flags' => …, 'contacts' => …])`.

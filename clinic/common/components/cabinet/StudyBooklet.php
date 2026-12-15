@@ -69,13 +69,22 @@ final class StudyBooklet
         return self::data($patient, $approval, $url, $until);
     }
 
-    /** Страница печати буклета исследования: документ конструктора «Буклет исследования» в окне печати модуля «Печать и отправка». */
-    public static function html(Patient $patient, string $studyUid, ?string $language = null): string
+    /**
+     * Страница печати буклета исследования: документ конструктора «Буклет исследования» в окне печати модуля «Печать и отправка».
+     * В журнал «распечатан» пишет printed() — по кнопке «Печать» ($printedUrl), не при открытии окна.
+     */
+    public static function html(Patient $patient, string $studyUid, ?string $language = null, string $printedUrl = ''): string
     {
         $d = self::context($patient, $studyUid);
         $lang = PortalLang::normalize($language) ?? PortalLang::of($patient->language);
-        PatientEvent::study((int) $patient->id, $studyUid, 'booklet', Tr::src('распечатан буклет исследования'));
 
-        return \common\components\handout\HandoutPage::page('study-booklet', new StudyBookletHandout(), $patient, ['d' => $d, 'uid' => $studyUid, 'tpl' => BookletDocs::study($d)], $lang);
+        return \common\components\handout\HandoutPage::page('study-booklet', new StudyBookletHandout(), $patient, ['d' => $d, 'uid' => $studyUid, 'tpl' => BookletDocs::study($d)], $lang, $printedUrl);
+    }
+
+    /** Нажата «Печать» на странице буклета: запись в журнал пациента. */
+    public static function printed(Patient $patient, string $studyUid): void
+    {
+        self::context($patient, $studyUid); // исследование пациента и буклет доступен — иначе исключение
+        PatientEvent::study((int) $patient->id, $studyUid, 'booklet', Tr::src('распечатан буклет исследования'));
     }
 }

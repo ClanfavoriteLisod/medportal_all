@@ -43,7 +43,8 @@ final class CabinetAuto
                 return Yii::t('medadmin', 'Кабинет пациента удалён {date} и сам заново не создаётся. Создать заново? — кнопка во вкладке «Кабинет на портале».', ['date' => Yii::$app->formatter->asDatetime((int) $flags->deleted_at, 'php:d.m.Y H:i')]);
             }
 
-            return self::create($patient, $userId, true);
+            // всё, что делается следом (кабинет, адреса из МИС, ссылка, буклет на почту), — в журнале с отметкой «автоматически»
+            return \common\models\PatientEvent::auto(static fn () => self::create($patient, $userId, true));
         } catch (\Throwable $e) {
             Yii::warning('Автокабинет пациента ' . $patient->id . ': ' . $e->getMessage(), 'portal');
 

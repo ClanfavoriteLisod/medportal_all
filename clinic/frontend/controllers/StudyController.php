@@ -73,12 +73,26 @@ class StudyController extends PatientBaseController
         }
     }
 
+    /** POST со страницы буклета при нажатии «Печать»: запись в журнал пациента. JSON `{ok}`. */
+    public function actionBookletPrinted(int $id, string $iuid)
+    {
+        $patient = $this->findPatient($id);
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        try {
+            \common\components\cabinet\StudyBooklet::printed($patient, $iuid);
+        } catch (ActionException $e) {
+            return ['ok' => false];
+        }
+
+        return ['ok' => true];
+    }
+
     /** Буклет исследования для печати (QR-код и ссылка на одно исследование): страница открывается в новой вкладке; ?lang= — язык буклета. */
     public function actionBooklet(int $id, string $iuid, string $lang = '')
     {
         $patient = $this->findPatient($id);
         try {
-            $html = \common\components\cabinet\StudyBooklet::html($patient, $iuid, $lang);
+            $html = \common\components\cabinet\StudyBooklet::html($patient, $iuid, $lang, \yii\helpers\Url::to(['study/booklet-printed', 'id' => $patient->id, 'iuid' => $iuid]));
         } catch (ActionException $e) {
             return $this->failed($patient, $e);
         }

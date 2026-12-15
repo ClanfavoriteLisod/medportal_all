@@ -1578,4 +1578,6 @@ return [
     'изменить' => 'edit',
     'Сведения о видео «{title}» сохранены.' => 'Video “{title}” details saved.',
     'видео изменено: {title} ({fields})' => 'video changed: {title} ({fields})',
+    'авто' => 'auto',
+    'Сделано автоматически следом за действием сотрудника' => 'Done automatically following a staff action',
 ];

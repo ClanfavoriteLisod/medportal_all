@@ -18,6 +18,7 @@ use yii\db\ActiveRecord;
  * @property string $action
  * @property string|null $detail
  * @property int|null $user_id null — система (воркер) или пациент: см. detail
+ * @property int $auto 1 — сделано автоматически следом за действием сотрудника (user_id — кто его запустил), см. auto()
  * @property int $created_at
  */
 class PatientEvent extends ActiveRecord
@@ -38,6 +39,27 @@ class PatientEvent extends ActiveRecord
         \common\components\i18n\Tr::storeAttrs($this, ['detail']);
 
         return parent::beforeSave($insert);
+    }
+
+    /** @var int вложенность auto(): пока больше нуля, записи журнала помечаются как автоматические */
+    private static int $autoDepth = 0;
+
+    /**
+     * Выполнить $fn как автоматическое продолжение действия сотрудника (кабинет при первой публикации, адреса из МИС, ссылка, буклет на почту):
+     * записи журнала внутри — с отметкой «автоматически», исполнитель — сотрудник, чьё действие их запустило.
+     *
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     */
+    public static function auto(callable $fn)
+    {
+        self::$autoDepth++;
+        try {
+            return $fn();
+        } finally {
+            self::$autoDepth--;
+        }
     }
 
     public static function study(int $patientId, string $studyIuid, string $action, string $detail = ''): void
@@ -63,7 +85,7 @@ class PatientEvent extends ActiveRecord
             $uid = Yii::$app instanceof \yii\web\Application && !Yii::$app->user->isGuest ? (int) Yii::$app->user->id : null;
             (new static([
                 'patient_id' => $patientId, 'entity' => $entity, 'entity_key' => mb_substr($key, 0, 64), 'action' => mb_substr($action, 0, 32),
-                'detail' => $detail === '' ? null : mb_substr($detail, 0, 500), 'user_id' => $uid, 'created_at' => time(),
+                'detail' => $detail === '' ? null : mb_substr($detail, 0, 500), 'user_id' => $uid, 'auto' => self::$autoDepth > 0 ? 1 : 0, 'created_at' => time(),
             ]))->save(false);
         } catch (\Throwable $e) {
             Yii::warning('Журнал событий пациента: ' . $e->getMessage(), 'audit');

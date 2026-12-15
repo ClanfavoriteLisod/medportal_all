@@ -15,7 +15,7 @@ use yii\helpers\Html;
     <?php if ($feed === 'events'): ?>
         <tr>
             <td class="text-nowrap"><?= Html::encode(date('d.m.Y H:i', (int) $r->created_at)) ?></td>
-            <td><?= Html::encode($r->user_id ? ($who[(int) $r->user_id] ?? '#' . (int) $r->user_id) : Yii::t('medadmin', 'система')) ?></td>
+            <td><?php if ((int) ($r->auto ?? 0) === 1): // сделано системой следом за действием сотрудника ?><span class="badge text-bg-secondary fw-normal" title="<?= Html::encode(Yii::t('medadmin', 'Сделано автоматически следом за действием сотрудника')) ?>"><?= Yii::t('medadmin', 'авто') ?></span><?= $r->user_id ? ' <span class="text-muted small">' . Html::encode($who[(int) $r->user_id] ?? '#' . (int) $r->user_id) . '</span>' : '' ?><?php else: ?><?= Html::encode($r->user_id ? ($who[(int) $r->user_id] ?? '#' . (int) $r->user_id) : Yii::t('medadmin', 'система')) ?><?php endif; ?></td>
             <td><span class="badge text-bg-light border fw-normal"><?= Html::encode(EventText::section((string) $r->entity)) ?></span></td>
             <td><?= Html::encode((string) EventText::replace($r->detail, $labels)) ?></td>
         </tr>

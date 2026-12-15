@@ -92,6 +92,18 @@ CSS;
   }
   for (var k = 0; k < btns.length; k++) { btns[k].addEventListener('click', function () { lang = this.getAttribute('data-lang'); document.body.setAttribute('data-lang', lang); show(); }); }
   for (var a = 0; a < atts.length; a++) { atts[a].addEventListener('change', function () { document.body.classList.toggle('att-' + this.getAttribute('data-att'), this.checked); show(); }); }
+  // «Печать»: отметка в журнале пациента (распечатан), затем печать браузера
+  var pb = document.querySelector('.bar .print');
+  if (pb) {
+    pb.addEventListener('click', function () {
+      var url = pb.getAttribute('data-printed');
+      if (url) {
+        var b = new FormData(); b.append(pb.getAttribute('data-csrf-param'), pb.getAttribute('data-csrf'));
+        try { fetch(url, { method: 'POST', credentials: 'same-origin', body: b, keepalive: true }).catch(function () {}); } catch (e) {}
+      }
+      window.print();
+    });
+  }
   window.addEventListener('resize', fit);
   window.addEventListener('load', fit);
   show();
@@ -101,7 +113,7 @@ JS;
     /**
      * Страница печати: листы документа на трёх языках (выбран $lang), переключатели приложений (attachable) — их листы после листов документа.
      */
-    public static function page(string $type, HandoutDoc $doc, Patient $patient, array $ctx, string $lang): string
+    public static function page(string $type, HandoutDoc $doc, Patient $patient, array $ctx, string $lang, string $printedUrl = ''): string
     {
         $h = static fn (?string $s): string => Html::encode((string) $s);
         $attach = [];
@@ -142,7 +154,7 @@ JS;
 <div class="bar">
     <?php foreach ($attach as $t => [$a]): ?><label class="att"><input type="checkbox" data-att="<?= $h($t) ?>"<?= $a->attachDefault(HandoutDoc::ATTACH_PRINT) ? ' checked' : '' ?>> <?= $h($a->labels()['attach'] ?? $a->labels()['title']) ?></label><?php endforeach; ?>
     <span class="langs"><?php foreach (self::LANGS as $code => $label): ?><button type="button" data-lang="<?= $h($code) ?>"<?= $code === $lang ? ' class="on"' : '' ?>><?= $h($label) ?></button><?php endforeach; ?></span>
-    <button type="button" class="print" onclick="window.print()"><?= $h(Yii::t('medadmin', 'Печать')) ?></button>
+    <button type="button" class="print" data-printed="<?= $h($printedUrl) ?>" data-csrf-param="<?= $h(Yii::$app->request->csrfParam) ?>" data-csrf="<?= $h(Yii::$app->request->getCsrfToken()) ?>"><?= $h(Yii::t('medadmin', 'Печать')) ?></button>
 </div>
 <?php foreach (self::LANGS as $code => $unused): ?>
 <?php foreach (self::sheets($doc, $patient, $ctx, $code, true) as $sheet): ?>

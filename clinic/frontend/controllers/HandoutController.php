@@ -32,9 +32,23 @@ class HandoutController extends PatientBaseController
         } catch (HandoutException $e) {
             return '<p style="font:15px Arial,sans-serif;color:#842029;padding:24px">' . \yii\helpers\Html::encode($e->getMessage()) . '</p>';
         }
-        $doc->logged($patient, $ctx, 'print');
+        // в журнал «распечатан» — только по кнопке «Печать» (actionPrinted), не при открытии окна: окно открывают и для отправки на почту
+        return HandoutPage::page($type, $doc, $patient, $ctx, PortalLang::normalize($lang) ?? PortalLang::of($patient->language), \yii\helpers\Url::current([0 => 'handout/printed']));
+    }
 
-        return HandoutPage::page($type, $doc, $patient, $ctx, PortalLang::normalize($lang) ?? PortalLang::of($patient->language));
+    /** POST со страницы печати при нажатии «Печать»: запись в журнал пациента («распечатан …»). JSON `{ok}`. */
+    public function actionPrinted(string $type, int $id)
+    {
+        $patient = $this->findPatient($id);
+        $doc = $this->doc($type);
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        try {
+            $doc->logged($patient, $doc->context($patient, $this->params()), 'print');
+        } catch (HandoutException $e) {
+            return ['ok' => false];
+        }
+
+        return ['ok' => true];
     }
 
     /** На почту (AJAX из окна): JSON `{ok, message}`. */
