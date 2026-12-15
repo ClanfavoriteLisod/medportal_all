@@ -3,6 +3,7 @@
 // числа последнего прохода воркеров подставляются на месте, подписи «5 с назад» пересчитываются локально раз в секунду.
 // Опроса по таймеру нет: если хаб недоступен или поток оборвался, страница показывает это и обновляется кнопкой «Обновить сейчас»
 // (поток переподключается сам, и при возврате первое сообщение сверяет страницу с сервером).
+// Строки воркеров раскрываются (details): их состояние и «копировать» у команд — здесь же.
 // Подключается из worker-status/index.php через ViewScript::js() (вместе с live.js).
 (function () {
     var board = document.getElementById('ws-board'), url = board.getAttribute('data-url'), stateEl = document.getElementById('ws-state'), atEl = document.getElementById('ws-at'),
@@ -57,7 +58,7 @@
         fetch(url, {credentials: 'same-origin', cache: 'no-store', headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}})
             .then(function (r) { if (!r.ok || (r.headers.get('content-type') || '').indexOf('json') < 0) { throw new Error(r.status === 403 || r.redirected ? 'сессия истекла: обновите страницу' : 'сервер ответил ошибкой ' + r.status); } return r.json(); })
             .then(function (d) {
-                if (d.html !== last) { board.innerHTML = d.html; last = d.html; }
+                if (d.html !== last) { board.innerHTML = d.html; last = d.html; keepOpen(); }
                 if (d.now) { skew = d.now - Math.floor(Date.now() / 1000); }
                 if (dlg.open) { loadHist(); } // окно истории обновляется вместе с доской: ход, состояния, новые задания
                 atEl.textContent = d.at; errEl.hidden = true; fails = 0; badge(liveOn ? 'success' : 'secondary', liveOn ? 'живое обновление' : 'обновлено вручную'); tickAgo();
@@ -87,6 +88,31 @@
             .catch(function () { b.disabled = false; errEl.hidden = false; errEl.textContent = 'нет связи с сервером'; });
     }
     board.addEventListener('click', onAct);
+    // раскрытые и свёрнутые оператором строки воркеров остаются такими при обновлении доски (по умолчанию «Требует внимания» раскрыт)
+    var opened = {};
+    board.addEventListener('toggle', function (ev) {
+        var el = ev.target, n = el.getAttribute && el.getAttribute('data-ws-worker');
+        if (n && !restoring) { opened[n] = el.open; }
+    }, true);
+    var restoring = false;
+    function keepOpen() {
+        restoring = true;
+        Array.prototype.forEach.call(board.querySelectorAll('[data-ws-worker]'), function (el) {
+            var n = el.getAttribute('data-ws-worker');
+            if (Object.prototype.hasOwnProperty.call(opened, n) && el.open !== opened[n]) { el.open = opened[n]; }
+        });
+        setTimeout(function () { restoring = false; }, 0); // событие toggle приходит позже — не считаем его действием оператора
+    }
+    // «копировать» у команд: буфер обмена (на http — выделение текста команды)
+    board.addEventListener('click', function (ev) {
+        var b = ev.target.closest ? ev.target.closest('.ws-copy') : null;
+        if (!b) { return; }
+        ev.preventDefault();
+        var text = b.getAttribute('data-copy'), done = function () { var t = b.textContent; b.textContent = 'скопировано'; setTimeout(function () { b.textContent = t; }, 1500); };
+        if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, function () {}); return; }
+        var code = b.parentNode.querySelector('code');
+        if (code) { var r = document.createRange(); r.selectNodeContents(code); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); try { document.execCommand('copy'); done(); } catch (e) {} }
+    });
     nowBtn.addEventListener('click', function () { load(); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { load(); } });
     // История заданий воркера: окно с постраничным списком и фильтром; кнопки «Отменить», «Повторить» работают и в нём

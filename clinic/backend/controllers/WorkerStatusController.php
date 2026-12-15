@@ -73,11 +73,14 @@ class WorkerStatusController extends SecuredController
 
     private function board(): array
     {
+        $now = time();
+
         return [
-            'catalog' => WorkerOverview::catalog(),
-            'states' => WorkerOverview::states(),
-            'queues' => WorkerOverview::queues(),
-            'now' => time(),
+            'board' => \common\components\worker\WorkerBoard::build(WorkerOverview::catalog(), WorkerOverview::states(), $now),
+            'queues' => WorkerOverview::queues($now),
+            'maintenance' => \common\components\ops\Maintenance::state(),
+            'maintenanceOff' => \common\components\worker\WorkerBoard::maintenanceOffCommand(),
+            'now' => $now,
         ];
     }
 }

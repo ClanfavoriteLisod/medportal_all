@@ -5,3 +5,17 @@
 .ws-dialog-body { overflow: auto; }
 .ws-hist-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .75rem 1rem; }
 .ws-hist-pager { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: .75rem; }
+/* Доска воркеров (spec/WORKERS-PAGE.md): строка воркера раскрывается (details), точка состояния, команды с кнопкой «копировать». */
+.ws-summary { font-size: 1.05rem; display: flex; align-items: center; gap: .5rem; }
+.ws-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; flex: none; }
+.ws-w { border-top: 1px solid var(--bs-border-color-translucent, rgba(127,127,127,.2)); }
+.ws-w:first-child { border-top: 0; }
+.ws-w-sum { display: grid; grid-template-columns: auto minmax(14rem, 1.2fr) 2fr minmax(10rem, 1fr); gap: .75rem; align-items: center; padding: .6rem 1rem; cursor: pointer; list-style: none; }
+.ws-w-sum::-webkit-details-marker { display: none; }
+.ws-w-sum:hover { background: var(--bs-tertiary-bg, rgba(127,127,127,.06)); }
+.ws-w-queue { text-align: right; }
+.ws-w[open] > .ws-w-sum { background: var(--bs-tertiary-bg, rgba(127,127,127,.06)); }
+.ws-w-body { padding: .5rem 1rem 1rem 2.45rem; }
+.ws-cmd code { user-select: all; }
+.ws-unused > summary { cursor: pointer; }
+@media (max-width: 900px) { .ws-w-sum { grid-template-columns: auto 1fr; } .ws-w-state, .ws-w-queue { grid-column: 2; text-align: left; } }

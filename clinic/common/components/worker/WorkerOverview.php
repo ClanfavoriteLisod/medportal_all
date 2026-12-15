@@ -59,7 +59,7 @@ final class WorkerOverview
         foreach ((new \Medportal\Tasks\Module())->workerDefinitions() as $name => $def) {
             $queue = (string) $def['queue'];
             $out[$name] = [
-                'Задачи: ' . mb_strtolower(\Medportal\Tasks\Module::QUEUES[$queue] ?? $queue),
+                'Задачи: ' . (static fn (string $t): string => preg_match('/^.\p{Lu}/u', $t) ? $t : mb_strtolower(mb_substr($t, 0, 1)) . mb_substr($t, 1))(\Medportal\Tasks\Module::QUEUES[$queue] ?? $queue), // «FTP в DMZ», «S3» — как есть
                 'Выполняет шаги задач очереди «' . $queue . '»: ' . implode(', ', array_unique($kinds[$queue] ?? [])) . '. Каждый шаг — отдельный процесс, одновременно — до tasks.threads_' . $queue . '. Задачи целиком — backend → «Задачи обработки».',
             ];
         }
