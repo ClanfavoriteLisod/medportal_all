@@ -10,6 +10,7 @@
 5. Разные МИС: Doctor Eleks (сделано — документ собирается из HTML по шаблону МИС, с шапкой, подвалом и настройками шаблона), ARIA (документы — RTF-текст в поле таблицы, в странной кодировке, похоже CP855; шаблонов и настраиваемых шапок нет).
 6. Файлы не дублировать (2026-12-13): загруженные — на сервере только до публикации (потом удаляются, настройка); документы МИС у нас не хранятся — только где их взять, PDF собирается при необходимости.
 7. Загрузки пациента — через буфер портала: клиника забирает, мед.администратор решает; настройки — публиковать ли принятое, когда удалять из буфера и т. п. Документы — как есть; своя шапка — возможно позже.
+11. (2026-12-15) Таблицы МИС общие (`mis_document*`); то, что есть только у одной МИС, — с её именем: шаблоны Doctor Eleks — `mis_document_doctoreleks_template`.
 10. (2026-12-15) О решении по загрузке пациента — только статус на портале, без писем и SMS; остальные значения по умолчанию раздела 3а — как предложено.
 9. (2026-12-15) Документов на prod нет — без переноса. Названия — строго по `spec/NAMING.md` и `spec/PACKAGES.md`; интерфейс — по тому, что описывает, + `Interface` (как в Yii), отдельных ролей Adapter / Source / Target нет.
 8. (2026-12-13) Присланное пациентом помечено «прислал пациент»; исследования от пациента — не документы. ARIA — позже. В выгрузку рентгенологу документы отмечаются вручную или сразу прикреплённые к выбранным исследованиям (настройка), можно добавить свой файл и документ из МИС не из карточки (настройки), блок — по отдельному праву. Типы документов общие.
@@ -194,7 +195,7 @@ medportal/uploads   medportal/mis (misdoc)   модули «Исследован
 
 **Пакет uploads (модуль `upload`) — его таблицы в его миграциях, пакет documents о них не знает:** `upload` (была `patient_upload`: отправка пациента — вид `document` / `study`, состояние, буфер, решение, кто решил, `document_id`), `upload_study` (была `patient_upload_study`).
 
-**Документы из МИС (модуль `mis_documents`, пакет mis — его миграции):** `mis_document` (документ МИС ↔ наш документ: подразделение, № в МИС, состояние, кто взял, почему не показан по правилам), `mis_document_rule`, `mis_document_template` (только у МИС с шаблонами — DE), `mis_document_state` (водяной знак журнала МИС), `mis_document_log` (названия — раздел 6г).
+**Документы из МИС (модуль `mis_documents`, пакет mis — его миграции):** `mis_document` (документ МИС ↔ наш документ: подразделение, № в МИС, состояние, кто взял, почему не показан по правилам), `mis_document_rule`, `mis_document_doctoreleks_template` (шаблоны Doctor Eleks; что есть только у одной МИС — таблица с её именем, миграция — в папке этой МИС), `mis_document_state` (водяной знак журнала МИС), `mis_document_log` (названия — раздел 6г).
 
 **Выгрузка для описания:** `study_export_document` — что положить в архив: документ из карточки (`document_id`), свой файл только для выгрузки (имя, путь в папке задачи) или документ МИС не из карточки (подразделение, № в МИС).
 
@@ -229,7 +230,7 @@ medportal-mis/src/                  Medportal\Mis\
 | модуль | `misdoc` | `mis_documents` («Документы из МИС») |
 | настройки | `misdoc.*` | `mis_documents.*` |
 | воркер | `misdoc-sync` | `mis-document-sync` |
-| таблицы | `misdoc_item`, `misdoc_rule`, `misdoc_template`, `misdoc_state`, `misdoc_log` | `mis_document` (документ МИС ↔ наш документ), `mis_document_rule`, `mis_document_template` (только МИС с шаблонами — DE), `mis_document_state`, `mis_document_log` |
+| таблицы | `misdoc_item`, `misdoc_rule`, `misdoc_template`, `misdoc_state`, `misdoc_log` | `mis_document` (документ МИС ↔ наш документ), `mis_document_rule`, `mis_document_doctoreleks_template` (только МИС с шаблонами — DE), `mis_document_state`, `mis_document_log` |
 | источник документов | `mis` | `mis` |
 | классы Doctor Eleks | два `DoctorEleksSource` (пациенты и документы), `MisDocPdf`, `MisDocChrome`, `MisDocMedia`, `MisDocProbe` | `Medportal\Mis\DoctorEleks\Patient\Finder`, `…\DoctorEleks\Document\Finder`, `…\Document\Build` (сейчас `MisDocPdf`, `MisDocChrome` и шаблоны), `…\Document\MediaFetch` |
 | классы ARIA | `AriaSource` | `Medportal\Mis\Aria\Patient\Finder` |
