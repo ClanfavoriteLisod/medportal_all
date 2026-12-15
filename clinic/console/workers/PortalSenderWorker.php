@@ -25,5 +25,7 @@ class PortalSenderWorker extends BaseWorker
             fwrite(STDERR, sprintf("[%s] портал: очередь стоит — %s\n", date('c'), $r['blocked']));
         }
         $this->lastBlocked = $r['blocked'];
+        // шаги задач «Портал» (archive.portal) ждут итога команды — закрыть принятые и отклонённые
+        \common\components\archive\steps\ArchivePortalStep::settle();
     }
 }
