@@ -17,6 +17,8 @@ return [
     // модуль «Обновление»: релизы GitHub Actions этого репозитория, набор клиники
     'update.repo' => 'ClanfavoriteLisod/medportal_all',
     'update.set' => 'medportal-install',
+    // режим обслуживания: из локальной сети клиники сайт открыт (spec/BACKUP-UPDATE.md, 1.3); на сервере можно перекрыть в params-local.php
+    'maintenance.allow_ips' => ['192.168.20.*'],
     // пакет tasks: пациент задачи на страницах backend — по MOID
     'tasks.patients' => \common\components\patient\PatientMoid::class,
 ];
