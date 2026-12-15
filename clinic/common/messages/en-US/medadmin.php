@@ -388,7 +388,6 @@ return [
     'Отменить решение' => 'Cancel the decision',
     'Отметить «Перенесено» можно только принятую отправку.' => 'Only an accepted submission can be marked “Transferred”.',
     'Отметить все прочитанными' => 'Mark all as read',
-    'Отмечено как перенесённое. Файл ещё какое-то время можно скачать из буфера: срок задан настройкой «Сколько хранить файл в буфере после решения».' => 'Marked as transferred. The file can still be downloaded from the buffer for a while: the period is set by the “How long to keep a file in the buffer after a decision” setting.',
     'Отправил файл: {name}' => 'Sent a file: {name}',
     'Отправить пациенту уведомление об этом исследовании ещё раз?' => 'Send the patient a notification about this study again?',
     'Отправка' => 'Submission',
@@ -1486,4 +1485,7 @@ return [
     'Принять документ можно при включённом модуле «Документы».' => 'A document can be accepted when the “Documents” module is enabled.',
     'Тип документа' => 'Document type',
     'Файла этой отправки нет на сервере клиники: принять документом нельзя.' => 'This submission file is not on the clinic server: it cannot be accepted as a document.',
+    'Отмечено как перенесённое. Файл уберётся из буфера по сроку из настройки «Принятый файл: убрать из буфера через, дней».' => 'Marked as transferred. The file will be removed from the buffer after the period set in “Accepted file: remove from buffer after, days”.',
+    'Открыть' => 'Open',
+    'Файлы от пациентов ждут решения дольше {days} дн.: {n}.' => 'Files from patients waiting for a decision longer than {days} d: {n}.',
 ];

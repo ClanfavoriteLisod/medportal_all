@@ -25,6 +25,12 @@ $f = $filter;
         <?php if (\frontend\components\Cabinet::can('patient/activity')): ?><?= Html::a(Yii::t('medadmin', 'Журнал активности на портале'), ['activity'], ['class' => 'btn btn-outline-secondary btn-sm']) ?><?php endif; ?>
     </div></div>
 
+    <?php $intakeLate = \frontend\components\Cabinet::can('portal-intake-file/index') ? \Medportal\PortalIntake\File\Retention::overdue() : 0; ?>
+    <?php if ($intakeLate > 0): ?>
+        <div class="alert alert-warning py-2"><?= Yii::t('medadmin', 'Файлы от пациентов ждут решения дольше {days} дн.: {n}.', ['days' => (int) Yii::$app->settings->get('portal_intake.file.remind_days'), 'n' => $intakeLate]) ?>
+            <?= Html::a(Yii::t('medadmin', 'Открыть'), ['portal-intake-file/index', 'filter' => 'review'], ['class' => 'alert-link']) ?></div>
+    <?php endif; ?>
+
     <?= Html::beginForm(['index'], 'get', ['class' => 'card card-body mb-3']) ?>
     <div class="row g-2 align-items-end">
         <div class="col-md-3">
