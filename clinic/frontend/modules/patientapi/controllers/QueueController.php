@@ -4,12 +4,12 @@
 namespace frontend\modules\patientapi\controllers;
 
 use common\components\action\ActionException;
-use common\components\upload\UploadQueue;
+use Medportal\PortalIntake\File\PacsQueue;
 use Yii;
 use yii\web\HttpException;
 
 /**
- * Очередь исследований от пациентов для внешней программы загрузки в PACS (см. UploadQueue и docs/QUEUE-API.md).
+ * Очередь исследований от пациентов для внешней программы загрузки в PACS (см. PacsQueue и docs/QUEUE-API.md).
  * GET /queue/uploads — список (?patient=ИД в МИС — только этого пациента); GET …/<id>/file — архив; POST …/<id>/claim | release | done | fail — взять, вернуть, готово, ошибка.
  * Ключ patient_api.token обязателен (пустая настройка закрывает адрес).
  */
@@ -28,7 +28,7 @@ class QueueController extends SecuredController
     public function actionIndex()
     {
         Yii::$app->response->headers->set('Cache-Control', 'no-store');
-        $items = UploadQueue::items((bool) Yii::$app->request->get('claimed'), (string) Yii::$app->request->get('patient', ''));
+        $items = PacsQueue::items((bool) Yii::$app->request->get('claimed'), (string) Yii::$app->request->get('patient', ''));
 
         return ['total' => count($items), 'items' => $items];
     }
@@ -36,9 +36,9 @@ class QueueController extends SecuredController
     public function actionFile(int $id)
     {
         return $this->run_(static function () use ($id) {
-            $path = UploadQueue::file(UploadQueue::find($id));
+            $path = PacsQueue::file(PacsQueue::find($id));
             @set_time_limit(0);
-            $u = UploadQueue::find($id);
+            $u = PacsQueue::find($id);
 
             return Yii::$app->response->sendFile($path, $u->fileName(), ['inline' => false]); // Range поддерживается: докачка
         });
@@ -47,17 +47,17 @@ class QueueController extends SecuredController
     public function actionClaim(int $id)
     {
         return $this->run_(function () use ($id) {
-            $u = UploadQueue::find($id);
-            UploadQueue::claim($u, $this->client());
+            $u = PacsQueue::find($id);
+            PacsQueue::claim($u, $this->client());
 
-            return UploadQueue::item($u);
+            return PacsQueue::item($u);
         });
     }
 
     public function actionRelease(int $id)
     {
         return $this->run_(function () use ($id) {
-            UploadQueue::release(UploadQueue::find($id), $this->client());
+            PacsQueue::release(PacsQueue::find($id), $this->client());
 
             return ['ok' => true];
         });
@@ -67,7 +67,7 @@ class QueueController extends SecuredController
     {
         return $this->run_(function () use ($id) {
             $sent = array_values(array_filter(array_map('strval', (array) Yii::$app->request->post('sent_uids', []))));
-            UploadQueue::done(UploadQueue::find($id), $this->client(), $sent);
+            PacsQueue::done(PacsQueue::find($id), $this->client(), $sent);
 
             return ['ok' => true, 'status' => 'done'];
         });
@@ -76,7 +76,7 @@ class QueueController extends SecuredController
     public function actionFail(int $id)
     {
         return $this->run_(function () use ($id) {
-            UploadQueue::fail(UploadQueue::find($id), $this->client(), (string) Yii::$app->request->post('error', ''));
+            PacsQueue::fail(PacsQueue::find($id), $this->client(), (string) Yii::$app->request->post('error', ''));
 
             return ['ok' => true, 'status' => 'accepted'];
         });
@@ -95,7 +95,7 @@ class QueueController extends SecuredController
     {
         try {
             return $f();
-        } catch (ActionException $e) {
+        } catch (ActionException|\Medportal\PortalIntake\ActionException $e) {
             throw new HttpException((int) $e->status, $e->getMessage());
         }
     }

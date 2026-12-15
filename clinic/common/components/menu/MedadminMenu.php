@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\menu;
 
-use common\models\PatientUpload;
+use Medportal\PortalIntake\File\Models\IntakeFile;
 use common\modules\ModuleRegistry;
 use Yii;
 
@@ -28,7 +28,7 @@ final class MedadminMenu
         }
         $out = [];
         foreach (ModuleRegistry::sections('workplace') as $key => $sec) {
-            if ($key === 'uploads' && !PatientUpload::sectionVisible()) {
+            if ($key === 'portal-intake-file' && !IntakeFile::sectionVisible()) {
                 continue;
             }
             if (!\frontend\components\Cabinet::can($sec['route'])) {

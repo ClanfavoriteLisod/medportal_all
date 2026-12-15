@@ -44,7 +44,7 @@ final class WorkerJobs
                 default => [],
             },
             // 'stuck' — проверка не удалась (сбой клиники) и ждёт повтора; 'failed' с файлом — «Повторить» проверку заново
-            'upload-intake' => in_array($status, ['stuck', 'failed'], true) ? [self::RETRY] : [],
+            'portal-intake' => in_array($status, ['stuck', 'failed'], true) ? [self::RETRY] : [],
             default => [],
         };
         $out = [];
@@ -71,7 +71,7 @@ final class WorkerJobs
         return match ($worker) {
             'portal-sender' => self::outbox($id, $op),
             'notification-sender' => self::notification($id, $op),
-            'upload-intake' => self::upload($id, $op),
+            'portal-intake' => self::upload($id, $op),
             default => throw new \RuntimeException('Для этого воркера действий нет.'),
         };
     }
@@ -100,7 +100,7 @@ final class WorkerJobs
     /** Повторить проверку присланного пациентом файла сразу (не ждать паузы) или заново, если проверка закончилась ошибкой и файл ещё в буфере. */
     private static function upload(int $id, string $op): string
     {
-        $u = \common\models\PatientUpload::findOne($id) ?? throw new \RuntimeException('Отправка #' . $id . ' не найдена.');
+        $u = \Medportal\PortalIntake\File\Models\IntakeFile::findOne($id) ?? throw new \RuntimeException('Отправка #' . $id . ' не найдена.');
         $stuck = in_array($u->status, [\common\components\upload\UploadStatus::UPLOADED, \common\components\upload\UploadStatus::CHECKING], true);
         $failed = $u->status === \common\components\upload\UploadStatus::FAILED && (string) $u->storage_key !== '';
         if ($op !== self::RETRY || !($stuck || $failed)) {

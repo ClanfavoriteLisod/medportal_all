@@ -7,12 +7,11 @@ namespace common\components\consent;
 use common\components\i18n\Tr;
 use common\components\storage\StorageRegistry;
 use common\components\sync\PortalPublisher;
-use common\components\upload\UploadIntake;
 use common\models\AuditLog;
 use common\models\Patient;
 use common\models\PatientCabinet;
 use common\models\PatientStudyApproval;
-use common\models\PatientUpload;
+use Medportal\PortalIntake\File\Models\IntakeFile;
 use common\models\RetentionRequest;
 use common\models\StudyArchive;
 use Yii;
@@ -111,9 +110,9 @@ final class CabinetService
 
         // 4. Файлы, присланные пациентом: буфер в хранилище и проверенная копия на сервере клиники; записи остаются, незавершённые отменяются.
         $open = [\common\components\upload\UploadStatus::CREATED, \common\components\upload\UploadStatus::UPLOADED, \common\components\upload\UploadStatus::CHECKING, \common\components\upload\UploadStatus::REVIEW, \common\components\upload\UploadStatus::ACCEPTED];
-        foreach (PatientUpload::find()->where(['patient_id' => $pid])->all() as $u) {
+        foreach (IntakeFile::find()->where(['patient_id' => $pid])->all() as $u) {
             self::dropObject($u->storage_key, $u->storage_code);
-            $path = UploadIntake::localPath($u);
+            $path = \Medportal\PortalIntake\File\Check::localPath($u);
             if ($path !== null) {
                 @unlink($path);
             }

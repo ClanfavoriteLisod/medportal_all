@@ -1,12 +1,12 @@
 <?php
-// namespace frontend\views\upload
+// namespace frontend\views\portal-intake-file
 
 use common\components\upload\UploadRules;
 use common\components\upload\UploadStatus;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
-/** @var common\models\PatientUpload[] $rows */
+/** @var Medportal\PortalIntake\File\Models\IntakeFile[] $rows */
 /** @var array<int,string> $names */
 /** @var bool $showPatient показывать колонку «Пациент» (на странице «От пациентов» — да, в карточке пациента — нет) */
 /** @var int|null $back ИД пациента: после действия вернуться в его карточку (на вкладку «От пациента») */
@@ -46,7 +46,7 @@ $mb = static fn(int $b): string => $b >= 1073741824 ? round($b / 1073741824, 1) 
                         <?php if ($u->reason): ?><div class="small text-muted mt-1"><?= Html::encode(\common\components\i18n\Tr::out($u->reason)) ?></div><?php endif; ?>
                         <?php if ($u->error): ?><div class="small text-danger mt-1"><?= Html::encode(\common\components\i18n\Tr::out($u->error)) ?></div><?php endif; ?>
                         <?php if ($u->status === UploadStatus::ACCEPTED && $u->queue_error): ?><div class="small text-danger mt-1"><?= Yii::t('medadmin', 'Программа загрузки в PACS не смогла отправить: {error}', ['error' => Html::encode(\common\components\i18n\Tr::out($u->queue_error))]) ?></div><?php endif; ?>
-                        <?php if ($u->status === UploadStatus::ACCEPTED && \common\components\upload\UploadQueue::claimed($u)): ?><div class="small text-muted mt-1"><?= Yii::t('medadmin', 'В работе у программы загрузки в PACS: {client}', ['client' => Html::encode((string) $u->queue_client)]) ?></div><?php endif; ?>
+                        <?php if ($u->status === UploadStatus::ACCEPTED && \Medportal\PortalIntake\File\PacsQueue::claimed($u)): ?><div class="small text-muted mt-1"><?= Yii::t('medadmin', 'В работе у программы загрузки в PACS: {client}', ['client' => Html::encode((string) $u->queue_client)]) ?></div><?php endif; ?>
                         <?php if ((int) $u->result_sent === 0 && !in_array($u->status, [UploadStatus::UPLOADED, UploadStatus::CHECKING], true)): ?><div class="small text-muted"><?= Yii::t('medadmin', 'порталу ещё не сообщено') ?></div><?php endif; ?>
                     </div>
         </div></div>
@@ -59,22 +59,22 @@ $mb = static fn(int $b): string => $b >= 1073741824 ? round($b / 1073741824, 1) 
                         <?php endif; ?>
                         <?php if ($u->canFetch()): ?>
                             <?php if ($u->previewMime() !== null): ?>
-                                <?= Html::a(Yii::t('medadmin', 'Просмотр'), ['upload/view', 'id' => $u->id], ['class' => 'btn btn-sm btn-outline-primary', 'target' => '_blank', 'rel' => 'noopener']) ?>
+                                <?= Html::a(Yii::t('medadmin', 'Просмотр'), ['portal-intake-file/view', 'id' => $u->id], ['class' => 'btn btn-sm btn-outline-primary', 'target' => '_blank', 'rel' => 'noopener']) ?>
                             <?php endif; ?>
-                            <?= Html::a(Yii::t('medadmin', 'Скачать'), ['upload/download', 'id' => $u->id, 'back' => $back], ['class' => 'btn btn-sm btn-outline-primary']) ?>
+                            <?= Html::a(Yii::t('medadmin', 'Скачать'), ['portal-intake-file/download', 'id' => $u->id, 'back' => $back], ['class' => 'btn btn-sm btn-outline-primary']) ?>
                         <?php endif; ?>
                         <?php if ($u->rejectedByAdmin()): ?>
-                            <?php if (\frontend\components\Cabinet::can('upload/restore')): ?><?= Html::beginForm(['upload/restore', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Вернуть'), ['class' => 'btn btn-sm btn-outline-success', 'title' => Yii::t('medadmin', 'Вернуть на рассмотрение, чтобы принять и обработать'), 'data-confirm' => Yii::t('medadmin', 'Вернуть отправку на рассмотрение?')]) ?><?= Html::endForm() ?><?php endif; ?>
+                            <?php if (\frontend\components\Cabinet::can('portal-intake-file/restore')): ?><?= Html::beginForm(['portal-intake-file/restore', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Вернуть'), ['class' => 'btn btn-sm btn-outline-success', 'title' => Yii::t('medadmin', 'Вернуть на рассмотрение, чтобы принять и обработать'), 'data-confirm' => Yii::t('medadmin', 'Вернуть отправку на рассмотрение?')]) ?><?= Html::endForm() ?><?php endif; ?>
                         <?php endif; ?>
                         <?php if ($u->status === UploadStatus::REVIEW): ?>
-                            <?php if (\frontend\components\Cabinet::can('upload/accept')): ?><?= Html::beginForm(['upload/accept', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Принять'), ['class' => 'btn btn-sm btn-success']) ?><?= Html::endForm() ?><?php endif; ?>
+                            <?php if (\frontend\components\Cabinet::can('portal-intake-file/accept')): ?><?= Html::beginForm(['portal-intake-file/accept', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Принять'), ['class' => 'btn btn-sm btn-success']) ?><?= Html::endForm() ?><?php endif; ?>
                         <?php elseif ($u->status === UploadStatus::ACCEPTED): ?>
-                            <?php if (\frontend\components\Cabinet::can('upload/done')): ?><?= Html::beginForm(['upload/done', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Перенесено'), ['class' => 'btn btn-sm btn-success', 'data-confirm' => Yii::t('medadmin', 'Файл уже перенесён в {target}? Отправка перейдёт в «Рассмотренные», файл останется в буфере до конца срока хранения.', ['target' => $u->kind === UploadStatus::KIND_STUDY ? 'PACS' : Yii::t('medadmin', 'МИС')])]) ?><?= Html::endForm() ?><?php endif; ?>
+                            <?php if (\frontend\components\Cabinet::can('portal-intake-file/done')): ?><?= Html::beginForm(['portal-intake-file/done', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Перенесено'), ['class' => 'btn btn-sm btn-success', 'data-confirm' => Yii::t('medadmin', 'Файл уже перенесён в {target}? Отправка перейдёт в «Рассмотренные», файл останется в буфере до конца срока хранения.', ['target' => $u->kind === UploadStatus::KIND_STUDY ? 'PACS' : Yii::t('medadmin', 'МИС')])]) ?><?= Html::endForm() ?><?php endif; ?>
                         <?php endif; ?>
-                        <?php if (in_array($u->status, [UploadStatus::REVIEW, UploadStatus::ACCEPTED], true) && \frontend\components\Cabinet::can('upload/reject')): ?>
+                        <?php if (in_array($u->status, [UploadStatus::REVIEW, UploadStatus::ACCEPTED], true) && \frontend\components\Cabinet::can('portal-intake-file/reject')): ?>
                             <details class="d-inline-block align-middle"><summary class="btn btn-sm btn-outline-danger"><?= Yii::t('medadmin', 'Отклонить') ?></summary>
-                                <?php if (\frontend\components\Cabinet::can('upload/reject')): ?>
-                                <?= Html::beginForm(['upload/reject', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'mt-1', 'style' => 'min-width:16rem']) ?>
+                                <?php if (\frontend\components\Cabinet::can('portal-intake-file/reject')): ?>
+                                <?= Html::beginForm(['portal-intake-file/reject', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'mt-1', 'style' => 'min-width:16rem']) ?>
                                 <?= Html::textarea('reason', '', ['class' => 'form-control form-control-sm mb-1', 'rows' => 2, 'maxlength' => 300, 'placeholder' => Yii::t('medadmin', 'Причина для пациента (на украинском, увидит в кабинете)')]) ?>
                                 <?= Html::submitButton(Yii::t('medadmin', 'Отклонить'), ['class' => 'btn btn-sm btn-danger']) ?>
                                 <?= Html::endForm() ?>

@@ -118,7 +118,7 @@ class PortalEvents
             case EventApi::TYPE_SHARE_PASSWORD: // только журнал активности (запись сделана выше)
                 break;
             case EventApi::TYPE_UPLOAD_REMOVED: // пациент убрал рассмотренную отправку: портал удалил свою запись и файл в буфере — отмечаем в карточке
-                $up = \common\models\PatientUpload::findOne(['upload_uid' => $uid, 'patient_id' => $patientId]);
+                $up = \Medportal\PortalIntake\File\Models\IntakeFile::findOne(['upload_uid' => $uid, 'patient_id' => $patientId]);
                 if ($up !== null) {
                     $up->markRemovedByPatient($at);
                 }

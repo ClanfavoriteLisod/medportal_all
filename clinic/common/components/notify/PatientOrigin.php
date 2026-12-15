@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\notify;
 
 use common\components\upload\UploadStatus;
-use common\models\PatientUpload;
+use Medportal\PortalIntake\File\Models\IntakeFile;
 
 /**
  * Прислано самим пациентом: по таким исследованиям и документам SMS и email не отправляются (ни автоматически, ни кнопкой «Уведомить снова») —
@@ -20,7 +20,7 @@ final class PatientOrigin
             return false;
         }
 
-        return PatientUpload::find()->where(['patient_id' => $patientId, 'kind' => UploadStatus::KIND_STUDY, 'status' => [UploadStatus::ACCEPTED, UploadStatus::DONE]])
+        return IntakeFile::find()->where(['patient_id' => $patientId, 'kind' => UploadStatus::KIND_STUDY, 'status' => [UploadStatus::ACCEPTED, UploadStatus::DONE]])
             ->andWhere(['like', 'report', '"' . $studyUid . '"'])->exists();
     }
 }

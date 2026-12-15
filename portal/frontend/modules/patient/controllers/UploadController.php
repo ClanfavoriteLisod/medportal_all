@@ -72,7 +72,7 @@ class UploadController extends SecuredController
         if ($profile === null) {
             return $this->json(503, ['error' => Yii::t('portal', 'Отправка временно недоступна. Обратитесь к своему администратору.')]);
         }
-        $ttl = max(10, (int) Yii::$app->settings->get('upload.url_ttl_min')) * 60;
+        $ttl = max(10, (int) Yii::$app->settings->get('portal_intake.file.url_ttl_min')) * 60;
         try {
             $store = StorageRegistry::forCode((string) $profile->code);
             if ($existing !== null && $existing->kind === $v['kind'] && $existing->storage_code === $profile->code) {
@@ -86,12 +86,12 @@ class UploadController extends SecuredController
             }
             $uid = bin2hex(random_bytes(16));
             $key = UploadRules::key((string) $patient->moid, $uid, (string) $v['ext']);
-            $partSize = $store instanceof MultipartStorageInterface && $v['kind'] === UploadStatus::KIND_STUDY ? MultipartPlan::partSize($v['size'], (int) Yii::$app->settings->get('upload.part_size_mb') * 1048576) : 0;
+            $partSize = $store instanceof MultipartStorageInterface && $v['kind'] === UploadStatus::KIND_STUDY ? MultipartPlan::partSize($v['size'], (int) Yii::$app->settings->get('portal_intake.file.part_size_mb') * 1048576) : 0;
             $multipartId = null;
             $form = null;
             if ($partSize > 0 && $v['size'] > $partSize) {
                 $multipartId = $store->multipartCreate($key, (string) $v['contentType']);
-                $expires = $now + max(1, (int) Yii::$app->settings->get('upload.resume_hours')) * 3600;
+                $expires = $now + max(1, (int) Yii::$app->settings->get('portal_intake.file.resume_hours')) * 3600;
             } else {
                 $partSize = 0;
                 $form = $store->presignUpload($key, $ttl, $v['size'], (string) $v['contentType']);
@@ -126,7 +126,7 @@ class UploadController extends SecuredController
         if ($v['password'] !== null) {
             $u->archive_password = \common\components\security\SecretBox::encrypt($v['password']);
         }
-        $u->expires_at = $now + max(1, (int) Yii::$app->settings->get('upload.resume_hours')) * 3600;
+        $u->expires_at = $now + max(1, (int) Yii::$app->settings->get('portal_intake.file.resume_hours')) * 3600;
         $u->updated_at = $now;
         $u->save(false);
         $chk = MultipartPlan::check((int) $u->size, (int) $u->part_size, $store->multipartParts($u->storage_key, (string) $u->multipart_id));
@@ -144,7 +144,7 @@ class UploadController extends SecuredController
         if ($nums === [] || count($nums) > 20) {
             return $this->json(422, ['error' => Yii::t('portal', 'Некорректный запрос.')]);
         }
-        $ttl = max(10, (int) Yii::$app->settings->get('upload.url_ttl_min')) * 60;
+        $ttl = max(10, (int) Yii::$app->settings->get('portal_intake.file.url_ttl_min')) * 60;
         try {
             $store = StorageRegistry::forCode($u->storage_code);
             $urls = [];
@@ -311,7 +311,7 @@ class UploadController extends SecuredController
     /** Доступно ли пациенту: включено в настройках и есть профиль хранилища «буфер». */
     public static function available(): bool
     {
-        return (bool) Yii::$app->settings->get('upload.enabled') && StorageRegistry::profileFor('upload') !== null;
+        return (bool) Yii::$app->settings->get('portal_intake.file.enabled') && StorageRegistry::profileFor('upload') !== null;
     }
 
     /** @return array{enabled:bool,max_study_bytes:int,max_doc_bytes:int,per_day:int,pending_max:int} */
@@ -320,8 +320,8 @@ class UploadController extends SecuredController
         $s = Yii::$app->settings;
 
         return [
-            'enabled' => self::available(), 'max_study_bytes' => (int) $s->get('upload.max_size_gb') * 1073741824, 'max_doc_bytes' => (int) $s->get('upload.doc_max_mb') * 1048576,
-            'per_day' => (int) $s->get('upload.per_day'), 'pending_max' => (int) $s->get('upload.pending_max'),
+            'enabled' => self::available(), 'max_study_bytes' => (int) $s->get('portal_intake.file.max_size_gb') * 1073741824, 'max_doc_bytes' => (int) $s->get('portal_intake.file.doc_max_mb') * 1048576,
+            'per_day' => (int) $s->get('portal_intake.file.per_day'), 'pending_max' => (int) $s->get('portal_intake.file.pending_max'),
         ];
     }
 

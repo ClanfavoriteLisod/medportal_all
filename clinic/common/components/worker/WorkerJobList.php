@@ -21,7 +21,7 @@ final class WorkerJobList
     /** Воркеры, у которых есть история заданий. */
     public static function supports(string $worker): bool
     {
-        return in_array($worker, ['portal-sender', 'notification-sender', 'upload-intake', 'staff-notifier', 'retention'], true);
+        return in_array($worker, ['portal-sender', 'notification-sender', 'portal-intake', 'staff-notifier', 'retention'], true);
     }
 
     /**
@@ -116,8 +116,8 @@ final class WorkerJobList
                         \common\components\i18n\Tr::out((string) $m['detail']), (int) $m['created_at'], (int) $m['created_at'], 100, null, [], $own);
                 }, false];
 
-            case 'upload-intake':
-                return [(new Query())->from('{{%patient_upload}}'), [
+            case 'portal-intake':
+                return [(new Query())->from('{{%portal_intake_file}}'), [
                     'active' => ['status' => ['uploaded', 'checking']],
                     'error' => ['or', ['status' => ['failed']], ['and', ['status' => ['uploaded', 'checking']], ['not', ['error' => null]]]],
                 ], static function (array $m) {
@@ -130,7 +130,7 @@ final class WorkerJobList
                         ($labels[$m['status']] ?? $m['status']) . ($stuck ? ' · сбой, будет повтор' : '') . ((int) $m['result_sent'] === 0 && !in_array($m['status'], ['uploaded', 'checking'], true) ? ' · порталу не сообщено' : ''),
                         $stuck ? 'danger' : $tone, $m['filename'] . ' · попыток ' . (int) $m['attempts'] . ($stuck && (int) $m['retry_after'] > time() ? ' · повтор через ' . ((int) $m['retry_after'] - time()) . ' с' : ''), (int) $m['created_at'], null,
                         in_array($m['status'], ['review', 'accepted', 'done', 'rejected', 'duplicate'], true) ? 100 : null, $m['error'],
-                        $canRetry ? WorkerJobs::actions('upload-intake', $stuck ? 'stuck' : 'failed') : []);
+                        $canRetry ? WorkerJobs::actions('portal-intake', $stuck ? 'stuck' : 'failed') : []);
                 }, false];
         }
         throw new \InvalidArgumentException('Нет истории заданий у воркера «' . $worker . '».');

@@ -9,8 +9,8 @@ use frontend\components\PatientCard;
 use Yii;
 use yii\web\View;
 
-/** Вкладка «От пациента» (модуль upload): видна при включённом приёме или если остались нерассмотренные отправки. */
-final class UploadsBlock extends PatientBlock
+/** Вкладка «От пациента» (модуль portal_intake, spec/PORTAL-INTAKE.md): видна при включённом приёме или если остались нерассмотренные отправки. */
+final class PortalIntakeFileBlock extends PatientBlock
 {
     public function label(): string
     {
@@ -19,13 +19,13 @@ final class UploadsBlock extends PatientBlock
 
     public function route(): ?string
     {
-        return 'upload/index';
+        return 'portal-intake-file/index';
     }
 
     /** @param PatientCard $ctx */
     public function visible(object $ctx): bool
     {
-        return (bool) Yii::$app->settings->get('upload.enabled') || $ctx->openUploads() > 0;
+        return (bool) Yii::$app->settings->get('portal_intake.file.enabled') || $ctx->openUploads() > 0;
     }
 
     /** @param PatientCard $ctx */
@@ -40,6 +40,6 @@ final class UploadsBlock extends PatientBlock
     /** @param PatientCard $ctx */
     public function render(View $view, object $ctx): string
     {
-        return self::part($view, '_uploads', ['uploads' => $ctx->uploads(), 'patient' => $ctx->patient]);
+        return self::part($view, '_intake-files', ['uploads' => $ctx->uploads(), 'patient' => $ctx->patient]);
     }
 }

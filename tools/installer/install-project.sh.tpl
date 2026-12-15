@@ -930,7 +930,7 @@ if [[ "$PROJECT" == "clinic" ]]; then cat <<EOF
   8. SMS пациентам (отправляет клиника): отправитель, домен шлюза и вид номера — backend → Настройки системы → SMS; почта наружу — backend → Модули → Почта (ящики SMTP; ящик для SMS — настройка sms.mail_account); проверка: sudo -u $WEB_USER $PHP_BIN $YII sms/test +380…; отправка: systemctl enable --now ${NAME}-worker@notification-sender (SMS и email одним воркером); docs/PORTAL-SYNC.md
   9. Воркеры и очереди: backend → Воркеры и очереди — состояние каждого воркера и их заданий
   10. Документы пациентов: php.ini — upload_max_filesize ≥ 25M и post_max_size ≥ 30M (nginx: client_max_body_size 30m); cron раз в сутки: ${PHP_BIN} ${YII} document/purge; docs/PORTAL-SYNC.md (раздел «Документы»)
-  11. Отправки от пациентов: backend → Хранилища → Назначения: «Буфер отправок пациентов» и «Портал: запись в буфер», настройка upload.enabled, воркер: systemctl enable --now ${NAME}-worker@upload-intake; страница «От пациентов» во frontend; CORS бакета — docs/AWS-S3.md
+  11. Отправки от пациентов: backend → Хранилища → Назначения: «Буфер отправок пациентов» и «Портал: запись в буфер», настройка portal_intake.file.enabled, воркер: systemctl enable --now ${NAME}-worker@portal-intake; страница «От пациентов» во frontend; CORS бакета — docs/AWS-S3.md
   12. Сроки хранения: политика — Настройки системы → «Хранилище и сроки хранения» (storage.expiry_policy, document.expiry_policy); воркеры: systemctl enable --now ${NAME}-worker@retention ${NAME}-worker@portal-fetch; кабинет: /medadmin/retention; docs/PORTAL-SYNC.md (раздел «Сроки хранения»)
   13. Живые обновления (по желанию): воркер systemctl enable --now ${NAME}-worker@live-hub (Apache /live/ установщик настроил сам) — docs/LIVE.md
 EOF

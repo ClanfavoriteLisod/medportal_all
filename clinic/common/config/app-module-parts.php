@@ -106,10 +106,10 @@ return [
                 ],
             ],
     ],
-    'upload' => [
+    'portal_intake' => [
         'blocks' => [
                 'medadmin.patient' => [
-                    'uploads' => [\frontend\blocks\UploadsBlock::class, 60],
+                    'portal-intake-file' => [\frontend\blocks\PortalIntakeFileBlock::class, 60],
                 ],
             ],
     ],

@@ -6,7 +6,6 @@ declare(strict_types=1);
  * Подписи сущностей журнала аудита этого приложения (код => подпись); к подписям основы их добавляет AuditLog::entityLabels().
  */
 return [
-    'patient_upload' => Yii::t('app', 'Отправка пациента'),
     'staff_branch_id' => Yii::t('app', 'Идентификатор в МИС'),
     'patient' => Yii::t('app', 'Пациент'),
     'branch' => Yii::t('app', 'Подразделение'),

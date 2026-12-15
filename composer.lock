@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c40365aba32a2bc76b26d12c586b23a6",
+    "content-hash": "42599494a7c47f329911c45e5d59c2a2",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "7e0a7e4328edd7ed52fe9e4f27dadc04ac51c826"
+                "reference": "2a17f129ab79e2d1984c7420fc3a26ae3f60cb5f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/7e0a7e4328edd7ed52fe9e4f27dadc04ac51c826",
-                "reference": "7e0a7e4328edd7ed52fe9e4f27dadc04ac51c826",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/2a17f129ab79e2d1984c7420fc3a26ae3f60cb5f",
+                "reference": "2a17f129ab79e2d1984c7420fc3a26ae3f60cb5f",
                 "shasum": ""
             },
             "require": {
@@ -1168,12 +1168,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-core.git",
-                "reference": "6f483943a48e5d0e687fdd3436893195aded8d81"
+                "reference": "fbaebe0ac5e41b3da95214aa6804531b7de3396a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-core/zipball/7d0a3bfa28adca39277340d7e7f0342e3f6b9172",
-                "reference": "6f483943a48e5d0e687fdd3436893195aded8d81",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-core/zipball/fbaebe0ac5e41b3da95214aa6804531b7de3396a",
+                "reference": "fbaebe0ac5e41b3da95214aa6804531b7de3396a",
                 "shasum": ""
             },
             "require": {
@@ -1499,6 +1499,43 @@
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-pacs/issues"
             },
             "time": "2026-12-11T22:29:17+00:00"
+        },
+        {
+            "name": "medportal/portal-intake",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:ClanfavoriteLisod/medportal-portal-intake.git",
+                "reference": "8d9bdd223a0706e19e8c96f7822aeed616703eb0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/8d9bdd223a0706e19e8c96f7822aeed616703eb0",
+                "reference": "8d9bdd223a0706e19e8c96f7822aeed616703eb0",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.2",
+                "medportal/core": "*",
+                "medportal/common": "*",
+                "medportal/storage": "*",
+                "medportal/portal-link": "*"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Medportal\\PortalIntake\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "Приём с портала medportal (spec/PORTAL-INTAKE.md): что пациент присылает в клинику через портал. Предмет File — файлы от пациента (исследования, документы): забрать из буфера портала, проверить, решение мед.администратора, сроки в буфере.",
+            "support": {
+                "source": "https://github.com/ClanfavoriteLisod/medportal-portal-intake/tree/main",
+                "issues": "https://github.com/ClanfavoriteLisod/medportal-portal-intake/issues"
+            },
+            "time": "2026-12-16T02:00:00+02:00"
         },
         {
             "name": "medportal/portal-link",

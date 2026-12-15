@@ -27,7 +27,7 @@ final class WorkerOverview
             'mis-import' => ['Импорт из МИС', 'Читает карточки пациентов и сотрудников подразделений из МИС, сливает дубли, назначает ответственных администраторов.'],
             'portal-sender' => ['Передача на портал', 'Отправляет порталу очередь команд (пациенты, пароли, исследования, документы) строго по порядку.'],
             'notification-sender' => ['Уведомления пациентам', 'Отправляет SMS (письмом на email-шлюз брокера) и email (SMTP клиники), когда на портале появилось новое. Один воркер на оба канала.'],
-            'upload-intake' => ['Приём от пациентов', 'Забирает с портала присланные пациентами исследования (ZIP) и документы, проверяет файлы (zip-бомбы, DICOM, дубликаты), передаёт на решение медадмину и сообщает порталу состояние.'],
+            'portal-intake' => ['Приём от пациентов', 'Забирает с портала присланные пациентами исследования (ZIP) и документы, проверяет файлы (zip-бомбы, DICOM, дубликаты), передаёт на решение медадмину и сообщает порталу состояние.'],
             'retention' => ['Сроки хранения', 'Проверяет сроки хранения архивов, документов и видео и по настройке продлевает, скрывает или удаляет их, сообщая порталу; удаляет с FTP архивы выгрузок для описания по сроку и убирает удалённые видео с сервера и из облака; всё пишет в журнал аудита.'],
             'portal-fetch' => ['События портала', 'Сама забирает с портала, что сделал пациент: скачал архив, открыл документ, попросил «Підготувати образ» (портал клинику не вызывает).'],
             'live-hub' => ['Живые обновления (SSE)', 'Держит потоки событий для страниц мед.администратора и backend: ход подготовки исследований приходит сам, без постоянных запросов браузера. Следит за базой только пока кто-то подписан; нужен ProxyPass /live/ в Apache (docs/LIVE.md); отдельного выключателя нет.'],
@@ -153,12 +153,12 @@ final class WorkerOverview
 
         // ---- приём от пациентов
         $c = [];
-        foreach ($db->createCommand('SELECT status, COUNT(*) AS n FROM {{%patient_upload}} GROUP BY status')->queryAll() as $r) {
+        foreach ($db->createCommand('SELECT status, COUNT(*) AS n FROM {{%portal_intake_file}} GROUP BY status')->queryAll() as $r) {
             $c[(string) $r['status']] = (int) $r['n'];
         }
-        $items = WorkerJobList::page('upload-intake', self::PREVIEW, 0, 'all', $now)['items'];
-        $q['upload-intake'] = ['counts' => [['забрано', ($c['uploaded'] ?? 0), 'info'], ['проверяется', $c['checking'] ?? 0, 'primary'], ['ждёт решения', $c['review'] ?? 0, 'warning'], ['принято', $c['accepted'] ?? 0, 'success'], ['отклонено', ($c['rejected'] ?? 0) + ($c['duplicate'] ?? 0) + ($c['failed'] ?? 0), 'danger']],
-            'items' => $items, 'note' => (bool) Yii::$app->settings->get('upload.enabled') ? null : 'Приём от пациентов выключен в настройках (upload.enabled)'];
+        $items = WorkerJobList::page('portal-intake', self::PREVIEW, 0, 'all', $now)['items'];
+        $q['portal-intake'] = ['counts' => [['забрано', ($c['uploaded'] ?? 0), 'info'], ['проверяется', $c['checking'] ?? 0, 'primary'], ['ждёт решения', $c['review'] ?? 0, 'warning'], ['принято', $c['accepted'] ?? 0, 'success'], ['отклонено', ($c['rejected'] ?? 0) + ($c['duplicate'] ?? 0) + ($c['failed'] ?? 0), 'danger']],
+            'items' => $items, 'note' => (bool) Yii::$app->settings->get('portal_intake.file.enabled') ? null : 'Приём от пациентов выключен в настройках (portal_intake.file.enabled)'];
 
         // ---- сроки хранения и события портала
         $now ??= time();

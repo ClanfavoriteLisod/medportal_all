@@ -11,7 +11,7 @@ declare(strict_types=1);
  *   task-<очередь>  шаги задач обработки (пакет medportal/tasks, spec/TASKS.md): скачивание из PACS, сжатие, подготовка, упаковка, хранилище,
  *                   FTP, видео — воркеры появляются сами по зарегистрированным видам шагов (прежние pacs-*, archive-*, video-copy/prepare убраны 2026-12-13)
  *   retention       политика хранения (Син-12)                  — ЕСТЬ
- *   upload-intake   забор отправок пациентов с портала, проверка файлов (zip-бомбы, DICOM, дубли), состояния порталу (Син-5, Б-10, А-15) — ЕСТЬ
+ *   portal-intake   — объявляет модуль portal_intake (пакет portal-intake, spec/PORTAL-INTAKE.md)
  *   live-hub        хаб живых событий (SSE): ход подготовки исследований без постоянных запросов браузера — ЕСТЬ
  *   study-hold-sheet  таблица врачей Google Sheets → разрешения на выдачу (модуль study_hold; читает только при ждущих задачах) — ЕСТЬ
  *   portal-fetch    забор событий портала: скачивания, заявки «Підготувати образ» (Син-13) — ЕСТЬ
@@ -28,10 +28,6 @@ return [
     ],
     'notification-sender' => [
         'class' => \console\workers\NotificationSenderWorker::class,
-    ],
-    'upload-intake' => [
-        'class' => \console\workers\UploadIntakeWorker::class,
-        'intervalSetting' => 'upload.poll_interval_sec',
     ],
     'retention' => [
         'class' => \console\workers\RetentionWorker::class,

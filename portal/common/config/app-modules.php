@@ -14,7 +14,6 @@ return [
     \common\modules\study\StudyModule::class,
     \common\modules\document\DocumentModule::class,
     \common\modules\video\VideoModule::class,
-    \common\modules\upload\UploadModule::class,
     \common\modules\cabinet\CabinetModule::class,
     \common\modules\handout\HandoutModule::class,
     \common\modules\guide\GuideModule::class,

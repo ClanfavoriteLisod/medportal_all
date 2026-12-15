@@ -25,7 +25,7 @@ class TextController extends Controller
         'mis_import_state' => ['last_error', 'users_error'],
         'notification' => ['error'],
         'patient_event' => ['detail'],
-        'patient_upload' => ['error', 'queue_error', 'reason'],
+        'portal_intake_file' => ['error', 'queue_error', 'reason'],
         'portal_outbox' => ['error'],
         'retention_request' => ['note'],
         'staff_notification' => ['email_error'],

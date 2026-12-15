@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\notify;
 
 use common\components\worker\WorkerOverview;
-use common\models\PatientUpload;
+use Medportal\PortalIntake\File\Models\IntakeFile;
 use common\models\RetentionRequest;
 use common\models\StudyArchive;
 
@@ -39,7 +39,7 @@ final class StaffEvents
         }
     }
 
-    public static function uploadCreated(PatientUpload $u): void
+    public static function uploadCreated(IntakeFile $u): void
     {
         try {
             $kind = $u->kind === 'document' ? 'upload.document' : 'upload.study';

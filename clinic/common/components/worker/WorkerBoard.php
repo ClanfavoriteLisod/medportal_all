@@ -15,7 +15,7 @@ final class WorkerBoard
 {
     /** Группы работающих воркеров: код => [название, воркеры]. Воркеры task-* — в «tasks», неизвестные — в «service». */
     public const GROUPS = [
-        'portal' => ['Портал', ['portal-sender', 'portal-fetch', 'upload-intake', 'notification-sender']],
+        'portal' => ['Портал', ['portal-sender', 'portal-fetch', 'portal-intake', 'notification-sender']],
         'tasks' => ['Задачи обработки', []],
         'mis' => ['МИС', ['mis-import']],
         'service' => ['Обслуживание', ['retention', 'staff-notifier', 'system-monitor', 'live-hub', 'heartbeat']],

@@ -28,6 +28,7 @@
         "medportal/templates": "dev-main",
         "medportal/google-sheets": "dev-main",
         "medportal/documents": "dev-main",
+        "medportal/portal-intake": "dev-main",
         "yiisoft/yii2-bootstrap5": "^2.0",
         "yiisoft/yii2-symfonymailer": "~2.0.3",
         "aws/aws-sdk-php": "^3.300",
@@ -40,6 +41,10 @@
         "yiisoft/yii2-gii": "~2.2.0"
     },
     "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-portal-intake"
+        },
         {
             "type": "vcs",
             "url": "https://github.com/ClanfavoriteLisod/medportal-documents"

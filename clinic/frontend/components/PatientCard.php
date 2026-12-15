@@ -145,10 +145,10 @@ final class PatientCard
         return $this->once('shares', fn () => \common\models\PortalShare::sharedByPatient($this->pid()));
     }
 
-    /** @return \common\models\PatientUpload[] */
+    /** @return \Medportal\PortalIntake\File\Models\IntakeFile[] */
     public function uploads(): array
     {
-        return $this->once('uploads', fn () => \common\models\PatientUpload::find()->where(['patient_id' => $this->patient->id])->orderBy(['id' => SORT_DESC])->limit(100)->all());
+        return $this->once('uploads', fn () => \Medportal\PortalIntake\File\Models\IntakeFile::find()->where(['patient_id' => $this->patient->id])->orderBy(['id' => SORT_DESC])->limit(100)->all());
     }
 
     /** Нерассмотренные отправки пациента. */

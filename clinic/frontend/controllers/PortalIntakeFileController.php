@@ -2,29 +2,30 @@
 
 namespace frontend\controllers;
 
-use common\components\action\ActionException;
-use common\components\upload\UploadActions;
+use Medportal\PortalIntake\ActionException;
+use Medportal\PortalIntake\File\Actions;
+use Medportal\PortalIntake\File\Fetch;
+use Medportal\PortalIntake\File\Models\IntakeFile;
 use common\models\Patient;
-use common\models\PatientUpload;
 use Yii;
 use yii\data\ActiveDataProvider;
 
 /**
- * Присланное пациентами (ТЗ П-12, Б-10, А-15): исследования ZIP и документы после автоматической проверки (воркер upload-intake). Медадмин смотрит отчёт
+ * Страница «Файлы от пациентов» (пакет portal-intake, spec/PORTAL-INTAKE.md; ТЗ П-12, Б-10, А-15): исследования ZIP и документы после автоматической проверки (воркер portal-intake). Медадмин смотрит отчёт
  * (найденные исследования, предупреждения, дубликаты), скачивает файл и принимает или отклоняет. Принятое НЕ загружается в PACS и МИС автоматически:
  * медадмин скачивает файл, переносит исследование в PACS, а документ — в МИС, и отмечает «Перенесено» (файл при этом удаляется из «буфера»).
  * Действия записи — только POST (правило в SecuredController модуля); доступ — accessMedadmin.
  */
-class UploadController extends StaffController
+class PortalIntakeFileController extends StaffController
 {
     public function actionIndex(string $filter = 'open')
     {
-        $filter = isset(UploadActions::FILTERS[$filter]) ? $filter : 'open';
-        $provider = new ActiveDataProvider(['query' => PatientUpload::find()->where(['status' => UploadActions::FILTERS[$filter]])->orderBy(['id' => SORT_DESC]), 'pagination' => ['pageSize' => 30]]);
+        $filter = isset(Actions::FILTERS[$filter]) ? $filter : 'open';
+        $provider = new ActiveDataProvider(['query' => IntakeFile::find()->where(['status' => Actions::FILTERS[$filter]])->orderBy(['id' => SORT_DESC]), 'pagination' => ['pageSize' => 30]]);
         $ids = array_unique(array_map(static fn($u) => (int) $u->patient_id, $provider->getModels()));
         $names = $ids === [] ? [] : Patient::namesOf($ids);
 
-        return $this->render('index', ['provider' => $provider, 'filter' => $filter, 'names' => $names, 'counts' => UploadActions::counts(), 'enabled' => (bool) Yii::$app->settings->get('upload.enabled'), 'problems' => \common\components\upload\UploadIntake::problems()]);
+        return $this->render('index', ['provider' => $provider, 'filter' => $filter, 'names' => $names, 'counts' => Actions::counts(), 'enabled' => (bool) Yii::$app->settings->get('portal_intake.file.enabled'), 'problems' => Fetch::problems()]);
     }
 
     /**
@@ -34,7 +35,7 @@ class UploadController extends StaffController
     public function actionDownload(int $id)
     {
         try {
-            $src = UploadActions::source($this->find($id));
+            $src = Actions::source($this->find($id));
         } catch (ActionException $e) {
             Yii::$app->session->setFlash('danger', $e->getMessage());
 
@@ -58,7 +59,7 @@ class UploadController extends StaffController
             return $this->redirect(['download', 'id' => $id]);
         }
         try {
-            $src = UploadActions::source($u, true);
+            $src = Actions::source($u, true);
         } catch (ActionException $e) {
             Yii::$app->session->setFlash('danger', $e->getMessage());
 
@@ -77,30 +78,24 @@ class UploadController extends StaffController
 
     public function actionAccept(int $id)
     {
-        return $this->done(fn (PatientUpload $u) => UploadActions::accept($u, (int) Yii::$app->user->id), $id);
+        return $this->done(fn (IntakeFile $u) => Actions::accept($u, (int) Yii::$app->user->id), $id);
     }
 
     public function actionReject(int $id)
     {
-        return $this->done(fn (PatientUpload $u) => UploadActions::reject($u, (int) Yii::$app->user->id, (string) Yii::$app->request->post('reason')), $id);
+        return $this->done(fn (IntakeFile $u) => Actions::reject($u, (int) Yii::$app->user->id, (string) Yii::$app->request->post('reason')), $id);
     }
 
     /** Вернуть отклонённую медадмином отправку на рассмотрение (файлы ещё сохранены), чтобы принять и обработать её. */
     public function actionRestore(int $id)
     {
-        return $this->done(fn (PatientUpload $u) => UploadActions::restore($u, (int) Yii::$app->user->id), $id, ['index', 'filter' => 'review'], ['index', 'filter' => 'closed']);
+        return $this->done(fn (IntakeFile $u) => Actions::restore($u, (int) Yii::$app->user->id), $id, ['index', 'filter' => 'review'], ['index', 'filter' => 'closed']);
     }
 
     /** Перенесено в PACS/МИС: файл из «буфера» удаляется. */
     public function actionDone(int $id)
     {
-        return $this->done(fn (PatientUpload $u) => UploadActions::done($u, (int) Yii::$app->user->id), $id);
-    }
-
-    /** Убрать из списка рассмотренную отправку. */
-    public function actionDelete(int $id)
-    {
-        return $this->done(static fn (PatientUpload $u) => UploadActions::delete($u), $id, ['index', 'filter' => 'closed'], ['index', 'filter' => 'closed']);
+        return $this->done(fn (IntakeFile $u) => Actions::done($u, (int) Yii::$app->user->id), $id);
     }
 
     /** Выполнить действие сервиса: сообщение — зелёным, отказ — красным; затем вернуть пользователя туда, откуда он пришёл. */
@@ -118,10 +113,10 @@ class UploadController extends StaffController
         }
     }
 
-    private function find(int $id): PatientUpload
+    private function find(int $id): IntakeFile
     {
         try {
-            return UploadActions::find($id);
+            return Actions::find($id);
         } catch (ActionException $e) {
             throw new \yii\web\NotFoundHttpException($e->getMessage());
         }
@@ -132,6 +127,6 @@ class UploadController extends StaffController
     {
         $patientId = (int) Yii::$app->request->get('back');
 
-        return $patientId > 0 ? $this->redirect(['patient/view', 'id' => $patientId, 'tab' => 'uploads']) : $this->redirect($default);
+        return $patientId > 0 ? $this->redirect(['patient/view', 'id' => $patientId, 'tab' => 'portal-intake-file']) : $this->redirect($default);
     }
 }

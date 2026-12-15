@@ -14,7 +14,7 @@
  │ Doctor Eleks)│      │  pacs-* / archive-*       study_archive…    /admin     (backend)       │ (отдельный   │
  └─────────────┘      │  portal-sender ──────────────────────────────────────────────► команды │  проект      │
  ┌─────────────┐      │  portal-fetch  ◄────────────────────────────────────────────── события │  patient-    │
- │ PACS        │ ◄─── │  upload-intake ◄────────────────────────────────────────────── файлы   │  portal)     │
+ │ PACS        │ ◄─── │  portal-intake ◄────────────────────────────────────────────── файлы   │  portal)     │
  │ dcm4chee 2  │ DICOM│  notification-sender      очередь SMS и email                          │              │
  └─────────────┘      │  retention                                                             └──────────────┘
  ┌─────────────┐      └───────────────────────────────────────────────────────────────────────┘
@@ -24,10 +24,10 @@
 
 Принципы, на которых всё держится:
 
-1. **Портал ничего не вызывает в клинике.** Клиника сама ходит на портал: шлёт команды (`portal-sender`), забирает события (`portal-fetch`) и отправки пациентов (`upload-intake`). Исходящее соединение, HTTPS, подпись HMAC.
+1. **Портал ничего не вызывает в клинике.** Клиника сама ходит на портал: шлёт команды (`portal-sender`), забирает события (`portal-fetch`) и отправки пациентов (`portal-intake`). Исходящее соединение, HTTPS, подпись HMAC.
 2. **Все фоновые процессы — только в клинике**, каждый воркер — отдельный консольный процесс со своей блокировкой.
 3. **Очереди — в базе.** Ничего не теряется при отсутствии интернета: команды порталу (`portal_outbox`), SMS и письма (`notification`), задания PACS (`pacs_download_job`).
-4. **Чистая логика отделена от базы.** `StudyPipeline`, `RetentionPolicy`, `UploadProcessor`, `DocumentFile`, `SevenZip`, `PyDicom` и т.п. ничего не читают из БД — их можно проверять без окружения.
+4. **Чистая логика отделена от базы.** `StudyPipeline`, `RetentionPolicy`, `File\Inspect` (portal-intake), `DocumentFile`, `SevenZip`, `PyDicom` и т.п. ничего не читают из БД — их можно проверять без окружения.
 5. **Настройки — в БД** (таблица `setting`), правятся в backend без перезапуска; воркеры перечитывают их на каждом проходе.
 6. **Журнал действий** над пациентом — `patient_event` (что видит мед.админ), технический аудит — `AuditLog` ядра.
 
@@ -77,7 +77,7 @@
 | `document` | документы пациента: загрузка, версии, публикация | `DocumentService` (загрузка, замена, удаление, прикрепление), `DocumentCloud` (облачная копия и команда порталу), `DocumentFiles` (оригиналы на диске), `DocumentStatus` (состояние для списка), `DocumentFile`, `ImageToPdf`, `StorageKeys` |
 | `sync` | всё, что клиника сообщает порталу | `PortalPublisher`, `PortalSender`, `PortalClient`, `PortalPassword` |
 | `retention` | сроки хранения и события портала | `RetentionService`, `RetentionPolicy`, `RetentionAdmin` (списки и ручной срок для страницы и API) |
-| `upload` | приём отправок пациентов; решения медадмина | `UploadIntake`, `UploadProcessor`, `UploadActions` (принять, отклонить, вернуть, «Перенесено», убрать — для страницы и API) |
+| `portal_intake` (пакет portal-intake) | приём файлов от пациентов с портала; решения медадмина | `File\Fetch`, `File\Check`, `File\Inspect`, `File\Actions` (принять, отклонить, вернуть, «Перенесено» — для страницы и API) |
 | `sms`, `email` | постановка в очередь и отправка уведомлений | `SmsQueue`, `EmailQueue`, `EmailSender`; отправка SMS (`SmsSender`, `SmsAddress`) и модуль «SMS» — пакет medportal/sms |
 | `patient` | список/поиск карточек для внешнего API | `PatientListBuilder`, `PatientSearch`, `PatientApiAccess` |
 | `worker` | данные для страницы «Воркеры и очереди» | `WorkerState`, `WorkerOverview`, `WorkerJobList`, `WorkerJobs` |
@@ -137,7 +137,7 @@ Controller / Worker  →  Service (components)  →  Model (ActiveRecord)  →  
 | Кабинет | `patient_cabinet`, `portal_share` | доступ пациента к порталу (логин-телефон, `notify_phone`, `notify_email`, ключ ссылки), временные ссылки для мед.админа |
 | Исследования | `patient_study_approval`, `pacs_receiver`, `pacs_server`, `pacs_study_size`, `study_archive`, `study_event` | решение мед.админа, очередь скачивания, приёмники DICOM, подключение к PACS, архивы (статус сборки и выгрузки, пароль, срок) |
 | Документы | `patient_document`, `patient_document_version`, `patient_document_study` | документ, версии файла, привязка к исследованиям по Study UID |
-| Отправки пациентов | `patient_upload`, `patient_upload_study` | забранные с портала файлы и найденные в них исследования |
+| Отправки пациентов | `portal_intake_file`, `portal_intake_file_study` (на портале — `patient_upload`) | забранные с портала файлы и найденные в них исследования |
 | Синхронизация | `portal_server`, `portal_outbox` (модель `PortalOutbox`), `portal_activity` | подключение к порталу, **очередь команд**, журнал действий пациента на портале |
 | Сроки хранения | `retention_request` | заявки «Підготувати образ» от пациентов |
 | Уведомления | `notification` | единая очередь и история SMS и email (поле `channel`); уникальна по (пациент, канал, ref_uid, вид) — повтор события не дублирует сообщение; показывается во вкладке «Уведомления» карточки пациента |
@@ -175,7 +175,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 ### 5.3. Портал → клиника (события и файлы)
 
 * **События** (`portal-fetch` → `PortalEvents`): скачал архив, открыл документ, вход/блокировка, «Підготувати образ», **пациент сам включил SMS/email** (`notify.prefs`), **указал номер для SMS** (`notify.contacts`), **изменил адрес для писем** (`notify.email`: add / on / off / remove по одному адресу — правки сотрудника не затираются; весь список адресов кабинета уходит на портал в `patient.upsert` → `notify_emails`). Клиника помнит номер последнего события и запрашивает дальше; результат — в `portal_activity` и `patient_event`.
-* **Отправки пациентов** (`upload-intake` → `UploadIntake`): `pull()` → `processNext()` (проверка `UploadProcessor`) → `pushResults()` → `expire()`.
+* **Отправки пациентов** (`portal-intake`, пакет portal-intake, `spec/PORTAL-INTAKE.md`): `File\Fetch::pull()` → `File\Check::next()` (проверка `File\Inspect`) → `File\StatusPublisher::send()` → `File\Retention::run()`.
 
 ### 5.4. Импорт из МИС
 

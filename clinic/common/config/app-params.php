@@ -21,6 +21,7 @@ return [
     'maintenance.allow_ips' => ['192.168.20.*'],
     // пакет documents: журнал пациента, папка в хранилище, портал, SMS
     'documents.hooks' => \common\components\document\ClinicDocumentHooks::class,
+    'portal_intake.hooks' => \common\components\intake\ClinicIntakeHooks::class,
     // пакет tasks: пациент задачи на страницах backend — по MOID
     'tasks.patients' => \common\components\patient\PatientMoid::class,
 ];
