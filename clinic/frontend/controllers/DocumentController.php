@@ -8,6 +8,7 @@ use Medportal\Documents\FileFetch;
 use Medportal\Documents\Models\Document;
 use Medportal\Documents\Publication;
 use Medportal\Documents\Removal;
+use common\components\document\DocumentTargetRule;
 use Yii;
 use yii\web\NotFoundHttpException;
 use yii\web\UploadedFile;
@@ -27,7 +28,7 @@ class DocumentController extends PatientBaseController
 
         return $this->done((int) $patient->id, static function () use ($patient, $req, $files): string {
             $target = (string) $req->post('target', '');
-            $targetId = $target !== '' ? self::checkTarget($patient, $target, (string) $req->post('target_id')) : '';
+            $targetId = $target !== '' ? DocumentTargetRule::check($patient, $target, (string) $req->post('target_id')) : '';
             $docs = Actions::create((int) $patient->id, $files, [
                 'type' => (string) $req->post('type'), 'doc_date' => (string) $req->post('doc_date'), 'title' => (string) $req->post('title'), 'comment' => (string) $req->post('comment'),
             ], (bool) $req->post('merge'), $req->post('visible') === null ? null : (bool) $req->post('visible'), (int) Yii::$app->user->id);
@@ -47,7 +48,7 @@ class DocumentController extends PatientBaseController
 
         return $this->done((int) $patient->id, static function () use ($patient, $req): string {
             $target = (string) $req->post('target');
-            $targetId = self::checkTarget($patient, $target, (string) $req->post('target_id'));
+            $targetId = DocumentTargetRule::check($patient, $target, (string) $req->post('target_id'));
             $ids = array_map('intval', (array) $req->post('docs', []));
             $docs = $ids === [] ? [] : Document::alive()->andWhere(['id' => $ids, 'patient_id' => (int) $patient->id])->all();
             $n = Actions::link($docs, $target, $targetId, (int) Yii::$app->user->id);
@@ -160,21 +161,6 @@ class DocumentController extends PatientBaseController
     private function findDocument(int $id): Document
     {
         return Document::alive()->andWhere(['id' => $id])->one() ?? throw new NotFoundHttpException(Yii::t('medadmin', 'Документ не найден.'));
-    }
-
-    /** Объект прикрепления принадлежит пациенту: исследование — UID из цифр и точек, видео — запись этого пациента. @throws ActionException */
-    private static function checkTarget(\common\models\Patient $patient, string $target, string $targetId): string
-    {
-        $ok = match ($target) {
-            'study' => preg_match('/^[0-9]+(\.[0-9]+){2,}$/', $targetId) === 1 && strlen($targetId) <= 64,
-            'video' => \common\models\VideoRecord::alive()->andWhere(['id' => (int) $targetId, 'patient_id' => (int) $patient->id])->exists(),
-            default => false,
-        };
-        if (!$ok) {
-            throw new ActionException(Yii::t('medadmin', 'Неизвестно, к чему прикреплять.'));
-        }
-
-        return $targetId;
     }
 
     private function done(int $patientId, callable $fn, string $tab = 'docs')

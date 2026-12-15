@@ -1506,12 +1506,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-portal-intake.git",
-                "reference": "bb21f4f3df4cc0d727b8924d2667e4eb5bd3c2df"
+                "reference": "8ef8f7315b4651b0e7f2ed9f085ae1521e37e1dc"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/bb21f4f3df4cc0d727b8924d2667e4eb5bd3c2df",
-                "reference": "bb21f4f3df4cc0d727b8924d2667e4eb5bd3c2df",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/8ef8f7315b4651b0e7f2ed9f085ae1521e37e1dc",
+                "reference": "8ef8f7315b4651b0e7f2ed9f085ae1521e37e1dc",
                 "shasum": ""
             },
             "require": {
@@ -1536,7 +1536,10 @@
                 "source": "https://github.com/ClanfavoriteLisod/medportal-portal-intake/tree/main",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-portal-intake/issues"
             },
-            "time": "2026-12-16T02:00:00+02:00"
+            "time": "2026-12-16T02:00:00+02:00",
+            "suggest": {
+                "medportal/documents": "принятый документ от пациента — документ пациента (в клинике)"
+            }
         },
         {
             "name": "medportal/portal-link",

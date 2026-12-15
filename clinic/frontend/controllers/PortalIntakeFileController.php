@@ -2,18 +2,23 @@
 
 namespace frontend\controllers;
 
+use Medportal\Documents\ActionException as DocumentException;
+use Medportal\Documents\Actions as DocumentActions;
+use Medportal\Documents\View as DocumentView;
 use Medportal\PortalIntake\ActionException;
 use Medportal\PortalIntake\File\Actions;
 use Medportal\PortalIntake\File\Fetch;
 use Medportal\PortalIntake\File\Models\IntakeFile;
+use common\components\document\DocumentTargetRule;
+use common\components\upload\UploadStatus;
 use common\models\Patient;
 use Yii;
 use yii\data\ActiveDataProvider;
 
 /**
  * Страница «Файлы от пациентов» (пакет portal-intake, spec/PORTAL-INTAKE.md; ТЗ П-12, Б-10, А-15): исследования ZIP и документы после автоматической проверки (воркер portal-intake). Медадмин смотрит отчёт
- * (найденные исследования, предупреждения, дубликаты), скачивает файл и принимает или отклоняет. Принятое НЕ загружается в PACS и МИС автоматически:
- * медадмин скачивает файл, переносит исследование в PACS, а документ — в МИС, и отмечает «Перенесено» (файл при этом удаляется из «буфера»).
+ * (найденные исследования, предупреждения, дубликаты), скачивает файл и принимает или отклоняет. Принятый документ сразу становится документом
+ * пациента; принятое исследование загружает в PACS программа загрузки или медадмин и отмечает «Перенесено».
  * Действия записи — только POST (правило в SecuredController модуля); доступ — accessMedadmin.
  */
 class PortalIntakeFileController extends StaffController
@@ -76,9 +81,32 @@ class PortalIntakeFileController extends StaffController
         return $this->redirect($src['url']);
     }
 
+    /**
+     * Принять. Исследование — «принято» (дальше PACS); документ — форма (POST: type, doc_date, title, comment, attach = study:<UID> | video:<id>):
+     * сразу документ пациента с пометкой «прислал пациент» (spec/PORTAL-INTAKE.md, раздел 6), при выборе — прикреплённый.
+     */
     public function actionAccept(int $id)
     {
-        return $this->done(fn (IntakeFile $u) => Actions::accept($u, (int) Yii::$app->user->id), $id);
+        return $this->done(function (IntakeFile $u): string {
+            if ($u->kind !== UploadStatus::KIND_DOCUMENT) {
+                return Actions::accept($u, (int) Yii::$app->user->id);
+            }
+            $req = Yii::$app->request;
+            $patient = Patient::findOne((int) $u->patient_id) ?? throw new ActionException(Yii::t('medadmin', 'Пациент не найден.'), 404);
+            [$target, $targetId] = array_pad(explode(':', (string) $req->post('attach', ''), 2), 2, '');
+            try {
+                $targetId = $target !== '' ? DocumentTargetRule::check($patient, $target, $targetId) : '';
+                $doc = Actions::documentAccept($u, (int) Yii::$app->user->id, ['type' => (string) $req->post('type'), 'doc_date' => (string) $req->post('doc_date'),
+                    'title' => (string) $req->post('title'), 'comment' => (string) $req->post('comment')]);
+                if ($target !== '') {
+                    DocumentActions::link([$doc], $target, $targetId, (int) Yii::$app->user->id);
+                }
+            } catch (DocumentException $e) {
+                throw new ActionException($e->getMessage(), $e->status);
+            }
+
+            return Yii::t('medadmin', 'Принято: документ «{title}» добавлен пациенту (вкладка «Документы»).', ['title' => DocumentView::title($doc)]);
+        }, $id);
     }
 
     public function actionReject(int $id)

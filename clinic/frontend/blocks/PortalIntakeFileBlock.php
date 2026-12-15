@@ -40,6 +40,6 @@ final class PortalIntakeFileBlock extends PatientBlock
     /** @param PatientCard $ctx */
     public function render(View $view, object $ctx): string
     {
-        return self::part($view, '_intake-files', ['uploads' => $ctx->uploads(), 'patient' => $ctx->patient]);
+        return self::part($view, '_intake-files', ['uploads' => $ctx->uploads(), 'patient' => $ctx->patient, 'studyLabels' => $ctx->studyLabels()]);
     }
 }

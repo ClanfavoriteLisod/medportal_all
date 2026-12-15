@@ -10,6 +10,11 @@ use yii\helpers\Html;
 /** @var array<int,string> $names */
 /** @var bool $showPatient показывать колонку «Пациент» (на странице «От пациентов» — да, в карточке пациента — нет) */
 /** @var int|null $back ИД пациента: после действия вернуться в его карточку (на вкладку «От пациента») */
+/** @var array<string,string> $studyLabels исследования пациента для «прикрепить» при принятии документа (UID => подпись; в карточке; на общей странице — нет) */
+
+$studyLabels ??= [];
+$docsOn = \common\modules\ModuleRegistry::isEnabled('document');
+$docTypes = $docsOn ? \Medportal\Documents\View::types() : [];
 
 $tone = [UploadStatus::UPLOADED => 'info', UploadStatus::CHECKING => 'primary', UploadStatus::REVIEW => 'warning', UploadStatus::ACCEPTED => 'success', UploadStatus::DONE => 'success', UploadStatus::REJECTED => 'danger',
     UploadStatus::DUPLICATE => 'secondary', UploadStatus::FAILED => 'danger'];
@@ -47,6 +52,7 @@ $mb = static fn(int $b): string => $b >= 1073741824 ? round($b / 1073741824, 1) 
                         <?php if ($u->error): ?><div class="small text-danger mt-1"><?= Html::encode(\common\components\i18n\Tr::out($u->error)) ?></div><?php endif; ?>
                         <?php if ($u->status === UploadStatus::ACCEPTED && $u->queue_error): ?><div class="small text-danger mt-1"><?= Yii::t('medadmin', 'Программа загрузки в PACS не смогла отправить: {error}', ['error' => Html::encode(\common\components\i18n\Tr::out($u->queue_error))]) ?></div><?php endif; ?>
                         <?php if ($u->status === UploadStatus::ACCEPTED && \Medportal\PortalIntake\File\PacsQueue::claimed($u)): ?><div class="small text-muted mt-1"><?= Yii::t('medadmin', 'В работе у программы загрузки в PACS: {client}', ['client' => Html::encode((string) $u->queue_client)]) ?></div><?php endif; ?>
+                        <?php if ($u->document_id): ?><div class="small mt-1"><?= Html::a(Yii::t('medadmin', 'Документ пациента'), ['patient/view', 'id' => $u->patient_id, 'tab' => 'docs']) ?></div><?php endif; ?>
                         <?php if ((int) $u->result_sent === 0 && !in_array($u->status, [UploadStatus::UPLOADED, UploadStatus::CHECKING], true)): ?><div class="small text-muted"><?= Yii::t('medadmin', 'порталу ещё не сообщено') ?></div><?php endif; ?>
                     </div>
         </div></div>
@@ -66,7 +72,25 @@ $mb = static fn(int $b): string => $b >= 1073741824 ? round($b / 1073741824, 1) 
                         <?php if ($u->rejectedByAdmin()): ?>
                             <?php if (\frontend\components\Cabinet::can('portal-intake-file/restore')): ?><?= Html::beginForm(['portal-intake-file/restore', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Вернуть'), ['class' => 'btn btn-sm btn-outline-success', 'title' => Yii::t('medadmin', 'Вернуть на рассмотрение, чтобы принять и обработать'), 'data-confirm' => Yii::t('medadmin', 'Вернуть отправку на рассмотрение?')]) ?><?= Html::endForm() ?><?php endif; ?>
                         <?php endif; ?>
-                        <?php if ($u->status === UploadStatus::REVIEW): ?>
+                        <?php if ($u->status === UploadStatus::REVIEW && $u->kind === UploadStatus::KIND_DOCUMENT && \frontend\components\Cabinet::can('portal-intake-file/accept')): ?>
+                            <?php if (!$docsOn): ?>
+                                <div class="small text-muted"><?= Yii::t('medadmin', 'Принять документ можно при включённом модуле «Документы».') ?></div>
+                            <?php else: ?>
+                            <details class="d-inline-block align-middle"><summary class="btn btn-sm btn-success"><?= Yii::t('medadmin', 'Принять') ?></summary>
+                                <?= Html::beginForm(['portal-intake-file/accept', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'mt-1', 'style' => 'min-width:18rem']) ?>
+                                <?= Html::dropDownList('type', isset($docTypes[(string) $u->doc_type]) ? (string) $u->doc_type : null, $docTypes, ['class' => 'form-select form-select-sm mb-1', 'prompt' => Yii::t('medadmin', 'Тип документа'), 'required' => true]) ?>
+                                <?= Html::input('date', 'doc_date', $u->doc_date ?: date('Y-m-d'), ['class' => 'form-control form-control-sm mb-1', 'required' => true, 'max' => date('Y-m-d')]) ?>
+                                <?= Html::textInput('title', '', ['class' => 'form-control form-control-sm mb-1', 'maxlength' => 255, 'placeholder' => Yii::t('medadmin', 'Название (необязательно; пусто — по типу)')]) ?>
+                                <?= Html::textInput('comment', (string) $u->comment, ['class' => 'form-control form-control-sm mb-1', 'maxlength' => 500, 'placeholder' => Yii::t('medadmin', 'Комментарий')]) ?>
+                                <?php $attach = []; foreach ($studyLabels as $uid => $label) { $attach[Yii::t('medadmin', 'Исследование')]['study:' . $uid] = $label; }
+                                foreach (\common\models\VideoRecord::alive()->andWhere(['patient_id' => (int) $u->patient_id])->orderBy(['id' => SORT_DESC])->limit(50)->all() as $vr) { $attach[Yii::t('medadmin', 'Видео')]['video:' . $vr->id] = (string) $vr->title . ' · ' . date('d.m.Y', (int) $vr->created_at); } ?>
+                                <?php if ($attach !== []): ?><?= Html::dropDownList('attach', null, $attach, ['class' => 'form-select form-select-sm mb-1', 'prompt' => Yii::t('medadmin', 'Не прикреплять')]) ?><?php endif; ?>
+                                <?= Html::submitButton(Yii::t('medadmin', 'Принять в документы пациента'), ['class' => 'btn btn-sm btn-success']) ?>
+                                <div class="form-text"><?= (bool) Yii::$app->settings->get('portal_intake.file.document_visible') ? Yii::t('medadmin', 'Пациент сразу увидит документ в кабинете.') : Yii::t('medadmin', 'Пациенту документ не показывается: показать — во вкладке «Документы».') ?></div>
+                                <?= Html::endForm() ?>
+                            </details>
+                            <?php endif; ?>
+                        <?php elseif ($u->status === UploadStatus::REVIEW): ?>
                             <?php if (\frontend\components\Cabinet::can('portal-intake-file/accept')): ?><?= Html::beginForm(['portal-intake-file/accept', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Принять'), ['class' => 'btn btn-sm btn-success']) ?><?= Html::endForm() ?><?php endif; ?>
                         <?php elseif ($u->status === UploadStatus::ACCEPTED): ?>
                             <?php if (\frontend\components\Cabinet::can('portal-intake-file/done')): ?><?= Html::beginForm(['portal-intake-file/done', 'id' => $u->id, 'back' => $back], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton(Yii::t('medadmin', 'Перенесено'), ['class' => 'btn btn-sm btn-success', 'data-confirm' => Yii::t('medadmin', 'Файл уже перенесён в {target}? Отправка перейдёт в «Рассмотренные», файл останется в буфере до конца срока хранения.', ['target' => $u->kind === UploadStatus::KIND_STUDY ? 'PACS' : Yii::t('medadmin', 'МИС')])]) ?><?= Html::endForm() ?><?php endif; ?>

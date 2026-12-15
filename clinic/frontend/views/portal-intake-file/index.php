@@ -22,7 +22,7 @@ $filters = ['open' => Yii::t('medadmin', 'Открытые'), 'review' => Yii::t
     <div class="card ma-head mb-3"><div class="card-body">
     <h1><?= Html::encode($this->title) ?></h1>
     <p class="text-muted"><?= Yii::t('medadmin', 'Исследования (ZIP) и документы, которые пациенты прислали через портал. Файлы проверяет воркер {worker}: структура архива и защита от zip-бомб, DICOM-заголовки, поиск дубликатов в PACS и среди присланного ранее.', ['worker' => '<code>portal-intake</code>']) ?>
-        <?= Yii::t('medadmin', 'Принятый документ перенесите (в МИС) и нажмите «Перенесено».') ?> <?= Yii::t('medadmin', 'Принятое исследование в PACS автоматически не попадает: скачайте архив, выгрузите его в PACS и нажмите «Перенесено».') ?></p>
+        <?= Yii::t('medadmin', 'Принятый документ сразу становится документом пациента (вкладка «Документы», пометка «прислал пациент»).') ?> <?= Yii::t('medadmin', 'Принятое исследование в PACS автоматически не попадает: скачайте архив, выгрузите его в PACS и нажмите «Перенесено».') ?></p>
     <div class="ma-pills">
         <?php foreach ($filters as $code => $label): ?>
             <?= Html::a(Html::encode($label) . ' <span class="badge text-bg-light">' . (int) ($counts[$code] ?? 0) . '</span>', ['index', 'filter' => $code], ['class' => 'btn btn-sm ' . ($filter === $code ? 'btn-primary' : 'btn-outline-secondary')]) ?>
