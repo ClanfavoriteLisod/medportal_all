@@ -253,6 +253,16 @@ final class WorkerOverview
      *
      * @return array{0:string,1:string,2:int} № для колонки, подпись объекта, собственный номер (для кнопок)
      */
+    /** Ключ команды портала для показа: patient:38, cabinet:38 → «пациент 92426» (MOID); share:38:… → «share · пациент 92426 · …»; остальное как есть. */
+    public static function outboxKey(string $key): string
+    {
+        return (string) preg_replace_callback('/^(patient|cabinet|cabinetdel|cred|link|unlock|share|sharerev):(\d+)(?::(.*))?$/s', static function (array $m): string {
+            $who = 'пациент ' . \common\components\patient\PatientMoid::of((int) $m[2]);
+
+            return in_array($m[1], ['share', 'sharerev'], true) ? $m[1] . ' · ' . $who . ' · ' . str_replace(':', ' · ', (string) ($m[3] ?? '')) : $who;
+        }, $key);
+    }
+
     public static function numbered(int $own, string $object, ?string $iuid): array
     {
         $job = self::jobNo($iuid);

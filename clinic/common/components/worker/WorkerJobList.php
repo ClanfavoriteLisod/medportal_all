@@ -56,7 +56,7 @@ final class WorkerJobList
                     'active' => ['status' => PortalOutbox::QUEUED],
                     'error' => ['status' => PortalOutbox::DEAD],
                 ], static function ($o) {
-                    [$no, $obj, $own] = WorkerOverview::numbered((int) $o->id, $o->type . ($o->entity_key ? ' · ' . $o->entity_key : ''), str_starts_with((string) $o->entity_key, 'study:') ? substr((string) $o->entity_key, 6) : null);
+                    [$no, $obj, $own] = WorkerOverview::numbered((int) $o->id, $o->type . ($o->entity_key ? ' · ' . WorkerOverview::outboxKey((string) $o->entity_key) : ''), str_starts_with((string) $o->entity_key, 'study:') ? substr((string) $o->entity_key, 6) : null);
 
                     return WorkerOverview::item($no, $obj, PortalOutbox::statusLabels()[$o->status] ?? $o->status,
                         ['dead' => 'danger', 'queued' => 'info', 'sent' => 'success'][$o->status] ?? 'secondary', 'попыток ' . (int) $o->attempts, $o->created_at, $o->sent_at,
@@ -110,7 +110,7 @@ final class WorkerJobList
                         default => ['удалено', 'secondary'],
                     };
 
-                    [$no, $obj, $own] = WorkerOverview::numbered((int) $m['id'], 'пациент ' . $m['patient_id'] . ($doc ? ' · документ' : ' · исследование'), $doc ? null : (string) $m['entity_key']);
+                    [$no, $obj, $own] = WorkerOverview::numbered((int) $m['id'], 'пациент ' . \common\components\patient\PatientMoid::of((int) $m['patient_id']) . ($doc ? ' · документ' : ' · исследование'), $doc ? null : (string) $m['entity_key']);
 
                     return WorkerOverview::item($no, $obj, $status, $tone,
                         \common\components\i18n\Tr::out((string) $m['detail']), (int) $m['created_at'], (int) $m['created_at'], 100, null, [], $own);
@@ -126,7 +126,7 @@ final class WorkerJobList
                     $canRetry = $stuck || ($m['status'] === 'failed' && (string) $m['storage_key'] !== '');
                     $tone = ['failed' => 'danger', 'rejected' => 'danger', 'uploaded' => 'info', 'checking' => 'primary', 'review' => 'warning', 'accepted' => 'success', 'done' => 'success'][$m['status']] ?? 'secondary';
 
-                    return WorkerOverview::item('#' . $m['id'], 'пациент ' . $m['patient_id'] . ($m['kind'] === 'document' ? ' · документ' : ' · исследование'),
+                    return WorkerOverview::item('#' . $m['id'], 'пациент ' . \common\components\patient\PatientMoid::of((int) $m['patient_id']) . ($m['kind'] === 'document' ? ' · документ' : ' · исследование'),
                         ($labels[$m['status']] ?? $m['status']) . ($stuck ? ' · сбой, будет повтор' : '') . ((int) $m['result_sent'] === 0 && !in_array($m['status'], ['uploaded', 'checking'], true) ? ' · порталу не сообщено' : ''),
                         $stuck ? 'danger' : $tone, $m['filename'] . ' · попыток ' . (int) $m['attempts'] . ($stuck && (int) $m['retry_after'] > time() ? ' · повтор через ' . ((int) $m['retry_after'] - time()) . ' с' : ''), (int) $m['created_at'], null,
                         in_array($m['status'], ['review', 'accepted', 'done', 'rejected', 'duplicate'], true) ? 100 : null, $m['error'],

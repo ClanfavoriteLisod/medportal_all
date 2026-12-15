@@ -41,7 +41,7 @@ $tone = ['info' => 'info', 'success' => 'success', 'warning' => 'warning', 'dang
                 <span class="badge text-bg-<?= $tone[$r->severity] ?? 'secondary' ?> mt-1">&nbsp;</span>
                 <div class="flex-grow-1">
                     <div class="<?= $unreadRow ? 'fw-bold' : '' ?>">
-                        <?php if ($r->patient_id): ?><span class="text-muted"><?= Html::encode($names[(int) $r->patient_id] ?? ('№' . $r->patient_id)) ?> · </span><?php endif; ?><?= Html::encode($t['title']) ?>
+                        <?php if ($r->patient_id): ?><span class="text-muted"><?= Html::encode($names[(int) $r->patient_id] ?? ('MOID ' . \common\components\patient\PatientMoid::of((int) $r->patient_id))) ?> · </span><?php endif; ?><?= Html::encode($t['title']) ?>
                     </div>
                     <?php if ($t['text'] !== ''): ?><div class="small text-muted"><?= Html::encode($t['text']) ?></div><?php endif; ?>
                     <div class="small text-muted"><?= Html::encode(date('d.m.Y H:i', (int) $r->created_at)) ?></div>

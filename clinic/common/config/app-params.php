@@ -17,4 +17,6 @@ return [
     // модуль «Обновление»: релизы GitHub Actions этого репозитория, набор клиники
     'update.repo' => 'ClanfavoriteLisod/medportal_all',
     'update.set' => 'medportal-install',
+    // пакет tasks: пациент задачи на страницах backend — по MOID
+    'tasks.patients' => \common\components\patient\PatientMoid::class,
 ];

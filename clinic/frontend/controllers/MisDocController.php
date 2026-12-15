@@ -61,7 +61,7 @@ class MisDocController extends StaffController
         } catch (\Throwable $e) {
             throw new NotFoundHttpException($e->getMessage());
         }
-        AuditLog::log('mis_document', $branch . ':' . $doc, AuditLog::ACTION_RUN, ['view' => [null, 'пациент #' . $patient->id]]);
+        AuditLog::log('mis_document', $branch . ':' . $doc, AuditLog::ACTION_RUN, ['view' => [null, 'пациент ' . $patient->moid]]);
 
         return Yii::$app->response->sendContentAsFile($r['pdf'], \common\components\misdoc\MisDocPdf::fileName((string) $patient->fullname, (string) $r['meta']['title'], $doc),
             ['mimeType' => 'application/pdf', 'inline' => true]);

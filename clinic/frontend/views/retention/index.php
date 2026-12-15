@@ -58,7 +58,7 @@ $this->params['breadcrumbs'][] = $this->title;
                 <tbody>
                 <?php foreach ($rows as $r): ?>
                     <tr>
-                        <td class="ps-3"><?= Html::a(Html::encode($names[$r['patient_id']] ?? ('№' . $r['patient_id'])), ['patient/view', 'id' => $r['patient_id']]) ?></td>
+                        <td class="ps-3"><?= Html::a(Html::encode($names[$r['patient_id']] ?? ('MOID ' . \common\components\patient\PatientMoid::of((int) $r['patient_id']))), ['patient/view', 'id' => $r['patient_id']]) ?></td>
                         <td class="small"><?= Html::encode($r['title']) ?></td>
                         <td><?= $r['kind'] === 'archive_removed'
                             ? '<span class="badge text-bg-secondary">' . Yii::t('medadmin', 'архив удалён по сроку хранения') . '</span> <span class="small text-muted">' . Html::encode(date('d.m.Y', (int) $r['item']->removed_at)) . '</span>'
