@@ -31,6 +31,12 @@ final class GuestLinks
     /** «Без срока» для самой записи ссылки: срок определяет архив исследования (то же значение, что на портале). */
     public const NO_EXPIRY = 2147483647;
 
+    /** Ссылки выдаёт, приостанавливает и возвращает система (следом за решением сотрудника или выкладкой): в журнале — «авто». */
+    private static function event(int $patientId, string $studyUid, string $action, string $detail): void
+    {
+        PatientEvent::auto(static fn () => PatientEvent::study($patientId, $studyUid, $action, $detail));
+    }
+
     /** Доступна ли выдача ссылок: нужен настроенный сервер портала. */
     public static function enabled(): bool
     {
@@ -72,7 +78,7 @@ final class GuestLinks
                     return null;
                 }
                 $link->updateAttributes(['revoked_at' => null, 'suspended_at' => null]);
-                PatientEvent::study((int) $patient->id, $studyUid, 'guest_link', Tr::src('ссылка на исследование снова действует (прежняя)'));
+                self::event((int) $patient->id, $studyUid, 'guest_link', Tr::src('ссылка на исследование снова действует (прежняя)'));
 
                 return $link;
             });
@@ -87,7 +93,7 @@ final class GuestLinks
             }
             $share = new PortalShare(['patient_id' => (int) $patient->id, 'study_uid' => $studyUid, 'source' => 'clinic', 'tag' => substr($hash, 0, 8), 'key_enc' => SecretBox::encrypt($key), 'created_at' => $now, 'expires_at' => self::NO_EXPIRY]);
             $share->save(false);
-            PatientEvent::study((int) $patient->id, $studyUid, 'guest_link', Tr::src('выдана ссылка на исследование'));
+            self::event((int) $patient->id, $studyUid, 'guest_link', Tr::src('выдана ссылка на исследование'));
 
             return $share;
         });
@@ -103,7 +109,7 @@ final class GuestLinks
         $n = PortalShare::updateAll(['suspended_at' => $now], ['and', ['patient_id' => $patient->id, 'study_uid' => $studyUid, 'revoked_at' => null, 'suspended_at' => null], ['>', 'expires_at', $now]]);
         PortalPublisher::studyDeleted($patient, $studyUid);
         if ($n > 0) {
-            PatientEvent::study((int) $patient->id, $studyUid, 'share_suspend', Tr::fmt('ссылки на исследование приостановлены ({n}): исследование скрыто', ['n' => $n]));
+            self::event((int) $patient->id, $studyUid, 'share_suspend', Tr::fmt('ссылки на исследование приостановлены ({n}): исследование скрыто', ['n' => $n]));
         }
     }
 
@@ -133,7 +139,7 @@ final class GuestLinks
             }
         }
         if ($back + $lost > 0) {
-            PatientEvent::study((int) $patient->id, $studyUid, 'share_resume', Tr::fmt('ссылки пациента на исследование: снова действуют {back}, закрыты (срок истёк или нет ключа) {lost}', ['back' => $back, 'lost' => $lost]));
+            self::event((int) $patient->id, $studyUid, 'share_resume', Tr::fmt('ссылки пациента на исследование: снова действуют {back}, закрыты (срок истёк или нет ключа) {lost}', ['back' => $back, 'lost' => $lost]));
         }
     }
 

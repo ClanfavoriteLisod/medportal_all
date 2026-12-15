@@ -171,7 +171,7 @@ class PatientController extends PatientBaseController
             foreach ($ids === [] ? [] : \common\models\User::find()->with('profile')->where(['id' => $ids])->all() as $u) {
                 $who[(int) $u->id] = (string) $u->displayName;
             }
-            $labels = \common\components\patient\EventText::labels((int) $patient->id, array_map(static fn ($e) => (string) $e->detail, $rows));
+            $labels = \common\components\patient\EventText::labels((int) $patient->id, array_merge(array_map(static fn ($e) => (string) $e->detail, $rows), array_map(static fn ($e) => $e->entity === \common\models\PatientEvent::STUDY ? (string) $e->entity_key : '', $rows)));
         } else {
             $names = \common\models\PortalActivity::names($rows);
         }
