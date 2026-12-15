@@ -1580,4 +1580,5 @@ return [
     'видео изменено: {title} ({fields})' => 'video changed: {title} ({fields})',
     'авто' => 'auto',
     'Сделано автоматически следом за действием сотрудника' => 'Done automatically following a staff action',
+    'В первичной карточке МИС у пациента не указан личный администратор.' => 'The patient\'s primary MIS record has no personal administrator.',
 ];

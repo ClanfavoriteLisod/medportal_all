@@ -18,6 +18,18 @@ use common\models\User;
 final class PatientAdmins
 {
     /**
+     * Личный администратор пациента — ответственный первичной карточки МИС (MOID карточки = MOID персоны).
+     *
+     * @return array{staff_id:?string,user:?User,name:?string,mapped:bool}|null null — первичной карточки нет; staff_id = null — администратор в МИС не указан
+     */
+    public static function primary(Patient $patient): ?array
+    {
+        $card = PatientMisCard::findOne(['patient_id' => (int) $patient->id, 'moid' => (string) $patient->moid]);
+
+        return $card === null ? null : (self::forCards([$card])[(int) $card->id] ?? null);
+    }
+
+    /**
      * @param PatientMisCard[] $cards
      * @return array<int,array{staff_id:?string,user:?User,name:?string,mapped:bool}> id карточки => администратор (staff_id = null — в МИС не указан)
      */

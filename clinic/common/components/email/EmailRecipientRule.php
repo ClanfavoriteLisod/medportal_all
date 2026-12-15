@@ -80,11 +80,7 @@ final class EmailRecipientRule
     /** @return array{0: ?string, 1: ?string} имя и почта ответственного администратора первичной карточки МИС */
     private static function personalAdmin(Patient $patient): array
     {
-        $card = \common\models\PatientMisCard::findOne(['patient_id' => (int) $patient->id, 'moid' => (string) $patient->moid]); // первичная: MOID карточки = MOID персоны
-        if ($card === null) {
-            return [null, null];
-        }
-        $a = PatientAdmins::forCards([$card])[(int) $card->id] ?? null;
+        $a = PatientAdmins::primary($patient);
         if ($a === null || $a['staff_id'] === null) {
             return [null, null];
         }
