@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "59058c6cb7fb5853bb60c22b4bdfcbdc",
+    "content-hash": "c40365aba32a2bc76b26d12c586b23a6",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "8d07ab29b8d5021c56859032b22584f9af4096df"
+                "reference": "0206300d0ba770cd6ea77d217f207fbd57b5ab6c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/414da1e2886048d94b9ab78d15bb163528846960",
-                "reference": "8d07ab29b8d5021c56859032b22584f9af4096df",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/0206300d0ba770cd6ea77d217f207fbd57b5ab6c",
+                "reference": "0206300d0ba770cd6ea77d217f207fbd57b5ab6c",
                 "shasum": ""
             },
             "require": {
@@ -1234,6 +1234,43 @@
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-dicomtools/issues"
             },
             "time": "2026-12-13T16:34:19+00:00"
+        },
+        {
+            "name": "medportal/documents",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:ClanfavoriteLisod/medportal-documents.git",
+                "reference": "08f8019c2a6cce1d73154fbd07836c5622dcab98"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-documents/zipball/08f8019c2a6cce1d73154fbd07836c5622dcab98",
+                "reference": "08f8019c2a6cce1d73154fbd07836c5622dcab98",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.2",
+                "medportal/core": "*",
+                "medportal/storage": "*",
+                "medportal/portal-link": "*",
+                "medportal/tasks": "*"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Medportal\\Documents\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "Документы пациента medportal (spec/DOCUMENTS.md): документ, версии, видимость пациенту, прикрепления (исследование, видео, выгрузка), публикация задачей, блок «Документы» карточки. Источник — поле документа (staff / patient / mis); внешняя сборка PDF (МИС) — BuildInterface.",
+            "support": {
+                "source": "https://github.com/ClanfavoriteLisod/medportal-documents/tree/main",
+                "issues": "https://github.com/ClanfavoriteLisod/medportal-documents/issues"
+            },
+            "time": "2026-12-15T21:00:00+02:00"
         },
         {
             "name": "medportal/google-sheets",
@@ -1577,12 +1614,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-tasks.git",
-                "reference": "ca344bc5de8191423179b151604051087cd8fbd6"
+                "reference": "0078ade9de9c585ca34b8d26ffff1d7917f707db"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-tasks/zipball/6475cb3fb600fa347bbef13c12bb0600c2d5a4d3",
-                "reference": "ca344bc5de8191423179b151604051087cd8fbd6",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-tasks/zipball/0078ade9de9c585ca34b8d26ffff1d7917f707db",
+                "reference": "0078ade9de9c585ca34b8d26ffff1d7917f707db",
                 "shasum": ""
             },
             "require": {

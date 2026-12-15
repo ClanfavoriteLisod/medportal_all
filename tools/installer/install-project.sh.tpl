@@ -878,7 +878,7 @@ if [[ "$PROJECT" == "clinic" ]]; then
         info "Позже: apt install ffmpeg. Без него записи видео остаются «ждёт подготовки» с ошибкой «программа ffmpeg не найдена»."
     fi
     info "Видео процедур (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@task-video ${NAME}-worker@task-cloud ${NAME}-worker@retention"
-    info "Воркер «Документы из МИС» (включить, когда модуль используется): systemctl enable --now ${NAME}-worker@misdoc-sync"
+    info "Документы пациента (публикация): systemctl enable --now ${NAME}-worker@task-docs"
     info "Выгрузка для описания (задачи): systemctl enable --now ${NAME}-worker@retention ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-ftp"
     info "Архив исследований для портала (задачи): systemctl enable --now ${NAME}-worker@task-pacs ${NAME}-worker@task-compress ${NAME}-worker@task-prepare ${NAME}-worker@task-archive ${NAME}-worker@task-cloud"
 fi

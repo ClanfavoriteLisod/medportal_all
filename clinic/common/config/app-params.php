@@ -19,6 +19,8 @@ return [
     'update.set' => 'medportal-install',
     // режим обслуживания: из локальной сети клиники сайт открыт (spec/BACKUP-UPDATE.md, 1.3); на сервере можно перекрыть в params-local.php
     'maintenance.allow_ips' => ['192.168.20.*'],
+    // пакет documents: журнал пациента, папка в хранилище, портал, SMS
+    'documents.hooks' => \common\components\document\ClinicDocumentHooks::class,
     // пакет tasks: пациент задачи на страницах backend — по MOID
     'tasks.patients' => \common\components\patient\PatientMoid::class,
 ];

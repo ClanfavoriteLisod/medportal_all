@@ -3,7 +3,7 @@
 Это правило действует для любого ИИ, который работает с Медпорталом (Claude в чате, Claude Code, ассистент в IDE). `CLAUDE.md` подключает этот файл.
 
 ## Где правда
-- **Правда — только git**: `ClanfavoriteLisod/medportal_all` (ветка `dev`) и 17 пакетов `ClanfavoriteLisod/medportal-<имя>` (ветка `main`).
+- **Правда — только git**: `ClanfavoriteLisod/medportal_all` (ветка `dev`) и 18 пакетов `ClanfavoriteLisod/medportal-<имя>` (ветка `main`).
 - Копии `STATE.md` и этого файла в Project (`claude/medportal-STATE.md`, `claude/medportal-AGENTS.md`) — запасные. Читать их можно, только когда GitHub недоступен.
 - Пересказ прошлого разговора, память ИИ, старые клоны и архивы — **не правда**. Если они расходятся с git, верно то, что в git.
 

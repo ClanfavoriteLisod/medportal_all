@@ -21,6 +21,13 @@ return [
                 'handout.document' => ['cabinet-login' => \common\components\cabinet\LoginBookletDoc::class, 'study' => \common\components\cabinet\StudyBookletDoc::class],
             ],
     ],
+    'document' => [
+        'blocks' => [
+                'medadmin.patient' => [
+                    'docs' => [\frontend\blocks\DocsBlock::class, 20],
+                ],
+            ],
+    ],
     'guide' => [
         'extensions' => [
                 'handout.doc' => ['guide' => \common\components\guide\GuideHandout::class],

@@ -1,6 +1,6 @@
 # Документы пациента — новая схема (ТЗ)
 
-Статус: согласовано 2026-12-15. Сделано: прежние документы и «Документы из МИС» удалены (этап 6 — первым, 2026-12-15). Не сделано: этапы 1–5.
+Статус: согласовано 2026-12-15. Сделано: прежние документы удалены (этап 6 — первым); этап 1 — пакет documents: таблицы, загрузка сотрудником, видимость, публикация задачей, вкладка «Документы» (2026-12-15, на dev не проверено). Не сделано: этапы 2–5, сроки хранения документов (`Retention`).
 
 **Исходные условия (Максим, 2026-12-13):**
 1. Документов в работе пока нет — старые данные не переносим, схему можно делать с нуля.
@@ -133,16 +133,15 @@ medportal-documents/src/            Medportal\Documents\  (имя = роль, п
   Retention.php        сроки хранения
   Finder.php           документы пациента; прикреплённые к исследованию, видео, выгрузке
   View.php             строка документа, тексты видимости и источника
-  Block.php            блок «Документы» карточки
   FileFetch.php        содержимое: с сервера, из облака или внешней сборкой
   ScanMerge.php        сканы → один PDF
   BuildInterface.php   внешняя сборка PDF (реализует МИС)
   Steps/               BuildStep, UploadStep, PortalStep (document.build, document.upload, document.portal), PublishTemplate
   Models/              Document, DocumentVersion, DocumentLink (типы — модуль «Списки», список document.types)
-  Frontend/            DocumentController (блок карточки, окна «Загрузить», «Взять из МИС»)
-  Module.php
-views/  migrations/  messages/  assets/
+  Module.php, settings.php, ActionException.php, HooksInterface.php + Hooks.php (что нужно от приложения: журнал, папка в хранилище, портал, SMS — параметр documents.hooks)
+migrations/
 ```
+Вкладка карточки и контроллер кабинета — **в клинике** (`frontend/blocks/DocsBlock`, `frontend/controllers/DocumentController`, вид `patient/_docs.php`; крючки — `common/components/document/ClinicDocumentHooks`), как у остальных вкладок: основа кабинета (`StaffController`, права действий) — клиника. Тексты — словари клиники `medadmin`.
 
 Источник `mis` — **в пакете `medportal/mis`** (раздел 6г): общее — `Medportal\Mis\Document\…` (правила, автозабор, воркер `mis-document-sync`), своё у каждой МИС — `Medportal\Mis\<МИС>\Document\…`. Модули «Исследования», «Видео», «Выгрузка для описания» объявляют свои виды прикреплений в паспорте `medportal.php` (точка `document.link`: вид, подпись, как найти объект) — без классов; документы о них не знают.
 

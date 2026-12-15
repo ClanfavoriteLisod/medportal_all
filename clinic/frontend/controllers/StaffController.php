@@ -86,6 +86,11 @@ abstract class StaffController extends SecuredController
             'restore' => ['post'],
             'set-expiry' => ['post'],
             'add' => ['post'],
+            'upload' => ['post'],
+            'replace' => ['post'],
+            'update' => ['post'],
+            'show' => ['post'],
+            'retry' => ['post'],
         ]);
 
         return $behaviors;
