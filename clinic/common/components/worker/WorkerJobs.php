@@ -108,14 +108,15 @@ final class WorkerJobs
         }
         $u->status = \common\components\upload\UploadStatus::CHECKING;
         $u->attempts = 0;
-        $u->retry_after = null;
+        $u->error = null;
         $u->reason = null;
         $u->patient_reason = null;
         $u->result_sent = 0; // портал узнает, что проверка снова идёт, а потом получит итог
         $u->updated_at = time();
         $u->save(false);
+        $task = \Medportal\PortalIntake\File\Tasks::start($u);
 
-        return 'Отправка #' . $id . ' поставлена на проверку: воркер возьмёт её в ближайший проход.';
+        return 'Отправка #' . $id . ' поставлена на проверку заново: задача #' . $task->id . '.';
     }
 
     private static function notification(int $id, string $op): string

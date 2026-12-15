@@ -127,8 +127,8 @@ final class WorkerJobList
                     $tone = ['failed' => 'danger', 'rejected' => 'danger', 'uploaded' => 'info', 'checking' => 'primary', 'review' => 'warning', 'accepted' => 'success', 'done' => 'success'][$m['status']] ?? 'secondary';
 
                     return WorkerOverview::item('#' . $m['id'], 'пациент ' . \common\components\patient\PatientMoid::of((int) $m['patient_id']) . ($m['kind'] === 'document' ? ' · документ' : ' · исследование'),
-                        ($labels[$m['status']] ?? $m['status']) . ($stuck ? ' · сбой, будет повтор' : '') . ((int) $m['result_sent'] === 0 && !in_array($m['status'], ['uploaded', 'checking'], true) ? ' · порталу не сообщено' : ''),
-                        $stuck ? 'danger' : $tone, $m['filename'] . ' · попыток ' . (int) $m['attempts'] . ($stuck && (int) $m['retry_after'] > time() ? ' · повтор через ' . ((int) $m['retry_after'] - time()) . ' с' : ''), (int) $m['created_at'], null,
+                        ($labels[$m['status']] ?? $m['status']) . ($stuck ? ' · сбой проверки (задача)' : '') . ((int) $m['result_sent'] === 0 && !in_array($m['status'], ['uploaded', 'checking'], true) ? ' · порталу не сообщено' : ''),
+                        $stuck ? 'danger' : $tone, $m['filename'] . ($m['task_id'] ? ' · задача #' . (int) $m['task_id'] : ''), (int) $m['created_at'], null,
                         in_array($m['status'], ['review', 'accepted', 'done', 'rejected', 'duplicate'], true) ? 100 : null, $m['error'],
                         $canRetry ? WorkerJobs::actions('portal-intake', $stuck ? 'stuck' : 'failed') : []);
                 }, false];

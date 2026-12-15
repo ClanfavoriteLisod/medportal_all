@@ -35,6 +35,22 @@ use yii\db\ActiveRecord;
  */
 class PatientUpload extends ActiveRecord
 {
+    /**
+     * Из каких состояний портала допустим переход. Решения мед.администратора (рассматривает / принято / перенесено / отклонено) клиника передаёт порталу
+     * не каждое, а текущее: пока воркер не успел отправить, администратор мог принять, отклонить и вернуть на рассмотрение. Поэтому между этими четырьмя
+     * состояниями допустим любой переход; устаревшее сообщение отсекает не порядок, а то, что пациент отменил отправку или она уже в другой ветке.
+     */
+    private const DECISIONS = [UploadStatus::REVIEW, UploadStatus::ACCEPTED, UploadStatus::DONE, UploadStatus::REJECTED];
+    private const FROM = [
+        UploadStatus::CHECKING => [UploadStatus::UPLOADED, UploadStatus::CHECKING],
+        UploadStatus::REVIEW => [UploadStatus::UPLOADED, UploadStatus::CHECKING, ...self::DECISIONS],
+        UploadStatus::ACCEPTED => [UploadStatus::UPLOADED, UploadStatus::CHECKING, ...self::DECISIONS],
+        UploadStatus::DONE => [UploadStatus::UPLOADED, UploadStatus::CHECKING, ...self::DECISIONS],
+        UploadStatus::REJECTED => [UploadStatus::UPLOADED, UploadStatus::CHECKING, ...self::DECISIONS],
+        UploadStatus::DUPLICATE => [UploadStatus::UPLOADED, UploadStatus::CHECKING, UploadStatus::DUPLICATE],
+        UploadStatus::FAILED => [UploadStatus::UPLOADED, UploadStatus::CHECKING, UploadStatus::FAILED],
+    ];
+
     public static function tableName()
     {
         return '{{%patient_upload}}';
@@ -57,5 +73,42 @@ class PatientUpload extends ActiveRecord
     public function statusLabel(): string
     {
         return UploadStatus::labelsPatient()[$this->status] ?? $this->status;
+    }
+
+    /**
+     * Состояние от клиники (команда intake.file.status, пакет portal-intake): применить, если не устарело.
+     *
+     * @param array{uid:string,status:string,reason?:string|null,code?:string|null} $d
+     * @return string applied | unchanged | ignored
+     */
+    public static function applyStatus(array $d): string
+    {
+        $u = self::findOne(['upload_uid' => $d['uid']]);
+        if ($u === null) {
+            return 'ignored'; // портал такой отправки не знает (пациент удалён) — не ошибка
+        }
+        if ($u->status === $d['status']) {
+            if ($d['status'] === UploadStatus::REJECTED && ($u->reason_code ?? null) !== ($d['code'] ?? null)) { // отказ остался, но исправить уже нельзя (файл убран по сроку)
+                $u->reason_code = $d['code'] ?? null;
+                $u->reason = $d['reason'] ?? $u->reason;
+                $u->updated_at = time();
+                $u->save(false);
+
+                return 'applied';
+            }
+
+            return 'unchanged';
+        }
+        if (!in_array($u->status, self::FROM[$d['status']] ?? [], true)) {
+            return 'ignored'; // пациент отменил или состояние уже дальше — старое сообщение игнорируется
+        }
+        $u->status = $d['status'];
+        $failed = in_array($d['status'], [UploadStatus::REJECTED, UploadStatus::DUPLICATE, UploadStatus::FAILED], true);
+        $u->reason = $failed ? ($d['reason'] ?? null) : null;
+        $u->reason_code = $d['status'] === UploadStatus::REJECTED && ($d['code'] ?? null) !== null ? $d['code'] : null;
+        $u->updated_at = time();
+        $u->save(false);
+
+        return 'applied';
     }
 }

@@ -1471,4 +1471,9 @@ return [
     'Документы, прикреплённые к отмеченным исследованиям, отмечаются сами — отметку можно снять. Отмеченное ляжет в папку «Документы» архива.' => 'Documents attached to the selected studies are selected automatically — you can clear them. Selected files go to the “Documents” folder of the archive.',
     'Отмеченное ляжет в папку «Документы» архива.' => 'Selected files go to the “Documents” folder of the archive.',
     'документов: {n}' => 'documents: {n}',
+    'Проверка документа' => 'Document check',
+    'Проверка архива' => 'Archive check',
+    'Скачать из буфера' => 'Download from buffer',
+    'Проверка отменена в задаче.' => 'Check cancelled in the task.',
+    'Скачанного файла нет на сервере клиники ({path}): повторите задачу с начала.' => 'The downloaded file is not on the clinic server ({path}): restart the task from the beginning.',
 ];

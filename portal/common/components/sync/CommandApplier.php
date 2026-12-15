@@ -111,6 +111,9 @@ final class CommandApplier
                 case PortalCommand::VIDEO_UPSERT:
                     $this->video($envelope['payload']);
                     break;
+                case PortalCommand::INTAKE_FILE_STATUS:
+                    \common\models\PatientUpload::applyStatus($envelope['payload']); // устаревшее или неизвестное — не ошибка
+                    break;
                 case PortalCommand::VIDEO_DELETE:
                     \common\models\Video::deleteAll(['video_uid' => (string) $envelope['payload']['video_uid']]); // документы под видео — каскадом; неизвестное видео — не ошибка
                     break;
