@@ -55,7 +55,7 @@
 - Перед каждой своей задачей обновлять `dev` с GitHub. Слитые ветки не удалять без его слова; удалить ветку на GitHub я не могу (push --delete → HTTP 403 из этой среды) — удаляет Максим (`git push origin --delete <ветка>` или кнопка на GitHub).
 - Автор коммитов Максима: `ClanfavoriteLisod <clanfavorite@lisod.ua>`.
 - **Теги** версий `v*` ставит `tools/release.sh` (запускает Максим); отсюда push тегов — 403. Старые точки отката (`before-modules`, `step-b-done`, `core-fork-base`) — `GIT.md`, «Версии (теги)».
-- Коммиты пакетов — из их клонов `vendor/medportal/<имя>`, затем `composer.lock` корня — на машине Максима (`tools/lock.sh`).
+- Коммиты пакетов — из их клонов `vendor/medportal/<имя>`; затем записать новые коммиты пакетов в `composer.lock` корня (`dev`): у Максима — `tools/lock.sh` или `merge.sh`, у ИИ — правкой ссылок (`source.reference` пакета) и проверкой `php tools/pkg.php check dev`. В `main` `composer.lock` меняет только выпуск (теги).
 
 ## После каждой своей задачи
 - Запись в журнал `STATE.md` (сверху). Если поменялись правила или поведение — поправить соответствующий раздел и ТЗ.
