@@ -10,6 +10,7 @@
 5. Разные МИС: Doctor Eleks (сделано — документ собирается из HTML по шаблону МИС, с шапкой, подвалом и настройками шаблона), ARIA (документы — RTF-текст в поле таблицы, в странной кодировке, похоже CP855; шаблонов и настраиваемых шапок нет).
 6. Файлы не дублировать (2026-12-13): загруженные — на сервере только до публикации (потом удаляются, настройка); документы МИС у нас не хранятся — только где их взять, PDF собирается при необходимости.
 7. Загрузки пациента — через буфер портала: клиника забирает, мед.администратор решает; настройки — публиковать ли принятое, когда удалять из буфера и т. п. Документы — как есть; своя шапка — возможно позже.
+12. (2026-12-15) Типы документов — модуль «Списки» (`document.types`), своей таблицы `document_type` нет. Со старыми документами не связываемся: делаем так, будто их нет; старый код удаляется последним этапом.
 11. (2026-12-15) Таблицы МИС общие (`mis_document*`); то, что есть только у одной МИС, — с её именем: шаблоны Doctor Eleks — `mis_document_doctoreleks_template`.
 10. (2026-12-15) О решении по загрузке пациента — только статус на портале, без писем и SMS; остальные значения по умолчанию раздела 3а — как предложено.
 9. (2026-12-15) Документов на prod нет — без переноса. Названия — строго по `spec/NAMING.md` и `spec/PACKAGES.md`; интерфейс — по тому, что описывает, + `Interface` (как в Yii), отдельных ролей Adapter / Source / Target нет.
@@ -137,8 +138,7 @@ medportal-documents/src/            Medportal\Documents\  (имя = роль, п
   ScanMerge.php        сканы → один PDF
   BuildInterface.php   внешняя сборка PDF (реализует МИС)
   Steps/               BuildStep, UploadStep, PortalStep (document.build, document.upload, document.portal), PublishTemplate
-  Models/              Document, DocumentVersion, DocumentLink, DocumentType
-  Backend/             TypeController (типы документов)
+  Models/              Document, DocumentVersion, DocumentLink (типы — модуль «Списки», список document.types)
   Frontend/            DocumentController (блок карточки, окна «Загрузить», «Взять из МИС»)
   Module.php
 views/  migrations/  messages/  assets/
@@ -188,10 +188,10 @@ medportal/uploads   medportal/mis (misdoc)   модули «Исследован
 
 | Таблица | Что | Главные поля |
 | --- | --- | --- |
-| `document` | документ | uid, patient_id, type_id, title, doc_date, comment, source (`staff` / `patient` / `mis`), source_ref, version, **visibility** (`visible` / `pending` / `hidden` / `error`), **visibility_reason**, visibility_at, storage_code, storage_key, cloud_version, cloud_at, expires_at, retention_state, open_count, created_by/at, deleted_by/at |
+| `document` | документ | uid, patient_id, type (код из списка `document.types`), title, doc_date, comment, source (`staff` / `patient` / `mis`), source_ref, version, **visibility** (`visible` / `pending` / `hidden` / `error`), **visibility_reason**, visibility_at, storage_code, storage_key, cloud_version, cloud_at, expires_at, retention_state, open_count, created_by/at, deleted_by/at |
 | `document_version` | версии | document_id, version, origin (`upload` / `replace` / `source_change`), filename, mime, size, sha256, local_path (пусто — файла на сервере нет: выгружен и удалён, или документ МИС), source_hash (МИС: отпечаток), created_by/at |
 | `document_link` | прикрепления | document_id, target (`study` / `video` / `export`), target_id (StudyInstanceUID / id видео / id выгрузки), linked_by/at; уникально (document_id, target, target_id) |
-| `document_type` | типы (общие) | code, title_uk/ru/en, sort, active |
+| (типы) | **модуль «Списки» основы**: список `document.types` (вид «Значения»: код → подпись uk/ru/en), страница — backend «Списки»; своей таблицы нет | в `document.type` — код из списка |
 
 **Пакет uploads (модуль `upload`) — его таблицы в его миграциях, пакет documents о них не знает:** `upload` (была `patient_upload`: отправка пациента — вид `document` / `study`, состояние, буфер, решение, кто решил, `document_id`), `upload_study` (была `patient_upload_study`).
 
@@ -255,4 +255,4 @@ medportal-mis/src/                  Medportal\Mis\
 3. ~~Документы в архив~~ — решено: отмечать вручную или сразу отмечать прикреплённые к выбранным исследованиям (настройка); можно добавить файл только для выгрузки и взять документ из МИС не из карточки (настройки); блок — по праву `study_export.documents` (раздел 5а).
 4. ~~Один документ к нескольким~~ — можно (раздел 5), функционал не урезаем.
 5. ~~Загрузки пациента: решение администратора~~ — решено: да, через буфер (раздел 3а).
-6. ~~Типы документов~~ — общие для всех источников (справочник в backend).
+6. ~~Типы документов~~ — общие для всех источников; справочник — модуль «Списки» (`document.types`), решено 2026-12-15.
