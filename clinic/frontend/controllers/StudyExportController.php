@@ -8,6 +8,7 @@ use common\models\StudyExport;
 use Yii;
 use yii\data\ActiveDataProvider;
 use yii\web\NotFoundHttpException;
+use yii\web\UploadedFile;
 
 /**
  * Выгрузка исследований для описания (spec/STUDY-EXPORT.md): «Выгрузить для описания» из карточки пациента (галочки у исследований),
@@ -37,8 +38,11 @@ class StudyExportController extends PatientBaseController
     {
         $p = $this->findPatient($patient);
         $req = Yii::$app->request;
+        $docs = Yii::$app->user->can('study_export.documents'); // блок «Документы для врача» — по своему праву
+        $files = $docs ? array_map(static fn (UploadedFile $f) => [$f->tempName, $f->name], UploadedFile::getInstancesByName('doc_files')) : [];
         try {
-            StudyExportService::create($p, (array) $req->post('iuids', []), (int) Yii::$app->user->id, (int) $req->post('recipient') ?: null, (string) $req->post('comment', ''));
+            StudyExportService::create($p, (array) $req->post('iuids', []), (int) Yii::$app->user->id, (int) $req->post('recipient') ?: null, (string) $req->post('comment', ''),
+                $docs ? (array) $req->post('doc_ids', []) : [], $files);
             Yii::$app->session->setFlash('success', Yii::t('medadmin', 'Выгрузка для описания создана: исследования скачиваются, письмо придёт, когда архив будет на сервере. Ход — в «Мои выгрузки».'));
         } catch (ActionException $e) {
             Yii::$app->session->setFlash('danger', $e->getMessage());

@@ -17,7 +17,7 @@ use Yii;
 final class StudyExportSteps
 {
     /** Вес шага задачи в общей полосе (нормируется по включённым шагам). */
-    private const TASK_WEIGHTS = ['pacs.download' => 35, 'dicom.compress' => 20, 'dicom.dicomdir' => 3, 'dicom.viewer' => 12, 'export.pack' => 10, 'export.ftp' => 17, 'export.mail' => 3];
+    private const TASK_WEIGHTS = ['pacs.download' => 35, 'dicom.compress' => 20, 'dicom.dicomdir' => 3, 'dicom.viewer' => 12, 'export.docs' => 3, 'export.pack' => 10, 'export.ftp' => 17, 'export.mail' => 3];
 
     public static function of(StudyExport $e): array
     {

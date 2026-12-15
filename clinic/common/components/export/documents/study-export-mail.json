@@ -60,6 +60,18 @@
     },
     {
      "type": "text",
+     "if": "documents",
+     "set": {
+      "text": {
+       "uk": "Документи (папка «{docs_folder}» архіву):\n{documents}",
+       "ru": "Документы (папка «{docs_folder}» архива):\n{documents}",
+       "en": "Documents (folder “{docs_folder}” in the archive):\n{documents}"
+      },
+      "style": "normal"
+     }
+    },
+    {
+     "type": "text",
      "if": "comment",
      "set": {
       "text": {

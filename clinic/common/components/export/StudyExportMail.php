@@ -8,6 +8,7 @@ use common\components\handout\tpl\Tpl;
 use common\components\handout\tpl\TplDoc;
 use common\components\mail\MailAccounts;
 use common\models\StudyExport;
+use common\models\StudyExportDocument;
 use common\models\StudyExportItem;
 use common\models\User;
 use Yii;
@@ -56,6 +57,7 @@ final class StudyExportMail
                 $v = $data['vars'];
                 $msg->setSubject('Исследования для описания: ' . $v['patient'])->setTextBody(
                     "Пациент: {$v['patient']} (MOID {$v['moid']}), дата рождения {$v['dob']}.\nИсследования ({$v['count']}):\n{$v['studies']}\n\n"
+                    . ($v['documents'] !== '' ? "Документы (папка «{$v['docs_folder']}» архива):\n{$v['documents']}\n\n" : '')
                     . "Скачать: {$v['link']}\nАрхив доступен до {$v['until']}." . ($v['comment'] !== '' ? "\n\nКомментарий: {$v['comment']}" : '')
                 );
             }
@@ -82,6 +84,7 @@ final class StudyExportMail
         $items = $e->items;
         $until = $e->expires_at ? date('d.m.Y H:i', (int) $e->expires_at) : '';
         $author = (string) (User::findOne($e->created_by)?->getDisplayName() ?? '');
+        $docs = implode("\n", array_map(static fn (StudyExportDocument $d): string => '- ' . $d->name, $e->documents));
 
         return [
             'vars' => [
@@ -90,8 +93,9 @@ final class StudyExportMail
                 'studies' => implode("\n", array_map(static fn (StudyExportItem $it): string => '- ' . $it->line(), $items)),
                 'link' => (string) $e->link, 'until' => $until, 'size' => sprintf('%.1f МБ', (int) $e->size / 1048576),
                 'author' => $author, 'comment' => (string) $e->comment, 'today' => date('d.m.Y'),
+                'documents' => $docs, 'docs_folder' => StudyExportArchive::docsFolder(),
             ],
-            'flags' => ['comment' => (string) $e->comment !== '', 'until' => $until !== '', 'author' => $author !== ''],
+            'flags' => ['comment' => (string) $e->comment !== '', 'until' => $until !== '', 'author' => $author !== '', 'documents' => $docs !== ''],
             'contacts' => ['phones' => [], 'admin' => null],
         ];
     }

@@ -4,19 +4,24 @@ declare(strict_types=1);
 
 namespace common\components\export;
 
+use Medportal\Documents as Docs;
 use Medportal\Tasks;
 use common\components\action\ActionException;
+use common\components\export\steps\ExportDocsStep;
 use common\components\export\steps\StudyExportTemplate;
 use common\components\i18n\Tr;
 use common\components\notify\StaffContacts;
 use common\components\pacs\PacsStudyFinder;
 use common\components\storage\StorageRegistry;
+use common\components\sync\PortalCommand;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\PatientMisCard;
 use common\models\StudyExport;
+use common\models\StudyExportDocument;
 use common\models\StudyExportItem;
 use common\models\User;
+use common\modules\ModuleRegistry;
 use Yii;
 
 /**
@@ -37,9 +42,11 @@ final class StudyExportService
 
     /**
      * @param string[] $iuids StudyInstanceUID исследований пациента (одна выгрузка — один пациент)
+     * @param int[] $docIds документы пациента для врача (папка «Документы» архива; право study_export.documents проверяет вызвавший)
+     * @param list<array{0:string,1:string}> $files свои файлы только для этой выгрузки: [временный путь, исходное имя]
      * @throws ActionException
      */
-    public static function create(Patient $patient, array $iuids, int $userId, ?int $recipientId, string $comment = ''): StudyExport
+    public static function create(Patient $patient, array $iuids, int $userId, ?int $recipientId, string $comment = '', array $docIds = [], array $files = []): StudyExport
     {
         $iuids = array_values(array_unique(array_filter(array_map('strval', $iuids))));
         if ($iuids === []) {
@@ -66,15 +73,59 @@ final class StudyExportService
             }
             $rows[] = $byIuid[$iuid];
         }
-        return self::createTask($patient, $rows, $userId, $recipientId, $email, $comment);
+        return self::createTask($patient, $rows, $userId, $recipientId, $email, $comment, self::documents($patient, $docIds, $files));
+    }
+
+    /**
+     * Документы для врача (spec/DOCUMENTS.md, раздел 5а): документы карточки пациента и свои файлы выгрузки — проверены, с именами в архиве.
+     *
+     * @return list<array{document_id:?int,name:string,file:?string,size:?int}>
+     * @throws ActionException
+     */
+    private static function documents(Patient $patient, array $docIds, array $files): array
+    {
+        $docIds = array_values(array_unique(array_filter(array_map('intval', $docIds))));
+        if ($docIds === [] && $files === []) {
+            return [];
+        }
+        if (!ModuleRegistry::isEnabled('document')) {
+            throw new ActionException(Yii::t('medadmin', 'Модуль «Документы» выключен.'));
+        }
+        $out = [];
+        $taken = [];
+        $name = static function (string $n) use (&$taken): string {
+            $n = ExportDocsStep::uniqueName($n, $taken);
+            $taken[] = mb_strtolower($n);
+
+            return $n;
+        };
+        foreach ($docIds as $id) {
+            $d = Docs\Finder::one((int) $patient->id, $id) ?? throw new ActionException(Yii::t('medadmin', 'Документ не найден у этого пациента.'));
+            $ext = PortalCommand::DOC_MIME[(string) $d->current?->mime] ?? 'pdf';
+            $out[] = ['document_id' => (int) $d->id, 'name' => $name(Docs\FileRule::cleanName(Docs\View::title($d) . '.' . $ext, $ext)), 'file' => null, 'size' => $d->current?->size];
+        }
+        if ($files !== [] && !(bool) Yii::$app->settings->get('study_export.docs_own')) {
+            throw new ActionException(Yii::t('medadmin', 'Свои файлы в выгрузку добавлять нельзя (Модули → Выгрузка для описания).'));
+        }
+        foreach ($files as [$tmp, $orig]) {
+            try {
+                $f = Docs\FileRule::inspect((string) $tmp, (string) $orig, Docs\Actions::maxBytes());
+            } catch (Docs\ActionException $e) {
+                throw new ActionException((string) $orig . ': ' . $e->getMessage());
+            }
+            $out[] = ['document_id' => null, 'name' => $name($f['filename']), 'file' => (string) $tmp, 'size' => $f['size']];
+        }
+
+        return $out;
     }
 
     /**
      * Выгрузка задачей (spec/TASKS.md): запись выгрузки (результат) и задача «Выгрузка исследований для рентгенолога» с исследованиями.
      *
      * @param list<array<string,mixed>> $rows строки PACS отмеченных исследований
+     * @param list<array{document_id:?int,name:string,file:?string,size:?int}> $docs документы для врача (self::documents)
      */
-    private static function createTask(Patient $patient, array $rows, int $userId, int $recipientId, string $email, string $comment): StudyExport
+    private static function createTask(Patient $patient, array $rows, int $userId, int $recipientId, string $email, string $comment, array $docs = []): StudyExport
     {
         $tx = Yii::$app->db->beginTransaction();
         try {
@@ -103,11 +154,25 @@ final class StudyExportService
             $task = Tasks\Engine::create(StudyExportTemplate::KIND, [
                 'patient_id' => (int) $patient->id, 'created_by' => $userId, 'ref_type' => 'study_export', 'ref_id' => (int) $e->id,
                 'title' => mb_strimwidth(implode(', ', $labels), 0, 255, '…'),
-            ], $items);
+            ], $items, array_merge((new StudyExportTemplate())->params(), ['docs' => count($docs)]));
             $e->updateAttributes(['task_id' => (int) $task->id]);
+            $own = $task->workdir . '/own';
+            foreach ($docs as $i => $d) {
+                $path = null;
+                if ($d['file'] !== null) { // свой файл — в папку задачи: удалится вместе с ней
+                    $path = Tasks\Files::ensure($own) . '/' . ($i + 1) . '_' . $d['name'];
+                    if (!@rename($d['file'], $path) && !@copy($d['file'], $path)) {
+                        throw new \RuntimeException('Не удалось положить файл «' . $d['name'] . '» в папку задачи.');
+                    }
+                }
+                (new StudyExportDocument(['export_id' => $e->id, 'document_id' => $d['document_id'], 'name' => $d['name'], 'path' => $path, 'size' => $d['size']]))->save(false);
+            }
             $tx->commit();
         } catch (\Throwable $ex) {
             $tx->rollBack();
+            if (isset($task)) {
+                Tasks\Files::remove((string) $task->workdir);
+            }
             throw $ex;
         }
         PatientEvent::log((int) $patient->id, 'export', (string) $e->id, 'create', Tr::fmt('выгрузка для описания: {n} иссл., письмо — {to}', ['n' => count($rows), 'to' => $email]));

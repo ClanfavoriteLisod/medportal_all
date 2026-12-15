@@ -99,6 +99,7 @@ return [
                 // задача «Выгрузка исследований для рентгенолога» и её общие шаги (spec/TASKS.md); шаги исследований — у модуля pacs
                 'task.template' => ['study_export' => \common\components\export\steps\StudyExportTemplate::class],
                 'task.step' => [
+                    'export.docs' => \common\components\export\steps\ExportDocsStep::class,
                     'export.pack' => \common\components\export\steps\ExportPackStep::class,
                     'export.ftp' => \common\components\export\steps\ExportFtpStep::class,
                     'export.mail' => \common\components\export\steps\ExportMailStep::class,

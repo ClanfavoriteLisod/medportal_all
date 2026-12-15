@@ -34,6 +34,7 @@ use yii\db\ActiveRecord;
  *
  * @property-read Patient $patient
  * @property-read StudyExportItem[] $items
+ * @property-read StudyExportDocument[] $documents документы для врача (папка «Документы» архива)
  * @property-read User|null $creator
  * @property-read User|null $recipient
  */
@@ -61,6 +62,11 @@ class StudyExport extends ActiveRecord
     public function getItems()
     {
         return $this->hasMany(StudyExportItem::class, ['export_id' => 'id'])->orderBy(['study_date' => SORT_DESC, 'id' => SORT_ASC]);
+    }
+
+    public function getDocuments()
+    {
+        return $this->hasMany(StudyExportDocument::class, ['export_id' => 'id'])->orderBy(['id' => SORT_ASC]);
     }
 
     /** Задача выгрузки (новый путь); null — прежний путь или задачу уже убрала уборка. */

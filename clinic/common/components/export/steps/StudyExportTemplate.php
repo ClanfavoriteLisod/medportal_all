@@ -48,6 +48,7 @@ final class StudyExportTemplate implements Tasks\Template
             ['kind' => 'dicom.compress', 'per' => 'item', 'enabled' => RecompressFormat::codec((string) ($params['recompress'] ?? '')) !== null, 'why' => '«Сжимать снимки» — нет'],
             ['kind' => 'dicom.dicomdir', 'per' => 'item', 'enabled' => (bool) ($params['dicomdir'] ?? false), 'why' => '«Класть DICOMDIR» выключено'],
             ['kind' => 'dicom.viewer', 'per' => 'item', 'enabled' => (bool) ($params['viewer'] ?? false), 'why' => '«Класть браузерный просмотрщик» выключено'],
+            ['kind' => 'export.docs', 'per' => 'task', 'enabled' => (int) ($params['docs'] ?? 0) > 0, 'why' => 'документов для врача нет'],
             ['kind' => 'export.pack', 'per' => 'task'],
             ['kind' => 'export.ftp', 'per' => 'task'],
             ['kind' => 'export.mail', 'per' => 'task'],

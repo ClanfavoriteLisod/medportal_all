@@ -6,7 +6,7 @@ use yii\helpers\Html;
 
 /**
  * Вкладка «Выгрузка для описания» карточки (ExportBlock; spec/STUDY-EXPORT.md): компактная таблица исследований PACS по всем MOID пациента
- * с галочками, кому письмо, комментарий, «Выгрузить для описания», прежние выгрузки пациента. Галочки — assets/js/study-export.js.
+ * с галочками, «Документы для врача» (по праву), кому письмо, комментарий, «Выгрузить для описания», прежние выгрузки пациента. Галочки — assets/js/study-export.js.
  */
 
 /** @var yii\web\View $this */
@@ -14,6 +14,7 @@ use yii\helpers\Html;
 /** @var array{configured:bool,ids:string[],studies:array,error:?string,warnings?:string[]} $pacs */
 /** @var StudyExport[] $exports прежние выгрузки пациента */
 /** @var array<int,string> $recipients кому можно отправить письмо */
+/** @var Medportal\Documents\Models\Document[]|null $docs документы пациента для блока «Документы для врача»; null — блока нет (нет права) */
 
 $fmt = Yii::$app->formatter;
 $date = static function (?string $v): string {
@@ -34,7 +35,7 @@ foreach (array_reverse($exports) as $e0) {
         <div class="card"><div class="card-body text-muted"><?= Yii::t('medadmin', 'Исследований не найдено.') ?></div></div>
     <?php else: ?>
         <?php foreach ($pacs['warnings'] ?? [] as $w): ?><div class="alert alert-warning py-2"><?= Html::encode($w) ?></div><?php endforeach; ?>
-        <?= Html::beginForm(['/study-export/create', 'patient' => $patient->id], 'post', ['id' => 'se-form']) ?>
+        <?= Html::beginForm(['/study-export/create', 'patient' => $patient->id], 'post', ['id' => 'se-form', 'enctype' => 'multipart/form-data']) ?>
         <div class="card mb-3"><div class="card-body">
             <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr>
@@ -59,6 +60,30 @@ foreach (array_reverse($exports) as $e0) {
                 </tbody>
             </table></div>
         </div></div>
+        <?php if ($docs !== null): $own = (bool) Yii::$app->settings->get('study_export.docs_own'); ?>
+        <div class="card mb-3" id="se-docs" data-auto="<?= Yii::$app->settings->get('study_export.docs_auto') ? '1' : '0' ?>"><div class="card-body">
+            <h2 class="h6"><?= Yii::t('medadmin', 'Документы для врача') ?></h2>
+            <?php if ($docs === []): ?>
+                <div class="small text-muted mb-2"><?= Yii::t('medadmin', 'У пациента нет документов.') ?></div>
+            <?php else: ?>
+                <?php foreach ($docs as $d): $sid = 'se-doc-' . (int) $d->id;
+                    $studies = array_values(array_map(static fn ($l) => (string) $l->target_id, array_filter($d->links, static fn ($l) => $l->target === 'study'))); ?>
+                    <div class="form-check small">
+                        <input type="checkbox" class="form-check-input se-doc" name="doc_ids[]" value="<?= (int) $d->id ?>" id="<?= $sid ?>" data-studies="<?= Html::encode(json_encode($studies)) ?>">
+                        <label class="form-check-label" for="<?= $sid ?>"><?= Html::encode(\Medportal\Documents\View::title($d)) ?>
+                            <span class="text-muted">· <?= Html::encode(\Medportal\Documents\View::typeLabel($d)) ?><?= $studies !== [] ? ' · ' . Yii::t('medadmin', 'прикреплён к исследованию') : '' ?></span></label>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+            <?php if ($own): ?>
+                <div class="mt-2"><label class="form-label small mb-1"><?= Yii::t('medadmin', 'Свои файлы только для этой выгрузки (в карточку не попадут)') ?></label>
+                    <input type="file" name="doc_files[]" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="form-control form-control-sm"></div>
+            <?php endif; ?>
+            <div class="form-text"><?= Yii::$app->settings->get('study_export.docs_auto')
+                ? Yii::t('medadmin', 'Документы, прикреплённые к отмеченным исследованиям, отмечаются сами — отметку можно снять. Отмеченное ляжет в папку «Документы» архива.')
+                : Yii::t('medadmin', 'Отмеченное ляжет в папку «Документы» архива.') ?></div>
+        </div></div>
+        <?php endif; ?>
         <div class="card mb-3"><div class="card-body"><div class="row g-2 align-items-end">
             <div class="col-lg-4"><label class="form-label small mb-1"><?= Yii::t('medadmin', 'Кому письмо') ?></label>
                 <?= Html::dropDownList('recipient', (int) Yii::$app->user->id, $recipients, ['class' => 'form-select']) ?></div>

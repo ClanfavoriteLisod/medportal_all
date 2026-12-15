@@ -7,6 +7,7 @@ namespace frontend\blocks;
 
 use common\components\export\StudyExportService;
 use common\models\StudyExport;
+use common\modules\ModuleRegistry;
 use frontend\components\PatientCard;
 use Yii;
 use yii\web\View;
@@ -32,10 +33,13 @@ final class ExportBlock extends PatientBlock
     public function render(View $view, object $ctx): string
     {
         $p = $ctx->patient;
-        $exports = StudyExport::find()->where(['patient_id' => $p->id])->with(['items'])->orderBy(['id' => SORT_DESC])->limit(20)->all();
+        $exports = StudyExport::find()->where(['patient_id' => $p->id])->with(['items', 'documents'])->orderBy(['id' => SORT_DESC])->limit(20)->all();
+        // «Документы для врача» — по праву study_export.documents и при включённом модуле «Документы» (spec/DOCUMENTS.md, 5а)
+        $docs = ModuleRegistry::isEnabled('document') && Yii::$app->user->can('study_export.documents') ? $ctx->documents() : null;
 
         return '<div class="pv-pane d-none" id="pv-export">' . $view->render('@frontend/views/study-export/_list', [
             'patient' => $p, 'pacs' => $ctx->pacs(), 'exports' => $exports, 'recipients' => StudyExportService::recipients((int) Yii::$app->user->id),
+            'docs' => $docs,
         ]) . '</div>';
     }
 }

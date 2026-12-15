@@ -47,7 +47,8 @@ final class ExportPackStep implements Tasks\Step, Tasks\StepUnitsInterface
             $dirs[] = [$dir, $it];
         }
         $e->updateAttributes(['status' => StudyExport::PACKING, 'attempts' => (int) $e->attempts + 1]);
-        $a = StudyExportArchive::packDirs($e, $dirs, $ctx->outDir(), (string) $ctx->param('format', 'zip'), static fn (int $pct) => $ctx->progress($pct, 100));
+        $docs = $ctx->get('docs');
+        $a = StudyExportArchive::packDirs($e, $dirs, $ctx->outDir(), (string) $ctx->param('format', 'zip'), static fn (int $pct) => $ctx->progress($pct, 100), is_string($docs) && is_dir($docs) ? $docs : null);
         $ctx->log($a['log']);
         $ctx->set('archive', ['file' => $a['file'], 'name' => $a['name'], 'size' => $a['size']]);
     }

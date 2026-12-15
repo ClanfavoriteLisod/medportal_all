@@ -26,7 +26,7 @@ final class StudyExportArchive
      * @param callable(int):void|null $onProgress проценты упаковки
      * @return array{file:string,name:string,size:int,log:string}
      */
-    public static function packDirs(StudyExport $e, array $dirs, string $outDir, string $fmt, ?callable $onProgress = null): array
+    public static function packDirs(StudyExport $e, array $dirs, string $outDir, string $fmt, ?callable $onProgress = null, ?string $docsDir = null): array
     {
         $fmt = $fmt === '7z' ? '7z' : 'zip';
         $name = self::archiveName($e->patient, $fmt);
@@ -44,6 +44,9 @@ final class StudyExportArchive
             foreach (array_values($dirs) as $i => [$dir, $it]) {
                 Dirs::linkTree($dir, $stage . '/' . self::folderName($it, $i + 1));
             }
+            if ($docsDir !== null) {
+                Dirs::linkTree($docsDir, $stage . '/' . self::docsFolder());
+            }
             $bin = SevenZip::binary((string) $s->get('archive.7z_path')) ?? throw new \RuntimeException('Не найден 7-Zip (7zz, 7z или 7za).');
             $packer = new ArchivePacker($bin, max(60, 60 * (int) $s->get('archive.timeout_min')));
             $log = $packer->packAs($stage, $file, $fmt, 1, 0, '', 'aes256', $onProgress);
@@ -53,6 +56,12 @@ final class StudyExportArchive
         $size = (int) filesize($file);
 
         return ['file' => $file, 'name' => $name, 'size' => $size, 'log' => $log . sprintf("Архив %s: %d иссл., %.1f МБ.\n", $name, count($dirs), $size / 1048576)];
+    }
+
+    /** Папка документов для врача в архиве — на языке письма. */
+    public static function docsFolder(): string
+    {
+        return ['ru' => 'Документы', 'en' => 'Documents'][(string) Yii::$app->settings->get('study_export.mail_lang')] ?? 'Документи';
     }
 
     /** Имя архива: MOID, дата-время, случайные знаки — уникально и без ФИО (видно в ссылке). */
