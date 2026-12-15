@@ -16,8 +16,13 @@ use Yii;
 /**
  * Шаг export.ftp: архив из out/ — в хранилище назначения «Выгрузка для описания» (FTP в DMZ); выгрузка получает имя, ссылку и срок на сервере.
  */
-final class ExportFtpStep implements Tasks\Step
+final class ExportFtpStep implements Tasks\Step, Tasks\StepUnits
 {
+    public function units(): string
+    {
+        return self::BYTES;
+    }
+
     public function title(): string
     {
         return Yii::t('medadmin', 'На сервер');

@@ -15,8 +15,13 @@ use Yii;
  * Шаг archive.upload: архив → хранилище назначения «Архивы исследований» (S3 и т. п.), сверка размера, ключ и срок хранения в архиве.
  * Код — ArchiveUpload::upload (тот же, что у прежнего воркера archive-upload). Передачу на портал делает следующий шаг.
  */
-final class ArchiveUploadStep implements Tasks\Step
+final class ArchiveUploadStep implements Tasks\Step, Tasks\StepUnits
 {
+    public function units(): string
+    {
+        return self::BYTES;
+    }
+
     public function title(): string
     {
         return Yii::t('medadmin', 'Выгрузка');

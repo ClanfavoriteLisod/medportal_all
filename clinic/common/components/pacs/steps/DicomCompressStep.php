@@ -14,8 +14,13 @@ use Yii;
  * Шаг dicom.compress: сжать снимки study_<n>/DICOM без потерь на месте. Формат — из настроек задачи (params.recompress, снимок при создании).
  * Код сжатия — PacsCompress::compressDir (тот же, что у заданий). Повтор безопасен: уже сжатые файлы пропускаются.
  */
-final class DicomCompressStep implements Tasks\Step
+final class DicomCompressStep implements Tasks\Step, Tasks\StepUnits
 {
+    public function units(): string
+    {
+        return 'снимков';
+    }
+
     public function title(): string
     {
         return Yii::t('medadmin', 'Сжатие');

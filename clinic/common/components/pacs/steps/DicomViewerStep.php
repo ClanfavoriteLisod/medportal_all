@@ -10,8 +10,13 @@ use common\components\pacs\PacsDownload;
 use Yii;
 
 /** Шаг dicom.viewer: браузерный просмотрщик — кадры JPG и VIEWER.html в study_<n>/. Код — ArchiveViewer::build (тот же, что у заданий). */
-final class DicomViewerStep implements Tasks\Step
+final class DicomViewerStep implements Tasks\Step, Tasks\StepUnits
 {
+    public function units(): string
+    {
+        return 'снимков';
+    }
+
     public function title(): string
     {
         return Yii::t('medadmin', 'Просмотрщик');

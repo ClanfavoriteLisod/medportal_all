@@ -17,8 +17,13 @@ use Yii;
  * Шаг archive.pack: папка исследования задачи (DICOM, DICOMDIR, VIEWER.html …) → ZIP с паролем архива в каталоге архивов, проверка `7z t`,
  * папка исследования удаляется. Код упаковки — ArchivePack::pack (тот же, что у прежнего воркера archive-builder).
  */
-final class ArchivePackStep implements Tasks\Step
+final class ArchivePackStep implements Tasks\Step, Tasks\StepUnits
 {
+    public function units(): string
+    {
+        return self::PERCENT;
+    }
+
     public function title(): string
     {
         return Yii::t('medadmin', 'Упаковка');

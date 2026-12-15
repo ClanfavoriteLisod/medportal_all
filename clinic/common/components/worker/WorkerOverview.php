@@ -82,7 +82,7 @@ final class WorkerOverview
             $title = \Medportal\Tasks\Registry::stepTitle((string) $s->kind);
             $object = 'Задача #' . $s->task_id . ' · ' . $title . ($s->item !== null ? ' · ' . $s->item->label : '');
             $tone = $s->statusTone();
-            $detail = ($s->units_total ? (int) $s->units_done . ' из ' . (int) $s->units_total : '') . ((string) $s->note !== '' ? ' ' . $s->note : '') . ($s->attempts > 1 ? ' · попытка ' . (int) $s->attempts : '');
+            $detail = \Medportal\Tasks\Progress::unitsText((string) $s->kind, $s->units_done !== null ? (int) $s->units_done : null, $s->units_total !== null ? (int) $s->units_total : null) . ((string) $s->note !== '' ? ' ' . $s->note : '') . ($s->attempts > 1 ? ' · попытка ' . (int) $s->attempts : '');
             $items[] = self::item('#' . $s->id, $object, \Medportal\Tasks\Models\TaskStep::statusLabels()[$s->status] ?? $s->status, $tone, trim($detail),
                 $s->started_at ? (int) $s->started_at : null, $s->finished_at ? (int) $s->finished_at : null, $s->status === \Medportal\Tasks\Models\TaskStep::RUNNING ? $s->percent() : ($s->status === \Medportal\Tasks\Models\TaskStep::DONE ? 100 : null),
                 $s->status === \Medportal\Tasks\Models\TaskStep::ERROR || ($s->status === \Medportal\Tasks\Models\TaskStep::QUEUED && (string) $s->error !== '') ? (string) $s->error : null);

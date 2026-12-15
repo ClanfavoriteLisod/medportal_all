@@ -53,11 +53,15 @@ $this->registerJs("(function (cfg) {\n" . <<<'JS'
     if (on && !timer && box.getAttribute('data-task-live') === 'active') { timer = setInterval(reload, 3000); }
     if (!on && timer) { clearInterval(timer); timer = null; }
   }
+  function size(b) { var n = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'], i = 0; while (b >= 1024 && i < n.length - 1) { b /= 1024; i++; } return (i ? b.toFixed(1).replace('.', ',') : String(b)) + ' ' + n[i]; }
   function units(map) {
     Object.keys(map || {}).forEach(function (id) {
       var el = box.querySelector('[data-step-units="' + id + '"]'), u = map[id];
       if (!el || u[1] === null || !u[1]) { return; }
-      var t = u[0] + ' / ' + u[1] + ' (' + Math.min(100, Math.floor(100 * u[0] / u[1])) + '%)';
+      var pct = Math.min(100, Math.floor(100 * u[0] / u[1])), kind = el.getAttribute('data-units') || '', t; // как Progress::unitsText
+      if (kind === 'percent') { t = pct + '%'; }
+      else if (kind === 'bytes') { t = size(u[0]) + ' / ' + size(u[1]) + ' (' + pct + '%)'; }
+      else { t = u[0] + ' / ' + u[1] + (kind ? ' ' + kind : '') + ' (' + pct + '%)'; }
       if (el.textContent !== t) { el.textContent = t; }
     });
   }
