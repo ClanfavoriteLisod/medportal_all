@@ -34,7 +34,7 @@ $statusLabel = ['APR' => Yii::t('medadmin', 'утверждён'), 'PND' => Yii:
         <?php endif; ?>
         <span class="small text-muted ms-auto"><?= Yii::t('medadmin', 'документов: {n}', ['n' => count($docs) - $hiddenCount]) ?></span>
     </div>
-    <div class="table-responsive" style="max-height:60vh;overflow:auto"><table class="table table-sm align-middle mb-0">
+    <div class="table-responsive" data-mis-docs-table style="max-height:60vh;overflow:auto"><table class="table table-sm align-middle mb-0">
         <thead><tr><th><?= Yii::t('medadmin', 'Документ') ?></th><th><?= Yii::t('medadmin', 'Дата') ?></th><th><?= Yii::t('medadmin', 'Отправлен') ?></th><th></th></tr></thead>
         <tbody>
         <?php foreach ($docs as $it): /** @var Item|null $item */ $item = $it['item']; ?>
@@ -85,7 +85,8 @@ $statusLabel = ['APR' => Yii::t('medadmin', 'утверждён'), 'PND' => Yii:
                 || (!(all && all.checked) && tr.getAttribute('data-extra'));
         });
     }
-    box.parentNode.addEventListener('click', function (e) {
+    // обработчик — на таблице этого списка: окно открывают много раз, а контейнер окна один (обработчик на нём срабатывал бы по разу за каждое открытие)
+    box.parentNode.querySelector('[data-mis-docs-table]').addEventListener('click', function (e) {
         var a = e.target.closest('[data-mis-history]');
         if (!a) { return; }
         e.preventDefault();
