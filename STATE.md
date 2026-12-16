@@ -48,6 +48,21 @@
 - Пароль к архиву в портале — обычное текстовое поле без автозаполнения.
 - **API клиники для внешних программ — только модуль `patientapi`** (`clinic/frontend/modules/patientapi`, маршруты в `clinic/frontend/config/url-rules.php`; API v1 для SPA убран 2026-12-11). Адреса: **поиск пациентов `GET /patients/search`** (живой ввод с 2 знаков: `q`, `moid`, `branch_moid`, `fullname`, `branch_id`, `dob`, `limit`, `offset`, `count=0`; ответ `{total, limit, offset, items:[{moid, dob, fullname, branch_moid, branch_id}]}`), полный список `GET /patients.json` (gzip, ETag), очередь для программы загрузки в PACS `GET /queue/uploads`, `POST /queue/uploads/<id>/claim|done|fail|release`, `GET /queue/uploads/<id>/file`. Ключ — настройка `patient_api.token` (backend → Настройки → «Импорт из МИС»), заголовок `X-Api-Key` или `Authorization: Bearer`; пустой ключ: поиск и список открыты всем, очередь отвечает 403; браузер с другого адреса — `patient_api.cors_origin`. Описание — `clinic/docs/PATIENT-API.md`, `clinic/docs/QUEUE-API.md`. Обмен клиника → портал (подписанные команды, таблицы портала `api_nonce`, `api_command`) — отдельный механизм модуля `portal`, к этому API не относится.
 
+## Сейчас в работе: объединение персон
+ТЗ — `spec/PATIENT-MERGE.md`. Пакет — `ClanfavoriteLisod/medportal-patient-merge`.
+
+**Сделано:**
+- отдельный Composer-пакет, контракт обработчика, контекст, реестр обработчиков и обязательный no-op;
+- подключение пакета к Composer Clinic/Portal и первые обработчики карточек МИС и истории Clinic;
+- локальный `PatientMergeCoordinator`: все `validate()` выполняются до первого `merge()` в одной транзакции; добавлен интерфейс адаптера транзакции;
+- автономные тесты порядка вызовов и раннего прекращения при ошибке валидации (ещё не запускались).
+
+**Не сделано:**
+- журнал операций, блокировки и состояния;
+- Clinic ↔ Portal PREPARE/COMMIT/ACK через существующий portal-link;
+- остальные обработчики и полная инвентаризация зависимостей `patient.id`;
+- изменение импорта (он остаётся выключенным).
+
 ## Сейчас в работе: задачи и шаги (Tasks)
 ТЗ — `spec/TASKS.md`. Пакет `medportal/tasks` (репозиторий medportal-tasks). Все цепочки переведены на задачи, прежние пути убраны (2026-12-13).
 
@@ -125,11 +140,12 @@
 - Видео процедур: только ручная привязка из общих папок (источники — данные модуля «Видео»); обработка — задачей (`video.copy` → `video.prepare` → `video.upload`); публикация — по политике и спискам источника. Видео к исследованию не привязывается, к видео прикрепляются документы. Исходники на файловом сервере не трогаем.
 
 ## Журнал изменений (последние)
+- 2026-12-16: **объединение персон, локальный координатор**: в `medportal/patient-merge` добавлены `PatientMergeCoordinator` и `PatientMergeTransactionInterface`: в одной локальной транзакции выполняются сначала все `validate()`, затем все `merge()`. Добавлены автономные контрактные тесты; выполнение ещё не подтверждено. Пакет: `7ea05a2`; `composer.lock` обновлён на этот коммит. Межсистемный журнал и PREPARE/COMMIT/ACK ещё не реализованы.
 - 2026-12-16: **объединение персон, история пациента**: в `medportal/common` добавлен `PatientHistoryMerge`, модуль `patient` регистрирует его для Clinic; переносит `patient_event`, объединяет `patient_recent` по `user_id`, сохраняя максимальный `opened_at`. `composer.lock` обновлён на `medportal-common` `a88116a`.
 - 2026-12-16: **объединение персон, подключение пакета к сборке**: `medportal/patient-merge` добавлен в корневые `composer.json`/`composer.lock`, зависимость `medportal/common` зафиксирована; path-репозитории добавлены в `clinic/composer.json` и `portal/composer.json`, чтобы `build.sh` включал пакет в оба набора. Сборки ещё не запускались.
 - 2026-12-16: **объединение персон, обработчик карточек МИС**: `medportal/common` получил зависимость `medportal/patient-merge`; `MisModule` регистрирует `PatientMisCardMerge`, который проверяет пересечение карточек и переносит `patient_mis_card.patient_id`. `composer.lock` обновлён на коммиты `medportal-common` и `medportal-patient-merge`.
 - 2026-12-16: **объединение персон, этап 1** (`medportal-patient-merge`): добавлен `PatientMergeNoopInterface` с обязательной причиной; `PatientMergeHandlers` теперь включает выключенные модули, поскольку их данные также должны переноситься. Пакет: `cfd334b`.
-- 2026-12-16: **начат пакет объединения персон** (`ClanfavoriteLisod/medportal-patient-merge`): Composer-пакет `medportal/patient-merge`, системный модуль, `PatientMergeHandlerInterface`, `PatientMergeContext`, сбор обработчиков через `ModuleRegistry::extensions('patient.merge.handler')`. Пакет пока не подключён к приложениям; координатор, обработчики и тесты впереди.
+- 2026-12-16: **каркас пакета объединения персон** (`ClanfavoriteLisod/medportal-patient-merge`): Composer-пакет, системный модуль, `PatientMergeHandlerInterface`, `PatientMergeContext`, сбор обработчиков через `ModuleRegistry::extensions('patient.merge.handler')`; пакет подключён к Clinic/Portal, добавлены первые обработчики и локальный координатор.
 - 2026-12-16: **ТЗ объединения персон и кабинетов согласовано** (`spec/PATIENT-MERGE.md`): постоянный `patient.id`, автоматическая идентификация после исправления `branch_moid`, отдельный пакет `medportal-patient-merge`, обработчики в пакетах-владельцах, один кабинет, перенос истории Clinic и сохранение гостевых ссылок; нарушение инварианта ссылок останавливает merge. Код ещё не начат.
 - 2026-12-16: **границы пакетов** (по аудиту архитектуры; `spec/PACKAGES.md`, раздел 2): проверка `tools/pkg-deps-check.py` в сборке (вместе с проверкой основы) — каждый пакет ссылается только на свои классы, основу и пакеты из `require`/`suggest` своего composer.json, классов приложения нет. Найдено и исправлено: `netshare` брал имя проекта из `backup` (не объявлен) — теперь `JobRunner::projectName()` основы; `common` (модуль «Видео») обращался к модели клиники `VideoSource` — теперь к таблице модуля; `portal-intake` → `archive` и `tasks` → `storage` — объявлены в `suggest` (нужны не везде, код проверяет наличие).
 - 2026-12-16: **документы из МИС, исправления**: удалённый из карточки документ МИС оставался «в карточке» в окне «Документы из МИС» и не брался снова (учёт отмечал удаление только воркер при сверке, а слежение выключено) — теперь отмечается сразу при открытии списка (`Actions::settleRemoved`): «удалён сотрудником (дата)» и «Взять». «История в МИС» не открывалась, если окно открывали больше одного раза: обработчик щелчка вешался на общий контейнер окна при каждом открытии и сворачивал историю обратно — теперь на таблице списка. Тест t47.
