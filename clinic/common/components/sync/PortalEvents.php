@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace common\components\sync;
 
 use common\components\i18n\Tr;
+use common\components\patient\PatientMergeWorkflow;
 use common\models\AuditLog;
 use common\models\Patient;
 use common\models\PatientStudyApproval;
@@ -78,6 +79,10 @@ class PortalEvents
     {
         if (!EventApi::uid($uid) || !in_array($type, EventApi::TYPES, true)) {
             return; // чужое или неизвестное событие просто пропускаем
+        }
+        if (in_array($type, EventApi::PATIENT_MERGE_TYPES, true)) {
+            PatientMergeWorkflow::handlePortalEvent($type, $uid, $data ?? []);
+            return;
         }
         \common\models\PortalActivity::store($id, $type, $patientId, $uid, $data, $at); // журнал активности пациента: все события, идемпотентно
         switch ($type) {
