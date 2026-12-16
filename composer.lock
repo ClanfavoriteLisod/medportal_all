@@ -1130,19 +1130,20 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "d4624c8c1bde88d4c6f87761ea3cc72f52f54bc8"
+                "reference": "acf0c52431ff9b3ab805ad53ad28e80f3dae7d14"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/d4624c8c1bde88d4c6f87761ea3cc72f52f54bc8",
-                "reference": "d4624c8c1bde88d4c6f87761ea3cc72f52f54bc8",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/acf0c52431ff9b3ab805ad53ad28e80f3dae7d14",
+                "reference": "acf0c52431ff9b3ab805ad53ad28e80f3dae7d14",
                 "shasum": ""
             },
             "require": {
                 "medportal/core": "*",
                 "medportal/portal-link": "*",
                 "medportal/storage": "*",
-                "php": ">=8.2"
+                "php": ">=8.2",
+                "medportal/patient-merge": "*"
             },
             "default-branch": true,
             "type": "library",
@@ -1501,6 +1502,34 @@
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-pacs/issues"
             },
             "time": "2026-12-11T22:29:17+00:00"
+        },
+        {
+            "name": "medportal/patient-merge",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:ClanfavoriteLisod/medportal-patient-merge.git",
+                "reference": "cfd334b8460fe20bda0a8a830e822ae4ef984b97"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-patient-merge/zipball/cfd334b8460fe20bda0a8a830e822ae4ef984b97",
+                "reference": "cfd334b8460fe20bda0a8a830e822ae4ef984b97",
+                "shasum": ""
+            },
+            "require": {
+                "medportal/core": "*",
+                "php": ">=8.2"
+            },
+            "type": "library",
+            "license": [
+                "proprietary"
+            ],
+            "autoload": {
+                "psr-4": {
+                    "Medportal\\PatientMerge\\": "src/"
+                }
+            }
         },
         {
             "name": "medportal/portal-intake",
