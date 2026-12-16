@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "da8690eaca65c5470ac44802c7d37b56f320551e"
+                "reference": "d4624c8c1bde88d4c6f87761ea3cc72f52f54bc8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/da8690eaca65c5470ac44802c7d37b56f320551e",
-                "reference": "da8690eaca65c5470ac44802c7d37b56f320551e",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/d4624c8c1bde88d4c6f87761ea3cc72f52f54bc8",
+                "reference": "d4624c8c1bde88d4c6f87761ea3cc72f52f54bc8",
                 "shasum": ""
             },
             "require": {
@@ -1168,12 +1168,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-core.git",
-                "reference": "676df6af8c59f319a00e717774678bf6ff7c3971"
+                "reference": "c3825ecd4e96c79a942707acd3bd192a986a6f65"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-core/zipball/676df6af8c59f319a00e717774678bf6ff7c3971",
-                "reference": "676df6af8c59f319a00e717774678bf6ff7c3971",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-core/zipball/c3825ecd4e96c79a942707acd3bd192a986a6f65",
+                "reference": "c3825ecd4e96c79a942707acd3bd192a986a6f65",
                 "shasum": ""
             },
             "require": {
@@ -1436,12 +1436,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-netshare.git",
-                "reference": "3e3398b76ba15ce9aefbbd5feca6e062d0614646"
+                "reference": "7fe9e9e2837792c8098e749a4f2a7aef567c8dfe"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-netshare/zipball/3e3398b76ba15ce9aefbbd5feca6e062d0614646",
-                "reference": "3e3398b76ba15ce9aefbbd5feca6e062d0614646",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-netshare/zipball/7fe9e9e2837792c8098e749a4f2a7aef567c8dfe",
+                "reference": "7fe9e9e2837792c8098e749a4f2a7aef567c8dfe",
                 "shasum": ""
             },
             "require": {
@@ -1508,12 +1508,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-portal-intake.git",
-                "reference": "07ac04c41e66ae4930eb76bf4b2381820d133b62"
+                "reference": "69b30759bde27da6fbf6f9091fb9b9dc23a401b8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/07ac04c41e66ae4930eb76bf4b2381820d133b62",
-                "reference": "07ac04c41e66ae4930eb76bf4b2381820d133b62",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/69b30759bde27da6fbf6f9091fb9b9dc23a401b8",
+                "reference": "69b30759bde27da6fbf6f9091fb9b9dc23a401b8",
                 "shasum": ""
             },
             "require": {
@@ -1540,7 +1540,8 @@
             "time": "2026-12-16T02:00:00+02:00",
             "suggest": {
                 "medportal/documents": "принятый документ от пациента — документ пациента (в клинике)",
-                "medportal/tasks": "проверка файла задачей (в клинике); на портале не нужен"
+                "medportal/tasks": "проверка файла задачей (в клинике); на портале не нужен",
+                "medportal/archive": "проверка архива исследования от пациента (7-Zip, в клинике)"
             }
         },
         {
@@ -1657,12 +1658,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-tasks.git",
-                "reference": "01ed6b97f653801ee237dd93a549d0beee82e28c"
+                "reference": "3ebc3c133e31a3113a4be47ddbb2254d2824ff6b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-tasks/zipball/01ed6b97f653801ee237dd93a549d0beee82e28c",
-                "reference": "01ed6b97f653801ee237dd93a549d0beee82e28c",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-tasks/zipball/3ebc3c133e31a3113a4be47ddbb2254d2824ff6b",
+                "reference": "3ebc3c133e31a3113a4be47ddbb2254d2824ff6b",
                 "shasum": ""
             },
             "require": {
@@ -1684,7 +1685,10 @@
                 "source": "https://github.com/ClanfavoriteLisod/medportal-tasks/tree/main",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-tasks/issues"
             },
-            "time": "2026-12-13T20:15:37+00:00"
+            "time": "2026-12-13T20:15:37+00:00",
+            "suggest": {
+                "medportal/storage": "папки задач на диске данных (DataRoot); без него — runtime/tasks"
+            }
         },
         {
             "name": "medportal/templates",

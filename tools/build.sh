@@ -241,6 +241,8 @@ check_core() {
     echo "проверка пакетов medportal: ${pkgs[*]}"
     if [ "${SKIP_CHECKS:-0}" != 1 ] && venv_python 2>/dev/null; then
       "${PY[@]}" "$tools/core-check.py" "$tmp" >/dev/null || { "${PY[@]}" "$tools/core-check.py" "$tmp" >&2; ok=0; }
+      # границы: каждый пакет — только свои классы, основа и пакеты из require/suggest своего composer.json; классов приложения нет
+      "${PY[@]}" "$tools/pkg-deps-check.py" "$here/vendor/medportal" || ok=0
     fi
     if command -v php >/dev/null 2>&1; then
       for name in "${pkgs[@]}"; do
