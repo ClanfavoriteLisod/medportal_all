@@ -97,7 +97,7 @@ final class PatientMergeOperationStore implements PatientMergeOperationStoreInte
                 }
             }
 
-            $transaction->commit();
+            $transaction?->commit();
 
             return $operation;
         } catch (Throwable $exception) {
