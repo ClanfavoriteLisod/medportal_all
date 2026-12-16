@@ -12,6 +12,7 @@
         "yiisoft/yii2": "~2.0.54",
         "medportal/core": "dev-main",
         "medportal/common": "dev-main",
+        "medportal/patient-merge": "dev-main",
         "medportal/storage": "dev-main",
         "medportal/backup": "dev-main",
         "medportal/portal-link": "dev-main",
@@ -60,6 +61,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/ClanfavoriteLisod/medportal-common"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/ClanfavoriteLisod/medportal-patient-merge"
         },
         {
             "type": "vcs",
