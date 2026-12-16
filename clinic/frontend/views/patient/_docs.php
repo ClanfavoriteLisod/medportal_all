@@ -62,6 +62,7 @@ $linkText = static fn ($l): string => match ($l->target) {
                             <div class="small text-muted"><?= Html::encode(DocView::typeLabel($d)) ?> · <?= Html::encode(date('d.m.Y', (int) strtotime($d->doc_date))) ?><?= $v !== null ? ' · ' . Html::encode($v->filename) . ' · ' . Yii::$app->formatter->asShortSize((int) $v->size, 1) : '' ?><?= (int) $d->version > 1 ? ' · ' . Yii::t('medadmin', 'версия {n}', ['n' => (int) $d->version]) : '' ?><?= $src !== '' ? ' · ' . Html::encode($src) : '' ?></div>
                             <?php if ($d->links !== []): ?><div class="small"><?= Yii::t('medadmin', 'Прикреплён') ?>: <?= Html::encode(implode(', ', array_map($linkText, $d->links))) ?></div><?php endif; ?>
                             <?php if ((string) $d->comment !== ''): ?><div class="small">«<?= Html::encode((string) $d->comment) ?>»</div><?php endif; ?>
+                            <?php foreach (DocView::notes($d) as $note): ?><div class="small text-warning-emphasis"><?= Html::encode($note) ?></div><?php endforeach; ?>
                         </td>
                         <td><span class="badge text-bg-<?= $visTone ?>"><?= Html::encode($visLabel) ?></span><?= $reason !== '' ? '<div class="small text-muted">' . Html::encode($reason) . '</div>' : '' ?></td>
                         <td class="text-end text-nowrap">

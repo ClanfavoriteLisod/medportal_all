@@ -77,7 +77,7 @@
 
 Файл принятого документа дальше живёт как загруженный сотрудником: на сервере до выгрузки в облако, потом удаляется (общая настройка документов). **Источник остаётся `patient`**: в строке документа, в backend и в журнале видно «прислал пациент» (и когда).
 
-Источник — поле `document.source` и ссылка `source_ref` (у пациента — `portal_intake_file:<id>`, у МИС — подразделение и № документа). Что показать в строке («прислал пациент», «№ в МИС, подтверждён»), можно ли заменить файл (нельзя, если у документа внешняя сборка — `BuildInterface`), кто уведомляет пациента — решают `View` и `Publication` пакета documents по полю и ссылке; МИС добавляет свою пометку через `Medportal\Mis\Document\View`.
+Источник — поле `document.source` и ссылка `source_ref` (у пациента — `portal_intake_file:<id>`, у МИС — подразделение и № документа). Что показать в строке («прислал пациент», «№ в МИС, подтверждён»), можно ли заменить файл (нельзя, если у документа внешняя сборка — `BuildInterface`), кто уведомляет пациента — решают `View` и `Publication` пакета documents по полю и ссылке; МИС добавляет свои пометки и правила публикации через `PublicationPolicyInterface` (реализует `Medportal\Mis\Document\Build`).
 
 ## 4. МИС: своя реализация у каждой МИС
 
@@ -136,6 +136,7 @@ medportal-documents/src/            Medportal\Documents\  (имя = роль, п
   FileFetch.php        содержимое: с сервера, из облака или внешней сборкой
   ScanMerge.php        сканы → один PDF
   BuildInterface.php   внешняя сборка PDF (реализует МИС)
+  PublicationPolicyInterface.php   правила публикации источника с внешней сборкой (тот же класс): запрет «Показать», «Показать» / «Скрыть» сотрудника, уведомлять ли, пометки в строке (`View::notes`)
   Steps/               BuildStep, UploadStep, PortalStep (document.build, document.upload, document.portal), PublishTemplate
   Models/              Document, DocumentVersion, DocumentLink (типы — модуль «Списки», список document.types)
   Module.php, settings.php, ActionException.php, HooksInterface.php + Hooks.php (что нужно от приложения: журнал, папка в хранилище, портал, SMS — параметр documents.hooks)
