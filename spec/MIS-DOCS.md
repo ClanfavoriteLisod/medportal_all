@@ -1,6 +1,6 @@
 # Документы из МИС (ТЗ)
 
-Статус: согласовано 2026-12-16 (переделка по `spec/DOCUMENTS.md`). Сделано: части 1–2 — основа и воркер `mis-document-sync`, часть 3а — правила, наборы, автозабор, переопределения шаблонов (2026-12-16, на dev не проверено). Не сделано: часть 3б (страницы backend), части 4–5 (раздел «Порядок работ»).
+Статус: согласовано 2026-12-16 (переделка по `spec/DOCUMENTS.md`). Сделано: части 1–2 — основа и воркер `mis-document-sync`, часть 3 — правила, наборы, автозабор, переопределения шаблонов, страницы backend (2026-12-16, на dev не проверено). Не сделано: части 4–5, консольные команды (раздел 11) (раздел «Порядок работ»).
 Связано: `spec/DOCUMENTS.md` — документ пациента, источник `mis`, внешняя сборка, разделы 4 и 6г; `spec/PACKAGES.md` — «группа → предмет»; `spec/TASKS.md` — публикация задачей; `spec/STUDY-EXPORT.md` — документ МИС в выгрузке.
 
 **Исходные условия (Максим):**
@@ -51,13 +51,14 @@ medportal-mis/src/                      Medportal\Mis\
     View.php               пометки в строке документа («№ в МИС, подтверждён», «удалён из МИС», «скрыт: снято подтверждение»)
     Models/                Item (mis_document), Rule, TemplateSet, TemplateSeen, State, Log
     Workers/SyncWorker.php
-    Backend/               страницы backend: шаблоны, наборы, правила, шрифты, журнал
+    Backend/MisDocumentController.php   backend `mis-document`: правила, наборы шаблонов, журнал с «Повторить», «Проход сейчас», «Обновить из МИС»
   DoctorEleks/Document/
     Finder.php             implements FinderInterface (был DoctorEleksSource документов)
     Build.php              implements BuildInterface: PDF «как на почту» — представление, картинки, колонтитулы, движок (была сборка MisDocService::render)
     PdfRender.php, ChromeRender.php   dompdf / Chromium (были MisDocPdf, MisDocChrome)
     MediaFetch.php         вложения из MediaCache (был MisDocMedia)
     Models/Template.php    переопределения шаблонов DE (mis_document_doctoreleks_template)
+    Backend/MisDocumentDoctoreleksController.php   свои вкладки DE (`mis-types` → `document-pages`): шаблоны с переопределениями и просмотром, шрифты, индексы МИС
   Module.php, settings.php модуль mis_document
 migrations/
 doctoreleks/fonts/         шрифты МИС (как сейчас)
@@ -115,13 +116,14 @@ doctoreleks/fonts/         шрифты МИС (как сейчас)
 ## 10. Backend (Интеграции → «Документы из МИС»), по подразделению
 
 - **Шаблоны** — живой список шаблонов МИС: название, вид, папка, почтовые колонтитулы / номера / представление, есть ли правило автозабора и переопределения; у шаблона (Doctor Eleks) — шапка, подвал, номера страниц, колонтитулы на 1-й странице, **наш тип документа**; «Просмотр» — последний документ по шаблону нашей сборкой (PDF).
-- **Наборы шаблонов**, **Правила** (автозабор, публикация), **Шрифты** (TTF шрифтов МИС на сервере клиники, «каких не хватает»), **Журнал** (взято, обновлено, удалено, пропущено и почему, нет пациента, ошибки сборки — с «Повторить»).
+- **Наборы шаблонов**, **Правила** (автозабор, публикация), **Шрифты** (TTF шрифтов МИС на сервере клиники, «каких не хватает»), **Индексы МИС** (только проверка), **Журнал** (взято, обновлено, удалено, пропущено и почему, нет пациента, ошибки сборки — с «Повторить»).
+- Общие вкладки (правила, наборы, журнал) — пакет mis, `Document/Backend`; свои страницы МИС (шаблоны, шрифты, индексы) — у МИС (`DoctorEleks/Document/Backend`), объявляются в `mis-types` → `document-pages` (вкладка => [подпись, маршрут]). Вверху — состояние слежения (с какого времени, последний проход, ошибка, счётчики учёта), «Проход сейчас», «Обновить из МИС» (сбросить кеш).
 
 ## 11. Права, настройки, консоль
 
 - Права: `mis_document.view` (список, открыть, история), `mis_document.take` (взять). Настройки и backend — IT.
 - Настройки: `mis_document.auto` (автозабор), `mis_document.poll_interval_sec`, `mis_document.cache_minutes` (10; 0 — без кеша), `mis_document.manual_take`, `mis_document.wait_patient_days`, раздел 8.
-- Консоль: `mis-document/render <подразделение> <№> [файл]` (сверка с письмом МИС), `mis-document/templates <подразделение>`, `mis-document/sync [--dry]`, `mis-document/fonts`; разведка — `mis/doc-probe` (как сейчас).
+- Консоль (не сделано): `mis-document/render <подразделение> <№> [файл]` (сверка с письмом МИС), `mis-document/templates <подразделение>`, `mis-document/sync [--dry]`, `mis-document/fonts`; разведка — `mis/doc-probe` (как сейчас). Проход и шрифты пока — в backend.
 
 ## Что не меняется
 
@@ -133,7 +135,7 @@ doctoreleks/fonts/         шрифты МИС (как сейчас)
 1. ~~**Основа**~~ — сделано 2026-12-16: документная часть пакета `mis` → `Medportal\Mis\…` (раздел 4), внешняя сборка в пакете documents, модуль `mis_document` (таблицы `mis_document`, `mis_document_log`; настройки `cache_minutes`, `manual_take_unapproved`, `file_name`, `media_share`, `pdf_engine`), крючки клиники `ClinicMisHooks` (параметр `mis.hooks`); во вкладке «Документы» — кнопка «Документы из МИС»: список, «Открыть», «Взять», «История в МИС» (`MisDocumentController`). Тип при взятии — «Другое» (переопределение по шаблону — часть 3).
 2. ~~**Воркер `mis-document-sync`**~~ — сделано 2026-12-16 (раздел 6): `Sync`, `Actions::refresh` / `removeFromMis`, таблица `mis_document_state`, настройки `mis_document.auto`, `poll_interval_sec`. Нет пациента (`no_patient`) и автозабор — в части 3.
 3. а) ~~**Правила, наборы, автозабор**~~ — сделано 2026-12-16: таблицы `mis_document_rule`, `mis_document_template_set`, `mis_document_template_seen`, `mis_document_doctoreleks_template`; `Rules`, `Publication`, автозабор и «нет пациента» в `Sync`; переопределения шаблона в сборке и тип у нас (`BuildInterface::docType`); настройки `manual_take`, `wait_patient_days`.
-   б) Backend (раздел 10): шаблоны с переопределениями и просмотром, наборы, правила, шрифты, журнал с «Повторить».
+   б) ~~**Backend**~~ — сделано 2026-12-16 (раздел 10): Интеграции → «Документы из МИС» (`mis-document`): правила, наборы, журнал; вкладки МИС из `mis-types` → `document-pages` (Doctor Eleks — `mis-document-doctoreleks`: шаблоны, шрифты, индексы МИС).
 4. Подтверждение в МИС (раздел 8).
 5. Выгрузка для рентгенолога — документ МИС не из карточки (`spec/DOCUMENTS.md`, 5а).
 
