@@ -45,7 +45,7 @@ final class PatientMergeOperationStore implements PatientMergeOperationStoreInte
             $updatedAt,
         );
 
-        $transaction = $this->db->beginTransaction();
+        $transaction = $this->db->getTransaction() === null ? $this->db->beginTransaction() : null;
         try {
             $row = $this->db->createCommand(
                 'SELECT * FROM {{%patient_merge_operation}} WHERE operation_id = :id FOR UPDATE',
@@ -62,7 +62,7 @@ final class PatientMergeOperationStore implements PatientMergeOperationStoreInte
                         }
                     }
                 }
-                $transaction->commit();
+                $transaction?->commit();
 
                 return $existing;
             }
@@ -101,7 +101,7 @@ final class PatientMergeOperationStore implements PatientMergeOperationStoreInte
 
             return $operation;
         } catch (Throwable $exception) {
-            if ($transaction->isActive) {
+            if ($transaction !== null && $transaction->isActive) {
                 $transaction->rollBack();
             }
 
@@ -178,7 +178,7 @@ final class PatientMergeOperationStore implements PatientMergeOperationStoreInte
 
     public function releaseLocks(string $operationId): void
     {
-        $transaction = $this->db->beginTransaction();
+        $transaction = $this->db->getTransaction() === null ? $this->db->beginTransaction() : null;
         try {
             $row = $this->db->createCommand(
                 'SELECT status FROM {{%patient_merge_operation}} WHERE operation_id = :id FOR UPDATE',
@@ -191,9 +191,9 @@ final class PatientMergeOperationStore implements PatientMergeOperationStoreInte
                 throw new RuntimeException('Нельзя освобождать блокировки незавершённой операции.');
             }
             $this->db->createCommand()->delete('{{%patient_merge_lock}}', ['operation_id' => $operationId])->execute();
-            $transaction->commit();
+            $transaction?->commit();
         } catch (Throwable $exception) {
-            if ($transaction->isActive) {
+            if ($transaction !== null && $transaction->isActive) {
                 $transaction->rollBack();
             }
             throw $exception;
