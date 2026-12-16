@@ -194,7 +194,7 @@ medportal/portal-intake   medportal/mis (misdoc)   модули «Исследо
 
 **Пакет portal-intake (модуль `portal_intake`) — его таблицы в его миграциях, пакет documents о них не знает:** `portal_intake_file` (была `patient_upload`: отправка пациента — вид `document` / `study`, состояние, буфер, решение, кто решил, `document_id`), `portal_intake_file_study` (была `patient_upload_study`).
 
-**Документы из МИС (модуль `mis_documents`, пакет mis — его миграции):** `mis_document` (документ МИС ↔ наш документ: подразделение, № в МИС, состояние, кто взял, почему не показан по правилам), `mis_document_rule`, `mis_document_doctoreleks_template` (шаблоны Doctor Eleks; что есть только у одной МИС — таблица с её именем, миграция — в папке этой МИС), `mis_document_state` (водяной знак журнала МИС), `mis_document_log` (названия — раздел 6г).
+**Документы из МИС (модуль `mis_document`, пакет mis — его миграции; `spec/MIS-DOCS.md`):** `mis_document` (документ МИС ↔ наш документ: подразделение, № в МИС, состояние, кто взял, почему не показан по правилам), `mis_document_rule`, `mis_document_doctoreleks_template` (шаблоны Doctor Eleks; что есть только у одной МИС — таблица с её именем, миграция — в папке этой МИС), `mis_document_state` (водяной знак журнала МИС), `mis_document_log` (названия — раздел 6г).
 
 **Выгрузка для описания:** `study_export_document` (миграция клиники) — что положить в архив: документ из карточки (`document_id`) или свой файл только для выгрузки (`name`, `path` в папке задачи); документ МИС не из карточки (подразделение, № в МИС) — поля добавятся с этапом 4.
 
@@ -226,8 +226,8 @@ medportal-mis/src/                  Medportal\Mis\
 
 | Что | Было | Стало |
 | --- | --- | --- |
-| модуль | `misdoc` | `mis_documents` («Документы из МИС») |
-| настройки | `misdoc.*` | `mis_documents.*` |
+| модуль | `misdoc` | `mis_document` («Документы из МИС»; `spec/MIS-DOCS.md`) |
+| настройки | `misdoc.*` | `mis_document.*` |
 | воркер | `misdoc-sync` | `mis-document-sync` |
 | таблицы | `misdoc_item`, `misdoc_rule`, `misdoc_template`, `misdoc_state`, `misdoc_log` | `mis_document` (документ МИС ↔ наш документ), `mis_document_rule`, `mis_document_doctoreleks_template` (только МИС с шаблонами — DE), `mis_document_state`, `mis_document_log` |
 | источник документов | `mis` | `mis` |
@@ -240,7 +240,7 @@ medportal-mis/src/                  Medportal\Mis\
 2. Пакет `documents`: таблицы, документ, версии, видимость, типы, источник `staff`, блок карточки, задача «Публикация документа» (воркер `task-docs`).
 3. Прикрепления: исследование, видео, выгрузка для рентгенолога.
 4. Пакет `portal-intake` (предмет `File`): перенос загрузок пациента, источник `patient`, настройки решения (раздел 3а) — `spec/PORTAL-INTAKE.md`.
-5. Документы МИС + реализация Doctor Eleks (перенос того, что сделано).
+5. Документы МИС + реализация Doctor Eleks (перенос того, что сделано) — `spec/MIS-DOCS.md`.
 6. ~~Убрать прежний код документов~~ — сделано первым (2026-12-15): модуль `document` клиники, `misdoc`, таблицы `patient_document*`, `video_document`, `misdoc_*`, права `misdoc.*`; модуль `document` пакета common — только портал. Как получать документы Doctor Eleks — `spec/MIS-DOCS.md`, раздел 11 (код DE в пакете mis не удалялся).
 
 ## 8. Вопросы
