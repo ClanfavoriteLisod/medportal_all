@@ -12,7 +12,7 @@ use Medportal\PatientMerge\PatientMergeOperationStoreInterface;
 use RuntimeException;
 use Throwable;
 use yii\db\Connection;
-use yii\db\Exception as DbException;
+use yii\db\IntegrityException;
 
 /**
  * Постоянный журнал объединения и блокировки персон в БД Clinic.
