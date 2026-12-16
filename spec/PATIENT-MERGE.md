@@ -1,6 +1,6 @@
 # Объединение персон и кабинетов (ТЗ)
 
-Статус: согласовано 2026-12-16. Сделано: отдельный пакет, контракт, контекст, сборщик обработчиков, явный контракт no-op; пакет подключён к корневому Composer, `medportal/common` и path-репозиториям Clinic/Portal; обработчики `mis.patient-cards` и `patient.history`; локальный `PatientMergeCoordinator`, граница транзакции `PatientMergeTransactionInterface` и автономные контрактные тесты. Не сделано: журнал операций и блокировки, межсистемный PREPARE/COMMIT/ACK, остальные обработчики, изменение импорта; автономные тесты `php tests/run.php` запущены локально и прошли.
+Статус: согласовано 2026-12-16. Сделано: отдельный пакет, контракт, контекст, сборщик обработчиков, явный контракт no-op; пакет подключён к корневому Composer, `medportal/common` и path-репозиториям Clinic/Portal; обработчики `mis.patient-cards` и `patient.history`; локальный `PatientMergeCoordinator`, граница транзакции `PatientMergeTransactionInterface` и автономные контрактные тесты. Сделано дополнительно: автомат состояний `PatientMergeOperation`, контракт `PatientMergeOperationStoreInterface`, Clinic-таблицы журнала и блокировок, атомарный захват двух patient.id, CAS переходов и освобождение блокировок только в терминальных состояниях. Не сделано: межсистемный PREPARE/COMMIT/ACK, остальные обработчики, изменение импорта.
 Связано: `spec/MODULES.md`, `spec/PACKAGES.md`, `spec/MIS-IMPORT.md`, `spec/GUEST-LINKS.md`, `spec/DOCUMENTS.md`, `spec/PORTAL-INTAKE.md`, `spec/TASKS.md`.
 
 **Исходные условия (Максим, 2026-12-16):**
@@ -192,6 +192,8 @@ interface PatientMergeHandlerInterface
 - автоматически выбирать, удалять или отзывать одну из ссылок запрещено.
 
 Закрепить инвариант тестами. Не вводить ограничение, запрещающее хранить исторические отозванные ссылки.
+
+В Clinic добавлены таблицы `patient_merge_operation` и `patient_merge_lock`. `operation_id` — ключ идемпотентности; `patient_id` — первичный ключ таблицы блокировок, поэтому две операции не могут одновременно захватить одну персону. Захват двух ID выполняется в одной транзакции и в сортированном порядке. Блокировки остаются при `failed_retry` и снимаются только после `completed` или `rejected`. Переходы журнала выполняются CAS по ожидаемому статусу.
 
 ## 11. Clinic ↔ Portal
 

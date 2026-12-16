@@ -53,6 +53,7 @@
 | `…Publisher` / `…Queue` / `…Sender` | команды порталу / постановка в очередь / отправка | `PortalPublisher`, `SmsQueue`, `EmailSender` |
 | `…Policy` / `…Rule` | правила и расчёты без побочных действий | `RetentionPolicy`, `VideoPublishRule` |
 | `…Finder` / `…Search` / `…Query` | выборки | `PacsStudyFinder`, `PatientListQuery` |
+| `…Store` | постоянное хранение состояния и атомарные операции над ним | `PatientMergeOperationStore` |
 | `…Progress` / `…Pipeline` / `…Steps` / `…View` | показ (только чтение) | `StudyProgress`, `StudyPipeline`, `VideoView` |
 | `…Topic`, `…Block`, `…Hooks`, `…Doc`, `…Handout` | тема живых обновлений, блок карточки, крючки основы, документ конструктора | `TaskTopic`, `ExportBlock`, `ClinicLinkHooks`, `GuideDoc` |
 | `…Controller`, `…Worker`, `…Exception` / `…Failure` | как в Yii | |
