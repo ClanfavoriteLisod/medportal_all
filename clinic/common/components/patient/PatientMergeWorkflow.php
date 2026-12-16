@@ -42,9 +42,18 @@ final class PatientMergeWorkflow
             self::assertPatientsCanMerge($operation);
             self::coordinator()->validate(self::context($operation));
         } catch (PatientMergeValidationException $exception) {
-            $rejected = self::rejected($operation, $exception->errorCode);
-            self::save($store, $rejected, $operation->status);
-            $store->releaseLocks($operation->operationId);
+            $transaction = Yii::$app->db->beginTransaction();
+            try {
+                $rejected = self::rejected($operation, $exception->errorCode);
+                self::save($store, $rejected, $operation->status);
+                $store->releaseLocks($operation->operationId);
+                $transaction->commit();
+            } catch (Throwable $failure) {
+                if ($transaction->isActive) {
+                    $transaction->rollBack();
+                }
+                throw $failure;
+            }
             throw $exception;
         } catch (Throwable $exception) {
             self::markRetry($store, $operation, 'clinic_preflight_failed');
@@ -137,8 +146,17 @@ final class PatientMergeWorkflow
             } catch (PatientMergeValidationException $exception) {
                 $current = $store->find($operation->operationId) ?? $operation;
                 if ($current->status === PatientMergeOperationStatus::REQUESTED) {
-                    self::save($store, self::rejected($current, $exception->errorCode), $current->status);
-                    $store->releaseLocks($current->operationId);
+                    $transaction = Yii::$app->db->beginTransaction();
+                    try {
+                        self::save($store, self::rejected($current, $exception->errorCode), $current->status);
+                        $store->releaseLocks($current->operationId);
+                        $transaction->commit();
+                    } catch (Throwable $failure) {
+                        if ($transaction->isActive) {
+                            $transaction->rollBack();
+                        }
+                        throw $failure;
+                    }
                 }
             } catch (Throwable $exception) {
                 Yii::warning('Восстановление merge ' . $operation->operationId . ': ' . $exception->getMessage(), 'patient-merge');
@@ -252,9 +270,18 @@ final class PatientMergeWorkflow
             throw new RuntimeException('Portal отклонил операцию после применения Clinic; требуется разбор состояния.');
         }
 
-        $rejected = self::rejected($operation, $code);
-        self::save($store, $rejected, $operation->status);
-        $store->releaseLocks($operation->operationId);
+        $transaction = Yii::$app->db->beginTransaction();
+        try {
+            $rejected = self::rejected($operation, $code);
+            self::save($store, $rejected, $operation->status);
+            $store->releaseLocks($operation->operationId);
+            $transaction->commit();
+        } catch (Throwable $exception) {
+            if ($transaction->isActive) {
+                $transaction->rollBack();
+            }
+            throw $exception;
+        }
     }
 
     private static function portalAck(PatientMergeOperationStore $store, PatientMergeOperation $operation): void
