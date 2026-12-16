@@ -137,7 +137,9 @@ final class PatientMergeOperationStore implements PatientMergeOperationStoreInte
             return false;
         }
         $this->assertSameRequest($current, $operation);
-        if (!$current->canTransitionTo($operation->status)) {
+        $isRetryFailure = $operation->status === PatientMergeOperationStatus::FAILED_RETRY
+            && $operation->retryFromStatus === $current->status;
+        if (!$isRetryFailure && !$current->canTransitionTo($operation->status)) {
             throw new InvalidArgumentException(sprintf(
                 'Недопустимый переход операции %s: %s → %s.',
                 $operation->operationId,
