@@ -46,6 +46,14 @@ final class WorkerState
             [':n' => $name, ':t' => $now, ':e' => mb_strimwidth($error, 0, 1000, '…'), ':i' => $interval]);
     }
 
+    /** Служба воркера, которого в этой версии нет, попыталась запуститься (страница «Воркеры»: устаревший — отключить). */
+    public static function unknown(string $name): void
+    {
+        self::run('INSERT INTO {{%worker_state}} (name, host, pid, started_at, last_tick_at, stopped_at, ticks, errors, interval_sec, last_error, last_error_at) VALUES (:n, :h, :p, :t, :t, :t, 0, 1, 0, :e, :t)
+            ON DUPLICATE KEY UPDATE host = VALUES(host), pid = VALUES(pid), last_tick_at = VALUES(last_tick_at), stopped_at = VALUES(stopped_at), busy_since = NULL, last_error = VALUES(last_error), last_error_at = VALUES(last_error_at), errors = errors + 1',
+            [':n' => $name, ':h' => (string) gethostname(), ':p' => getmypid(), ':t' => time(), ':e' => 'воркера нет в этой версии: служба осталась от прежней']);
+    }
+
     public static function stopped(string $name): void
     {
         self::run('UPDATE {{%worker_state}} SET stopped_at = :t, busy_since = NULL WHERE name = :n', [':n' => $name, ':t' => time()]);

@@ -21,6 +21,20 @@ final class WorkerBoard
         'service' => ['Обслуживание', ['retention', 'staff-notifier', 'system-monitor', 'live-hub', 'heartbeat']],
     ];
 
+    /** Убранные и переименованные воркеры: прежнее имя => новое (null — убран). Их службы надо отключить. */
+    public const OBSOLETE = [
+        'upload-intake' => 'portal-intake',
+        'misdoc-sync' => 'mis-document-sync',
+        'pacs-download' => 'task-pacs', 'pacs-compress' => 'task-compress', 'pacs-prepare' => 'task-prepare', 'archive-builder' => 'task-archive',
+        'archive-upload' => 'task-cloud', 'video-copy' => 'task-video', 'video-prepare' => 'task-video', 'video-upload' => 'task-cloud', 'study-export' => null,
+    ];
+
+    /** Устаревший воркер пытался запуститься недавно (служба включена) — «Требует внимания»; раньше — «Не используются». */
+    public const OBSOLETE_RECENT = 3600;
+
+    /** Давно молчащий устаревший воркер (служба отключена) перестаёт показываться через столько секунд после последнего сигнала. */
+    public const OBSOLETE_SHOWN = 30 * 86400;
+
     /** Тон точки и значка по состоянию. */
     public const TONE = [
         WorkerState::RUNNING => 'success', WorkerState::BUSY => 'primary', WorkerState::FAILING => 'warning', WorkerState::SILENT => 'danger',
@@ -31,7 +45,7 @@ final class WorkerBoard
      * @param array<string,array{0:string,1:string}> $catalog
      * @param array<string,array<string,mixed>> $states
      * @return array{attention: array<int,array>, groups: array<string,array{title:string,items:array<int,array>}>, unused: array<int,array>, total: int, working: int}
-     *   элемент: name, title, about, health, row, reason, commands (строки команд)
+     *   элемент: name, title, about, health, row, reason, commands (строки команд), obsolete (воркера нет в этой версии — службу отключить)
      */
     public static function build(array $catalog, array $states, int $now): array
     {
@@ -87,6 +101,24 @@ final class WorkerBoard
             $out['working']++;
             $code = str_starts_with($name, 'task-') ? 'tasks' : ($groupOf[$name] ?? 'service');
             $out['groups'][$code]['items'][] = $it;
+        }
+        // устаревшие: запись о воркере есть, а в этой версии его нет (убран или переименован) — службу отключить
+        foreach ($states as $name => $row) {
+            if (isset($catalog[$name])) {
+                continue;
+            }
+            $new = self::OBSOLETE[$name] ?? null;
+            $it = ['name' => $name, 'title' => 'Устаревший воркер', 'about' => '', 'health' => WorkerState::STOPPED, 'row' => $row, 'obsolete' => true,
+                'commands' => ['systemctl disable --now ' . $unit . $name]];
+            $recent = $now - (int) ($row['last_tick_at'] ?? 0) <= self::OBSOLETE_RECENT;
+            $it['reason'] = 'воркера нет в этой версии' . ($new !== null ? ' (теперь — ' . $new . ')' : '') . ($recent
+                ? ': служба включена и перезапускается — отключите'
+                : ': если служба ещё включена — отключите (последний сигнал ' . date('d.m.Y H:i', (int) ($row['last_tick_at'] ?? 0)) . ')');
+            if ($recent) {
+                $out['attention'][] = $it;
+            } elseif ($now - (int) ($row['last_tick_at'] ?? 0) <= self::OBSOLETE_SHOWN) {
+                $out['unused'][] = $it;
+            }
         }
         $out['groups'] = array_filter($out['groups'], static fn (array $g): bool => $g['items'] !== []);
 

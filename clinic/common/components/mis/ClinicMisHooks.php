@@ -78,6 +78,11 @@ final class ClinicMisHooks implements HooksInterface
         return $p !== null && $p->cabinet !== null && $p->cabinet->isActive() && \common\components\cabinet\CabinetAuto::blockedState($p) === null;
     }
 
+    public function patientMoid(int $patientId): string
+    {
+        return \common\components\patient\PatientMoid::of($patientId);
+    }
+
     public function patientName(int $patientId): string
     {
         return (string) (Patient::findOne($patientId)?->fullname ?? '');

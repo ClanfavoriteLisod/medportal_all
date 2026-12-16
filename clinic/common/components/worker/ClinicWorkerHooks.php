@@ -49,6 +49,11 @@ class ClinicWorkerHooks extends WorkerHooks
         WorkerState::stopped((string) $worker->name);
     }
 
+    public function unknown(string $name): void
+    {
+        WorkerState::unknown($name);
+    }
+
     public function afterRun(BaseWorker $worker, int $code): int
     {
         // после ODBC (импорт из МИС) процесс завершается без останова PHP: иначе при закрытии соединения может быть Segmentation fault
