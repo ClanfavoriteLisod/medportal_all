@@ -88,7 +88,7 @@ final class PatientMergeOperationStore implements PatientMergeOperationStoreInte
                         'operation_id' => $operation->operationId,
                         'created_at' => $now,
                     ])->execute();
-                } catch (DbException $exception) {
+                } catch (IntegrityException $exception) {
                     throw new PatientMergeOperationConflictException(
                         'Персона ' . $patientId . ' уже участвует в другой операции объединения.',
                         0,
@@ -107,7 +107,7 @@ final class PatientMergeOperationStore implements PatientMergeOperationStoreInte
 
             // Одновременный повтор одного operationId: после rollback читаем
             // победившую запись и принимаем её только при полном совпадении.
-            if (!$exception instanceof PatientMergeOperationConflictException) {
+            if ($exception instanceof IntegrityException) {
                 $existing = $this->find($operation->operationId);
                 if ($existing !== null) {
                     $this->assertSameRequest($existing, $operation);
