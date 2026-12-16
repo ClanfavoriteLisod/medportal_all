@@ -225,6 +225,7 @@ final class PatientMergeWorkflow
             }
 
             try {
+                self::assertPatientsCanMerge($operation);
                 self::coordinator()->execute(self::context($operation));
             } catch (PatientMergeValidationException $exception) {
                 $transaction->rollBack();
@@ -274,6 +275,8 @@ final class PatientMergeWorkflow
         try {
             $rejected = self::rejected($operation, $code);
             self::save($store, $rejected, $operation->status);
+            (new \common\components\mis\PatientImportIssueStore(Yii::$app->db))
+                ->markOperationRejected($operation->operationId, $code);
             $store->releaseLocks($operation->operationId);
             $transaction->commit();
         } catch (Throwable $exception) {
@@ -330,6 +333,8 @@ final class PatientMergeWorkflow
 
             $completed = $operation->transition(PatientMergeOperationStatus::COMPLETED, $now);
             self::save($store, $completed, PatientMergeOperationStatus::PORTAL_APPLIED);
+            (new \common\components\mis\PatientImportIssueStore($db))
+                ->markOperationReady($operation->operationId);
             $store->releaseLocks($operation->operationId);
             $transaction->commit();
         } catch (Throwable $exception) {
@@ -443,6 +448,22 @@ final class PatientMergeWorkflow
         }
         if ($target->merged_into_id !== null) {
             throw new PatientMergeValidationException('target_already_merged', 'Основная персона уже объединена в другую.');
+        }
+
+        $sourceCards = (new Query())->select(['fullname', 'dob', 'sex'])
+            ->from('{{%patient_mis_card}}')
+            ->where(['patient_id' => $operation->sourcePatientId])
+            ->all(Yii::$app->db);
+        $targetCards = (new Query())->select(['fullname', 'dob', 'sex'])
+            ->from('{{%patient_mis_card}}')
+            ->where(['patient_id' => $operation->targetPatientId])
+            ->all(Yii::$app->db);
+
+        if (!\common\components\mis\PatientIdentityMatcher::canMergeCards($sourceCards, $targetCards)) {
+            throw new PatientMergeValidationException(
+                'patient_identity_mismatch',
+                'Идентичность персон не подтверждена: необходимы совпадающие фамилия и дата рождения, пол не должен противоречить.'
+            );
         }
     }
 
