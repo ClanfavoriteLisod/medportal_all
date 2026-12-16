@@ -42,6 +42,7 @@ foreach ($q['counts'] ?? [] as [$label, $n, $t]) {
         <?php foreach ($it['commands'] as $cmd): ?>
             <div class="ws-cmd mb-1"><code><?= Html::encode($cmd) ?></code> <button type="button" class="btn btn-sm btn-outline-secondary py-0 ws-copy" data-copy="<?= Html::encode($cmd) ?>">копировать</button></div>
         <?php endforeach; ?>
+        <?php if (!empty($it['obsolete'])): ?><div class="mb-2"><?= $this->render('_forget', ['name' => $name]) ?></div><?php endif; ?>
         <p class="small text-muted mb-2 mt-2"><?= Html::encode($it['about']) ?></p>
         <?php if ($row !== null && $row['started_at'] !== null): ?>
             <p class="small text-muted mb-2">Запущен <?= Html::encode(date('d.m.Y H:i', (int) $row['started_at'])) ?> · pid <?= (int) $row['pid'] ?></p>

@@ -30,6 +30,24 @@ class WorkerStatusController extends SecuredController
         return ['html' => $this->renderPartial('_board', $b), 'at' => date('H:i:s', $b['now']), 'now' => $b['now']];
     }
 
+    /**
+     * «Убрать из списка» устаревший воркер (POST name): удаляет его запись о состоянии. Только для воркеров, которых в этой версии нет;
+     * служба ещё включена — при следующей попытке запуска запись появится снова.
+     */
+    public function actionForget()
+    {
+        if (!Yii::$app->request->isPost) {
+            throw new MethodNotAllowedHttpException('Только POST.');
+        }
+        $name = (string) Yii::$app->request->post('name');
+        if ($name !== '' && !isset(WorkerOverview::catalog()[$name]) && !isset(\common\components\worker\WorkerRegistry::all()[$name])) {
+            Yii::$app->db->createCommand()->delete('{{%worker_state}}', ['name' => $name])->execute();
+            Yii::$app->session->setFlash('success', 'Устаревший воркер «' . $name . '» убран из списка. Если его служба ещё включена, он появится снова — отключите службу.');
+        }
+
+        return $this->redirect(['index']);
+    }
+
     /** История заданий одного воркера (постранично, с фильтром) — разметка для окна «История» (GET worker, page, filter). */
     public function actionHistory(string $worker = '', int $page = 1, string $filter = 'all')
     {

@@ -17,7 +17,7 @@ final class WorkerBoard
     public const GROUPS = [
         'portal' => ['Портал', ['portal-sender', 'portal-fetch', 'portal-intake', 'notification-sender']],
         'tasks' => ['Задачи обработки', []],
-        'mis' => ['МИС', ['mis-import', 'mis-document-sync']],
+        'mis' => ['МИС', ['mis-import', 'mis-document-sync', 'study-hold-sheet']],
         'service' => ['Обслуживание', ['retention', 'staff-notifier', 'system-monitor', 'live-hub', 'heartbeat']],
     ];
 
@@ -47,7 +47,7 @@ final class WorkerBoard
      * @return array{attention: array<int,array>, groups: array<string,array{title:string,items:array<int,array>}>, unused: array<int,array>, total: int, working: int}
      *   элемент: name, title, about, health, row, reason, commands (строки команд), obsolete (воркера нет в этой версии — службу отключить)
      */
-    public static function build(array $catalog, array $states, int $now): array
+    public static function build(array $catalog, array $states, int $now, ?array $registry = null): array
     {
         $unit = self::project() . '-worker@';
         $groupOf = [];
@@ -102,9 +102,10 @@ final class WorkerBoard
             $code = str_starts_with($name, 'task-') ? 'tasks' : ($groupOf[$name] ?? 'service');
             $out['groups'][$code]['items'][] = $it;
         }
-        // устаревшие: запись о воркере есть, а в этой версии его нет (убран или переименован) — службу отключить
+        // устаревшие: запись о воркере есть, а в этой версии его нет (убран или переименован) — службу отключить, запись убрать («Убрать из списка»)
+        $registry = $registry ?? \common\components\worker\WorkerRegistry::all();
         foreach ($states as $name => $row) {
-            if (isset($catalog[$name])) {
+            if (isset($catalog[$name]) || isset($registry[$name])) {
                 continue;
             }
             $new = self::OBSOLETE[$name] ?? null;

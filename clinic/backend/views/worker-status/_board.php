@@ -60,7 +60,8 @@ $bad = count($board['attention']);
                         <tr>
                             <td class="ps-3"><?= Html::encode($it['title']) ?> <code class="small"><?= Html::encode($it['name']) ?></code></td>
                             <td class="small text-muted"><?= Html::encode($it['reason']) ?></td>
-                            <td class="small pe-3"><?php foreach ($it['commands'] as $cmd): ?><span class="ws-cmd"><code><?= Html::encode($cmd) ?></code> <button type="button" class="btn btn-sm btn-outline-secondary py-0 ws-copy" data-copy="<?= Html::encode($cmd) ?>">копировать</button></span><?php endforeach; ?></td>
+                            <td class="small pe-3"><?php foreach ($it['commands'] as $cmd): ?><span class="ws-cmd"><code><?= Html::encode($cmd) ?></code> <button type="button" class="btn btn-sm btn-outline-secondary py-0 ws-copy" data-copy="<?= Html::encode($cmd) ?>">копировать</button></span><?php endforeach; ?>
+                                <?php if (!empty($it['obsolete'])): ?><?= $this->render('_forget', ['name' => $it['name']]) ?><?php endif; ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>
