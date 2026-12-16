@@ -1505,7 +1505,7 @@ return [
     'Отправлен' => 'Sent',
     'У пациента нет карточки МИС в этом подразделении.' => 'The patient has no MIS card in this branch.',
     'Уже взятые в карточку и документы, которые взять нельзя: закрыты или не подтверждены в МИС (настройки модуля «Документы из МИС»)' => 'Already taken into the card and documents that cannot be taken: closed or not approved in the MIS (“Documents from MIS” settings)',
-    'Этот документ МИС брать нельзя: закрыт или не подтверждён в МИС.' => 'This MIS document cannot be taken: it is closed or not approved in the MIS.',
+    'Этот документ МИС брать нельзя: закрыт, не подтверждён в МИС или не подходит под правила автозабора.' => 'This MIS document cannot be taken: it is closed, not approved in the MIS or does not match the auto-take rules.',
     'Этот документ МИС уже в карточке: {title}.' => 'This MIS document is already in the card: {title}.',
     'в карточке (автоматически)' => 'in the record (automatically)',
     'в карточке' => 'in the record',
