@@ -6,6 +6,7 @@ namespace common\components\sync;
 
 use common\components\i18n\Tr;
 use common\components\patient\PatientMergeWorkflow;
+use common\components\patient\PatientMergeOperationStore;
 use common\models\AuditLog;
 use common\models\Patient;
 use common\models\PatientStudyApproval;
@@ -45,6 +46,12 @@ class PortalEvents
         } catch (\Throwable $e) {
             Yii::warning('Восстановление операций объединения: ' . $e->getMessage(), 'patient-merge');
         }
+        $mergeCount = 0;
+        try {
+            $mergeCount = self::pullMergeEvents($server);
+        } catch (\Throwable $e) {
+            Yii::warning('Получение событий merge: ' . $e->getMessage(), 'patient-merge');
+        }
         $r = PortalClient::post((string) $server->url, EventApi::PATH, (string) $server->key_id, (string) $server->plainSecret(), json_encode(['action' => 'list', 'after' => (int) $server->events_cursor, 'limit' => EventApi::MAX_LIMIT]),
             (int) $server->timeout_sec, (bool) $server->allow_insecure, $server->ca_cert, (bool) $server->verify_host);
         $data = json_decode((string) $r['body'], true);
@@ -57,7 +64,7 @@ class PortalEvents
 
             return 0;
         }
-        $n = 0;
+        $n = $mergeCount;
         $cursor = (int) $server->events_cursor;
         foreach ((array) ($data['items'] ?? []) as $e) {
             if (!is_array($e) || !isset($e['id'], $e['type'], $e['uid'], $e['patient_id']) || !is_int($e['id']) || $e['id'] <= $cursor) {
@@ -80,6 +87,39 @@ class PortalEvents
         return $n;
     }
 
+    /**
+     * Merge control events have a separate cursorless endpoint. This lets READY/ACK
+     * pass older patient events that must wait while the patient IDs are locked.
+     */
+    private static function pullMergeEvents(PortalServer $server): int
+    {
+        $r = PortalClient::post((string) $server->url, EventApi::PATH, (string) $server->key_id, (string) $server->plainSecret(),
+            json_encode(['action' => 'merge']), (int) $server->timeout_sec, (bool) $server->allow_insecure, $server->ca_cert, (bool) $server->verify_host);
+        $data = json_decode((string) $r['body'], true);
+        if (!$r['ok'] || !is_array($data) || ($data['ok'] ?? false) !== true) {
+            throw new \RuntimeException('Портал (события merge): ' . ($r['error'] ?? ('HTTP ' . $r['http'])));
+        }
+
+        $count = 0;
+        foreach ((array) ($data['items'] ?? []) as $event) {
+            if (!is_array($event) || !isset($event['id'], $event['type'], $event['uid'], $event['patient_id'])
+                || !is_int($event['id']) || !in_array($event['type'], EventApi::PATIENT_MERGE_TYPES, true)) {
+                continue;
+            }
+            self::handle(
+                (int) $event['id'],
+                (string) $event['type'],
+                (int) $event['patient_id'],
+                (string) $event['uid'],
+                (int) ($event['at'] ?? time()),
+                isset($event['data']) && is_array($event['data']) ? $event['data'] : null
+            );
+            $count++;
+        }
+
+        return $count;
+    }
+
     public static function handle(int $id, string $type, int $patientId, string $uid, int $at, ?array $data = null): void
     {
         if (!EventApi::uid($uid) || !in_array($type, EventApi::TYPES, true)) {
@@ -88,6 +128,9 @@ class PortalEvents
         if (in_array($type, EventApi::PATIENT_MERGE_TYPES, true)) {
             PatientMergeWorkflow::handlePortalEvent($type, $uid, $data ?? []);
             return;
+        }
+        if ($patientId > 0 && (new PatientMergeOperationStore(Yii::$app->db))->lockOwner($patientId) !== null) {
+            throw new \RuntimeException('Событие пациента ожидает завершения объединения.');
         }
         \common\models\PortalActivity::store($id, $type, $patientId, $uid, $data, $at); // журнал активности пациента: все события, идемпотентно
         switch ($type) {
