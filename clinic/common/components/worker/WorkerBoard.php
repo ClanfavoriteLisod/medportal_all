@@ -17,7 +17,7 @@ final class WorkerBoard
     public const GROUPS = [
         'portal' => ['Портал', ['portal-sender', 'portal-fetch', 'portal-intake', 'notification-sender']],
         'tasks' => ['Задачи обработки', []],
-        'mis' => ['МИС', ['mis-import']],
+        'mis' => ['МИС', ['mis-import', 'mis-document-sync']],
         'service' => ['Обслуживание', ['retention', 'staff-notifier', 'system-monitor', 'live-hub', 'heartbeat']],
     ];
 

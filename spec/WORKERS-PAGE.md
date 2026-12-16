@@ -37,9 +37,9 @@
 
 | Группа | Воркеры |
 | --- | --- |
-| Портал | portal-sender, portal-fetch, upload-intake, notification-sender |
+| Портал | portal-sender, portal-fetch, portal-intake, notification-sender |
 | Задачи обработки | task-* (из модуля «Задачи») |
-| МИС | mis-import (документы МИС — mis-document-sync, spec/DOCUMENTS.md) |
+| МИС | mis-import, mis-document-sync |
 | Обслуживание | retention, staff-notifier, system-monitor, live-hub, heartbeat и неизвестные |
 
 ## 5. Куда попадает воркер
