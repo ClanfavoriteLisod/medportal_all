@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "5e7e94a7d1701a995c76fb5b95fee32d998593be"
+                "reference": "f32a11dc84dcd9bc584880f924d80cf0bb6b59df"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/5e7e94a7d1701a995c76fb5b95fee32d998593be",
-                "reference": "5e7e94a7d1701a995c76fb5b95fee32d998593be",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/f32a11dc84dcd9bc584880f924d80cf0bb6b59df",
+                "reference": "f32a11dc84dcd9bc584880f924d80cf0bb6b59df",
                 "shasum": ""
             },
             "require": {
@@ -1242,12 +1242,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-documents.git",
-                "reference": "2af02ab4946637c5fdc60617017c77ebdb422de3"
+                "reference": "871d3246b57169d76ef4caada292f7ba2b0b0fd7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-documents/zipball/2af02ab4946637c5fdc60617017c77ebdb422de3",
-                "reference": "2af02ab4946637c5fdc60617017c77ebdb422de3",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-documents/zipball/871d3246b57169d76ef4caada292f7ba2b0b0fd7",
+                "reference": "871d3246b57169d76ef4caada292f7ba2b0b0fd7",
                 "shasum": ""
             },
             "require": {
@@ -1255,7 +1255,8 @@
                 "medportal/core": "*",
                 "medportal/storage": "*",
                 "medportal/portal-link": "*",
-                "medportal/tasks": "*"
+                "medportal/tasks": "*",
+                "medportal/patient-merge": "*"
             },
             "type": "library",
             "autoload": {
@@ -1537,12 +1538,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-portal-intake.git",
-                "reference": "69b30759bde27da6fbf6f9091fb9b9dc23a401b8"
+                "reference": "4711569d8cee3ea22a443d4ab46ca200969b710b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/69b30759bde27da6fbf6f9091fb9b9dc23a401b8",
-                "reference": "69b30759bde27da6fbf6f9091fb9b9dc23a401b8",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/4711569d8cee3ea22a443d4ab46ca200969b710b",
+                "reference": "4711569d8cee3ea22a443d4ab46ca200969b710b",
                 "shasum": ""
             },
             "require": {
@@ -1550,7 +1551,8 @@
                 "medportal/core": "*",
                 "medportal/common": "*",
                 "medportal/storage": "*",
-                "medportal/portal-link": "*"
+                "medportal/portal-link": "*",
+                "medportal/patient-merge": "*"
             },
             "type": "library",
             "autoload": {
@@ -1687,17 +1689,18 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-tasks.git",
-                "reference": "3ebc3c133e31a3113a4be47ddbb2254d2824ff6b"
+                "reference": "4bdff90881c7d3807e3dfb4c140452d8cf3d6173"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-tasks/zipball/3ebc3c133e31a3113a4be47ddbb2254d2824ff6b",
-                "reference": "3ebc3c133e31a3113a4be47ddbb2254d2824ff6b",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-tasks/zipball/4bdff90881c7d3807e3dfb4c140452d8cf3d6173",
+                "reference": "4bdff90881c7d3807e3dfb4c140452d8cf3d6173",
                 "shasum": ""
             },
             "require": {
                 "medportal/core": "*",
-                "php": ">=8.2"
+                "php": ">=8.2",
+                "medportal/patient-merge": "*"
             },
             "default-branch": true,
             "type": "library",
