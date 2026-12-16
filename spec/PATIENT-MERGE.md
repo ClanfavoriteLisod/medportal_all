@@ -1,6 +1,6 @@
 # Объединение персон и кабинетов (ТЗ)
 
-Статус: согласовано 2026-12-16. Сделано: отдельный пакет, контракт, контекст, сборщик обработчиков, явный контракт no-op; пакет подключён к корневому Composer, `medportal/common` и path-репозиториям Clinic/Portal; обработчики `mis.patient-cards` и `patient.history`; локальный `PatientMergeCoordinator`, граница транзакции `PatientMergeTransactionInterface` и автономные контрактные тесты. Не сделано: журнал операций и блокировки, межсистемный PREPARE/COMMIT/ACK, остальные обработчики, изменение импорта; тесты пока добавлены, но не запускались в окружении PHP.
+Статус: согласовано 2026-12-16. Сделано: отдельный пакет, контракт, контекст, сборщик обработчиков, явный контракт no-op; пакет подключён к корневому Composer, `medportal/common` и path-репозиториям Clinic/Portal; обработчики `mis.patient-cards` и `patient.history`; локальный `PatientMergeCoordinator`, граница транзакции `PatientMergeTransactionInterface` и автономные контрактные тесты. Не сделано: журнал операций и блокировки, межсистемный PREPARE/COMMIT/ACK, остальные обработчики, изменение импорта; автономные тесты `php tests/run.php` запущены локально и прошли.
 Связано: `spec/MODULES.md`, `spec/PACKAGES.md`, `spec/MIS-IMPORT.md`, `spec/GUEST-LINKS.md`, `spec/DOCUMENTS.md`, `spec/PORTAL-INTAKE.md`, `spec/TASKS.md`.
 
 **Исходные условия (Максим, 2026-12-16):**
