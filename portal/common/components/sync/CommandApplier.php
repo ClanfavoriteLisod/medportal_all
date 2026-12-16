@@ -30,7 +30,7 @@ final class CommandApplier
                 $db->createCommand()->insert('{{%api_command}}', ['command_id' => $envelope['id'], 'type' => $envelope['type'], 'applied_at' => time()])->execute();
             } catch (DbException $e) {
                 if (self::isDuplicateKey($e)) {
-                    if (in_array($envelope['type'], [PortalCommand::PATIENT_MERGE_PREPARE, PortalCommand::PATIENT_MERGE_COMMIT], true)) {
+                    if (in_array($envelope['type'], [PortalCommand::PATIENT_MERGE_PREPARE, PortalCommand::PATIENT_MERGE_COMMIT, PortalCommand::PATIENT_MERGE_ABORT], true)) {
                         (new PatientMergeInbox())->replay($envelope['type'], $envelope['payload']);
                         $tx->commit();
                     } else {
@@ -122,6 +122,9 @@ final class CommandApplier
                     break;
                 case PortalCommand::PATIENT_MERGE_COMMIT:
                     (new PatientMergeInbox())->commit($envelope['payload']);
+                    break;
+                case PortalCommand::PATIENT_MERGE_ABORT:
+                    (new PatientMergeInbox())->abort($envelope['payload']);
                     break;
                 case PortalCommand::INTAKE_FILE_STATUS:
                     \common\models\PatientUpload::applyStatus($envelope['payload']); // устаревшее или неизвестное — не ошибка
