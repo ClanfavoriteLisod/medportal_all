@@ -44,9 +44,10 @@ final class StudyExportService
      * @param string[] $iuids StudyInstanceUID исследований пациента (одна выгрузка — один пациент)
      * @param int[] $docIds документы пациента для врача (папка «Документы» архива; право study_export.documents проверяет вызвавший)
      * @param list<array{0:string,1:string}> $files свои файлы только для этой выгрузки: [временный путь, исходное имя]
+     * @param string[] $misDocs документы МИС не из карточки: «<подразделение>:<№ в МИС>» (spec/MIS-DOCS.md, часть 5)
      * @throws ActionException
      */
-    public static function create(Patient $patient, array $iuids, int $userId, ?int $recipientId, string $comment = '', array $docIds = [], array $files = []): StudyExport
+    public static function create(Patient $patient, array $iuids, int $userId, ?int $recipientId, string $comment = '', array $docIds = [], array $files = [], array $misDocs = []): StudyExport
     {
         $iuids = array_values(array_unique(array_filter(array_map('strval', $iuids))));
         if ($iuids === []) {
@@ -73,19 +74,21 @@ final class StudyExportService
             }
             $rows[] = $byIuid[$iuid];
         }
-        return self::createTask($patient, $rows, $userId, $recipientId, $email, $comment, self::documents($patient, $docIds, $files));
+        return self::createTask($patient, $rows, $userId, $recipientId, $email, $comment, self::documents($patient, $docIds, $files, $misDocs));
     }
 
     /**
-     * Документы для врача (spec/DOCUMENTS.md, раздел 5а): документы карточки пациента и свои файлы выгрузки — проверены, с именами в архиве.
+     * Документы для врача (spec/DOCUMENTS.md, раздел 5а): документы карточки пациента, документы МИС не из карточки и свои файлы выгрузки —
+     * проверены, с именами в архиве.
      *
-     * @return list<array{document_id:?int,name:string,file:?string,size:?int}>
+     * @return list<array{document_id:?int,name:string,file:?string,size:?int,mis?:array{0:int,1:int}}>
      * @throws ActionException
      */
-    private static function documents(Patient $patient, array $docIds, array $files): array
+    private static function documents(Patient $patient, array $docIds, array $files, array $misDocs = []): array
     {
         $docIds = array_values(array_unique(array_filter(array_map('intval', $docIds))));
-        if ($docIds === [] && $files === []) {
+        $misDocs = array_values(array_unique(array_filter(array_map('strval', $misDocs), static fn ($v) => preg_match('/^\d+:\d+$/', $v) === 1)));
+        if ($docIds === [] && $files === [] && $misDocs === []) {
             return [];
         }
         if (!ModuleRegistry::isEnabled('document')) {
@@ -103,6 +106,18 @@ final class StudyExportService
             $d = Docs\Finder::one((int) $patient->id, $id) ?? throw new ActionException(Yii::t('medadmin', 'Документ не найден у этого пациента.'));
             $ext = PortalCommand::DOC_MIME[(string) $d->current?->mime] ?? 'pdf';
             $out[] = ['document_id' => (int) $d->id, 'name' => $name(Docs\FileRule::cleanName(Docs\View::title($d) . '.' . $ext, $ext)), 'file' => null, 'size' => $d->current?->size];
+        }
+        if ($misDocs !== [] && (!(bool) Yii::$app->settings->get('study_export.docs_mis') || !ModuleRegistry::isEnabled('mis_document') || !class_exists(\Medportal\Mis\Document\Actions::class))) {
+            throw new ActionException(Yii::t('medadmin', 'Документы из МИС в выгрузку брать нельзя (Модули → Выгрузка для описания, Документы из МИС).'));
+        }
+        foreach ($misDocs as $ref) {
+            [$b, $n] = array_map('intval', explode(':', $ref));
+            try {
+                $m = \Medportal\Mis\Document\Actions::forExport((int) $patient->id, $b, $n);
+            } catch (\RuntimeException $e) {
+                throw new ActionException($e->getMessage());
+            }
+            $out[] = ['document_id' => null, 'name' => $name(Docs\FileRule::cleanName($m['name'], 'pdf')), 'file' => null, 'size' => null, 'mis' => [$b, $n]];
         }
         if ($files !== [] && !(bool) Yii::$app->settings->get('study_export.docs_own')) {
             throw new ActionException(Yii::t('medadmin', 'Свои файлы в выгрузку добавлять нельзя (Модули → Выгрузка для описания).'));
@@ -165,7 +180,8 @@ final class StudyExportService
                         throw new \RuntimeException('Не удалось положить файл «' . $d['name'] . '» в папку задачи.');
                     }
                 }
-                (new StudyExportDocument(['export_id' => $e->id, 'document_id' => $d['document_id'], 'name' => $d['name'], 'path' => $path, 'size' => $d['size']]))->save(false);
+                (new StudyExportDocument(['export_id' => $e->id, 'document_id' => $d['document_id'], 'name' => $d['name'], 'path' => $path, 'size' => $d['size'],
+                    'mis_branch_id' => $d['mis'][0] ?? null, 'mis_doc_id' => $d['mis'][1] ?? null]))->save(false);
             }
             $tx->commit();
         } catch (\Throwable $ex) {

@@ -22,6 +22,14 @@ class MisDocumentController extends PatientBaseController
         return $this->renderPartial('_list', ['patient' => $patient] + Actions::list((int) $patient->id));
     }
 
+    /** Выбор документов МИС, которых нет в карточке, для выгрузки рентгенологу (кусок HTML с галочками mis_docs[], spec/MIS-DOCS.md, часть 5). */
+    public function actionPick(int $patientId)
+    {
+        $patient = $this->findPatient($patientId);
+
+        return $this->renderPartial('_pick', Actions::list((int) $patient->id));
+    }
+
     /** Документ МИС «как на почту» — PDF в браузере. */
     public function actionOpen(int $patientId, int $branch, int $doc)
     {

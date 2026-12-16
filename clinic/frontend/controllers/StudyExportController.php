@@ -42,7 +42,8 @@ class StudyExportController extends PatientBaseController
         $files = $docs ? array_map(static fn (UploadedFile $f) => [$f->tempName, $f->name], UploadedFile::getInstancesByName('doc_files')) : [];
         try {
             StudyExportService::create($p, (array) $req->post('iuids', []), (int) Yii::$app->user->id, (int) $req->post('recipient') ?: null, (string) $req->post('comment', ''),
-                $docs ? (array) $req->post('doc_ids', []) : [], $files);
+                $docs ? (array) $req->post('doc_ids', []) : [], $files,
+                $docs && Yii::$app->user->can('mis_document.view') ? (array) $req->post('mis_docs', []) : []);
             Yii::$app->session->setFlash('success', Yii::t('medadmin', 'Выгрузка для описания создана: исследования скачиваются, письмо придёт, когда архив будет на сервере. Ход — в «Мои выгрузки».'));
         } catch (ActionException $e) {
             Yii::$app->session->setFlash('danger', $e->getMessage());

@@ -13,8 +13,9 @@ use Yii;
 
 /**
  * Шаг «Документы» выгрузки для описания (spec/DOCUMENTS.md, раздел 5а): кладёт отмеченные документы в папку `docs/` задачи —
- * документ из карточки (с сервера клиники или из облака), свой файл выгрузки (уже лежит в папке задачи). Архив берёт папку целиком.
- * Документ из карточки удалили после заказа — пропускается (строка в журнале шага); облако не читается — повтор.
+ * документ из карточки (с сервера клиники или из облака), документ МИС не из карточки (собирается из МИС), свой файл выгрузки (уже лежит
+ * в папке задачи). Архив берёт папку целиком. Документ из карточки удалили или документа больше нет в МИС — пропускается (строка в журнале
+ * шага); облако или МИС не отвечает — повтор.
  */
 final class ExportDocsStep implements Tasks\Step
 {
@@ -39,7 +40,20 @@ final class ExportDocsStep implements Tasks\Step
         foreach ($rows as $i => $row) {
             $ctx->assertNotCancelled();
             $to = $dir . '/' . $row->name;
-            if ($row->document_id === null) {
+            if ($row->mis_doc_id !== null) {
+                try {
+                    $pdf = \Medportal\Mis\Document\Actions::exportPdf((int) $row->mis_branch_id, (int) $row->mis_doc_id);
+                } catch (\Throwable $ex) {
+                    throw new Tasks\StepRetry($row->name . ': МИС не отвечает — ' . $ex->getMessage(), 300);
+                }
+                if ($pdf === null) {
+                    $ctx->log('Документа «' . $row->name . "» больше нет в МИС — пропущен.\n");
+                    continue;
+                }
+                if (@file_put_contents($to, $pdf) === false) {
+                    throw new Tasks\StepFailed('Не удалось положить документ «' . $row->name . '» в папку задачи.');
+                }
+            } elseif ($row->document_id === null) {
                 if ($row->path === null || !is_file((string) $row->path) || !@copy((string) $row->path, $to)) {
                     throw new Tasks\StepFailed('Нет своего файла выгрузки «' . $row->name . '» в папке задачи: закажите выгрузку заново.');
                 }

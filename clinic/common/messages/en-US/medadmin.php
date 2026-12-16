@@ -1534,4 +1534,10 @@ return [
     'Не опубликован автоматически: не подходит ни одно правило публикации (шаблон, статус или «отправлен на почту»).' => 'Not published automatically: no publishing rule matches (template, status or “sent by e-mail”).',
     'Не подтверждён в МИС.' => 'Not approved in the MIS.',
     'в МИС снято подтверждение' => 'approval withdrawn in the MIS',
+    'Документ МИС «{title}» в выгрузку взять нельзя: закрыт или не подтверждён в МИС.' => 'MIS document “{title}” cannot be added to the export: it is closed or not approved in the MIS.',
+    'Документы из МИС в выгрузку брать нельзя (Модули → Выгрузка для описания, Документы из МИС).' => 'MIS documents cannot be added to the export (Modules → Export for reporting, MIS documents).',
+    'В МИС нет документов этого пациента, которых нет в карточке.' => 'The MIS has no documents of this patient that are not in the record.',
+    'Документы МИС, которых нет в карточке: только для этой выгрузки, в карточку не попадут.' => 'MIS documents not in the record: for this export only, they will not be added to the record.',
+    'не подтверждён в МИС' => 'not approved in the MIS',
+    'Документ из МИС, которого нет в карточке…' => 'MIS document not in the record…',
 ];

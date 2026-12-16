@@ -75,6 +75,12 @@ foreach (array_reverse($exports) as $e0) {
                     </div>
                 <?php endforeach; ?>
             <?php endif; ?>
+            <?php if ((bool) Yii::$app->settings->get('study_export.docs_mis') && \common\modules\ModuleRegistry::isEnabled('mis_document') && Yii::$app->user->can('mis_document.view')): ?>
+                <div class="mt-2" id="se-mis-docs">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-se-mis="<?= Html::encode(\yii\helpers\Url::to(['mis-document/pick', 'patientId' => $patient->id])) ?>"><?= Yii::t('medadmin', 'Документ из МИС, которого нет в карточке…') ?></button>
+                    <div class="mt-1" id="se-mis-body"></div>
+                </div>
+            <?php endif; ?>
             <?php if ($own): ?>
                 <div class="mt-2"><label class="form-label small mb-1"><?= Yii::t('medadmin', 'Свои файлы только для этой выгрузки (в карточку не попадут)') ?></label>
                     <input type="file" name="doc_files[]" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" class="form-control form-control-sm"></div>

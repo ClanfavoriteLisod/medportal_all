@@ -34,5 +34,20 @@
       t.dataset.manual = '1';
     }
   });
+  // «Документ из МИС, которого нет в карточке…» — галочки mis_docs[] грузятся по кнопке (запрос к МИС не на каждое открытие карточки)
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-se-mis]');
+    if (!b) { return; }
+    var body = document.getElementById('se-mis-body');
+    b.disabled = true;
+    body.innerHTML = '<div class="text-muted small">…</div>';
+    fetch(b.getAttribute('data-se-mis'), {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(function (r) { return r.text().then(function (t) { return {ok: r.ok, t: t}; }); })
+      .then(function (x) {
+        body.innerHTML = x.ok ? x.t : '<div class="alert alert-danger small">' + x.t.replace(/<[^>]+>/g, ' ').slice(0, 300) + '</div>';
+        if (x.ok) { b.hidden = true; } else { b.disabled = false; }
+      })
+      .catch(function (err) { body.textContent = String(err); b.disabled = false; });
+  });
   sync();
 })();
