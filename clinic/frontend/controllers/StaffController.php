@@ -49,6 +49,7 @@ abstract class StaffController extends SecuredController
             'retry' => ['post'],
             'link' => ['post'],
             'unlink' => ['post'],
+            'take' => ['post'],
             'cancel' => ['post'],
             'update' => ['post'],
             'archive-retry' => ['post'],

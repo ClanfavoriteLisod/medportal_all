@@ -22,6 +22,7 @@ return [
     // пакет documents: журнал пациента, папка в хранилище, портал, SMS
     'documents.hooks' => \common\components\document\ClinicDocumentHooks::class,
     'portal_intake.hooks' => \common\components\intake\ClinicIntakeHooks::class,
+    'mis.hooks' => \common\components\mis\ClinicMisHooks::class,
     // пакет tasks: пациент задачи на страницах backend — по MOID
     'tasks.patients' => \common\components\patient\PatientMoid::class,
 ];

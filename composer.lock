@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "49481138cb16541c0925b57f04aa1650cbbb3663"
+                "reference": "a1dc38ca106b494399cef39afc161b90f8855d90"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/49481138cb16541c0925b57f04aa1650cbbb3663",
-                "reference": "49481138cb16541c0925b57f04aa1650cbbb3663",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/a1dc38ca106b494399cef39afc161b90f8855d90",
+                "reference": "a1dc38ca106b494399cef39afc161b90f8855d90",
                 "shasum": ""
             },
             "require": {
@@ -1241,12 +1241,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-documents.git",
-                "reference": "50cb9045c3234ef14967bff436a8da13f5cd65bf"
+                "reference": "b83aef04c4dec8570848b7bf98bf045f750ccf5f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-documents/zipball/50cb9045c3234ef14967bff436a8da13f5cd65bf",
-                "reference": "50cb9045c3234ef14967bff436a8da13f5cd65bf",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-documents/zipball/b83aef04c4dec8570848b7bf98bf045f750ccf5f",
+                "reference": "b83aef04c4dec8570848b7bf98bf045f750ccf5f",
                 "shasum": ""
             },
             "require": {
@@ -1389,21 +1389,22 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-mis.git",
-                "reference": "b85b1058ba46004732c273794064a5d32bd5ac91"
+                "reference": "15f379c6f81c3afe7560345df5b688c23818eae6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-mis/zipball/b85b1058ba46004732c273794064a5d32bd5ac91",
-                "reference": "b85b1058ba46004732c273794064a5d32bd5ac91",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-mis/zipball/15f379c6f81c3afe7560345df5b688c23818eae6",
+                "reference": "15f379c6f81c3afe7560345df5b688c23818eae6",
                 "shasum": ""
             },
             "require": {
-                "dompdf/dompdf": "^3.0",
+                "php": ">=8.2",
                 "ext-pdo": "*",
                 "medportal/core": "*",
                 "medportal/netshare": "*",
-                "php": ">=8.2",
-                "symfony/process": "^6.3 || ^7.0"
+                "dompdf/dompdf": "^3.0",
+                "symfony/process": "^6.3 || ^7.0",
+                "medportal/documents": "*"
             },
             "suggest": {
                 "ext-pdo_dblib": "чтение MS SQL и Sybase (apt install php-sybase freetds-common)"
@@ -1411,6 +1412,7 @@
             "type": "library",
             "autoload": {
                 "psr-4": {
+                    "Medportal\\Mis\\": "src/",
                     "common\\": [
                         "common/",
                         "doctoreleks/common/",
@@ -1421,7 +1423,7 @@
             "license": [
                 "proprietary"
             ],
-            "description": "Работа с МИС для medportal: общий контракт и типы МИС (common/), Doctor Eleks (doctoreleks/: пациенты, сотрудники, документы и их PDF «как на почту», шрифты МИС) и ARIA (aria/: пациенты, сотрудники). Только чтение таблиц МИС, без представлений (views).",
+            "description": "Работа с МИС для medportal: модуль «Документы из МИС» (src/, Medportal\\Mis\\, spec/MIS-DOCS.md); общий контракт и типы МИС (common/), Doctor Eleks (doctoreleks/: пациенты, сотрудники, документы и их PDF «как на почту», шрифты МИС) и ARIA (aria/: пациенты, сотрудники). Только чтение таблиц МИС, без представлений (views).",
             "support": {
                 "source": "https://github.com/ClanfavoriteLisod/medportal-mis/tree/lisod/packages",
                 "issues": "https://github.com/ClanfavoriteLisod/medportal-mis/issues"

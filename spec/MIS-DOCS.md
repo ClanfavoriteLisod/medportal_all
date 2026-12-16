@@ -1,6 +1,6 @@
 # Документы из МИС (ТЗ)
 
-Статус: согласовано 2026-12-16 (переделка по `spec/DOCUMENTS.md`). Сделано: ничего (прежний модуль клиники `misdoc` удалён 2026-12-15). Не сделано: всё (раздел «Порядок работ»).
+Статус: согласовано 2026-12-16 (переделка по `spec/DOCUMENTS.md`). Сделано: часть 1 — основа (2026-12-16, на dev не проверено). Не сделано: части 2–5 (раздел «Порядок работ»).
 Связано: `spec/DOCUMENTS.md` — документ пациента, источник `mis`, внешняя сборка, разделы 4 и 6г; `spec/PACKAGES.md` — «группа → предмет»; `spec/TASKS.md` — публикация задачей; `spec/STUDY-EXPORT.md` — документ МИС в выгрузке.
 
 **Исходные условия (Максим):**
@@ -40,6 +40,7 @@ medportal-mis/src/                      Medportal\Mis\
   Document/                общее всех МИС
     FinderInterface.php    что МИС умеет: документы пациента, документ, изменения после водяного знака, история, шаблоны / виды / папки, колонтитулы
     Finders.php            реализация по подразделению (branch.mis_type → mis-types[..]['documents'])
+    BuildInterface.php     сборка PDF у МИС (реализует каждая МИС)
     Build.php              implements Medportal\Documents\BuildInterface: PDF документа МИС по source_ref (выбирает реализацию МИС)
     Cache.php              кеш приложения (mis_document.cache_minutes; колонтитул — по дате изменения) (был MisDocCache)
     Layout.php             разбор настроек версии/шаблона + переопределения (был DocLayout)
@@ -52,14 +53,15 @@ medportal-mis/src/                      Medportal\Mis\
     Backend/               страницы backend: шаблоны, наборы, правила, шрифты, журнал
   DoctorEleks/Document/
     Finder.php             implements FinderInterface (был DoctorEleksSource документов)
-    Build.php              PDF «как на почту» (был MisDocPdf + MisDocChrome)
+    Build.php              implements BuildInterface: PDF «как на почту» — представление, картинки, колонтитулы, движок (была сборка MisDocService::render)
+    PdfRender.php, ChromeRender.php   dompdf / Chromium (были MisDocPdf, MisDocChrome)
     MediaFetch.php         вложения из MediaCache (был MisDocMedia)
     Models/Template.php    переопределения шаблонов DE (mis_document_doctoreleks_template)
   Module.php, settings.php модуль mis_document
 migrations/
 doctoreleks/fonts/         шрифты МИС (как сейчас)
 ```
-Пакет documents: `BuildInterface` (собрать PDF документа с внешней сборкой), `FileFetch` берёт содержимое внешней сборкой, если файла нет; в задаче публикации — шаг «Сборка» (`document.build`, очередь `docs`) перед выгрузкой в облако; «Заменить файл» у документа с внешней сборкой нет. Пакет documents о МИС не знает: сборку по источнику объявляет модуль (`documents.build` → `mis` → `Medportal\Mis\Document\Build`).
+Пакет documents: `BuildInterface` (собрать PDF документа с внешней сборкой) и `Builds` (кто собирает: точка `document.build` → [источник => класс]); `FileFetch` берёт содержимое так: файл у нас → внешняя сборка → облачная копия (источник недоступен — облако); шаг задачи публикации «Выгрузка в облако» собирает PDF через `FileFetch` (МИС недоступна — повтор шага), отдельного шага «Сборка» нет; `Actions::createExternal` — документ без файла, `Actions::sourceChanged` — новая версия по отпечатку (показанный — уходит заново без уведомления); «Заменить файл» у документа с внешней сборкой нет. Пакет documents о МИС не знает: сборку по источнику объявляет модуль (`documents.build` → `mis` → `Medportal\Mis\Document\Build`).
 Вкладка кабинета («Документы из МИС» во вкладке «Документы») и контроллер — в клинике, как у остальных вкладок.
 
 ## 5. Таблицы
@@ -124,7 +126,7 @@ doctoreleks/fonts/         шрифты МИС (как сейчас)
 
 ## Порядок работ
 
-1. **Основа**: документная часть пакета `mis` → `Medportal\Mis\…` (раздел 4), `BuildInterface` и шаг «Сборка» в пакете documents, модуль `mis_document`, таблица учёта; во вкладке «Документы» — «Документы из МИС»: список, «Открыть», «Взять», «История в МИС».
+1. ~~**Основа**~~ — сделано 2026-12-16: документная часть пакета `mis` → `Medportal\Mis\…` (раздел 4), внешняя сборка в пакете documents, модуль `mis_document` (таблицы `mis_document`, `mis_document_log`; настройки `cache_minutes`, `manual_take_unapproved`, `file_name`, `media_share`, `pdf_engine`), крючки клиники `ClinicMisHooks` (параметр `mis.hooks`); во вкладке «Документы» — кнопка «Документы из МИС»: список, «Открыть», «Взять», «История в МИС» (`MisDocumentController`). Тип при взятии — «Другое» (переопределение по шаблону — часть 3).
 2. Воркер `mis-document-sync` (раздел 6).
 3. Правила, наборы шаблонов, backend: шаблоны с переопределениями, шрифты, журнал (разделы 7, 10).
 4. Подтверждение в МИС (раздел 8).

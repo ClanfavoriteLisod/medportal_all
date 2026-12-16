@@ -39,10 +39,15 @@ $linkText = static fn ($l): string => match ($l->target) {
                 <h2 class="h6 mb-1"><?= Yii::t('medadmin', 'Документы') ?></h2>
                 <div class="form-text"><?= Yii::t('medadmin', 'Выписки, заключения, назначения. Видит ли документ пациент — в строке документа; показанный документ появляется в кабинете портала после выгрузки в облако.') ?></div>
             </div>
+            <div class="d-flex gap-2 align-items-start">
+            <?php if (\common\modules\ModuleRegistry::isEnabled('mis_document') && \frontend\components\Cabinet::can('mis-document/list')): ?>
+                <?= $this->render('@frontend/views/mis-document/_button', ['patient' => $patient]) ?>
+            <?php endif; ?>
             <?php if ($canUpload): ?>
                 <?= $ui->formDialog('dlg-doc-upload', Yii::t('medadmin', 'Загрузить'), Yii::t('medadmin', 'Загрузить документ'),
                     $this->render('_doc-upload', ['patient' => $patient, 'target' => '', 'targetId' => '']), 'btn-primary') ?>
             <?php endif; ?>
+            </div>
         </div>
         <?php if ($docs === []): ?>
             <p class="text-muted mb-0"><?= Yii::t('medadmin', 'Документов пока нет.') ?></p>
