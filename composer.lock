@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "f32a11dc84dcd9bc584880f924d80cf0bb6b59df"
+                "reference": "b4f05affb4aca9289476f8052794421022a31f89"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/f32a11dc84dcd9bc584880f924d80cf0bb6b59df",
-                "reference": "f32a11dc84dcd9bc584880f924d80cf0bb6b59df",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/b4f05affb4aca9289476f8052794421022a31f89",
+                "reference": "b4f05affb4aca9289476f8052794421022a31f89",
                 "shasum": ""
             },
             "require": {
@@ -1391,12 +1391,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-mis.git",
-                "reference": "05a69bbf30cc9ef1ab047733542dc6d3a0c2f2e9"
+                "reference": "a84984aa861da815ce3db28192609e4887191101"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-mis/zipball/05a69bbf30cc9ef1ab047733542dc6d3a0c2f2e9",
-                "reference": "05a69bbf30cc9ef1ab047733542dc6d3a0c2f2e9",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-mis/zipball/a84984aa861da815ce3db28192609e4887191101",
+                "reference": "a84984aa861da815ce3db28192609e4887191101",
                 "shasum": ""
             },
             "require": {
@@ -1406,7 +1406,8 @@
                 "medportal/netshare": "*",
                 "dompdf/dompdf": "^3.0",
                 "symfony/process": "^6.3 || ^7.0",
-                "medportal/documents": "*"
+                "medportal/documents": "*",
+                "medportal/patient-merge": "*"
             },
             "suggest": {
                 "ext-pdo_dblib": "чтение MS SQL и Sybase (apt install php-sybase freetds-common)"
