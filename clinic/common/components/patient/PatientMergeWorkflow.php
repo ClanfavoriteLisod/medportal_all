@@ -16,6 +16,7 @@ use Medportal\PatientMerge\PatientMergeOperationStatus;
 use RuntimeException;
 use Throwable;
 use Yii;
+use yii\db\Query;
 
 /** Clinic-side coordinator for the durable Clinic ↔ Portal PREPARE/COMMIT/ACK protocol. */
 final class PatientMergeWorkflow
@@ -49,6 +50,80 @@ final class PatientMergeWorkflow
         }
 
         return $operation;
+    }
+
+    /**
+     * Re-delivers PREPARE/COMMIT if an event or HTTP response was lost.
+     * Portal inbox is idempotent and re-emits READY/ACK for an already known operation.
+     */
+    public static function recover(int $ageSeconds = 300): int
+    {
+        if (PortalServer::current() === null) {
+            return 0;
+        }
+
+        $store = new PatientMergeOperationStore(Yii::$app->db);
+        $rows = (new Query())->from('{{%patient_merge_operation}}')
+            ->where(['status' => [
+                PatientMergeOperationStatus::REQUESTED,
+                PatientMergeOperationStatus::PORTAL_PREPARED,
+                PatientMergeOperationStatus::CLINIC_APPLIED,
+                PatientMergeOperationStatus::PORTAL_APPLIED,
+                PatientMergeOperationStatus::FAILED_RETRY,
+            ]])
+            ->andWhere(['<=', 'updated_at', time() - max(60, $ageSeconds)])
+            ->orderBy(['updated_at' => SORT_ASC])
+            ->all(Yii::$app->db);
+
+        $recovered = 0;
+        foreach ($rows as $row) {
+            $operation = new PatientMergeOperation(
+                (string) $row['operation_id'],
+                (int) $row['source_patient_id'],
+                (int) $row['target_patient_id'],
+                (string) $row['current_primary_moid'],
+                (string) $row['status'],
+                (int) $row['created_at'],
+                (int) $row['updated_at'],
+                $row['retry_from_status'] !== null ? (string) $row['retry_from_status'] : null,
+                $row['error_code'] !== null ? (string) $row['error_code'] : null
+            );
+
+            try {
+                if ($operation->status === PatientMergeOperationStatus::PORTAL_APPLIED
+                    || ($operation->status === PatientMergeOperationStatus::FAILED_RETRY
+                        && $operation->retryFromStatus === PatientMergeOperationStatus::PORTAL_APPLIED)) {
+                    self::portalAck($store, $operation);
+                    $recovered++;
+                    continue;
+                }
+
+                $operation = self::resumeIfNeeded($store, $operation);
+                $phase = match ($operation->status) {
+                    PatientMergeOperationStatus::REQUESTED,
+                    PatientMergeOperationStatus::PORTAL_PREPARED => 'prepare',
+                    PatientMergeOperationStatus::CLINIC_APPLIED => 'commit',
+                    default => null,
+                };
+                if ($phase === null) {
+                    continue;
+                }
+
+                $type = $phase === 'prepare' ? PortalCommand::PATIENT_MERGE_PREPARE : PortalCommand::PATIENT_MERGE_COMMIT;
+                if (PortalOutbox::enqueue($type, self::payload($operation), self::entityKey($operation, $phase)) !== null) {
+                    Yii::$app->db->createCommand()->update(
+                        '{{%patient_merge_operation}}',
+                        ['updated_at' => time()],
+                        ['operation_id' => $operation->operationId]
+                    )->execute();
+                    $recovered++;
+                }
+            } catch (Throwable $e) {
+                Yii::warning('Восстановление merge ' . $operation->operationId . ': ' . $e->getMessage(), 'patient-merge');
+            }
+        }
+
+        return $recovered;
     }
 
     public static function handlePortalEvent(string $type, string $operationId, array $data = []): void

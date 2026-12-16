@@ -40,6 +40,11 @@ class PortalEvents
         if ($server === null) {
             return 0;
         }
+        try {
+            PatientMergeWorkflow::recover();
+        } catch (\Throwable $e) {
+            Yii::warning('Восстановление операций объединения: ' . $e->getMessage(), 'patient-merge');
+        }
         $r = PortalClient::post((string) $server->url, EventApi::PATH, (string) $server->key_id, (string) $server->plainSecret(), json_encode(['action' => 'list', 'after' => (int) $server->events_cursor, 'limit' => EventApi::MAX_LIMIT]),
             (int) $server->timeout_sec, (bool) $server->allow_insecure, $server->ca_cert, (bool) $server->verify_host);
         $data = json_decode((string) $r['body'], true);
