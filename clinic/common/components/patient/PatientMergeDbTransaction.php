@@ -13,6 +13,11 @@ final class PatientMergeDbTransaction implements PatientMergeTransactionInterfac
 {
     public function run(callable $callback): void
     {
+        if (Yii::$app->db->getTransaction() !== null) {
+            $callback();
+            return;
+        }
+
         $transaction = Yii::$app->db->beginTransaction();
         try {
             $callback();

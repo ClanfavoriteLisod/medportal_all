@@ -163,7 +163,7 @@ class PortalEvents
             return; // чужое или неизвестное событие просто пропускаем
         }
         if (in_array($type, EventApi::PATIENT_MERGE_TYPES, true)) {
-            PatientMergeWorkflow::handlePortalEvent($type, $uid, $data ?? []);
+            PatientMergeWorkflow::handlePortalEvent($type, $uid, $patientId, $data ?? []);
             return;
         }
         if ($patientId > 0 && (new PatientMergeOperationStore(Yii::$app->db))->lockOwner($patientId) !== null) {

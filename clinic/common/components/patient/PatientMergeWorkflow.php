@@ -6,6 +6,7 @@ namespace common\components\patient;
 
 use common\components\sync\EventApi;
 use common\components\sync\PortalCommand;
+use common\models\Patient;
 use common\models\PortalOutbox;
 use common\models\PortalServer;
 use Medportal\PatientMerge\PatientMergeContext;
@@ -13,12 +14,13 @@ use Medportal\PatientMerge\PatientMergeCoordinator;
 use Medportal\PatientMerge\PatientMergeHandlers;
 use Medportal\PatientMerge\PatientMergeOperation;
 use Medportal\PatientMerge\PatientMergeOperationStatus;
+use Medportal\PatientMerge\PatientMergeValidationException;
 use RuntimeException;
 use Throwable;
 use Yii;
 use yii\db\Query;
 
-/** Clinic-side coordinator for the durable Clinic ↔ Portal PREPARE/COMMIT/ACK protocol. */
+/** Clinic-side coordinator for the durable Clinic ↔ Portal PREPARE/COMMIT/ABORT/ACK protocol. */
 final class PatientMergeWorkflow
 {
     public static function request(int $sourcePatientId, int $targetPatientId, string $currentPrimaryMoid): PatientMergeOperation
@@ -27,35 +29,45 @@ final class PatientMergeWorkflow
             throw new RuntimeException('Портал не настроен: безопасно объединить данные двух БД невозможно.');
         }
 
-        $operation = new PatientMergeOperation(PatientMergeOperation::newId(), $sourcePatientId, $targetPatientId, $currentPrimaryMoid);
+        $operation = new PatientMergeOperation(
+            PatientMergeOperation::newId(),
+            $sourcePatientId,
+            $targetPatientId,
+            $currentPrimaryMoid
+        );
         $store = new PatientMergeOperationStore(Yii::$app->db);
         $operation = $store->start($operation);
 
         try {
+            self::assertPatientsCanMerge($operation);
             self::coordinator()->validate(self::context($operation));
-        } catch (Throwable $e) {
-            $rejected = $operation->transition(PatientMergeOperationStatus::REJECTED, time());
+        } catch (PatientMergeValidationException $exception) {
+            $rejected = self::rejected($operation, $exception->errorCode);
             self::save($store, $rejected, $operation->status);
             $store->releaseLocks($operation->operationId);
-            throw $e;
+            throw $exception;
+        } catch (Throwable $exception) {
+            self::markRetry($store, $operation, 'clinic_preflight_failed');
+            throw $exception;
         }
 
         try {
-            if (PortalOutbox::enqueue(PortalCommand::PATIENT_MERGE_PREPARE, self::payload($operation), self::entityKey($operation, 'prepare')) === null) {
+            if (PortalOutbox::enqueue(
+                PortalCommand::PATIENT_MERGE_PREPARE,
+                self::payload($operation),
+                self::entityKey($operation, 'prepare')
+            ) === null) {
                 throw new RuntimeException('Команда PREPARE не поставлена в очередь Portal.');
             }
-        } catch (Throwable $e) {
+        } catch (Throwable $exception) {
             self::markRetry($store, $operation, 'prepare_enqueue_failed');
-            throw $e;
+            throw $exception;
         }
 
         return $operation;
     }
 
-    /**
-     * Re-delivers PREPARE/COMMIT if an event or HTTP response was lost.
-     * Portal inbox is idempotent and re-emits READY/ACK for an already known operation.
-     */
+    /** Повторная доставка PREPARE/COMMIT/ABORT и восстановление незавершённых фаз. */
     public static function recover(int $ageSeconds = 300): int
     {
         if (PortalServer::current() === null) {
@@ -77,23 +89,19 @@ final class PatientMergeWorkflow
 
         $recovered = 0;
         foreach ($rows as $row) {
-            $operation = new PatientMergeOperation(
-                (string) $row['operation_id'],
-                (int) $row['source_patient_id'],
-                (int) $row['target_patient_id'],
-                (string) $row['current_primary_moid'],
-                (string) $row['status'],
-                (int) $row['created_at'],
-                (int) $row['updated_at'],
-                $row['retry_from_status'] !== null ? (string) $row['retry_from_status'] : null,
-                $row['error_code'] !== null ? (string) $row['error_code'] : null
-            );
-
+            $operation = self::hydrate($row);
             try {
                 if ($operation->status === PatientMergeOperationStatus::PORTAL_APPLIED
                     || ($operation->status === PatientMergeOperationStatus::FAILED_RETRY
                         && $operation->retryFromStatus === PatientMergeOperationStatus::PORTAL_APPLIED)) {
                     self::portalAck($store, $operation);
+                    $recovered++;
+                    continue;
+                }
+
+                if ($operation->status === PatientMergeOperationStatus::FAILED_RETRY
+                    && $operation->errorCode === 'clinic_validation_abort_pending') {
+                    self::enqueueAbort($store, $operation);
                     $recovered++;
                     continue;
                 }
@@ -109,7 +117,15 @@ final class PatientMergeWorkflow
                     continue;
                 }
 
-                $type = $phase === 'prepare' ? PortalCommand::PATIENT_MERGE_PREPARE : PortalCommand::PATIENT_MERGE_COMMIT;
+                if ($operation->status === PatientMergeOperationStatus::REQUESTED) {
+                    self::assertPatientsCanMerge($operation);
+                    self::coordinator()->validate(self::context($operation));
+                }
+
+                $type = match ($phase) {
+                    'prepare' => PortalCommand::PATIENT_MERGE_PREPARE,
+                    'commit' => PortalCommand::PATIENT_MERGE_COMMIT,
+                };
                 if (PortalOutbox::enqueue($type, self::payload($operation), self::entityKey($operation, $phase)) !== null) {
                     Yii::$app->db->createCommand()->update(
                         '{{%patient_merge_operation}}',
@@ -118,20 +134,29 @@ final class PatientMergeWorkflow
                     )->execute();
                     $recovered++;
                 }
-            } catch (Throwable $e) {
-                Yii::warning('Восстановление merge ' . $operation->operationId . ': ' . $e->getMessage(), 'patient-merge');
+            } catch (PatientMergeValidationException $exception) {
+                $current = $store->find($operation->operationId) ?? $operation;
+                if ($current->status === PatientMergeOperationStatus::REQUESTED) {
+                    self::save($store, self::rejected($current, $exception->errorCode), $current->status);
+                    $store->releaseLocks($current->operationId);
+                }
+            } catch (Throwable $exception) {
+                Yii::warning('Восстановление merge ' . $operation->operationId . ': ' . $exception->getMessage(), 'patient-merge');
             }
         }
 
         return $recovered;
     }
 
-    public static function handlePortalEvent(string $type, string $operationId, array $data = []): void
+    public static function handlePortalEvent(string $type, string $operationId, int $eventPatientId, array $data = []): void
     {
         $store = new PatientMergeOperationStore(Yii::$app->db);
         $operation = $store->find($operationId);
         if ($operation === null) {
             throw new RuntimeException('Событие Portal ссылается на неизвестную операцию merge: ' . $operationId);
+        }
+        if ($operation->targetPatientId !== $eventPatientId) {
+            throw new RuntimeException('patient_id события Portal не совпадает с target операции merge.');
         }
 
         switch ($type) {
@@ -151,34 +176,62 @@ final class PatientMergeWorkflow
 
     private static function portalReady(PatientMergeOperationStore $store, PatientMergeOperation $operation): void
     {
-        $operation = self::resumeIfNeeded($store, $operation);
-        if ($operation->status === PatientMergeOperationStatus::REQUESTED) {
-            $next = $operation->transition(PatientMergeOperationStatus::PORTAL_PREPARED, time());
-            self::save($store, $next, $operation->status);
-            $operation = $next;
+        if ($operation->status === PatientMergeOperationStatus::FAILED_RETRY
+            && $operation->errorCode === 'clinic_validation_abort_pending') {
+            self::enqueueAbort($store, $operation);
+            return;
         }
 
-        if ($operation->status === PatientMergeOperationStatus::PORTAL_PREPARED) {
+        $operation = self::resumeIfNeeded($store, $operation);
+        if (in_array($operation->status, [
+            PatientMergeOperationStatus::CLINIC_APPLIED,
+            PatientMergeOperationStatus::PORTAL_APPLIED,
+            PatientMergeOperationStatus::COMPLETED,
+        ], true)) {
+            if ($operation->status === PatientMergeOperationStatus::CLINIC_APPLIED) {
+                self::enqueueCommit($operation);
+            }
+            return;
+        }
+
+        $db = Yii::$app->db;
+        $transaction = $db->beginTransaction();
+        try {
+            if ($operation->status === PatientMergeOperationStatus::REQUESTED) {
+                $prepared = $operation->transition(PatientMergeOperationStatus::PORTAL_PREPARED, time());
+                self::save($store, $prepared, PatientMergeOperationStatus::REQUESTED);
+                $operation = $prepared;
+            }
+            if ($operation->status !== PatientMergeOperationStatus::PORTAL_PREPARED) {
+                throw new RuntimeException('READY получен в неожиданном состоянии операции: ' . $operation->status);
+            }
+
             try {
                 self::coordinator()->execute(self::context($operation));
-                $next = $operation->transition(PatientMergeOperationStatus::CLINIC_APPLIED, time());
-                self::save($store, $next, $operation->status);
-                $operation = $next;
-            } catch (Throwable $e) {
-                self::markRetry($store, $operation, 'clinic_apply_failed');
-                throw $e;
+            } catch (PatientMergeValidationException $exception) {
+                $transaction->rollBack();
+                self::markAbortPending($store, $operation->operationId);
+                return;
             }
-        }
 
-        if ($operation->status === PatientMergeOperationStatus::CLINIC_APPLIED) {
-            try {
-                if (PortalOutbox::enqueue(PortalCommand::PATIENT_MERGE_COMMIT, self::payload($operation), self::entityKey($operation, 'commit')) === null) {
-                    throw new RuntimeException('Команда COMMIT не поставлена в очередь Portal.');
-                }
-            } catch (Throwable $e) {
-                self::markRetry($store, $operation, 'commit_enqueue_failed');
-                throw $e;
+            $applied = $operation->transition(PatientMergeOperationStatus::CLINIC_APPLIED, time());
+            self::save($store, $applied, PatientMergeOperationStatus::PORTAL_PREPARED);
+            if (PortalOutbox::enqueue(
+                PortalCommand::PATIENT_MERGE_COMMIT,
+                self::payload($operation),
+                self::entityKey($operation, 'commit')
+            ) === null) {
+                throw new RuntimeException('Команда COMMIT не поставлена в очередь Portal.');
             }
+
+            $transaction->commit();
+        } catch (Throwable $exception) {
+            if ($transaction->isActive) {
+                $transaction->rollBack();
+            }
+            $current = $store->find($operation->operationId) ?? $operation;
+            self::markRetry($store, $current, 'clinic_apply_failed');
+            throw $exception;
         }
     }
 
@@ -192,15 +245,14 @@ final class PatientMergeWorkflow
         if ($operation->status === PatientMergeOperationStatus::COMPLETED) {
             return;
         }
-        if (!in_array($operation->status, [PatientMergeOperationStatus::REQUESTED, PatientMergeOperationStatus::PORTAL_PREPARED], true)) {
+        if (!in_array($operation->status, [
+            PatientMergeOperationStatus::REQUESTED,
+            PatientMergeOperationStatus::PORTAL_PREPARED,
+        ], true)) {
             throw new RuntimeException('Portal отклонил операцию после применения Clinic; требуется разбор состояния.');
         }
 
-        $next = $operation->transition(PatientMergeOperationStatus::REJECTED, time());
-        $rejected = new PatientMergeOperation(
-            $next->operationId, $next->sourcePatientId, $next->targetPatientId, $next->currentPrimaryMoid,
-            $next->status, $next->createdAt, $next->updatedAt, null, substr($code !== '' ? $code : 'portal_rejected', 0, 64)
-        );
+        $rejected = self::rejected($operation, $code);
         self::save($store, $rejected, $operation->status);
         $store->releaseLocks($operation->operationId);
     }
@@ -212,35 +264,118 @@ final class PatientMergeWorkflow
             $store->releaseLocks($operation->operationId);
             return;
         }
-        if ($operation->status === PatientMergeOperationStatus::CLINIC_APPLIED) {
-            $next = $operation->transition(PatientMergeOperationStatus::PORTAL_APPLIED, time());
-            self::save($store, $next, $operation->status);
-            $operation = $next;
-        }
-        if ($operation->status !== PatientMergeOperationStatus::PORTAL_APPLIED) {
-            throw new RuntimeException('ACK получен в неожиданном состоянии операции: ' . $operation->status);
-        }
 
+        $db = Yii::$app->db;
+        $transaction = $db->beginTransaction();
         try {
-            $db = Yii::$app->db;
-            $tx = $db->beginTransaction();
-            try {
-                $now = time();
-                $db->createCommand()->update('{{%patient}}', ['moid' => $operation->currentPrimaryMoid, 'updated_at' => $now], ['id' => $operation->targetPatientId])->execute();
-                $db->createCommand()->update('{{%patient}}', ['merged_into_id' => $operation->targetPatientId, 'updated_at' => $now], ['id' => $operation->sourcePatientId])->execute();
-                $completed = $operation->transition(PatientMergeOperationStatus::COMPLETED, $now);
-                self::save($store, $completed, PatientMergeOperationStatus::PORTAL_APPLIED);
-                $store->releaseLocks($operation->operationId);
-                $tx->commit();
-            } catch (Throwable $e) {
-                if ($tx->isActive) {
-                    $tx->rollBack();
-                }
-                throw $e;
+            if ($operation->status === PatientMergeOperationStatus::CLINIC_APPLIED) {
+                $portalApplied = $operation->transition(PatientMergeOperationStatus::PORTAL_APPLIED, time());
+                self::save($store, $portalApplied, PatientMergeOperationStatus::CLINIC_APPLIED);
+                $operation = $portalApplied;
             }
-        } catch (Throwable $e) {
-            self::markRetry($store, $operation, 'clinic_finalize_failed');
-            throw $e;
+            if ($operation->status !== PatientMergeOperationStatus::PORTAL_APPLIED) {
+                throw new RuntimeException('ACK получен в неожиданном состоянии операции: ' . $operation->status);
+            }
+
+            $source = Patient::findOne($operation->sourcePatientId);
+            $target = Patient::findOne($operation->targetPatientId);
+            if ($source === null || $target === null) {
+                throw new RuntimeException('Для финализации merge не найдена исходная или основная запись patient.');
+            }
+            if ($target->merged_into_id !== null) {
+                throw new RuntimeException('Основная персона уже объединена в другую.');
+            }
+            if ($source->merged_into_id !== null && (int) $source->merged_into_id !== $operation->targetPatientId) {
+                throw new RuntimeException('Source patient уже объединён с другой персоной.');
+            }
+
+            $now = time();
+            // Сначала освобождаем уникальный MOID source, затем назначаем его target.
+            $source->updateAttributes([
+                'moid' => '#merged' . $operation->sourcePatientId,
+                'merged_into_id' => $operation->targetPatientId,
+                'updated_at' => $now,
+            ]);
+            $target->updateAttributes([
+                'moid' => $operation->currentPrimaryMoid,
+                'updated_at' => $now,
+            ]);
+
+            $completed = $operation->transition(PatientMergeOperationStatus::COMPLETED, $now);
+            self::save($store, $completed, PatientMergeOperationStatus::PORTAL_APPLIED);
+            $store->releaseLocks($operation->operationId);
+            $transaction->commit();
+        } catch (Throwable $exception) {
+            if ($transaction->isActive) {
+                $transaction->rollBack();
+            }
+            $current = $store->find($operation->operationId) ?? $operation;
+            self::markRetry($store, $current, 'clinic_finalize_failed');
+            throw $exception;
+        }
+    }
+
+    private static function markAbortPending(PatientMergeOperationStore $store, string $operationId): void
+    {
+        $operation = $store->find($operationId);
+        if ($operation === null) {
+            throw new RuntimeException('Операция merge исчезла до отправки ABORT.');
+        }
+        $transaction = Yii::$app->db->beginTransaction();
+        try {
+            if ($operation->status !== PatientMergeOperationStatus::FAILED_RETRY) {
+                self::markRetry($store, $operation, 'clinic_validation_abort_pending');
+                $operation = $store->find($operationId) ?? $operation;
+            }
+            if (PortalOutbox::enqueue(
+                PortalCommand::PATIENT_MERGE_ABORT,
+                self::payload($operation),
+                self::entityKey($operation, 'abort')
+            ) === null) {
+                throw new RuntimeException('Команда ABORT не поставлена в очередь Portal.');
+            }
+            $transaction->commit();
+        } catch (Throwable $exception) {
+            if ($transaction->isActive) {
+                $transaction->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    private static function enqueueAbort(PatientMergeOperationStore $store, PatientMergeOperation $operation): void
+    {
+        $transaction = Yii::$app->db->beginTransaction();
+        try {
+            if (PortalOutbox::enqueue(
+                PortalCommand::PATIENT_MERGE_ABORT,
+                self::payload($operation),
+                self::entityKey($operation, 'abort')
+            ) === null) {
+                throw new RuntimeException('Команда ABORT не поставлена в очередь Portal.');
+            }
+            Yii::$app->db->createCommand()->update(
+                '{{%patient_merge_operation}}',
+                ['updated_at' => time()],
+                ['operation_id' => $operation->operationId]
+            )->execute();
+            $transaction->commit();
+        } catch (Throwable $exception) {
+            if ($transaction->isActive) {
+                $transaction->rollBack();
+            }
+            throw $exception;
+        }
+    }
+
+    private static function enqueueCommit(PatientMergeOperation $operation): void
+    {
+        if (PortalOutbox::enqueue(
+            PortalCommand::PATIENT_MERGE_COMMIT,
+            self::payload($operation),
+            self::entityKey($operation, 'commit')
+        ) === null) {
+            throw new RuntimeException('Команда COMMIT не поставлена в очередь Portal.');
         }
     }
 
@@ -269,6 +404,36 @@ final class PatientMergeWorkflow
         }
     }
 
+    private static function assertPatientsCanMerge(PatientMergeOperation $operation): void
+    {
+        $source = Patient::findOne($operation->sourcePatientId);
+        $target = Patient::findOne($operation->targetPatientId);
+        if ($source === null || $target === null) {
+            throw new PatientMergeValidationException('patient_not_found', 'Одна из персон не найдена.');
+        }
+        if ($source->merged_into_id !== null) {
+            throw new PatientMergeValidationException('source_already_merged', 'Исходная персона уже объединена.');
+        }
+        if ($target->merged_into_id !== null) {
+            throw new PatientMergeValidationException('target_already_merged', 'Основная персона уже объединена в другую.');
+        }
+    }
+
+    private static function hydrate(array $row): PatientMergeOperation
+    {
+        return new PatientMergeOperation(
+            (string) $row['operation_id'],
+            (int) $row['source_patient_id'],
+            (int) $row['target_patient_id'],
+            (string) $row['current_primary_moid'],
+            (string) $row['status'],
+            (int) $row['created_at'],
+            (int) $row['updated_at'],
+            $row['retry_from_status'] !== null ? (string) $row['retry_from_status'] : null,
+            $row['error_code'] !== null ? (string) $row['error_code'] : null
+        );
+    }
+
     private static function coordinator(): PatientMergeCoordinator
     {
         return new PatientMergeCoordinator(new PatientMergeDbTransaction(), PatientMergeHandlers::all());
@@ -292,5 +457,20 @@ final class PatientMergeWorkflow
     private static function entityKey(PatientMergeOperation $operation, string $phase): string
     {
         return 'patient-merge:' . $operation->operationId . ':' . $phase;
+    }
+
+    private static function rejected(PatientMergeOperation $operation, string $errorCode): PatientMergeOperation
+    {
+        return new PatientMergeOperation(
+            $operation->operationId,
+            $operation->sourcePatientId,
+            $operation->targetPatientId,
+            $operation->currentPrimaryMoid,
+            PatientMergeOperationStatus::REJECTED,
+            $operation->createdAt,
+            time(),
+            null,
+            substr($errorCode !== '' ? $errorCode : 'merge_rejected', 0, 64)
+        );
     }
 }
