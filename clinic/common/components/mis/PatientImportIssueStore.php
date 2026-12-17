@@ -29,6 +29,22 @@ final class PatientImportIssueStore
     public const STATUS_PROCESSING = 'processing';
     public const STATUS_RESOLVED = 'resolved';
     public const STATUS_FAILED = 'failed';
+    /** Сотрудник решил не импортировать карточку; изменится в МИС — снова обрабатывается (spec/PATIENT-MERGE.md, 13.1). */
+    public const STATUS_SKIPPED = 'skipped';
+
+    /** Решения сотрудника (колонка decision). */
+    public const DECISION_LINK = 'link';
+    public const DECISION_SEPARATE = 'separate';
+    public const DECISION_SKIP = 'skip';
+    public const DECISION_RETRY = 'retry';
+
+    /** Фильтры страницы «Проблемные карточки МИС»: код => статусы. */
+    public const FILTERS = [
+        'review' => [self::STATUS_MANUAL_REVIEW, self::STATUS_FAILED],
+        'waiting' => [self::STATUS_PENDING, self::STATUS_MERGE_PENDING, self::STATUS_READY, self::STATUS_PROCESSING],
+        'skipped' => [self::STATUS_SKIPPED],
+        'resolved' => [self::STATUS_RESOLVED],
+    ];
 
     private Connection $db;
 
@@ -217,6 +233,56 @@ final class PatientImportIssueStore
         )->execute() === 1;
     }
 
+    /**
+     * Записать решение сотрудника. $status — новый статус; $fromStatuses — допустимые текущие (иначе решение уже принято другим, false).
+     */
+    public function decide(int $id, string $decision, string $status, array $fromStatuses, ?int $userId, ?string $note): bool
+    {
+        $this->assertStatus($status);
+        $now = time();
+        $attrs = [
+            'decision' => $decision,
+            'decided_by' => $userId,
+            'decided_at' => $now,
+            'decision_note' => $note === null || trim($note) === '' ? null : mb_substr(trim($note), 0, 1000),
+            'status' => $status,
+            'updated_at' => $now,
+        ];
+        if ($status === self::STATUS_RESOLVED) {
+            $attrs += ['error_message' => null, 'payload' => '{}', 'resolved_at' => $now];
+        }
+        if ($status === self::STATUS_READY) {
+            $attrs += ['attempts' => 0, 'error_message' => null];
+        }
+
+        return $this->db->createCommand()->update('{{%patient_import_issue}}', $attrs, ['id' => $id, 'status' => $fromStatuses])->execute() === 1;
+    }
+
+    /** Карточка, пропущенная сотрудником, изменилась в МИС и импортирована обычным путём — проблема закрыта. */
+    public function closeSkipped(int $branchId, string $misPtId): void
+    {
+        $this->db->createCommand()->update(
+            '{{%patient_import_issue}}',
+            ['status' => self::STATUS_RESOLVED, 'payload' => '{}', 'resolved_at' => time(), 'updated_at' => time()],
+            ['branch_id' => $branchId, 'mis_pt_id' => $misPtId, 'status' => self::STATUS_SKIPPED]
+        )->execute();
+    }
+
+    /** @return array<string,int> сколько проблем в каждом фильтре FILTERS */
+    public function counts(): array
+    {
+        $by = (new Query())->select(['n' => 'COUNT(*)', 'status'])->from('{{%patient_import_issue}}')->groupBy('status')->indexBy('status')->column($this->db);
+        $out = [];
+        foreach (self::FILTERS as $code => $statuses) {
+            $out[$code] = 0;
+            foreach ($statuses as $st) {
+                $out[$code] += (int) ($by[$st] ?? 0);
+            }
+        }
+
+        return $out;
+    }
+
     /** Найти уже зарегистрированную проблему по стабильному ключу исходной карты. */
     public function findBySource(int $branchId, string $misPtId): ?array
     {
@@ -403,6 +469,7 @@ final class PatientImportIssueStore
             self::STATUS_PROCESSING,
             self::STATUS_RESOLVED,
             self::STATUS_FAILED,
+            self::STATUS_SKIPPED,
         ], true)) {
             throw new \InvalidArgumentException('Неизвестный статус проблемной карты: ' . $status);
         }

@@ -2,6 +2,7 @@
 
 namespace console\controllers;
 
+use common\components\mis\PatientDistinct;
 use common\components\mis\PatientIdentityMatcher;
 use common\components\patient\PatientMergeWorkflow;
 use Medportal\PatientMerge\PatientMergeValidationException;
@@ -95,8 +96,13 @@ class PatientMergeController extends Controller
         $rows = [];
         $sum = ['merge' => 0, 'review' => 0, 'stop' => 0, 'data' => count($dataOnly)];
         $reasons = [];
+        $distinct = 0;
         foreach ($linked as $pk => $why) {
             [$target, $source] = $this->order($pk, $patients);
+            if (PatientDistinct::is($target, $source)) { // сотрудник отметил «разные люди» — импорт их не сводит
+                $distinct++;
+                continue;
+            }
             if (!PatientIdentityMatcher::canMergeCards($cards[$source] ?? [], $cards[$target] ?? [])) {
                 $rows[] = ['на проверку', $target, $source, $why, 'личность не подтверждена: ' . self::brief($cards[$target] ?? []) . ' / ' . self::brief($cards[$source] ?? [])];
                 $sum['review']++;
@@ -114,6 +120,10 @@ class PatientMergeController extends Controller
         }
         foreach ($dataOnly as $pk => $why) {
             [$target, $source] = $this->order($pk, $patients);
+            if (PatientDistinct::is($target, $source)) {
+                $sum['data']--;
+                continue;
+            }
             $rows[] = ['возможный дубль', $target, $source, $why, 'импорт не объединит: нет связи в МИС'];
         }
 
@@ -124,8 +134,8 @@ class PatientMergeController extends Controller
             }
         }
         $this->stdout(sprintf(
-            "\nПерсон: %d. Пары по связи МИС: %d — объединится %d, на проверку %d, остановится %d. Возможных дублей только по данным: %d.\n",
-            count($patients), count($linked), $sum['merge'], $sum['review'], $sum['stop'], $sum['data']
+            "\nПерсон: %d. Пары по связи МИС: %d — объединится %d, на проверку %d, остановится %d, отмечены «разные люди» %d. Возможных дублей только по данным: %d.\n",
+            count($patients), count($linked), $sum['merge'], $sum['review'], $sum['stop'], $distinct, $sum['data']
         ));
         foreach ($reasons as $code => $n) {
             $this->stdout("  остановит {$code}: {$n}\n");

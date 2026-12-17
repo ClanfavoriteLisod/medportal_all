@@ -35,13 +35,17 @@ final class PatientImporter
      * @param PatientRecord[] $records
      * @return array{created:int,updated:int,merged:int,issues:int,skipped:int,errors:array<int,string>,processed:int}
      */
-    public function import(array $records, bool $replayIssue = false): array
+    /**
+     * @param array{link?:int,separate?:int[]} $decision решение сотрудника по проблемной карточке (spec/PATIENT-MERGE.md, 13.1):
+     *        link — привязать карточку к персоне; separate — создать отдельную персону и отметить «разные люди» с перечисленными
+     */
+    public function import(array $records, bool $replayIssue = false, array $decision = []): array
     {
         $stats = ['created' => 0, 'updated' => 0, 'merged' => 0, 'issues' => 0, 'skipped' => 0, 'errors' => [], 'processed' => 0];
         foreach ($records as $record) {
             try {
-                $this->repo->transaction(function () use ($record, &$stats, $replayIssue) {
-                    $this->importOne($record, $stats, $replayIssue);
+                $this->repo->transaction(function () use ($record, &$stats, $replayIssue, $decision) {
+                    $this->importOne($record, $stats, $replayIssue, $decision);
                 });
                 $stats['processed']++;
             } catch (PatientImportConflictException $e) {
@@ -69,7 +73,7 @@ final class PatientImporter
         return $stats;
     }
 
-    private function importOne(PatientRecord $r, array &$stats, bool $replayIssue = false): void
+    private function importOne(PatientRecord $r, array &$stats, bool $replayIssue = false, array $decision = []): void
     {
         $isMain = in_array($r->branchId, $this->mainBranchIds, true);
         $cardMoid = trim($r->misMoid);
@@ -88,7 +92,14 @@ final class PatientImporter
         }
         if (!$replayIssue) {
             $existingIssue = (new PatientImportIssueStore())->findBySource((int) $r->branchId, (string) $r->misPtId);
-            if ($existingIssue !== null && (string) $existingIssue['status'] !== PatientImportIssueStore::STATUS_RESOLVED) {
+            if ($existingIssue !== null && (string) $existingIssue['status'] === PatientImportIssueStore::STATUS_SKIPPED) {
+                // пропущена сотрудником: та же версия — не трогаем; изменилась в МИС — обычный импорт (ниже закроет пропуск)
+                if ((string) ($existingIssue['source_dlc'] ?? '') === (string) $r->dlc) {
+                    $stats['skipped']++;
+
+                    return;
+                }
+            } elseif ($existingIssue !== null && (string) $existingIssue['status'] !== PatientImportIssueStore::STATUS_RESOLVED) {
                 // Не создаём вторую операцию, но сохраняем последнюю версию карты для replay после завершения merge.
                 $refreshed = true;
                 if ((string) ($existingIssue['source_dlc'] ?? '') !== (string) $r->dlc) {
@@ -114,6 +125,11 @@ final class PatientImporter
         }
 
         $card = $this->repo->findCard($r->branchId, $r->misPtId);
+        if ($decision !== []) {
+            $this->importDecided($r, $decision, $card, $cardMoid, $linked, $stats);
+
+            return;
+        }
         if ($this->skipUnchanged && $card !== null && (string) $card['dlc'] === $r->dlc && ($card['synced_at'] ?? null) !== null) { // synced_at пуст — карточка после переноса структуры, ещё не перечитана из МИС
             $stats['skipped']++;
 
@@ -131,6 +147,14 @@ final class PatientImporter
             }
             $id = (int) $candidate['id'];
             $allCandidates[$id] = $this->repo->findPatient($id) ?? $candidate;
+        }
+        // персоны, которые сотрудник отметил «разные люди» с персоной карточки, — не кандидаты (spec/PATIENT-MERGE.md, 13.1)
+        if ($cardPatient !== null) {
+            foreach (array_keys($allCandidates) as $id) {
+                if ($id !== (int) $cardPatient['id'] && PatientDistinct::is((int) $cardPatient['id'], $id)) {
+                    unset($allCandidates[$id]);
+                }
+            }
         }
 
         // Не меняем карточки персон, заблокированных незавершённым межсистемным merge.
@@ -285,6 +309,50 @@ final class PatientImporter
             $stats['updated']++;
         }
 
+        $this->storeCard($patientId, $r, $card, $cardMoid, $linked, $stats);
+        if (!$replayIssue) {
+            (new PatientImportIssueStore())->closeSkipped((int) $r->branchId, (string) $r->misPtId);
+        }
+    }
+
+    /**
+     * Решение сотрудника по проблемной карточке (spec/PATIENT-MERGE.md, 13.1). Карточка ещё не привязана ни к кому.
+     * link — к выбранной персоне, только если проверка личности пройдена; separate — новая персона со своим MOID и пары «разные люди».
+     */
+    private function importDecided(PatientRecord $r, array $decision, ?array $card, string $cardMoid, ?string $linked, array &$stats): void
+    {
+        if ($card !== null) {
+            throw new \RuntimeException(\Yii::t('medadmin', 'Карточка МИС уже привязана к персоне #{id}.', ['id' => (int) $card['patient_id']]));
+        }
+        if (isset($decision['link'])) {
+            $patient = $this->repo->findPatient((int) $decision['link']);
+            if ($patient === null || $patient['merged_into_id'] !== null) {
+                throw new \RuntimeException(\Yii::t('medadmin', 'Персона не найдена или уже объединена с другой.'));
+            }
+            if (!(new PatientIdentityMatcher())->canMerge($r, [], $this->repo->cardsOf((int) $patient['id']))) {
+                throw new \RuntimeException(\Yii::t('medadmin', 'Проверка личности не пройдена: фамилия, первая буква имени и дата рождения должны совпадать, пол не должен противоречить.'));
+            }
+            $stats['updated']++;
+            $this->storeCard((int) $patient['id'], $r, null, $cardMoid, $linked, $stats);
+
+            return;
+        }
+        if ($this->repo->findPatientByMoid($cardMoid) !== null) {
+            throw new \RuntimeException(\Yii::t('medadmin', 'MOID карточки уже у другой персоны; отдельную персону создать нельзя.'));
+        }
+        $now = time();
+        $patientId = $this->repo->createPatient(['moid' => $cardMoid, 'created_at' => $now, 'updated_at' => $now]);
+        $stats['created']++;
+        foreach ((array) ($decision['separate'] ?? []) as $other) {
+            PatientDistinct::mark($patientId, (int) $other);
+        }
+        $this->storeCard($patientId, $r, null, $cardMoid, $linked, $stats);
+    }
+
+    /** Сохранить карточку персоне и пересчитать персону (первичный MOID, поля списка, почта и администратор для кабинета). */
+    private function storeCard(int $patientId, PatientRecord $r, ?array $card, string $cardMoid, ?string $linked, array &$stats): void
+    {
+        $now = time();
         $this->repo->saveCard($patientId, [
             'branch_id' => $r->branchId,
             'mis_pt_id' => $r->misPtId,
@@ -394,6 +462,11 @@ final class PatientImporter
         $fields = [];
         if ($moid !== (string) $patient['moid']) {
             $other = $this->repo->findPatientByMoid($moid);
+            // ссылка МИС ведёт к персоне, отмеченной «разные люди», — персона остаётся со своим MOID
+            if ($other !== null && (int) $other['id'] !== $patientId && PatientDistinct::is($patientId, (int) $other['id'])) {
+                $moid = $own;
+                $other = $moid === (string) $patient['moid'] ? null : $this->repo->findPatientByMoid($moid);
+            }
             if ($other !== null && (int) $other['id'] !== $patientId) {
                 throw new PatientImportConflictException(
                     PatientImportIssueStore::TYPE_BRANCH_MOID_CONFLICT,
