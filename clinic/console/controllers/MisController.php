@@ -33,6 +33,8 @@ use yii\console\ExitCode;
  *   php yii mis/doc-probe 1 --card=67295                      # то же по нашему ИД пациента (ключ МИС — из его карточки этого подразделения)
  *   php yii mis/doc-probe 1 --table=dbo.Communication --patient=12345 --limit=10    # поля таблицы и строки; двоичное — попытка распаковать deflate
  *   php yii mis/doc-probe 1 --table=dbo.Document --where="DocumentID = 777"          # своё условие (без «;»)
+ *   php yii mis/doc-probe 1 --words=merge,union,dupl                # таблицы и поля с такими словами в имени (например, как МИС объединяет дубли пациентов)
+ *   php yii mis/doc-probe 1 --table=dbo.Patient --where="PatientHistoryNumber IN ('102','53323')"   # все поля двух карточек — сравнить
  */
 class MisController extends Controller
 {
@@ -54,11 +56,13 @@ class MisController extends Controller
     public $card;
     /** @var string|null doc-probe: своё условие WHERE */
     public $where;
+    /** @var string|null doc-probe: слова через запятую — искать таблицы и поля с такими именами вместо слов о документах */
+    public $words;
 
     public function options($actionID)
     {
         if ($actionID === 'doc-probe') {
-            return array_merge(parent::options($actionID), ['table', 'patient', 'card', 'where', 'limit']);
+            return array_merge(parent::options($actionID), ['table', 'patient', 'card', 'where', 'limit', 'words']);
         }
 
         return array_merge(parent::options($actionID), $actionID === 'import' ? ['full', 'limit', 'budget', 'batch'] : (in_array($actionID, ['users', 'repair-text'], true) ? ['dry'] : []));
@@ -138,10 +142,19 @@ class MisController extends Controller
 
                 return $this->done(ExitCode::OK);
             }
-            $this->stdout("== Таблицы с похожими именами (" . implode(', ', \common\components\mis\MisDocProbe::NAME_WORDS) . ")\n");
-            $tables = $probe->tables();
+            $words = $this->words !== null ? array_values(array_filter(array_map('trim', explode(',', (string) $this->words)))) : \common\components\mis\MisDocProbe::NAME_WORDS;
+            $this->stdout("== Таблицы с похожими именами (" . implode(', ', $words) . ")\n");
+            $tables = $probe->tables($words);
             foreach ($tables as $t) {
                 $this->stdout(sprintf("  %-50s %10d строк\n", $t['table'], $t['rows']));
+            }
+            if ($this->words !== null) {
+                $this->stdout("\n== Поля таблиц с такими словами в имени\n");
+                foreach ($probe->columnsNamed($words) as $c) {
+                    $this->stdout(sprintf("  %-50s %-36s %s\n", $c['table'], $c['column'], $c['type']));
+                }
+
+                return $this->done(ExitCode::OK);
             }
             $this->stdout("\n== Большие поля во всей базе (binary/image/text/max/xml) — где могут лежать документы\n");
             foreach ($probe->bigColumns() as $c) {
