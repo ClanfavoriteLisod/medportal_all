@@ -20,7 +20,7 @@ final class MainBlock extends PatientBlock
     /** @param PatientCard $ctx */
     public function render(View $view, object $ctx): string
     {
-        return self::part($view, '_main', ['branches' => $ctx->branches(), 'cardAdmins' => $ctx->cardAdmins(), 'cards' => $ctx->cards(), 'events' => $ctx->events(),
+        return self::part($view, '_main', ['branches' => $ctx->branches(), 'cardAdmins' => $ctx->cardAdmins(), 'cards' => $ctx->cards(), 'archiveCards' => $ctx->archiveCards(), 'events' => $ctx->events(),
             'me' => (int) Yii::$app->user->id, 'patient' => $ctx->patient, 'portalContact' => $ctx->portalContact(), 'primaryCard' => $ctx->primaryCard(), 'ui' => $ctx->ui()]);
     }
 }

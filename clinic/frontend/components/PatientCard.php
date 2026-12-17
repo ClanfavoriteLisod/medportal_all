@@ -49,7 +49,13 @@ final class PatientCard
     /** @return PatientMisCard[] */
     public function cards(): array
     {
-        return $this->once('cards', fn () => PatientMisCard::find()->where(['patient_id' => $this->patient->id])->orderBy(['branch_id' => SORT_ASC])->all());
+        return $this->once('cards', fn () => PatientMisCard::find()->where(['patient_id' => $this->patient->id])->andWhere(PatientMisCard::current())->orderBy(['branch_id' => SORT_ASC])->all());
+    }
+
+    /** @return PatientMisCard[] карточки архивных МИС (старая МИС подразделения, spec/MIS-ARCHIVE.md): только показ */
+    public function archiveCards(): array
+    {
+        return $this->once('archiveCards', fn () => $this->patient->archiveCards);
     }
 
     /** @return array<int,Branch> */

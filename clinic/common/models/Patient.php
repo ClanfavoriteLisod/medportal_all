@@ -40,9 +40,16 @@ class Patient extends ActiveRecord
         return '{{%patient}}';
     }
 
+    /** Карточки рабочих МИС (архивные — getArchiveCards: на профиль и поиск не влияют, spec/MIS-ARCHIVE.md). */
     public function getCards()
     {
-        return $this->hasMany(PatientMisCard::class, ['patient_id' => 'id']);
+        return $this->hasMany(PatientMisCard::class, ['patient_id' => 'id'])->andOnCondition(PatientMisCard::current('{{%patient_mis_card}}.branch_id'));
+    }
+
+    /** Карточки архивных МИС (старая МИС подразделения): только показ и связь для документов. */
+    public function getArchiveCards()
+    {
+        return $this->hasMany(PatientMisCard::class, ['patient_id' => 'id'])->andOnCondition(['in', '{{%patient_mis_card}}.branch_id', Branch::archiveIdsQuery()]);
     }
 
     /**
@@ -145,7 +152,7 @@ class Patient extends ActiveRecord
             return new \yii\db\Expression('{{%patient}}.sort_name ASC');
         }
 
-        return new \yii\db\Expression('(SELECT c.fullname FROM {{%patient_mis_card}} c WHERE c.patient_id = {{%patient}}.id ORDER BY (c.moid = {{%patient}}.moid) DESC, c.branch_id ASC LIMIT 1) ASC');
+        return new \yii\db\Expression('(SELECT c.fullname FROM {{%patient_mis_card}} c WHERE c.patient_id = {{%patient}}.id AND ' . PatientMisCard::currentSql('c.branch_id') . ' ORDER BY (c.moid = {{%patient}}.moid) DESC, c.branch_id ASC LIMIT 1) ASC');
     }
 
     /** Условие «умерший отмечен хотя бы в одной карточке». */
@@ -175,12 +182,12 @@ class Patient extends ActiveRecord
     /** Условие «есть карточка, где…» над {{%patient}}: $card — условие над {{%patient_mis_card}}. */
     public static function anyCard(array $card): array
     {
-        return ['exists', PatientMisCard::find()->where('{{%patient_mis_card}}.patient_id = {{%patient}}.id')->andWhere($card)];
+        return ['exists', PatientMisCard::find()->where('{{%patient_mis_card}}.patient_id = {{%patient}}.id')->andWhere($card)->andWhere(PatientMisCard::current('{{%patient_mis_card}}.branch_id'))];
     }
 
     public function getPrimaryCard()
     {
-        return $this->hasOne(PatientMisCard::class, ['patient_id' => 'id'])->andOnCondition('{{%patient_mis_card}}.moid = {{%patient}}.moid');
+        return $this->hasOne(PatientMisCard::class, ['patient_id' => 'id'])->andOnCondition('{{%patient_mis_card}}.moid = {{%patient}}.moid')->andOnCondition(PatientMisCard::current('{{%patient_mis_card}}.branch_id'));
     }
 
     public function getCabinet()
@@ -199,7 +206,7 @@ class Patient extends ActiveRecord
     {
         $q = (new \yii\db\Query())->from(['c' => '{{%patient_mis_card}}'])
             ->innerJoin(['s' => '{{%staff_branch_id}}'], 's.branch_id = c.branch_id AND s.mis_staff_id = c.admin_staff_id')
-            ->where('c.patient_id = {{%patient}}.id');
+            ->where('c.patient_id = {{%patient}}.id')->andWhere(PatientMisCard::current('c.branch_id'));
         if ($userId !== null) {
             $q->andWhere(['s.user_id' => $userId]);
         }

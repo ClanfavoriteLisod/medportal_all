@@ -29,7 +29,7 @@ final class PatientSearch
     {
         $str = static fn (string $k): string => trim((string) ($get[$k] ?? ''));
 
-        $base = PatientMisCard::find()->select(['id', 'branch_id', 'moid', 'branch_moid', 'fullname', 'dob'])->asArray();
+        $base = PatientMisCard::find()->select(['id', 'branch_id', 'moid', 'branch_moid', 'fullname', 'dob'])->where(PatientMisCard::current())->asArray();
         $filters = 0;
         $q = $str('q');
         if ($q !== '') {

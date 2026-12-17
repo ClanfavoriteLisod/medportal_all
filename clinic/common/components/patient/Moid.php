@@ -54,7 +54,7 @@ final class Moid
         if (self::$branches === null || (!self::$fixed && time() - self::$loadedAt > 60)) {
             self::$loadedAt = time();
             self::$branches = [];
-            $rows = (new \yii\db\Query())->select(['id', 'moid_prefix', 'moid_external_suffix', 'is_main'])->from('{{%branch}}')->orderBy(['is_main' => SORT_DESC, 'id' => SORT_ASC])->all();
+            $rows = (new \yii\db\Query())->select(['id', 'moid_prefix', 'moid_external_suffix', 'is_main'])->from('{{%branch}}')->where(['archive_of' => null])->orderBy(['is_main' => SORT_DESC, 'id' => SORT_ASC])->all(); // архивная МИС — те же MOID, что у своего подразделения
             foreach ($rows as $r) {
                 self::$branches[(int) $r['id']] = ['prefix' => trim((string) $r['moid_prefix']), 'suffix' => trim((string) $r['moid_external_suffix']), 'main' => (bool) $r['is_main']];
             }

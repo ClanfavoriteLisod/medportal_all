@@ -15,6 +15,7 @@ use yii\db\ActiveRecord;
  * @property int $id
  * @property string $name
  * @property int $is_main главная клиника (у неё приоритет профиля пациента)
+ * @property int|null $archive_of архивная МИС: подразделение, чья это прежняя МИС (spec/MIS-ARCHIVE.md); карточки — только связь по MOID, на профиль не влияют
  * @property string $moid_prefix приставка MOID в этом подразделении: в МИС номер уже с ней (BK65432), здесь — чтобы узнавать филиал по MOID (у главной клиники обычно пусто)
  * @property string $moid_external_suffix хвост Patient ID в PACS для исследований, сделанных не у нас (MOID + «-P»); задан только у главной клиники
  * @property string $mis_type none | doctoreleks | aria
@@ -71,6 +72,9 @@ class Branch extends ActiveRecord
             ['newPassword', 'string', 'max' => 200],
             ['mis_charset', 'in', 'range' => array_keys(MisTypes::charsets())],
             ['is_main', 'validateSingleMain'],
+            ['archive_of', 'default', 'value' => null],
+            ['archive_of', 'integer'],
+            ['archive_of', 'validateArchiveOf'],
         ];
     }
 
@@ -88,7 +92,43 @@ class Branch extends ActiveRecord
             'mis_charset' => 'Кодировка источника',
             'import_enabled' => 'Импорт карточек включён',
             'active' => 'Подразделение активно',
+            'archive_of' => 'Прежняя МИС подразделения',
         ];
+    }
+
+    /** Архивная МИС: ссылается на рабочее подразделение (не на себя и не на другую архивную), сама не главная. */
+    public function validateArchiveOf(string $attribute): void
+    {
+        if ($this->archive_of === null) {
+            return;
+        }
+        $owner = static::findOne((int) $this->archive_of);
+        if ($owner === null || (int) $owner->id === (int) $this->id || $owner->archive_of !== null) {
+            $this->addError($attribute, 'Выберите рабочее подразделение (не архивную МИС и не это же).');
+        }
+        if ($this->is_main) {
+            $this->addError($attribute, 'Архивная МИС не может быть главной клиникой.');
+        }
+        if (!$this->isNewRecord && static::find()->where(['archive_of' => $this->id])->exists()) {
+            $this->addError($attribute, 'У этого подразделения есть своя архивная МИС: оно само архивным быть не может.');
+        }
+    }
+
+    public function isArchive(): bool
+    {
+        return $this->archive_of !== null;
+    }
+
+    /** Подзапрос id архивных МИС (для условий «карточка не из архива»: PatientMisCard::current()). */
+    public static function archiveIdsQuery(): \yii\db\Query
+    {
+        return (new \yii\db\Query())->select('id')->from(static::tableName())->where(['not', ['archive_of' => null]]);
+    }
+
+    /** @return self[] архивные МИС подразделения $id (или все, если null) */
+    public static function archives(?int $id = null): array
+    {
+        return static::find()->where($id === null ? ['not', ['archive_of' => null]] : ['archive_of' => $id])->orderBy('id')->all();
     }
 
     public function validateSingleMain(string $attribute): void
@@ -140,10 +180,10 @@ class Branch extends ActiveRecord
         return static::find()->where(['is_main' => 1, 'active' => 1])->one();
     }
 
-    /** @return self[] активные подразделения в порядке id */
+    /** @return self[] активные рабочие подразделения в порядке id (архивные МИС — Branch::archives(), в списках выбора их нет) */
     public static function allActive(): array
     {
-        return static::find()->where(['active' => 1])->orderBy('id')->all();
+        return static::find()->where(['active' => 1, 'archive_of' => null])->orderBy('id')->all();
     }
 
     /** @return int[] id главных клиник (приоритет профиля пациента) */
@@ -151,7 +191,7 @@ class Branch extends ActiveRecord
     {
         // Вызывается для каждого пациента в списке (порядок карточек): читаем один раз за запрос/процесс, а не по запросу к БД на строку
         if (self::$mainIdsCache === null) {
-            self::$mainIdsCache = array_map('intval', static::find()->select('id')->where(['is_main' => 1])->column());
+            self::$mainIdsCache = array_map('intval', static::find()->select('id')->where(['is_main' => 1, 'archive_of' => null])->column());
         }
 
         return self::$mainIdsCache;

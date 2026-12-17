@@ -72,6 +72,7 @@ final class PatientListBuilder
         while (true) {
             $query = PatientMisCard::find()
                 ->select(['id', 'branch_id', 'moid', 'branch_moid', 'fullname', 'dob'])
+                ->where(PatientMisCard::current())
                 ->orderBy(['id' => SORT_DESC])
                 ->limit(self::CHUNK)
                 ->asArray();

@@ -33,6 +33,12 @@ foreach (MisTypes::all() as $code => $type) {
                 <?= $form->field($model, 'active')->checkbox() ?>
             </div>
         </div>
+        <div class="row g-3">
+            <div class="col-md-6"><?= $form->field($model, 'archive_of')->dropDownList(
+                \yii\helpers\ArrayHelper::map(\common\models\Branch::find()->where(['archive_of' => null])->andFilterWhere(['<>', 'id', $model->id])->orderBy('id')->all(), 'id', 'name'),
+                ['prompt' => '— нет, это рабочее подразделение —']
+            )->hint('Только для старой МИС подразделения (например, прежняя ARIA главной клиники). Её карточки привязываются к нашим пациентам по MOID, новые пациенты не создаются, профиль не меняется; в списках подразделений её нет. Импорт — кнопкой «Связать с архивом», воркер её не читает (spec/MIS-ARCHIVE.md).') ?></div>
+        </div>
     </div></div>
 
     <div class="card mb-3"><div class="card-body">

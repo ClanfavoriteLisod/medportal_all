@@ -41,4 +41,19 @@ class PatientMisCard extends ActiveRecord
     {
         return $this->hasOne(Branch::class, ['id' => 'branch_id']);
     }
+
+    /**
+     * Условие «карточка рабочей МИС, не архивной» (spec/MIS-ARCHIVE.md): архивная карточка (старая МИС) на профиль, ответственных, поиск и список
+     * не влияет. $column — столбец branch_id с псевдонимом таблицы, если нужен.
+     */
+    public static function current(string $column = 'branch_id'): array
+    {
+        return ['not in', $column, Branch::archiveIdsQuery()];
+    }
+
+    /** То же условие строкой SQL — для выражений (Patient::nameSql). */
+    public static function currentSql(string $column): string
+    {
+        return $column . ' NOT IN (SELECT id FROM {{%branch}} WHERE archive_of IS NOT NULL)';
+    }
 }

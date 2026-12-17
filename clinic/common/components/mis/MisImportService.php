@@ -74,7 +74,10 @@ final class MisImportService
         $reachedEnd = false;
 
         Branch::resetMainIdsCache(); // воркер живёт долго: подразделения могли измениться
-        $importer = new PatientImporter(new DbPatientRepository(), Branch::mainIds());
+        // архивная МИС (spec/MIS-ARCHIVE.md) — только связь по MOID, пациенты не создаются, профиль не меняется
+        $importer = $branch->archive_of !== null
+            ? new MisArchiveImport(new DbPatientRepository(), (int) $branch->id, (int) $branch->archive_of)
+            : new PatientImporter(new DbPatientRepository(), Branch::mainIds());
 
         $total = ['processed' => 0, 'created' => 0, 'updated' => 0, 'merged' => 0, 'issues' => 0, 'skipped' => 0, 'errors' => [], 'pages' => 0, 'status' => 'ok', 'seconds' => 0.0];
         $started = time();

@@ -65,7 +65,7 @@ final class StudyExportService
             throw new ActionException(Yii::t('medadmin', 'У получателя нет адреса почты.'));
         }
         // исследования — только этого пациента (по всем его MOID), как в карточке
-        $found = PacsStudyFinder::forPatient($patient, PatientMisCard::find()->where(['patient_id' => $patient->id])->all());
+        $found = PacsStudyFinder::forPatient($patient, PatientMisCard::find()->where(['patient_id' => $patient->id])->andWhere(PatientMisCard::current())->all());
         $byIuid = array_column($found['studies'] ?? [], null, 'study_iuid');
         $rows = [];
         foreach ($iuids as $iuid) {

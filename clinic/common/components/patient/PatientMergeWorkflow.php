@@ -469,11 +469,11 @@ final class PatientMergeWorkflow
 
         $sourceCards = (new Query())->select(['fullname', 'dob', 'sex'])
             ->from('{{%patient_mis_card}}')
-            ->where(['patient_id' => $operation->sourcePatientId])
+            ->where(['patient_id' => $operation->sourcePatientId])->andWhere(\common\models\PatientMisCard::current())
             ->all(Yii::$app->db);
         $targetCards = (new Query())->select(['fullname', 'dob', 'sex'])
             ->from('{{%patient_mis_card}}')
-            ->where(['patient_id' => $operation->targetPatientId])
+            ->where(['patient_id' => $operation->targetPatientId])->andWhere(\common\models\PatientMisCard::current())
             ->all(Yii::$app->db);
 
         if (!\common\components\mis\PatientIdentityMatcher::canMergeCards($sourceCards, $targetCards)) {

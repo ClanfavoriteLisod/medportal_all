@@ -35,7 +35,7 @@ final class StudyActions
     /** Исследование пациента из PACS по Study UID (данные поиска PacsStudyFinder). @throws \yii\web\NotFoundHttpException */
     public static function find(Patient $patient, string $iuid): array
     {
-        $info = PacsStudyFinder::forPatient($patient, PatientMisCard::find()->where(['patient_id' => $patient->id])->all(), Branch::find()->indexBy('id')->all());
+        $info = PacsStudyFinder::forPatient($patient, PatientMisCard::find()->where(['patient_id' => $patient->id])->andWhere(PatientMisCard::current())->all(), Branch::find()->indexBy('id')->all());
         foreach ($info['studies'] as $st) {
             if ($st['study_iuid'] === $iuid) {
                 return $st;

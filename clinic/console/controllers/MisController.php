@@ -214,6 +214,34 @@ class MisController extends Controller
         return $this->done($r['status'] === 'error' ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK);
     }
 
+    /**
+     * Связать с архивом (spec/MIS-ARCHIVE.md): один полный проход архивной МИС — карточки старой МИС привязываются к нашим пациентам с тем же MOID,
+     * новых пациентов нет. Повторять можно: привяжутся пациенты, которых раньше у нас не было. Запускает и кнопка в backend → Подразделения.
+     */
+    public function actionArchive(int $branchId): int
+    {
+        $branch = Branch::findOne($branchId);
+        if ($branch === null || $branch->archive_of === null) {
+            $this->stderr("Подразделение $branchId не найдено или это не архивная МИС (поле «Прежняя МИС подразделения»).\n");
+
+            return ExitCode::DATAERR;
+        }
+        try {
+            $r = (new MisImportService())->run($branchId, true, null, 0);
+        } catch (\Throwable $e) {
+            $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
+
+            return $this->done(ExitCode::UNSPECIFIED_ERROR);
+        }
+        $this->stdout(sprintf("«%s»: %s. Прочитано %d, связано %d, нет у нас %d, ошибок %d. Время %s с.\n",
+            $branch->name, $r['status'], $r['processed'], $r['updated'], $r['skipped'], count($r['errors']), $r['seconds'] ?? 0));
+        foreach (array_slice($r['errors'], 0, 20) as $e) {
+            $this->stderr("  $e\n");
+        }
+
+        return $this->done($r['status'] === 'error' ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK);
+    }
+
     public function actionUsers(?int $branchId = null): int
     {
         $query = Branch::find()->where(['active' => 1])->andWhere(['<>', 'mis_type', 'none'])->orderBy('id');

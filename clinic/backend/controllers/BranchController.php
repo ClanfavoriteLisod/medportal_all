@@ -22,12 +22,13 @@ class BranchController extends SecuredController
     public function actionIndex()
     {
         $branches = Branch::find()->orderBy(['id' => SORT_ASC])->all();
+        $archiveCards = array_map('intval', PatientMisCard::find()->select(['n' => 'COUNT(*)', 'branch_id'])->where(['branch_id' => Branch::archiveIdsQuery()])->groupBy('branch_id')->indexBy('branch_id')->column());
         $states = [];
         foreach (MisImportState::find()->all() as $state) {
             $states[(int) $state->branch_id] = $state;
         }
 
-        return $this->render('index', ['branches' => $branches, 'states' => $states]);
+        return $this->render('index', ['branches' => $branches, 'states' => $states, 'archiveCards' => $archiveCards]);
     }
 
     public function actionCreate()
@@ -73,6 +74,27 @@ class BranchController extends SecuredController
             $text = $err !== '' ? $err : $out;
             Yii::$app->session->setFlash('danger', "«{$branch->name}»: " . mb_strimwidth(trim(preg_replace('/^Ошибка:\s*/u', '', $text)), 0, 500, '…'));
         }
+
+        return $this->redirect(['index']);
+    }
+
+    /**
+     * «Связать с архивом» (spec/MIS-ARCHIVE.md): полный проход архивной МИС отдельным фоновым процессом (`php yii mis/archive`),
+     * запрос веб-сервера не ждёт. Итог — в колонке «Последний запуск».
+     */
+    public function actionArchive(int $id)
+    {
+        $this->post();
+        $branch = $this->find($id);
+        if ($branch->archive_of === null || !$branch->hasMisSource()) {
+            Yii::$app->session->setFlash('danger', "«{$branch->name}»: это не архивная МИС или не настроено подключение.");
+
+            return $this->redirect(['index']);
+        }
+        $root = dirname(Yii::getAlias('@common'));
+        $php = (new PhpExecutableFinder())->find(false) ?: 'php';
+        Process::fromShellCommandline('setsid nohup ' . escapeshellarg($php) . ' ' . escapeshellarg($root . '/yii') . ' mis/archive ' . (int) $id . ' > /dev/null 2>&1 &', $root)->run();
+        Yii::$app->session->setFlash('success', "«{$branch->name}»: связь с архивом запущена в фоне. Итог появится в колонке «Последний запуск» (обновите страницу).");
 
         return $this->redirect(['index']);
     }

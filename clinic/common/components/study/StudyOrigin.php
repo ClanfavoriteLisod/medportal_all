@@ -73,7 +73,7 @@ final class StudyOrigin
         if ($patId === null || $patId === '') {
             return ['origin' => self::CLINIC, 'branch_id' => null];
         }
-        $cards = \common\models\PatientMisCard::find()->select(['branch_id', 'moid'])->where(['patient_id' => $patientId])->indexBy('moid')->column();
+        $cards = \common\models\PatientMisCard::find()->select(['branch_id', 'moid'])->where(['patient_id' => $patientId])->andWhere(\common\models\PatientMisCard::current())->indexBy('moid')->column();
 
         return self::classify($patId, $cards, (string) (\Yii::$app->settings->get('storage.retention_branch_origin') ?: self::PATIENT));
     }

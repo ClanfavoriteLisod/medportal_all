@@ -24,7 +24,7 @@ final class PatientAdmins
      */
     public static function primary(Patient $patient): ?array
     {
-        $card = PatientMisCard::findOne(['patient_id' => (int) $patient->id, 'moid' => (string) $patient->moid]);
+        $card = PatientMisCard::find()->where(['patient_id' => (int) $patient->id, 'moid' => (string) $patient->moid])->andWhere(PatientMisCard::current())->one();
 
         return $card === null ? null : (self::forCards([$card])[(int) $card->id] ?? null);
     }
@@ -110,7 +110,7 @@ final class PatientAdmins
      */
     public static function contact(Patient $p): ?array
     {
-        $cards = PatientMisCard::find()->where(['patient_id' => $p->id])->andWhere(['IS NOT', 'admin_staff_id', null])->all();
+        $cards = PatientMisCard::find()->where(['patient_id' => $p->id])->andWhere(['IS NOT', 'admin_staff_id', null])->andWhere(PatientMisCard::current())->all();
         if ($cards === []) {
             return null;
         }

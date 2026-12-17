@@ -43,7 +43,7 @@ final class PatientMergeCandidateFinder
         }
         $cards = [];
         $cardOwnerByMoid = [];
-        foreach ((new Query())->select(['patient_id', 'branch_id', 'moid', 'branch_moid', 'fullname', 'dob', 'sex', 'is_test'])->from('{{%patient_mis_card}}')->each(5000) as $c) {
+        foreach ((new Query())->select(['patient_id', 'branch_id', 'moid', 'branch_moid', 'fullname', 'dob', 'sex', 'is_test'])->from('{{%patient_mis_card}}')->where(\common\models\PatientMisCard::current())->each(5000) as $c) {
             $pid = (int) $c['patient_id'];
             if (!isset($patients[$pid])) {
                 continue;

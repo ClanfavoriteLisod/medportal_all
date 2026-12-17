@@ -1650,4 +1650,6 @@ return [
     'пол' => 'sex',
     'построено за {s} с' => 'built in {s} s',
     'совпадение данных' => 'data match',
+    'архив' => 'archive',
+    'архивная карточка старой МИС' => 'archived card from the old MIS',
 ];

@@ -36,7 +36,7 @@ class StaffIdentifierController extends SecuredController
 
         $rows = StaffBranchId::find()->with(['user.profile', 'branch'])->orderBy(['branch_id' => SORT_ASC, 'user_id' => SORT_ASC])->all();
         $users = ArrayHelper::map(User::find()->with('profile')->orderBy('username')->all(), 'id', fn (User $u) => $u->displayName . ' (' . $u->username . ')');
-        $branches = ArrayHelper::map(Branch::allActive(), 'id', 'name');
+        $branches = ArrayHelper::map(Branch::find()->where(['active' => 1])->orderBy('id')->all(), 'id', 'name'); // и архивные МИС: пользователи старой МИС — тоже сотрудники
 
         return $this->render('index', ['model' => $model, 'rows' => $rows, 'users' => $users, 'branches' => $branches]);
     }

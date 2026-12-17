@@ -103,7 +103,7 @@ class PatientController extends PatientBaseController
     {
         $patient = $this->findPatient($id);
         \common\components\cabinet\GuestLinks::ensureAll($patient); // у подтверждённых исследований с готовым архивом есть ссылка
-        $cards = PatientMisCard::find()->where(['patient_id' => $patient->id])->orderBy(['branch_id' => SORT_ASC])->all();
+        $cards = PatientMisCard::find()->where(['patient_id' => $patient->id])->andWhere(PatientMisCard::current())->orderBy(['branch_id' => SORT_ASC])->all();
         $pacs = \common\components\pacs\PacsStudyFinder::forPatient($patient, $cards, Branch::find()->indexBy('id')->all());
         $labels = PatientCard::labelsOf($pacs);
         $pacs['studies'] = array_values(array_filter($pacs['studies'] ?? [], static fn (array $st): bool => (string) $st['study_iuid'] === $uid));

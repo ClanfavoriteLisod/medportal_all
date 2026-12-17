@@ -37,7 +37,7 @@ class MisImportWorker extends BaseWorker
             return;
         }
         $service = new MisImportService();
-        $branches = Branch::find()->where(['active' => 1, 'import_enabled' => 1])->andWhere(['<>', 'mis_type', 'none'])->orderBy('id')->all();
+        $branches = Branch::find()->where(['active' => 1, 'import_enabled' => 1, 'archive_of' => null])->andWhere(['<>', 'mis_type', 'none'])->orderBy('id')->all(); // архивная МИС — одним проходом по кнопке (spec/MIS-ARCHIVE.md)
         foreach ($branches as $branch) {
             if (!$branch->hasMisSource()) {
                 continue; // подключение ещё не настроено: не ошибка, просто пока нечего читать

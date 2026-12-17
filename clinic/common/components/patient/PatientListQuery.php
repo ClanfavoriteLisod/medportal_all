@@ -28,7 +28,7 @@ final class PatientListQuery
             $conditions = [
                 'or',
                 // ФИО, ИД карточки и branch_moid ищутся в карточках: по началу значения (индексы), перебор — только если иначе не нашлось
-                ['in', 'id', PatientMisCard::find()->select('patient_id')->where(PatientSearch::cardCondition($q))],
+                ['in', 'id', PatientMisCard::find()->select('patient_id')->where(PatientSearch::cardCondition($q))->andWhere(PatientMisCard::current())],
             ];
             $digits = preg_replace('/\D/', '', $q);
             if (strlen($digits) >= 5) { // по телефону — только если в запросе похоже на номер

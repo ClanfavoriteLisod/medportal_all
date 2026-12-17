@@ -35,7 +35,7 @@ final class DbPatientRepository implements PatientRepositoryInterface
 
     public function findCardByMisMoid(string $cardMoid): ?array
     {
-        $row = (new Query())->from('{{%patient_mis_card}}')->where(['moid' => $cardMoid])->orderBy('id')->one($this->db);
+        $row = (new Query())->from('{{%patient_mis_card}}')->where(['moid' => $cardMoid])->andWhere(\common\models\PatientMisCard::current())->orderBy('id')->one($this->db);
 
         return $row === false ? null : $row;
     }
@@ -44,7 +44,7 @@ final class DbPatientRepository implements PatientRepositoryInterface
     {
         $row = (new Query())->select('p.*')->from(['p' => '{{%patient}}'])
             ->innerJoin(['c' => '{{%patient_mis_card}}'], 'c.patient_id = p.id')
-            ->where(['c.branch_moid' => $moid, 'p.merged_into_id' => null])
+            ->where(['c.branch_moid' => $moid, 'p.merged_into_id' => null])->andWhere(\common\models\PatientMisCard::current('c.branch_id'))
             ->orderBy('p.id')->one($this->db);
 
         return $row === false ? null : $row;
@@ -92,7 +92,8 @@ final class DbPatientRepository implements PatientRepositoryInterface
 
     public function cardsOf(int $patientId): array
     {
-        return (new Query())->from('{{%patient_mis_card}}')->where(['patient_id' => $patientId])->all($this->db);
+        // архивные карточки (старая МИС, spec/MIS-ARCHIVE.md) на профиль и проверку личности не влияют
+        return (new Query())->from('{{%patient_mis_card}}')->where(['patient_id' => $patientId])->andWhere(\common\models\PatientMisCard::current())->all($this->db);
     }
 
     public function mergePatients(int $fromId, int $intoId): void
