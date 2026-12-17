@@ -12,6 +12,7 @@ use yii\db\Query;
 /**
  * Объединение персон (spec/PATIENT-MERGE.md, раздел 13.2).
  * `php yii patient-merge/preflight [--csv=файл]` — проверочный отчёт: только чтение, запускать на копии рабочей базы клиники.
+ * CSV: итог, основание, подробно и о каждой персоне — id, ФИО, дата, пол, карточки «подразделение: MOID», тестовый.
  */
 class PatientMergeController extends Controller
 {
@@ -27,16 +28,17 @@ class PatientMergeController extends Controller
     {
         $t = microtime(true);
         $patients = [];
-        foreach ((new Query())->select(['id', 'moid', 'created_at'])->from('{{%patient}}')->where(['merged_into_id' => null])->each(5000) as $p) {
-            $patients[(int) $p['id']] = ['moid' => (string) $p['moid'], 'created_at' => (int) $p['created_at']];
+        foreach ((new Query())->select(['id', 'moid', 'created_at', 'any_test'])->from('{{%patient}}')->where(['merged_into_id' => null])->each(5000) as $p) {
+            $patients[(int) $p['id']] = ['moid' => (string) $p['moid'], 'created_at' => (int) $p['created_at'], 'test' => (bool) $p['any_test']];
         }
+        $branches = (new Query())->select(['name', 'id'])->from('{{%branch}}')->indexBy('id')->column();
         $byMoid = [];
         foreach ($patients as $id => $p) {
             $byMoid[$p['moid']] = $id;
         }
         $cards = [];
         $cardOwnerByMoid = [];
-        foreach ((new Query())->select(['patient_id', 'moid', 'branch_moid', 'fullname', 'dob', 'sex'])->from('{{%patient_mis_card}}')->each(5000) as $c) {
+        foreach ((new Query())->select(['patient_id', 'branch_id', 'moid', 'branch_moid', 'fullname', 'dob', 'sex', 'is_test'])->from('{{%patient_mis_card}}')->each(5000) as $c) {
             $pid = (int) $c['patient_id'];
             if (!isset($patients[$pid])) {
                 continue;
@@ -117,7 +119,8 @@ class PatientMergeController extends Controller
 
         foreach ($rows as $r) {
             if ($r[0] !== 'возможный дубль' || $this->csv === '') { // дубли по данным — в CSV, если он задан
-                $this->stdout(sprintf("%-16s основная %d ← %d  %s  %s\n", $r[0], $r[1], $r[2], $r[3], $r[4]));
+                $test = $patients[$r[1]]['test'] || $patients[$r[2]]['test'] ? '  [тестовый]' : '';
+                $this->stdout(sprintf("%-16s основная %d ← %d  %s  %s%s\n", $r[0], $r[1], $r[2], $r[3], $r[4], $test));
             }
         }
         $this->stdout(sprintf(
@@ -130,9 +133,15 @@ class PatientMergeController extends Controller
         if ($this->csv !== '') {
             $f = fopen($this->csv, 'wb');
             fwrite($f, "\xEF\xBB\xBF");
-            fputcsv($f, ['итог', 'основная', 'исходная', 'основание', 'подробно'], ';');
+            $person = ['ФИО', 'дата рождения', 'пол', 'карточки (подразделение: MOID)', 'тестовый'];
+            fputcsv($f, array_merge(['итог', 'основание', 'подробно', 'основная'], $person, ['исходная'], $person), ';');
             foreach ($rows as $r) {
-                fputcsv($f, $r, ';');
+                fputcsv($f, array_merge(
+                    [$r[0], $r[3], $r[4], $r[1]],
+                    self::personColumns($cards[$r[1]] ?? [], $patients[$r[1]]['test'], $branches),
+                    [$r[2]],
+                    self::personColumns($cards[$r[2]] ?? [], $patients[$r[2]]['test'], $branches)
+                ), ';');
             }
             fclose($f);
             $this->stdout("CSV: {$this->csv}\n");
@@ -153,6 +162,19 @@ class PatientMergeController extends Controller
     private static function pairKey(int $a, int $b): string
     {
         return min($a, $b) . '-' . max($a, $b);
+    }
+
+    /** Колонки CSV о персоне: ФИО, дата, пол первой карточки; все карточки «подразделение: MOID»; тестовый (пациент или любая карточка). */
+    private static function personColumns(array $cards, bool $test, array $branches): array
+    {
+        $c = $cards[0] ?? [];
+        $list = [];
+        foreach ($cards as $card) {
+            $list[] = ($branches[$card['branch_id']] ?? ('#' . $card['branch_id'])) . ': ' . $card['moid'];
+            $test = $test || (bool) $card['is_test'];
+        }
+
+        return [(string) ($c['fullname'] ?? ''), (string) ($c['dob'] ?? ''), (string) ($c['sex'] ?? ''), implode(', ', $list), $test ? 'да' : 'нет'];
     }
 
     private static function brief(array $cards): string
