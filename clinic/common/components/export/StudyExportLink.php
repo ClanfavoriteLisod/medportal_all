@@ -7,7 +7,7 @@ namespace common\components\export;
 use Yii;
 
 /**
- * Ссылка на архив выгрузки через скрипт сервера DMZ (tools/apps/clinic/scripts/dmz/get.php): `<адрес>?f=<имя>&h=<подпись>`.
+ * Ссылка на архив выгрузки через скрипт сервера DMZ (tools/apps/clinic/scripts/dmz/get.php): `<адрес>?file=<имя>&token=<подпись>`.
  * Адрес и ключ — настройки модуля (study_export.link_url, study_export.link_secret); тот же ключ — в get-config.php скрипта.
  */
 final class StudyExportLink
@@ -21,7 +21,16 @@ final class StudyExportLink
     /** Подпись: HMAC-SHA256 имени архива. */
     public static function sign(string $name, string $secret): string
     {
-        return hash_hmac('sha256', $name, $secret);
+        return substr(
+            hash_hmac(
+                'sha256',
+                $name,
+                $secret
+            ),
+            0,
+            8
+        );
+//        return hash_hmac('sha256', $name, $secret);
     }
 
     public static function make(string $name): string
@@ -32,6 +41,6 @@ final class StudyExportLink
             throw new \RuntimeException('Не заданы адрес скрипта и ключ подписи ссылок (Модули → Выгрузка для описания).');
         }
 
-        return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query(['f' => $name, 'h' => self::sign($name, $secret)]);
+        return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query(['file' => $name, 'token' => self::sign($name, $secret)]);
     }
 }
