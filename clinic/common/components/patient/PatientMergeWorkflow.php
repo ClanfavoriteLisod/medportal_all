@@ -436,6 +436,19 @@ final class PatientMergeWorkflow
         }
     }
 
+    /**
+     * Проверка без изменений (проверочный отчёт, spec/PATIENT-MERGE.md, 13.2): те же условия, что у request(), и validate() обработчиков клиники.
+     * Операция не создаётся, персоны не блокируются. Не пройдена — PatientMergeValidationException.
+     */
+    public static function preflight(int $sourcePatientId, int $targetPatientId, string $currentPrimaryMoid): void
+    {
+        $operation = new PatientMergeOperation(PatientMergeOperation::newId(), $sourcePatientId, $targetPatientId, $currentPrimaryMoid);
+        self::assertPatientsCanMerge($operation);
+        static $coordinator = null; // в отчёте — много пар: обработчики и проверку схемы собираем один раз
+        $coordinator ??= self::coordinator();
+        $coordinator->validate(self::context($operation));
+    }
+
     private static function assertPatientsCanMerge(PatientMergeOperation $operation): void
     {
         $source = Patient::findOne($operation->sourcePatientId);

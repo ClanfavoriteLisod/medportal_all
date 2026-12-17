@@ -72,6 +72,14 @@ final class PatientIdentityMatcher
         return $left !== [] && $right !== [] && self::compatibleSets($left, $right);
     }
 
+    /** Ключ «фамилия|первая буква имени|дата рождения» карточки (для поиска возможных дублей); неполная карточка — null. */
+    public static function identityKey(array $card): ?string
+    {
+        $identity = self::fromCard($card);
+
+        return $identity === null ? null : $identity['surname'] . '|' . $identity['initial'] . '|' . $identity['dob'];
+    }
+
     private static function compatibleSets(array $left, array $right): bool
     {
         if ($left === [] || $right === []) {
