@@ -7,10 +7,11 @@ namespace common\components\mis;
 /**
  * Строгая проверка идентичности перед автоматическим объединением персон.
  *
- * Сравнивает фамилию, имя, отчество, дату рождения и пол входящей карточки со всеми известными карточками обеих персон
- * (spec/PATIENT-MERGE.md, 4.2; строже с 2026-12-17): фамилия, имя и дата — точно (после приведения: регистр, ё/е, і/и, є/е, ґ/г, апостроф, ь);
- * отчество — если есть в обеих карточках, по основе (Григорович = Григорівна = Григоровна); пол — не противоречит.
- * Имя целиком отличает близнецов (одна фамилия, дата и отчество). Неполные (нет фамилии, имени или даты) или противоречивые данные запрещают автоматический merge.
+ * Сравнивает фамилию, имя, отчество, дату рождения и пол входящей карточки со всеми известными карточками обеих персон (spec/PATIENT-MERGE.md, 4.2).
+ * Для объединения и «Привязать» — строго: фамилия, имя, дата и отчество (если есть в обеих карточках) совпадают как написаны (без учёта регистра, ё/е
+ * и апострофа); украинское и русское написание — разные (Іван ≠ Иван, Григорівна ≠ Григоровна): такие пары — на ручную проверку.
+ * Для проверочного отчёта (дубли без связи, $loose) — мягко: Іван = Иван, отчество по основе (Григорович = Григорівна = Григоровна).
+ * Имя целиком отличает близнецов. Неполные (нет фамилии, имени или даты) или противоречивые данные запрещают автоматический merge.
  */
 final class PatientIdentityMatcher
 {
@@ -53,7 +54,7 @@ final class PatientIdentityMatcher
      * Проверка уже существующих персон для общего merge workflow.
      * Обе стороны должны иметь хотя бы одну полноценную пару «фамилия + дата рождения».
      */
-    public static function canMergeCards(array $leftCards, array $rightCards): bool
+    public static function canMergeCards(array $leftCards, array $rightCards, bool $loose = false): bool
     {
         $left = [];
         foreach ($leftCards as $card) {
@@ -70,28 +71,30 @@ final class PatientIdentityMatcher
             }
         }
 
-        return $left !== [] && $right !== [] && self::compatibleSets($left, $right);
+        return $left !== [] && $right !== [] && self::compatibleSets($left, $right, $loose);
     }
 
-    /** Ключ «фамилия|имя|дата рождения» карточки (для поиска возможных дублей); неполная карточка — null. */
+    /** Ключ «фамилия|имя (мягко)|дата рождения» карточки (для поиска возможных дублей); неполная карточка — null. */
     public static function identityKey(array $card): ?string
     {
         $identity = self::fromCard($card);
 
-        return $identity === null ? null : $identity['surname'] . '|' . $identity['name'] . '|' . $identity['dob'];
+        return $identity === null ? null : $identity['surname'] . '|' . $identity['nameLoose'] . '|' . $identity['dob'];
     }
 
-    private static function compatibleSets(array $left, array $right): bool
+    private static function compatibleSets(array $left, array $right, bool $loose = false): bool
     {
+        $n = $loose ? 'nameLoose' : 'name';
+        $pt = $loose ? 'patronymicLoose' : 'patronymic';
         if ($left === [] || $right === []) {
             return false;
         }
         foreach ($left as $a) {
             foreach ($right as $b) {
-                if ($a['surname'] !== $b['surname'] || $a['name'] !== $b['name'] || $a['dob'] !== $b['dob']) {
+                if ($a['surname'] !== $b['surname'] || $a[$n] !== $b[$n] || $a['dob'] !== $b['dob']) {
                     return false;
                 }
-                if ($a['patronymic'] !== '' && $b['patronymic'] !== '' && $a['patronymic'] !== $b['patronymic']) {
+                if ($a[$pt] !== '' && $b[$pt] !== '' && $a[$pt] !== $b[$pt]) {
                     return false;
                 }
                 if ($a['sex'] !== null && $b['sex'] !== null && $a['sex'] !== $b['sex']) {
@@ -131,8 +134,8 @@ final class PatientIdentityMatcher
         }
 
         $surname = self::normalizeSurname($parts[0]);
-        $name = isset($parts[1]) ? self::normalizeName($parts[1]) : '';
-        $patronymic = isset($parts[2]) ? self::patronymicStem($parts[2]) : '';
+        $name = isset($parts[1]) ? self::exactWord($parts[1]) : '';
+        $patronymic = isset($parts[2]) ? self::exactWord($parts[2]) : '';
         $date = self::normalizeDate($dob);
         if ($surname === '' || $name === '' || $date === null) {
             return null;
@@ -140,10 +143,19 @@ final class PatientIdentityMatcher
 
         $normalizedSex = self::normalizeSex($sex);
 
-        return ['surname' => $surname, 'name' => $name, 'patronymic' => $patronymic, 'dob' => $date, 'sex' => $normalizedSex];
+        return ['surname' => $surname, 'name' => $name, 'patronymic' => $patronymic, 'dob' => $date, 'sex' => $normalizedSex,
+            'nameLoose' => self::normalizeName($parts[1]), 'patronymicLoose' => isset($parts[2]) ? self::patronymicStem($parts[2]) : ''];
     }
 
-    /** Имя или отчество для сравнения: регистр, буквы, которые в украинском и русском написании одного имени разные (Іван = Иван), без апострофа и ь. */
+    /** Имя или отчество как написано (строго): без регистра, ё = е, без апострофа. */
+    private static function exactWord(string $word): string
+    {
+        $w = strtr(mb_strtolower(trim($word), 'UTF-8'), ['ё' => 'е', "'" => '', '’' => '', 'ʼ' => '', '`' => '']);
+
+        return (string) preg_replace('/[^\p{L}-]/u', '', $w);
+    }
+
+    /** Имя или отчество для мягкого сравнения (отчёт): регистр, буквы, которые в украинском и русском написании одного имени разные (Іван = Иван), без апострофа и ь. */
     private static function normalizeName(string $word): string
     {
         $w = mb_strtolower(trim($word), 'UTF-8');

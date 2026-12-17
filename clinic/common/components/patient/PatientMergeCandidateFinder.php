@@ -97,7 +97,7 @@ final class PatientMergeCandidateFinder
             for ($i = 0, $n = count($ids); $i < $n; $i++) {
                 for ($j = $i + 1; $j < $n; $j++) {
                     $pk = self::pairKey($ids[$i], $ids[$j]);
-                    if (!isset($linked[$pk]) && PatientIdentityMatcher::canMergeCards($cards[$ids[$i]], $cards[$ids[$j]])) {
+                    if (!isset($linked[$pk]) && PatientIdentityMatcher::canMergeCards($cards[$ids[$i]], $cards[$ids[$j]], true)) { // дубли — мягко (Іван = Иван)
                         $dataOnly[$pk] = '';
                     }
                 }
