@@ -32,7 +32,6 @@ $person = static fn (?int $id): string => $id ? Html::a(Html::encode(($names[$id
                 <?= Html::dropDownList('branch', $branch ?: null, $branches, ['prompt' => Yii::t('medadmin', 'Все подразделения'), 'class' => 'form-select form-select-sm d-inline-block w-auto', 'onchange' => 'this.form.submit()']) ?>
                 <?= Html::endForm() ?>
             <?php endif; ?>
-            <?= Html::a(Yii::t('medadmin', 'Объединённые персоны'), ['patient-merge/index'], ['class' => 'btn btn-sm btn-link']) ?>
         </div>
     </div></div>
 

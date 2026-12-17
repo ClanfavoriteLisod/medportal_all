@@ -2,14 +2,18 @@
 
 namespace frontend\controllers;
 
+use common\components\patient\PatientMergeCandidateFinder as Finder;
 use Medportal\PatientMerge\PatientMergeOperationStatus as Op;
 use Yii;
 use yii\data\ActiveDataProvider;
+use yii\data\ArrayDataProvider;
 use yii\db\Query;
 
 /**
- * Страница «Объединённые персоны» (spec/PATIENT-MERGE.md, 13.3): кого с кем объединили и как — старым импортом (до 2026-12-16, только пометка
- * merged_into_id) или общим механизмом (операция patient_merge_operation); идущие и отклонённые объединения. Только просмотр; право patient.merge.
+ * Объединение персон в кабинете (spec/PATIENT-MERGE.md, 13), только просмотр:
+ * «Объединённые персоны» (index, право patient.merge.list, 13.3) — кого с кем объединили и как: старым импортом (до 2026-12-16, только пометка
+ * merged_into_id) или общим механизмом (операция patient_merge_operation); идущие и отклонённые объединения;
+ * «Проверка объединения» (check, check-csv, право patient.merge.check, 13.2) — проверочный отчёт, как `php yii patient-merge/preflight`.
  */
 class PatientMergeController extends StaffController
 {
@@ -61,5 +65,35 @@ class PatientMergeController extends StaffController
             'q' => $q,
             'counts' => $counts,
         ]);
+    }
+
+    /** Проверочный отчёт: $result — merge|review|stop|data|'' (все); $test — '' все, no — без тестовых, only — только тестовые. */
+    public function actionCheck(string $result = '', string $test = '')
+    {
+        ['rows' => $rows, 'summary' => $summary] = Finder::run();
+        $rows = self::filter($rows, $result, $test);
+
+        return $this->render('check', [
+            'provider' => new ArrayDataProvider(['allModels' => $rows, 'pagination' => ['pageSize' => 50]]),
+            'summary' => $summary,
+            'result' => $result,
+            'test' => $test,
+        ]);
+    }
+
+    public function actionCheckCsv(string $result = '', string $test = '')
+    {
+        $rows = self::filter(Finder::run()['rows'], $result, $test);
+
+        return Yii::$app->response->sendContentAsFile(Finder::csv($rows), 'patient-merge-check-' . date('Y-m-d') . '.csv', ['mimeType' => 'text/csv']);
+    }
+
+    private static function filter(array $rows, string $result, string $test): array
+    {
+        return array_values(array_filter($rows, static function (array $r) use ($result, $test): bool {
+            $isTest = $r['target']['test'] || $r['source']['test'];
+
+            return ($result === '' || $r['result'] === $result) && ($test === '' || ($test === 'only') === $isTest);
+        }));
     }
 }

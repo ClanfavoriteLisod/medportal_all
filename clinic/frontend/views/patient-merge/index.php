@@ -34,7 +34,6 @@ $who = static function (array $r, string $side) use ($moid): string {
             <?= Html::hiddenInput('filter', $filter) ?>
             <?= Html::textInput('q', $q, ['class' => 'form-control form-control-sm d-inline-block w-auto', 'placeholder' => Yii::t('medadmin', 'ФИО, MOID или #')]) ?>
             <?= Html::endForm() ?>
-            <?= Html::a(Yii::t('medadmin', 'Проблемные карточки МИС'), ['patient-import-issue/index'], ['class' => 'btn btn-sm btn-link']) ?>
         </div>
     </div></div>
 
