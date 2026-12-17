@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "a4351fd902a63e798c13f48a5674b62b3cd4d35a"
+                "reference": "b7fa0b10d41091840f037e0aa89efeb0cc5f1627"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/a4351fd902a63e798c13f48a5674b62b3cd4d35a",
-                "reference": "a4351fd902a63e798c13f48a5674b62b3cd4d35a",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/b7fa0b10d41091840f037e0aa89efeb0cc5f1627",
+                "reference": "b7fa0b10d41091840f037e0aa89efeb0cc5f1627",
                 "shasum": ""
             },
             "require": {
@@ -1511,12 +1511,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-patient-merge.git",
-                "reference": "f9d40bcea0bb2060f12b881bc7a7557ccc120a91"
+                "reference": "1a3300c9327dedaa77b756106d6a96d7137d7abf"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-patient-merge/zipball/f9d40bcea0bb2060f12b881bc7a7557ccc120a91",
-                "reference": "f9d40bcea0bb2060f12b881bc7a7557ccc120a91",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-patient-merge/zipball/1a3300c9327dedaa77b756106d6a96d7137d7abf",
+                "reference": "1a3300c9327dedaa77b756106d6a96d7137d7abf",
                 "shasum": ""
             },
             "require": {

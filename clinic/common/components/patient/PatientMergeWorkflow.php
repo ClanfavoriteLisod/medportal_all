@@ -449,6 +449,10 @@ final class PatientMergeWorkflow
         if ($target->merged_into_id !== null) {
             throw new PatientMergeValidationException('target_already_merged', 'Основная персона уже объединена в другую.');
         }
+        // Основная — созданная раньше (при равном времени — меньший id): её кабинет и id остаются.
+        if ([(int) $target->created_at, (int) $target->id] > [(int) $source->created_at, (int) $source->id]) {
+            throw new PatientMergeValidationException('target_not_oldest', 'Основной должна быть персона, созданная раньше.');
+        }
 
         $sourceCards = (new Query())->select(['fullname', 'dob', 'sex'])
             ->from('{{%patient_mis_card}}')

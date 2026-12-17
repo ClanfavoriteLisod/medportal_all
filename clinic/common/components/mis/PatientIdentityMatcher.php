@@ -7,9 +7,9 @@ namespace common\components\mis;
 /**
  * Строгая проверка идентичности перед автоматическим объединением персон.
  *
- * Сравнивает ФИО/дату рождения/пол входящей карточки со всеми известными
- * карточками обеих персон. Неполные или противоречивые данные запрещают
- * автоматический merge.
+ * Сравнивает фамилию, первую букву имени, дату рождения и пол входящей карточки со всеми
+ * известными карточками обеих персон. Первая буква имени отличает близнецов (одна фамилия и дата).
+ * Неполные (нет фамилии, имени или даты) или противоречивые данные запрещают автоматический merge.
  */
 final class PatientIdentityMatcher
 {
@@ -79,7 +79,7 @@ final class PatientIdentityMatcher
         }
         foreach ($left as $a) {
             foreach ($right as $b) {
-                if ($a['surname'] !== $b['surname'] || $a['dob'] !== $b['dob']) {
+                if ($a['surname'] !== $b['surname'] || $a['initial'] !== $b['initial'] || $a['dob'] !== $b['dob']) {
                     return false;
                 }
                 if ($a['sex'] !== null && $b['sex'] !== null && $a['sex'] !== $b['sex']) {
@@ -119,14 +119,23 @@ final class PatientIdentityMatcher
         }
 
         $surname = self::normalizeSurname($parts[0]);
+        $initial = isset($parts[1]) ? self::normalizeInitial($parts[1]) : '';
         $date = self::normalizeDate($dob);
-        if ($surname === '' || $date === null) {
+        if ($surname === '' || $initial === '' || $date === null) {
             return null;
         }
 
         $normalizedSex = self::normalizeSex($sex);
 
-        return ['surname' => $surname, 'dob' => $date, 'sex' => $normalizedSex];
+        return ['surname' => $surname, 'initial' => $initial, 'dob' => $date, 'sex' => $normalizedSex];
+    }
+
+    /** Первая буква имени; буквы, которые в украинском и русском написании одного имени разные, сводятся к одной (Іван = Иван). */
+    private static function normalizeInitial(string $name): string
+    {
+        $letter = mb_strtolower(mb_substr(trim($name), 0, 1, 'UTF-8'), 'UTF-8');
+
+        return strtr($letter, ['і' => 'и', 'ї' => 'и', 'ы' => 'и', 'є' => 'е', 'э' => 'е', 'ё' => 'е', 'ґ' => 'г']);
     }
 
     private static function normalizeSurname(string $surname): string
