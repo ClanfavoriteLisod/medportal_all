@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace common\components\sync;
 
 use common\components\i18n\Tr;
+use common\components\patient\PatientMergeWorkflow;
+use common\components\patient\PatientMergeOperationStore;
 use common\models\AuditLog;
 use common\models\Patient;
 use common\models\PatientStudyApproval;
@@ -39,45 +41,133 @@ class PortalEvents
         if ($server === null) {
             return 0;
         }
-        $r = PortalClient::post((string) $server->url, EventApi::PATH, (string) $server->key_id, (string) $server->plainSecret(), json_encode(['action' => 'list', 'after' => (int) $server->events_cursor, 'limit' => EventApi::MAX_LIMIT]),
+
+        try {
+            PatientMergeWorkflow::recover();
+        } catch (\Throwable $e) {
+            Yii::warning('Восстановление операций объединения: ' . $e->getMessage(), 'patient-merge');
+        }
+
+        $mergeCount = 0;
+        try {
+            $mergeCount = self::pullMergeEvents($server);
+        } catch (\Throwable $e) {
+            Yii::warning('Получение событий merge: ' . $e->getMessage(), 'patient-merge');
+        }
+
+        $r = PortalClient::post((string) $server->url, EventApi::PATH, (string) $server->key_id, (string) $server->plainSecret(),
+            json_encode(['action' => 'list', 'after' => (int) $server->events_cursor, 'limit' => EventApi::MAX_LIMIT]),
             (int) $server->timeout_sec, (bool) $server->allow_insecure, $server->ca_cert, (bool) $server->verify_host);
         $data = json_decode((string) $r['body'], true);
         if (!$r['ok'] || !is_array($data) || ($data['ok'] ?? false) !== true) {
             throw new \RuntimeException('Портал (события): ' . ($r['error'] ?? ('HTTP ' . $r['http'])));
         }
-        // портал переустановили или очистили: его номера событий начались заново, а наша позиция осталась больше — начинаем читать с начала
-        if ((int) ($data['max'] ?? 0) < (int) $server->events_cursor) {
-            PortalServer::updateAll(['events_cursor' => 0], ['id' => $server->id]);
 
+        $max = (int) ($data['max'] ?? 0);
+        if ($max < (int) $server->events_cursor || $max < (int) $server->merge_events_cursor) {
+            PortalServer::updateAll(['events_cursor' => 0, 'merge_events_cursor' => 0], ['id' => $server->id]);
+            $server->events_cursor = 0;
+            $server->merge_events_cursor = 0;
             return 0;
         }
-        $n = 0;
+
+        $count = $mergeCount;
         $cursor = (int) $server->events_cursor;
-        foreach ((array) ($data['items'] ?? []) as $e) {
-            if (!is_array($e) || !isset($e['id'], $e['type'], $e['uid'], $e['patient_id']) || !is_int($e['id']) || $e['id'] <= $cursor) {
+        foreach ((array) ($data['items'] ?? []) as $event) {
+            if (!is_array($event) || !isset($event['id'], $event['type'], $event['uid'], $event['patient_id'])
+                || !is_int($event['id']) || $event['id'] <= $cursor) {
                 continue;
             }
+
+            $type = (string) $event['type'];
+            $eventId = (int) $event['id'];
+            if (in_array($type, EventApi::PATIENT_MERGE_TYPES, true) && $eventId <= (int) $server->merge_events_cursor) {
+                $cursor = $eventId;
+                continue;
+            }
+
             try {
-                self::handle((int) $e['id'], (string) $e['type'], (int) $e['patient_id'], (string) $e['uid'], (int) ($e['at'] ?? time()), isset($e['data']) && is_array($e['data']) ? $e['data'] : null);
-                $n++;
-            } catch (\Throwable $ex) {
-                // не двигаем позицию дальше сбойного события: оно будет повторено на следующем проходе
-                Yii::error('Событие портала ' . $e['id'] . ': ' . $ex->getMessage(), 'retention');
+                self::handle(
+                    $eventId,
+                    $type,
+                    (int) $event['patient_id'],
+                    (string) $event['uid'],
+                    (int) ($event['at'] ?? time()),
+                    isset($event['data']) && is_array($event['data']) ? $event['data'] : null
+                );
+            } catch (\Throwable $e) {
+                // Не двигаем позицию дальше сбойного события: оно будет повторено на следующем проходе.
+                Yii::error('Событие портала ' . $eventId . ': ' . $e->getMessage(), 'retention');
                 break;
             }
-            $cursor = (int) $e['id'];
+
+            $count++;
+            if (in_array($type, EventApi::PATIENT_MERGE_TYPES, true)) {
+                $mergeCursor = max((int) $server->merge_events_cursor, $eventId);
+                PortalServer::updateAll(['merge_events_cursor' => $mergeCursor], ['id' => $server->id]);
+                $server->merge_events_cursor = $mergeCursor;
+            }
+            $cursor = $eventId;
         }
+
         if ($cursor !== (int) $server->events_cursor) {
             PortalServer::updateAll(['events_cursor' => $cursor], ['id' => $server->id]);
         }
 
-        return $n;
+        return $count;
+    }
+
+    /**
+     * Merge control events have their own cursor, so READY/ACK can pass older patient
+     * events that must wait while source/target IDs are locked.
+     */
+    private static function pullMergeEvents(PortalServer $server): int
+    {
+        $cursor = (int) $server->merge_events_cursor;
+        $r = PortalClient::post((string) $server->url, EventApi::PATH, (string) $server->key_id, (string) $server->plainSecret(),
+            json_encode(['action' => 'merge', 'after' => $cursor, 'limit' => EventApi::MAX_LIMIT]),
+            (int) $server->timeout_sec, (bool) $server->allow_insecure, $server->ca_cert, (bool) $server->verify_host);
+        $data = json_decode((string) $r['body'], true);
+        if (!$r['ok'] || !is_array($data) || ($data['ok'] ?? false) !== true) {
+            throw new \RuntimeException('Портал (события merge): ' . ($r['error'] ?? ('HTTP ' . $r['http'])));
+        }
+
+        $count = 0;
+        foreach ((array) ($data['items'] ?? []) as $event) {
+            if (!is_array($event) || !isset($event['id'], $event['type'], $event['uid'], $event['patient_id'])
+                || !is_int($event['id']) || $event['id'] <= $cursor
+                || !in_array($event['type'], EventApi::PATIENT_MERGE_TYPES, true)) {
+                continue;
+            }
+
+            self::handle(
+                (int) $event['id'],
+                (string) $event['type'],
+                (int) $event['patient_id'],
+                (string) $event['uid'],
+                (int) ($event['at'] ?? time()),
+                isset($event['data']) && is_array($event['data']) ? $event['data'] : null
+            );
+            $cursor = (int) $event['id'];
+            PortalServer::updateAll(['merge_events_cursor' => $cursor], ['id' => $server->id]);
+            $server->merge_events_cursor = $cursor;
+            $count++;
+        }
+
+        return $count;
     }
 
     public static function handle(int $id, string $type, int $patientId, string $uid, int $at, ?array $data = null): void
     {
         if (!EventApi::uid($uid) || !in_array($type, EventApi::TYPES, true)) {
             return; // чужое или неизвестное событие просто пропускаем
+        }
+        if (in_array($type, EventApi::PATIENT_MERGE_TYPES, true)) {
+            PatientMergeWorkflow::handlePortalEvent($type, $uid, $patientId, $data ?? []);
+            return;
+        }
+        if ($patientId > 0 && (new PatientMergeOperationStore(Yii::$app->db))->lockOwner($patientId) !== null) {
+            throw new \RuntimeException('Событие пациента ожидает завершения объединения.');
         }
         \common\models\PortalActivity::store($id, $type, $patientId, $uid, $data, $at); // журнал активности пациента: все события, идемпотентно
         switch ($type) {

@@ -2,8 +2,11 @@
 
 namespace console\workers;
 
+use common\components\mis\DbPatientRepository;
 use common\components\mis\MisImportService;
 use common\components\mis\MisUserSyncService;
+use common\components\mis\PatientImporter;
+use common\components\mis\PatientImportIssueStore;
 use common\models\MisImportState;
 use common\models\Branch;
 use Throwable;
@@ -27,6 +30,7 @@ class MisImportWorker extends BaseWorker
     public function tick(): void
     {
         $this->syncUsers();
+        $this->processReadyIssues();
         $settings = Yii::$app->settings;
         $hour = (int) date('G');
         if ($hour < (int) $settings->get('mis.import_window_start') || $hour > (int) $settings->get('mis.import_window_end')) {
@@ -40,10 +44,66 @@ class MisImportWorker extends BaseWorker
             }
             try {
                 $r = $service->run((int) $branch->id);
-                fwrite(STDOUT, sprintf("[%s] МИС «%s»: %s, обработано %d, новых %d, слито %d, ошибок %d\n", date('c'), $branch->name, $r['status'], $r['processed'], $r['created'], $r['merged'], count($r['errors'])) . ($r['errors'] === [] ? '' : '    первая ошибка: ' . mb_strimwidth(\common\components\mis\CharsetFix::scrub((string) $r['errors'][0]), 0, 300, '…') . "\n"));
+                fwrite(STDOUT, sprintf("[%s] МИС «%s»: %s, обработано %d, новых %d, слито %d, проблемных карт %d, ошибок %d\n", date('c'), $branch->name, $r['status'], $r['processed'], $r['created'], $r['merged'], $r['issues'] ?? 0, count($r['errors'])) . ($r['errors'] === [] ? '' : '    первая ошибка: ' . mb_strimwidth(\common\components\mis\CharsetFix::scrub((string) $r['errors'][0]), 0, 300, '…') . "\n"));
             } catch (Throwable $e) {
                 Yii::error("МИС «{$branch->name}»: " . $e->getMessage(), 'mis');
                 fwrite(STDERR, sprintf("[%s] МИС «%s»: ошибка %s\n", date('c'), $branch->name, \common\components\mis\CharsetFix::scrub($e->getMessage())));
+            }
+        }
+    }
+
+    /**
+     * Повторно обрабатывает карты, для которых merge уже завершился.
+     * Работает вне временного окна импорта: внешний источник МИС повторно не читается.
+     */
+    private function processReadyIssues(): void
+    {
+        $store = new PatientImportIssueStore();
+        $store->reconcileOperationStates();
+        $store->recoverStaleProcessing(900, 5);
+        $ids = $store->claimReady(20);
+        if ($ids === []) {
+            return;
+        }
+
+        Branch::resetMainIdsCache();
+        $importer = new PatientImporter(new DbPatientRepository(), Branch::mainIds());
+        foreach ($ids as $id) {
+            $issue = null;
+            try {
+                $issue = $store->find($id);
+                if ($issue === null) {
+                    continue;
+                }
+
+                $result = $importer->import([$issue['record']], true);
+                if ($result['errors'] !== []) {
+                    $message = (string) $result['errors'][0];
+                    if ((int) $issue['attempts'] >= 5) {
+                        if (!$store->markFailed($id, $message, (string) ($issue['source_dlc'] ?? ''))) {
+                        $store->releaseForRetry($id, 'Карта МИС обновилась во время обработки; запланирован повтор.');
+                    }
+                    } else {
+                        $store->releaseForRetry($id, $message);
+                    }
+                    continue;
+                }
+
+                // Если импорт повторно открыл проблему, статус уже не processing.
+                if (!$store->markResolved($id, (string) $issue['source_dlc'])) {
+                    // Источник успел обновить карту во время replay — повторим уже новый снимок.
+                    $store->releaseForRetry($id, 'Карта МИС обновилась во время повторной обработки; запланирован повтор.');
+                }
+            } catch (Throwable $e) {
+                $message = \common\components\mis\CharsetFix::scrub($e->getMessage());
+                if ((int) ($issue['attempts'] ?? 0) >= 5) {
+                    if (!$store->markFailed($id, $message, (string) $issue['source_dlc'])) {
+                            $store->releaseForRetry($id, 'Карта МИС обновилась во время обработки; запланирован повтор.');
+                        }
+                } else {
+                    $store->releaseForRetry($id, $message);
+                }
+                Yii::error('Повторный импорт проблемной карты #' . $id . ': ' . $message, 'mis');
             }
         }
     }

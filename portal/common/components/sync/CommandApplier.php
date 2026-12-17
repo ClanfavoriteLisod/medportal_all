@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace common\components\sync;
 
 use common\components\security\SecretBox;
+use common\components\portal\PatientMergeInbox;
 use common\models\Document;
 use common\models\Patient;
 use common\models\PatientCabinet;
@@ -29,7 +30,12 @@ final class CommandApplier
                 $db->createCommand()->insert('{{%api_command}}', ['command_id' => $envelope['id'], 'type' => $envelope['type'], 'applied_at' => time()])->execute();
             } catch (DbException $e) {
                 if (self::isDuplicateKey($e)) {
-                    $tx->rollBack();
+                    if (in_array($envelope['type'], [PortalCommand::PATIENT_MERGE_PREPARE, PortalCommand::PATIENT_MERGE_COMMIT, PortalCommand::PATIENT_MERGE_ABORT], true)) {
+                        (new PatientMergeInbox())->replay($envelope['type'], $envelope['payload']);
+                        $tx->commit();
+                    } else {
+                        $tx->rollBack();
+                    }
 
                     return 'duplicate';
                 }
@@ -110,6 +116,15 @@ final class CommandApplier
                     break;
                 case PortalCommand::VIDEO_UPSERT:
                     $this->video($envelope['payload']);
+                    break;
+                case PortalCommand::PATIENT_MERGE_PREPARE:
+                    (new PatientMergeInbox())->prepare($envelope['payload']);
+                    break;
+                case PortalCommand::PATIENT_MERGE_COMMIT:
+                    (new PatientMergeInbox())->commit($envelope['payload']);
+                    break;
+                case PortalCommand::PATIENT_MERGE_ABORT:
+                    (new PatientMergeInbox())->abort($envelope['payload']);
                     break;
                 case PortalCommand::INTAKE_FILE_STATUS:
                     \common\models\PatientUpload::applyStatus($envelope['payload']); // устаревшее или неизвестное — не ошибка

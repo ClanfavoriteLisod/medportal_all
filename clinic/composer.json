@@ -58,6 +58,13 @@
         },
         {
             "type": "path",
+            "url": "packages/medportal-patient-merge",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
             "url": "packages/medportal-templates",
             "options": {
                 "symlink": true

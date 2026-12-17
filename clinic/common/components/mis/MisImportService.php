@@ -67,7 +67,7 @@ final class MisImportService
             $state->last_error = self::sanitizeText($e->getMessage());
             self::saveState($state);
 
-            return ['processed' => 0, 'created' => 0, 'updated' => 0, 'merged' => 0, 'skipped' => 0, 'errors' => [$e->getMessage()], 'pages' => 0, 'status' => 'error'];
+            return ['processed' => 0, 'created' => 0, 'updated' => 0, 'merged' => 0, 'issues' => 0, 'skipped' => 0, 'errors' => [$e->getMessage()], 'pages' => 0, 'status' => 'error'];
         }
 
         $cursor = self::startCursor($full ? null : $state->cursor_dlc, $state->cursor_id, (bool) $state->in_progress, $overlap);
@@ -76,7 +76,7 @@ final class MisImportService
         Branch::resetMainIdsCache(); // воркер живёт долго: подразделения могли измениться
         $importer = new PatientImporter(new DbPatientRepository(), Branch::mainIds());
 
-        $total = ['processed' => 0, 'created' => 0, 'updated' => 0, 'merged' => 0, 'skipped' => 0, 'errors' => [], 'pages' => 0, 'status' => 'ok', 'seconds' => 0.0];
+        $total = ['processed' => 0, 'created' => 0, 'updated' => 0, 'merged' => 0, 'issues' => 0, 'skipped' => 0, 'errors' => [], 'pages' => 0, 'status' => 'ok', 'seconds' => 0.0];
         $started = time();
         $t0 = microtime(true);
         $lastCursor = null;
@@ -89,7 +89,7 @@ final class MisImportService
                     break;
                 }
                 $res = $importer->import($page->records);
-                foreach (['processed', 'created', 'updated', 'merged', 'skipped'] as $k) {
+                foreach (['processed', 'created', 'updated', 'merged', 'issues', 'skipped'] as $k) {
                     $total[$k] += $res[$k];
                 }
                 $total['errors'] = array_merge($total['errors'], $page->errors, $res['errors']);
@@ -128,7 +128,7 @@ final class MisImportService
                     break;
                 }
             }
-            if ($total['errors'] !== []) {
+            if ($total['errors'] !== [] || $total['issues'] > 0) {
                 $total['status'] = $total['status'] === 'ok' ? 'partial' : $total['status'];
             }
             $state->in_progress = $reachedEnd ? 0 : (int) $state->in_progress; // дочитали до конца — в следующий раз запас назад; иначе продолжаем с позиции
