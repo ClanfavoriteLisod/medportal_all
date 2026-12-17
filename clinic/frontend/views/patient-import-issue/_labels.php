@@ -16,7 +16,7 @@ return [
         S::STATUS_RESOLVED => [Yii::t('medadmin', 'решено'), 'success'],
     ],
     'type' => [
-        S::TYPE_IDENTITY_CONFLICT => Yii::t('medadmin', 'Личность не подтверждена: фамилия, первая буква имени, дата рождения или пол не совпадают с найденной персоной'),
+        S::TYPE_IDENTITY_CONFLICT => Yii::t('medadmin', 'Личность не подтверждена: фамилия, имя, отчество, дата рождения или пол не совпадают с найденной персоной'),
         S::TYPE_BRANCH_MOID_CONFLICT => Yii::t('medadmin', 'Связь в МИС ведёт к другой персоне'),
         S::TYPE_INVALID_PATIENT_DATA => Yii::t('medadmin', 'В карточке МИС не хватает данных'),
         S::TYPE_MERGE_REJECTED => Yii::t('medadmin', 'Объединение персон отклонено'),

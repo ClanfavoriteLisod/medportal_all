@@ -7,9 +7,10 @@ namespace common\components\mis;
 /**
  * Строгая проверка идентичности перед автоматическим объединением персон.
  *
- * Сравнивает фамилию, первую букву имени, дату рождения и пол входящей карточки со всеми
- * известными карточками обеих персон. Первая буква имени отличает близнецов (одна фамилия и дата).
- * Неполные (нет фамилии, имени или даты) или противоречивые данные запрещают автоматический merge.
+ * Сравнивает фамилию, имя, отчество, дату рождения и пол входящей карточки со всеми известными карточками обеих персон
+ * (spec/PATIENT-MERGE.md, 4.2; строже с 2026-12-17): фамилия, имя и дата — точно (после приведения: регистр, ё/е, і/и, є/е, ґ/г, апостроф, ь);
+ * отчество — если есть в обеих карточках, по основе (Григорович = Григорівна = Григоровна); пол — не противоречит.
+ * Имя целиком отличает близнецов (одна фамилия, дата и отчество). Неполные (нет фамилии, имени или даты) или противоречивые данные запрещают автоматический merge.
  */
 final class PatientIdentityMatcher
 {
@@ -72,12 +73,12 @@ final class PatientIdentityMatcher
         return $left !== [] && $right !== [] && self::compatibleSets($left, $right);
     }
 
-    /** Ключ «фамилия|первая буква имени|дата рождения» карточки (для поиска возможных дублей); неполная карточка — null. */
+    /** Ключ «фамилия|имя|дата рождения» карточки (для поиска возможных дублей); неполная карточка — null. */
     public static function identityKey(array $card): ?string
     {
         $identity = self::fromCard($card);
 
-        return $identity === null ? null : $identity['surname'] . '|' . $identity['initial'] . '|' . $identity['dob'];
+        return $identity === null ? null : $identity['surname'] . '|' . $identity['name'] . '|' . $identity['dob'];
     }
 
     private static function compatibleSets(array $left, array $right): bool
@@ -87,7 +88,10 @@ final class PatientIdentityMatcher
         }
         foreach ($left as $a) {
             foreach ($right as $b) {
-                if ($a['surname'] !== $b['surname'] || $a['initial'] !== $b['initial'] || $a['dob'] !== $b['dob']) {
+                if ($a['surname'] !== $b['surname'] || $a['name'] !== $b['name'] || $a['dob'] !== $b['dob']) {
+                    return false;
+                }
+                if ($a['patronymic'] !== '' && $b['patronymic'] !== '' && $a['patronymic'] !== $b['patronymic']) {
                     return false;
                 }
                 if ($a['sex'] !== null && $b['sex'] !== null && $a['sex'] !== $b['sex']) {
@@ -127,23 +131,34 @@ final class PatientIdentityMatcher
         }
 
         $surname = self::normalizeSurname($parts[0]);
-        $initial = isset($parts[1]) ? self::normalizeInitial($parts[1]) : '';
+        $name = isset($parts[1]) ? self::normalizeName($parts[1]) : '';
+        $patronymic = isset($parts[2]) ? self::patronymicStem($parts[2]) : '';
         $date = self::normalizeDate($dob);
-        if ($surname === '' || $initial === '' || $date === null) {
+        if ($surname === '' || $name === '' || $date === null) {
             return null;
         }
 
         $normalizedSex = self::normalizeSex($sex);
 
-        return ['surname' => $surname, 'initial' => $initial, 'dob' => $date, 'sex' => $normalizedSex];
+        return ['surname' => $surname, 'name' => $name, 'patronymic' => $patronymic, 'dob' => $date, 'sex' => $normalizedSex];
     }
 
-    /** Первая буква имени; буквы, которые в украинском и русском написании одного имени разные, сводятся к одной (Іван = Иван). */
-    private static function normalizeInitial(string $name): string
+    /** Имя или отчество для сравнения: регистр, буквы, которые в украинском и русском написании одного имени разные (Іван = Иван), без апострофа и ь. */
+    private static function normalizeName(string $word): string
     {
-        $letter = mb_strtolower(mb_substr(trim($name), 0, 1, 'UTF-8'), 'UTF-8');
+        $w = mb_strtolower(trim($word), 'UTF-8');
+        $w = strtr($w, ['і' => 'и', 'ї' => 'и', 'ы' => 'и', 'є' => 'е', 'э' => 'е', 'ё' => 'е', 'ґ' => 'г', 'ь' => '', "'" => '', '’' => '', 'ʼ' => '', '`' => '']);
 
-        return strtr($letter, ['і' => 'и', 'ї' => 'и', 'ы' => 'и', 'є' => 'е', 'э' => 'е', 'ё' => 'е', 'ґ' => 'г']);
+        return (string) preg_replace('/[^\p{L}-]/u', '', $w);
+    }
+
+    /** Основа отчества без окончания (Григорович = Григорівна = Григоровна, Сергійович = Сергеевич, Васильович = Васильевна). */
+    private static function patronymicStem(string $word): string
+    {
+        $w = self::normalizeName($word);
+        $w = (string) preg_replace('/(йович|ович|евич|ивич|ич|ивна|овна|евна|ична|инична)$/u', '', $w);
+
+        return (string) preg_replace('/[аеиоуйя]+$/u', '', $w);
     }
 
     private static function normalizeSurname(string $surname): string
@@ -151,15 +166,16 @@ final class PatientIdentityMatcher
         $surname = mb_strtolower(trim($surname), 'UTF-8');
         $surname = strtr($surname, [
             'ё' => 'е',
-            '’' => "'",
-            '‘' => "'",
-            'ʼ' => "'",
+            '’' => '',
+            '‘' => '',
+            'ʼ' => '',
+            "'" => '', // Дем'яненко = Демяненко
             '‐' => '-',
             '‑' => '-',
             '–' => '-',
             '—' => '-',
         ]);
-        $surname = preg_replace('/[^\p{L}\p{N}\'-]+/u', '', $surname) ?? '';
+        $surname = preg_replace('/[^\p{L}\p{N}-]+/u', '', $surname) ?? '';
 
         return $surname;
     }

@@ -330,7 +330,7 @@ final class PatientImporter
                 throw new \RuntimeException(\Yii::t('medadmin', 'Персона не найдена или уже объединена с другой.'));
             }
             if (!(new PatientIdentityMatcher())->canMerge($r, [], $this->repo->cardsOf((int) $patient['id']))) {
-                throw new \RuntimeException(\Yii::t('medadmin', 'Проверка личности не пройдена: фамилия, первая буква имени и дата рождения должны совпадать, пол не должен противоречить.'));
+                throw new \RuntimeException(\Yii::t('medadmin', 'Проверка личности не пройдена: фамилия, имя, дата рождения и отчество (если есть в обеих карточках) должны совпадать, пол не должен противоречить.'));
             }
             $stats['updated']++;
             $this->storeCard((int) $patient['id'], $r, null, $cardMoid, $linked, $stats);

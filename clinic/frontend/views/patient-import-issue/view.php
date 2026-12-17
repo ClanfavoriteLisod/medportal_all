@@ -19,10 +19,10 @@ $this->params['breadcrumbs'][] = ['label' => Yii::t('medadmin', 'Проблем�
 $this->params['breadcrumbs'][] = $this->title;
 $st = $labels['status'][$issue['status']] ?? [$issue['status'], 'secondary'];
 $word = static fn (?string $s, int $i): string => mb_strtolower((string) (preg_split('/\s+/u', trim((string) $s))[$i] ?? ''), 'UTF-8');
-// отличие от карточки из МИС — красным (фамилия, первая буква имени, дата рождения, пол)
+// отличие от карточки из МИС — красным (фамилия, имя, отчество, дата рождения, пол)
 $diff = static function (array $c) use ($card, $word): array {
     return [
-        'name' => $word($c['fullname'], 0) !== $word($card->fullname, 0) || mb_substr($word($c['fullname'], 1), 0, 1) !== mb_substr($word($card->fullname, 1), 0, 1),
+        'name' => $word($c['fullname'], 0) !== $word($card->fullname, 0) || $word($c['fullname'], 1) !== $word($card->fullname, 1) || $word($c['fullname'], 2) !== $word($card->fullname, 2),
         'dob' => (string) $c['dob'] !== (string) $card->dob,
         'sex' => $c['sex'] !== null && $card->sex !== null && $c['sex'] !== '' && $card->sex !== '' && $c['sex'] !== $card->sex,
     ];
@@ -117,7 +117,7 @@ $red = static fn (bool $bad, string $text): string => $bad ? '<span class="text-
             <?= Html::submitButton(Yii::t('medadmin', 'Повторить'), ['class' => 'btn btn-outline-secondary btn-sm', 'formaction' => \yii\helpers\Url::to(['retry', 'id' => $issue['id']])]) ?>
         </div>
         <div class="small text-muted mt-2">
-            <?= Yii::t('medadmin', '«Привязать» — карточка МИС переходит к персоне, только если совпадают фамилия, первая буква имени и дата рождения, а пол не противоречит.') ?><br>
+            <?= Yii::t('medadmin', '«Привязать» — карточка МИС переходит к персоне, только если совпадают фамилия, имя, дата рождения и отчество (если оно есть в обеих карточках), а пол не противоречит.') ?><br>
             <?= Yii::t('medadmin', '«Отдельная персона» — близнецы, однофамильцы: импорт больше не будет предлагать объединить эту пару.') ?><br>
             <?= Yii::t('medadmin', '«Пропустить» — карточка не импортируется; изменится в МИС — будет обработана снова.') ?><br>
             <?= Yii::t('medadmin', '«Повторить» — после исправления данных в МИС: карточка обрабатывается заново по обычным правилам.') ?>
