@@ -26,15 +26,15 @@ class PatientMergeController extends Controller
         ['rows' => $rows, 'summary' => $s] = Finder::run();
         $labels = Finder::labels();
         foreach ($rows as $r) {
-            if ($r['result'] !== Finder::DATA || $this->csv === '') { // дубли по данным — в CSV, если он задан
+            if (!in_array($r['result'], Finder::DATA_ALL, true) || $this->csv === '') { // дубли по данным — в CSV, если он задан
                 $test = $r['target']['test'] || $r['source']['test'] ? '  [тестовый]' : '';
                 $detail = $r['code'] !== null ? $r['code'] . ': ' . $r['detail'] : '';
                 $this->stdout(sprintf("%-16s основная %d ← %d  %s  %s%s\n", $labels[$r['result']], $r['target']['id'], $r['source']['id'], $r['why'], $detail, $test));
             }
         }
         $this->stdout(sprintf(
-            "\nПерсон: %d. Пары по связи МИС: %d — объединится %d, на проверку %d, остановится %d, отмечены «разные люди» %d. Возможных дублей только по данным: %d.\n",
-            $s['patients'], $s['linked'], $s[Finder::MERGE], $s[Finder::REVIEW], $s[Finder::STOP], $s['distinct'], $s[Finder::DATA]
+            "\nПерсон: %d. Пары по связи МИС: %d — объединится %d, на проверку %d, остановится %d, отмечены «разные люди» %d. Возможных дублей без связи: в одной МИС %d, между МИС %d, с тестовой карточкой %d.\n",
+            $s['patients'], $s['linked'], $s[Finder::MERGE], $s[Finder::REVIEW], $s[Finder::STOP], $s['distinct'], $s[Finder::DATA_SAME], $s[Finder::DATA], $s[Finder::DATA_TEST]
         ));
         foreach ($s['reasons'] as $code => $n) {
             $this->stdout("  остановит {$code}: {$n}\n");

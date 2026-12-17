@@ -15,18 +15,27 @@ use yii\db\Query;
  * «Проверка объединения» показывают одно и то же.
  *
  * Пары по связи МИС (карточка ссылается branch_moid на MOID другой персоны или её карточки): объединится / на проверку / остановится (код причины);
- * возможные дубли — без связи, но с совпавшими фамилией, первой буквой имени и датой рождения (импорт их не объединит). Пары «разные люди» пропускаются.
+ * возможные дубли — без связи, но с совпавшими фамилией, первой буквой имени и датой рождения (импорт их не объединит): в одной МИС (у персон есть карточки
+ * одного подразделения — в МИС пациента завели дважды и не объединили), между разными МИС, с тестовой карточкой (у одной из персон отметка «тестовый»).
+ * Пары «разные люди» пропускаются.
  */
 final class PatientMergeCandidateFinder
 {
     public const MERGE = 'merge';
     public const REVIEW = 'review';
     public const STOP = 'stop';
+    /** возможный дубль между разными МИС */
     public const DATA = 'data';
+    /** возможный дубль в одной МИС */
+    public const DATA_SAME = 'data_same';
+    /** возможный дубль, у одной из персон тестовая карточка */
+    public const DATA_TEST = 'data_test';
+    /** все виды возможных дублей */
+    public const DATA_ALL = [self::DATA_SAME, self::DATA, self::DATA_TEST];
 
     /**
      * @return array{rows: list<array{result:string,target:array,source:array,why:string,code:?string,detail:string}>,
-     *               summary: array{patients:int,linked:int,merge:int,review:int,stop:int,distinct:int,data:int,reasons:array<string,int>,seconds:float}}
+     *               summary: array{patients:int,linked:int,merge:int,review:int,stop:int,distinct:int,data_same:int,data:int,data_test:int,reasons:array<string,int>,seconds:float}}
      *         target/source — id, name, dob, sex, cards («подразделение: MOID» через запятую), test
      */
     public static function run(): array
@@ -107,7 +116,7 @@ final class PatientMergeCandidateFinder
 
             return ['id' => $id, 'name' => (string) ($c['fullname'] ?? ''), 'dob' => (string) ($c['dob'] ?? ''), 'sex' => (string) ($c['sex'] ?? ''), 'cards' => implode(', ', $names), 'test' => $test];
         };
-        $sum = ['patients' => count($patients), 'linked' => count($linked), self::MERGE => 0, self::REVIEW => 0, self::STOP => 0, 'distinct' => 0, self::DATA => 0, 'reasons' => []];
+        $sum = ['patients' => count($patients), 'linked' => count($linked), self::MERGE => 0, self::REVIEW => 0, self::STOP => 0, 'distinct' => 0, self::DATA_SAME => 0, self::DATA => 0, self::DATA_TEST => 0, 'reasons' => []];
         $rows = [];
         foreach ($linked + $dataOnly as $pk => $why) {
             [$target, $source] = self::order($pk, $patients);
@@ -118,7 +127,9 @@ final class PatientMergeCandidateFinder
             $code = null;
             $detail = '';
             if (!isset($linked[$pk])) {
-                $result = self::DATA;
+                $branchesOf = static fn (int $id): array => array_unique(array_map(static fn (array $c): int => (int) $c['branch_id'], $cards[$id] ?? []));
+                $result = ($patients[$target]['test'] || $patients[$source]['test'] || self::anyTest($cards[$target] ?? []) || self::anyTest($cards[$source] ?? [])) ? self::DATA_TEST
+                    : (array_intersect($branchesOf($target), $branchesOf($source)) !== [] ? self::DATA_SAME : self::DATA);
             } elseif (!PatientIdentityMatcher::canMergeCards($cards[$source] ?? [], $cards[$target] ?? [])) {
                 $result = self::REVIEW;
             } else {
@@ -154,7 +165,7 @@ final class PatientMergeCandidateFinder
         $review = Yii::t('medadmin', 'личность не подтверждена');
         $data = Yii::t('medadmin', 'нет связи в МИС: импорт не объединит');
         foreach ($rows as $r) {
-            $detail = $r['code'] !== null ? $r['code'] . ': ' . $r['detail'] : ($r['result'] === self::REVIEW ? $review : ($r['result'] === self::DATA ? $data : ''));
+            $detail = $r['code'] !== null ? $r['code'] . ': ' . $r['detail'] : ($r['result'] === self::REVIEW ? $review : (in_array($r['result'], self::DATA_ALL, true) ? $data : ''));
             fputcsv($f, array_merge([$labels[$r['result']], $r['why'], $detail, $r['target']['id']], $p($r['target']), [$r['source']['id']], $p($r['source'])), ';');
         }
         rewind($f);
@@ -165,7 +176,7 @@ final class PatientMergeCandidateFinder
     /** @return array<string,string> подписи итога пары */
     public static function labels(): array
     {
-        return [self::MERGE => Yii::t('medadmin', 'объединится'), self::REVIEW => Yii::t('medadmin', 'на проверку'), self::STOP => Yii::t('medadmin', 'остановится'), self::DATA => Yii::t('medadmin', 'возможный дубль')];
+        return [self::MERGE => Yii::t('medadmin', 'объединится'), self::REVIEW => Yii::t('medadmin', 'на проверку'), self::STOP => Yii::t('medadmin', 'остановится'), self::DATA_SAME => Yii::t('medadmin', 'дубль в одной МИС'), self::DATA => Yii::t('medadmin', 'дубль между МИС'), self::DATA_TEST => Yii::t('medadmin', 'дубль с тестовой')];
     }
 
     /** @return array{0:int,1:int} [основная (создана раньше), исходная] */
@@ -174,6 +185,17 @@ final class PatientMergeCandidateFinder
         [$a, $b] = array_map('intval', explode('-', $pk));
 
         return [$patients[$a]['created_at'], $a] <= [$patients[$b]['created_at'], $b] ? [$a, $b] : [$b, $a];
+    }
+
+    private static function anyTest(array $cards): bool
+    {
+        foreach ($cards as $c) {
+            if ((int) $c['is_test'] === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function pairKey(int $a, int $b): string

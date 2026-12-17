@@ -14,7 +14,7 @@ use yii\helpers\Html;
 $this->title = Yii::t('medadmin', 'Проверка объединения');
 $this->params['breadcrumbs'][] = $this->title;
 $labels = Finder::labels();
-$tone = [Finder::MERGE => 'success', Finder::REVIEW => 'warning', Finder::STOP => 'danger', Finder::DATA => 'secondary'];
+$tone = [Finder::MERGE => 'success', Finder::REVIEW => 'warning', Finder::STOP => 'danger', Finder::DATA_SAME => 'info', Finder::DATA => 'secondary', Finder::DATA_TEST => 'light'];
 $person = static fn (array $p): string => Html::a(Html::encode($p['name'] !== '' ? $p['name'] : '#' . $p['id']), ['patient/view', 'id' => $p['id']])
     . ($p['test'] ? ' <span class="badge text-bg-warning">' . Yii::t('medadmin', 'тестовый') . '</span>' : '')
     . '<div class="small text-muted">#' . $p['id'] . ' · ' . Html::encode(trim($p['dob'] . ' ' . $p['sex'])) . '</div><div class="small text-muted">' . Html::encode($p['cards']) . '</div>';
@@ -22,11 +22,13 @@ $person = static fn (array $p): string => Html::a(Html::encode($p['name'] !== ''
 <div class="ma-page">
     <div class="card ma-head mb-3"><div class="card-body">
         <h1><?= Html::encode($this->title) ?></h1>
-        <p class="text-muted"><?= Yii::t('medadmin', 'Что сделает импорт МИС с персонами, связанными в МИС: объединит, отправит на проверку или остановит (с причиной). «Возможный дубль» — совпали фамилия, первая буква имени и дата рождения, но связи в МИС нет: импорт такие пары не объединяет. Отчёт только читает данные. Пары, отмеченные «разные люди», не показываются.') ?></p>
+        <p class="text-muted"><?= Yii::t('medadmin', 'Что сделает импорт МИС с персонами, связанными в МИС: объединит, отправит на проверку или остановит (с причиной). «Дубль» — совпали фамилия, первая буква имени и дата рождения, но связи в МИС нет: импорт такие пары не объединяет. Отчёт только читает данные. Пары, отмеченные «разные люди», не показываются.') ?></p>
         <div class="mb-2">
-            <?= Yii::t('medadmin', 'Персон: {n}. Пары по связи МИС: {linked} — объединится {merge}, на проверку {review}, остановится {stop}, отмечены «разные люди» {distinct}. Возможных дублей: {data}.', [
+            <?= Yii::t('medadmin', 'Персон: {n}. Пары по связи МИС: {linked} — объединится {merge}, на проверку {review}, остановится {stop}, отмечены «разные люди» {distinct}.', [
                 'n' => $summary['patients'], 'linked' => $summary['linked'], 'merge' => $summary[Finder::MERGE], 'review' => $summary[Finder::REVIEW],
-                'stop' => $summary[Finder::STOP], 'distinct' => $summary['distinct'], 'data' => $summary[Finder::DATA]]) ?>
+                'stop' => $summary[Finder::STOP], 'distinct' => $summary['distinct']]) ?>
+            <div><?= Yii::t('medadmin', 'Возможные дубли без связи в МИС: в одной МИС {same} (пациента завели дважды и не объединили — исправить в МИС), между МИС {cross}, с тестовой карточкой {test}.', [
+                'same' => $summary[Finder::DATA_SAME], 'cross' => $summary[Finder::DATA], 'test' => $summary[Finder::DATA_TEST]]) ?></div>
             <?php foreach ($summary['reasons'] as $code => $n): ?><div class="small text-danger"><?= Html::encode($code) ?>: <?= (int) $n ?></div><?php endforeach; ?>
         </div>
         <?= Html::beginForm(['check'], 'get', ['class' => 'd-flex flex-wrap gap-2 align-items-center']) ?>
