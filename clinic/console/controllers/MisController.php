@@ -79,7 +79,7 @@ class MisController extends Controller
             return array_merge(parent::options($actionID), ['table', 'patient', 'card', 'where', 'limit', 'words']);
         }
 
-        return array_merge(parent::options($actionID), $actionID === 'import' ? ['full', 'limit', 'budget', 'batch'] : (in_array($actionID, ['users', 'repair-text'], true) ? ['dry'] : []));
+        return array_merge(parent::options($actionID), $actionID === 'import' ? ['full', 'limit', 'budget', 'batch'] : (in_array($actionID, ['users', 'repair-text', 'refresh-persons'], true) ? ['dry'] : []));
     }
 
     /** Завершение команды: после ODBC процесс заканчивается без останова PHP (иначе возможен Segmentation fault при закрытии соединения). */
@@ -358,6 +358,35 @@ class MisController extends Controller
         }
 
         return $failed > 0 ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK;
+    }
+
+    /**
+     * Пересчитать первичную карточку всех персон (spec/MIS-ARCHIVE.md: связь из старой МИС тоже считается связью). Печатает персоны,
+     * у которых сменился MOID, и те, где новый MOID уже у другой персоны (остаются как были). С --dry только показывает.
+     */
+    public function actionRefreshPersons(): int
+    {
+        $importer = new \common\components\mis\PatientImporter(new \common\components\mis\DbPatientRepository(Yii::$app->db), Branch::mainIds());
+        $changed = $conflicts = 0;
+        $ids = (new \yii\db\Query())->select('id')->from('{{%patient}}')->where(['merged_into_id' => null])->orderBy('id')->column();
+        foreach ($ids as $id) {
+            $tx = Yii::$app->db->beginTransaction();
+            try {
+                [$was, $now] = $importer->refresh((int) $id);
+                $this->dry ? $tx->rollBack() : $tx->commit();
+                if ($was !== $now) {
+                    $changed++;
+                    $this->stdout("  #$id: $was → $now\n");
+                }
+            } catch (\common\components\mis\PatientImportConflictException $e) {
+                $tx->rollBack();
+                $conflicts++;
+                $this->stdout("  #$id: не изменён — " . $e->getMessage() . "\n");
+            }
+        }
+        $this->stdout(sprintf("Персон: %d, сменился MOID: %d, не изменено из-за занятого MOID: %d.%s\n", count($ids), $changed, $conflicts, $this->dry ? ' Только показ (--dry).' : ''));
+
+        return ExitCode::OK;
     }
 
     /** Объединения карточек в МИС (spec/PATIENT-MERGE.md, 16): прочитать новые (подразделения с Doctor Eleks) и обработать — как воркер mis-import. */

@@ -147,6 +147,21 @@ final class DbPatientRepository implements PatientRepositoryInterface
         return (new Query())->from('{{%patient_mis_card}}')->where(['patient_id' => $patientId])->andWhere(\common\models\PatientMisCard::current())->all($this->db);
     }
 
+    public function archiveLinksOf(int $patientId): array
+    {
+        // связь карточки в старой МИС (spec/MIS-ARCHIVE.md): ключ — подразделение-владелец архива и MOID карточки
+        $rows = (new Query())->select(['b.archive_of', 'c.moid', 'c.branch_moid'])->from(['c' => '{{%patient_mis_card}}'])
+            ->innerJoin(['b' => '{{%branch}}'], 'b.id = c.branch_id')
+            ->where(['c.patient_id' => $patientId, 'c.merged_into' => null])->andWhere(['not', ['b.archive_of' => null]])
+            ->andWhere(['not', ['c.branch_moid' => null]])->andWhere(['<>', 'c.branch_moid', ''])->all($this->db);
+        $links = [];
+        foreach ($rows as $r) {
+            $links[(int) $r['archive_of'] . ':' . $r['moid']] = trim((string) $r['branch_moid']);
+        }
+
+        return $links;
+    }
+
     public function transaction(callable $fn)
     {
         return $this->db->transaction($fn);

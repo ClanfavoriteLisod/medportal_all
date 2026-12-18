@@ -360,6 +360,18 @@ final class PatientMergeWorkflow
             self::markRetry($store, $current, 'clinic_finalize_failed');
             throw $exception;
         }
+        self::refreshPrimary($operation->targetPatientId);
+    }
+
+    /** После объединения — первичная карточка заново по всем карточкам персоны (spec/MIS-ARCHIVE.md), а не MOID старшей персоны. */
+    private static function refreshPrimary(int $patientId): void
+    {
+        try {
+            (new \common\components\mis\PatientImporter(new \common\components\mis\DbPatientRepository(Yii::$app->db), \common\models\Branch::mainIds()))
+                ->refresh($patientId);
+        } catch (Throwable $e) {
+            Yii::warning('Первичная карточка персоны ' . $patientId . ' после объединения: ' . $e->getMessage(), 'patient-merge');
+        }
     }
 
     private static function markAbortPending(PatientMergeOperationStore $store, string $operationId): void

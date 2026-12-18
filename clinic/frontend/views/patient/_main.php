@@ -89,6 +89,18 @@ use yii\helpers\Html;
 
                         return false;
                     };
+                    // связь рабочей карточки по старой МИС (своей связи нет, в старой МИС — к другой карточке персоны): spec/MIS-ARCHIVE.md
+                    $moids = array_map(static fn ($x) => (string) $x->moid, $cards);
+                    $oldLink = static function ($c) use ($old, $branches, $moids): string {
+                        foreach ($old as $a) {
+                            if ((int) ($branches[$a->branch_id]->archive_of ?? 0) === (int) $c->branch_id && (string) $a->moid === (string) $c->moid
+                                && (string) $a->branch_moid !== '' && (string) $a->branch_moid !== (string) $c->moid && in_array((string) $a->branch_moid, $moids, true)) {
+                                return (string) $a->branch_moid;
+                            }
+                        }
+
+                        return '';
+                    };
                     ?>
                     <?php foreach (array_merge($cards, $old) as $c): $isOld = in_array((int) $c->branch_id, $archiveIds, true); ?>
                         <tr>
@@ -96,7 +108,9 @@ use yii\helpers\Html;
                             <td><code><?= Html::encode($c->moid) ?></code></td>
                             <td><?= $c->branch_moid !== null && $c->branch_moid !== ''
                                 ? '<code>' . Html::encode($c->branch_moid) . '</code>' . ($isOld && !$activeLink($c) ? '<div class="small text-warning">' . Yii::t('medadmin', 'в рабочей МИС этой связи нет') . '</div>' : '')
-                                : '<span class="text-muted">' . ($isOld ? '—' : Yii::t('medadmin', 'первичная')) . '</span>' ?></td>
+                                : (!$isOld && ($ol = $oldLink($c)) !== ''
+                                    ? '<code>' . Html::encode($ol) . '</code><div class="small text-muted">' . Yii::t('medadmin', 'по старой МИС') . '</div>'
+                                    : '<span class="text-muted">' . ($isOld ? '—' : Yii::t('medadmin', 'первичная')) . '</span>') ?></td>
                             <td class="small"><?= Html::encode(\common\components\mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
                             <td class="small"><?= Html::encode(substr((string) $c->dlc, 0, 19)) ?></td>
                             <td class="pe-3"><?= !$c->alive ? '<span class="badge text-bg-secondary">' . Yii::t('medadmin', 'умер') . '</span>' : '' ?></td>

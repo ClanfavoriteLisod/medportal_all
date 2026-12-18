@@ -1675,4 +1675,5 @@ return [
     'связь в старой МИС' => 'link in old MIS',
     'объединено в МИС' => 'merged in MIS',
     'старая МИС' => 'old MIS',
+    'по старой МИС' => 'per old MIS',
 ];

@@ -413,7 +413,31 @@ final class PatientImporter
         }
     }
 
-    /** Контакт администратора в кабинете пациента на портале (AdminContactSync: только если кабинет есть и контакт действительно другой). */
+    /**
+     * Пересчитать первичную карточку и поля персоны (после объединения персон, команда mis/refresh-persons). Портал получает новые
+     * MOID и ФИО, если они изменились. Возвращает [было, стало] MOID.
+     *
+     * @return array{0:string,1:string}
+     * @throws PatientImportConflictException новый MOID уже у другой персоны
+     */
+    public function refresh(int $patientId): array
+    {
+        $patient = $this->repo->findPatient($patientId);
+        if ($patient === null) {
+            return ['', ''];
+        }
+        $patientId = (int) $patient['id'];
+        $before = $this->portalView($patientId);
+        $stats = [];
+        $this->refreshPerson($patientId, $stats);
+        if ($before !== null && $before !== $this->portalView($patientId)) {
+            $this->portalChanged($patientId);
+        }
+        $after = $this->repo->findPatient($patientId);
+
+        return [(string) $patient['moid'], (string) ($after['moid'] ?? '')];
+    }
+
     /** То, что о персоне видит портал из МИС (PortalPublisher::patientPayload): MOID, ФИО, дата рождения; null — нет модели (тесты без Yii). */
     private function portalView(int $patientId): ?array
     {
@@ -441,6 +465,7 @@ final class PatientImporter
         }
     }
 
+    /** Контакт администратора в кабинете пациента на портале (AdminContactSync: только если кабинет есть и контакт действительно другой). */
     private function adminChanged(int $patientId): void
     {
         if (!class_exists(\common\components\sync\AdminContactSync::class)) {
@@ -475,7 +500,8 @@ final class PatientImporter
      * Первичная — карточка без branch_moid. Если таких несколько (связь потеряна с одной стороны, вторая ещё не перечитана)
      * или нет вовсе (взаимная ссылка), выбирает по порядку: на неё ссылаются другие карточки; она уже первичная у персоны;
      * она в главной клинике; меньший номер подразделения. Единственная карточка со ссылкой на неизвестный пока ИД даёт персоне
-     * этот ИД (карточка первичной придёт позже и присоединится по нему).
+     * этот ИД (карточка первичной придёт позже и присоединится по нему). Карточка без связи в рабочей МИС, у которой связь есть
+     * в старой МИС с другой карточкой этой персоны, считается связанной (spec/MIS-ARCHIVE.md).
      */
     private function refreshPerson(int $patientId, array &$stats): void
     {
@@ -484,16 +510,31 @@ final class PatientImporter
         if ($patient === null || $cards === []) {
             return;
         }
+        $moids = [];
+        foreach ($cards as $c) {
+            $moids[(string) $c['moid']] = true;
+        }
+        // связь карточки: своя в рабочей МИС; если её нет — из старой МИС, но только к карточке этой же персоны (spec/MIS-ARCHIVE.md)
+        $archive = $this->repo->archiveLinksOf($patientId);
+        $link = static function (array $c) use ($archive, $moids): string {
+            $own = trim((string) ($c['branch_moid'] ?? ''));
+            if ($own !== '') {
+                return $own;
+            }
+            $old = $archive[(int) $c['branch_id'] . ':' . $c['moid']] ?? '';
+
+            return $old !== '' && $old !== (string) $c['moid'] && isset($moids[$old]) ? $old : '';
+        };
         $pointed = [];
         foreach ($cards as $c) {
-            $b = trim((string) ($c['branch_moid'] ?? ''));
+            $b = $link($c);
             if ($b !== '') {
                 $pointed[$b] = true;
             }
         }
-        $rank = function (array $c) use ($pointed, $patient): array {
+        $rank = function (array $c) use ($pointed, $patient, $link): array {
             return [
-                trim((string) ($c['branch_moid'] ?? '')) === '' ? 0 : 1,
+                $link($c) === '' ? 0 : 1,
                 isset($pointed[(string) $c['moid']]) ? 0 : 1,
                 (string) $c['moid'] === (string) $patient['moid'] ? 0 : 1,
                 in_array((int) $c['branch_id'], $this->mainBranchIds, true) ? 0 : 1,

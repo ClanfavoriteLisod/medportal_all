@@ -34,6 +34,13 @@ interface PatientRepositoryInterface
     /** @return array[] карточки персоны */
     public function cardsOf(int $patientId): array;
 
+    /**
+     * Связи карточек персоны в старой МИС: «подразделение-владелец:MOID» => branch_moid (spec/MIS-ARCHIVE.md).
+     *
+     * @return array<string,string>
+     */
+    public function archiveLinksOf(int $patientId): array;
+
     /** Выполнить $fn в транзакции; исключение откатывает изменения. */
     public function transaction(callable $fn);
 }
