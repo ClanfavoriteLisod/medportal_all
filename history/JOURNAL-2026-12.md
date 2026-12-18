@@ -2,6 +2,7 @@
 
 Перенесено из `STATE.md` дословно (в STATE — последние 30 записей). Новые — сверху.
 
+- 2026-12-16: **объединение персон, обработчик карточек МИС**: `medportal/common` получил зависимость `medportal/patient-merge`; `MisModule` регистрирует `PatientMisCardMerge`, который проверяет пересечение карточек и переносит `patient_mis_card.patient_id`. `composer.lock` обновлён на коммиты `medportal-common` и `medportal-patient-merge`.
 - 2026-12-16: **объединение персон, этап 1** (`medportal-patient-merge`): добавлен `PatientMergeNoopInterface` с обязательной причиной; `PatientMergeHandlers` теперь включает выключенные модули, поскольку их данные также должны переноситься. Пакет: `cfd334b`.
 - 2026-12-16: **каркас пакета объединения персон** (`ClanfavoriteLisod/medportal-patient-merge`): Composer-пакет, системный модуль, `PatientMergeHandlerInterface`, `PatientMergeContext`, сбор обработчиков через `ModuleRegistry::extensions('patient.merge.handler')`; пакет подключён к Clinic/Portal, добавлены первые обработчики и локальный координатор.
 - 2026-12-16: **ТЗ объединения персон и кабинетов согласовано** (`spec/PATIENT-MERGE.md`): постоянный `patient.id`, автоматическая идентификация после исправления `branch_moid`, отдельный пакет `medportal-patient-merge`, обработчики в пакетах-владельцах, один кабинет, перенос истории Clinic и сохранение гостевых ссылок; нарушение инварианта ссылок останавливает merge. Код ещё не начат.
