@@ -1671,4 +1671,8 @@ return [
     'Только номер Украины: код +380 уже стоит, введите 9 цифр (например, 501234567).' => 'Ukrainian numbers only: the +380 code is already there, enter 9 digits (for example, 501234567).',
     'объединено в МИС: № {from} → № {to}' => 'merged in MIS: No. {from} → No. {to}',
     'объединена в МИС в' => 'merged in MIS into',
+    'в старой МИС: {moid}' => 'in old MIS: {moid}',
+    'в рабочей МИС этой связи нет' => 'this link is not in the current MIS',
+    'связь только в старой МИС' => 'link only in old MIS',
+    'Связь только в старой МИС (в рабочей МИС её нет): {n} — если это один человек, свяжите карточки в рабочей МИС.' => 'Link only in old MIS (not in the current MIS): {n} — if it is the same person, link the cards in the current MIS.',
 ];

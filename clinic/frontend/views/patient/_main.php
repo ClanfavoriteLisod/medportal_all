@@ -87,7 +87,10 @@ use yii\helpers\Html;
                             <td><code class="text-muted"><?= Html::encode($c->moid) ?></code></td>
                             <td class="small"><?= $c->isMergedInMis()
                                 ? Yii::t('medadmin', 'объединена в МИС в') . ' ' . ($into !== null ? '<code>' . Html::encode($into->moid) . '</code>' : '№ ' . Html::encode($c->merged_into))
-                                : '—' ?></td>
+                                : ($c->archive_link !== null && $c->archive_link !== ''
+                                    ? Yii::t('medadmin', 'в старой МИС: {moid}', ['moid' => '<code>' . Html::encode($c->archive_link) . '</code>'])
+                                        . (in_array($c->archive_link, array_map(static fn ($x) => (string) $x->moid, $cards), true) ? '' : '<div class="text-warning">' . Yii::t('medadmin', 'в рабочей МИС этой связи нет') . '</div>')
+                                    : '—') ?></td>
                             <td class="small"><?= Html::encode(\common\components\mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
                             <td class="small"><?= Html::encode(substr((string) $c->dlc, 0, 19)) ?></td>
                             <td class="pe-3"><?= $c->isMergedInMis() ? '' : '<span class="badge text-bg-secondary">' . Yii::t('medadmin', 'архив') . '</span>' ?></td>

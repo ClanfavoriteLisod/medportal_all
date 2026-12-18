@@ -13,7 +13,8 @@ use yii\db\Query;
  *
  * Карточка старой МИС привязывается к нашему пациенту с тем же MOID: сначала по карточке рабочей МИС своего подразделения с этим MOID,
  * затем по patient.moid; объединённый — к основному. Нет у нас — пропуск (пациент не создаётся). Карточка сохраняется целиком
- * (как карточка подразделения), без связи branch_moid; профиль, ответственные, почта и первичный MOID не пересчитываются.
+ * (как карточка подразделения), без связи branch_moid (связь старой МИС — в archive_link, только показ: на объединение не влияет);
+ * профиль, ответственные, почта и первичный MOID не пересчитываются.
  * Итог: processed — прочитано, updated — связано, skipped — нет у нас.
  */
 final class MisArchiveImport
@@ -42,6 +43,7 @@ final class MisArchiveImport
                         'mis_pt_id' => $r->misPtId,
                         'moid' => $moid,
                         'branch_moid' => null,
+                        'archive_link' => $r->branchMoid !== null && trim((string) $r->branchMoid) !== '' ? mb_substr(trim((string) $r->branchMoid), 0, 64) : null, // связь в старой МИС — только показ
                         'fullname' => $r->fullname !== '' ? $r->fullname : null,
                         'dob' => $r->dob,
                         'sex' => $r->sex,

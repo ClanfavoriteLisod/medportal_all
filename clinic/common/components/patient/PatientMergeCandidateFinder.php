@@ -31,7 +31,9 @@ final class PatientMergeCandidateFinder
     /** возможный дубль, у одной из персон тестовая карточка */
     public const DATA_TEST = 'data_test';
     /** все виды возможных дублей */
-    public const DATA_ALL = [self::DATA_SAME, self::DATA, self::DATA_TEST];
+    /** связь только в архивной (старой) МИС: в рабочей МИС её нет (spec/MIS-ARCHIVE.md) — исправить в рабочей МИС, если это один человек */
+    public const DATA_ARCHIVE = 'data_archive';
+    public const DATA_ALL = [self::DATA_SAME, self::DATA, self::DATA_TEST, self::DATA_ARCHIVE];
 
     /**
      * @return array{rows: list<array{result:string,target:array,source:array,why:string,code:?string,detail:string}>,
@@ -82,6 +84,26 @@ final class PatientMergeCandidateFinder
             }
         }
 
+        // связь только в старой МИС: архивная карточка была связана с карточкой другой нашей персоны, в рабочей МИС связи нет
+        $archiveOnly = [];
+        if (Yii::$app->db->getTableSchema('{{%patient_mis_card}}')?->getColumn('archive_link') !== null) {
+            foreach ((new Query())->select(['patient_id', 'moid', 'archive_link'])->from('{{%patient_mis_card}}')
+                ->where(['in', 'branch_id', \common\models\Branch::archiveIdsQuery()])->andWhere(['not', ['archive_link' => null]])->andWhere(['<>', 'archive_link', ''])->each(5000) as $c) {
+                $pid = (int) $c['patient_id'];
+                $l = (string) $c['archive_link'];
+                $others = array_keys($cardOwnerByMoid[$l] ?? []);
+                if (isset($byMoid[$l])) {
+                    $others[] = $byMoid[$l];
+                }
+                foreach (array_unique($others) as $q) {
+                    $pk = self::pairKey($pid, $q);
+                    if ($q !== $pid && isset($patients[$pid]) && !isset($linked[$pk])) {
+                        $archiveOnly[$pk] = 'archive ' . $c['moid'] . ' → ' . $l;
+                    }
+                }
+            }
+        }
+
         $byKey = [];
         foreach ($cards as $pid => $list) {
             foreach ($list as $c) {
@@ -97,7 +119,7 @@ final class PatientMergeCandidateFinder
             for ($i = 0, $n = count($ids); $i < $n; $i++) {
                 for ($j = $i + 1; $j < $n; $j++) {
                     $pk = self::pairKey($ids[$i], $ids[$j]);
-                    if (!isset($linked[$pk]) && PatientIdentityMatcher::canMergeCards($cards[$ids[$i]], $cards[$ids[$j]], true)) { // дубли — мягко (Іван = Иван)
+                    if (!isset($linked[$pk]) && !isset($archiveOnly[$pk]) && PatientIdentityMatcher::canMergeCards($cards[$ids[$i]], $cards[$ids[$j]], true)) { // дубли — мягко (Іван = Иван)
                         $dataOnly[$pk] = '';
                     }
                 }
@@ -116,9 +138,9 @@ final class PatientMergeCandidateFinder
 
             return ['id' => $id, 'name' => (string) ($c['fullname'] ?? ''), 'dob' => (string) ($c['dob'] ?? ''), 'sex' => (string) ($c['sex'] ?? ''), 'cards' => implode(', ', $names), 'test' => $test];
         };
-        $sum = ['patients' => count($patients), 'linked' => count($linked), self::MERGE => 0, self::REVIEW => 0, self::STOP => 0, 'distinct' => 0, self::DATA_SAME => 0, self::DATA => 0, self::DATA_TEST => 0, 'reasons' => []];
+        $sum = ['patients' => count($patients), 'linked' => count($linked), self::MERGE => 0, self::REVIEW => 0, self::STOP => 0, 'distinct' => 0, self::DATA_SAME => 0, self::DATA => 0, self::DATA_TEST => 0, self::DATA_ARCHIVE => 0, 'reasons' => []];
         $rows = [];
-        foreach ($linked + $dataOnly as $pk => $why) {
+        foreach ($linked + $archiveOnly + $dataOnly as $pk => $why) {
             [$target, $source] = self::order($pk, $patients);
             if (PatientDistinct::is($target, $source)) { // сотрудник отметил «разные люди» — импорт их не сводит
                 $sum['distinct'] += isset($linked[$pk]) ? 1 : 0;
@@ -126,7 +148,9 @@ final class PatientMergeCandidateFinder
             }
             $code = null;
             $detail = '';
-            if (!isset($linked[$pk])) {
+            if (isset($archiveOnly[$pk])) {
+                $result = self::DATA_ARCHIVE;
+            } elseif (!isset($linked[$pk])) {
                 $branchesOf = static fn (int $id): array => array_unique(array_map(static fn (array $c): int => (int) $c['branch_id'], $cards[$id] ?? []));
                 $result = ($patients[$target]['test'] || $patients[$source]['test'] || self::anyTest($cards[$target] ?? []) || self::anyTest($cards[$source] ?? [])) ? self::DATA_TEST
                     : (array_intersect($branchesOf($target), $branchesOf($source)) !== [] ? self::DATA_SAME : self::DATA);
@@ -176,7 +200,7 @@ final class PatientMergeCandidateFinder
     /** @return array<string,string> подписи итога пары */
     public static function labels(): array
     {
-        return [self::MERGE => Yii::t('medadmin', 'объединится'), self::REVIEW => Yii::t('medadmin', 'на проверку'), self::STOP => Yii::t('medadmin', 'остановится'), self::DATA_SAME => Yii::t('medadmin', 'дубль в одной МИС'), self::DATA => Yii::t('medadmin', 'дубль между МИС'), self::DATA_TEST => Yii::t('medadmin', 'дубль с тестовой')];
+        return [self::MERGE => Yii::t('medadmin', 'объединится'), self::REVIEW => Yii::t('medadmin', 'на проверку'), self::STOP => Yii::t('medadmin', 'остановится'), self::DATA_SAME => Yii::t('medadmin', 'дубль в одной МИС'), self::DATA => Yii::t('medadmin', 'дубль между МИС'), self::DATA_TEST => Yii::t('medadmin', 'дубль с тестовой'), self::DATA_ARCHIVE => Yii::t('medadmin', 'связь только в старой МИС')];
     }
 
     /** @return array{0:int,1:int} [основная (создана раньше), исходная] */

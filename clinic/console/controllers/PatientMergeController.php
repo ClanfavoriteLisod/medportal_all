@@ -59,8 +59,8 @@ class PatientMergeController extends Controller
             }
         }
         $this->stdout(sprintf(
-            "\nПерсон: %d. Пары по связи МИС: %d — объединится %d, на проверку %d, остановится %d, отмечены «разные люди» %d. Возможных дублей без связи: в одной МИС %d, между МИС %d, с тестовой карточкой %d.\n",
-            $s['patients'], $s['linked'], $s[Finder::MERGE], $s[Finder::REVIEW], $s[Finder::STOP], $s['distinct'], $s[Finder::DATA_SAME], $s[Finder::DATA], $s[Finder::DATA_TEST]
+            "\nПерсон: %d. Пары по связи МИС: %d — объединится %d, на проверку %d, остановится %d, отмечены «разные люди» %d. Возможных дублей без связи: в одной МИС %d, между МИС %d, с тестовой карточкой %d. Связь только в старой МИС: %d.\n",
+            $s['patients'], $s['linked'], $s[Finder::MERGE], $s[Finder::REVIEW], $s[Finder::STOP], $s['distinct'], $s[Finder::DATA_SAME], $s[Finder::DATA], $s[Finder::DATA_TEST], $s[Finder::DATA_ARCHIVE]
         ));
         foreach ($s['reasons'] as $code => $n) {
             $this->stdout("  остановит {$code}: {$n}\n");
