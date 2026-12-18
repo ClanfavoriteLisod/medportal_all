@@ -53,14 +53,14 @@ final class PatientListQuery
         if ($f['branch'] > 0) {
             $query->andWhere(['exists', PatientMisCard::find()->where('{{%patient_mis_card}}.patient_id = {{%patient}}.id')->andWhere(['branch_id' => $f['branch']])]);
         }
-        // по умолчанию умерших и тестовых не показываем; галочка «померлі» / «тестові» оставляет ТОЛЬКО их (обе — тех и других)
+        // по умолчанию умерших и тестовых не показываем (кроме поиска); галочка «померлі» / «тестові» оставляет ТОЛЬКО их (обе — тех и других)
         if ($f['deceased'] && $f['test']) {
             $query->andWhere(['or', Patient::deceasedCondition(), Patient::testCondition()]);
         } elseif ($f['deceased']) {
             $query->andWhere(Patient::deceasedCondition());
         } elseif ($f['test']) {
             $query->andWhere(Patient::testCondition());
-        } else {
+        } elseif ($q === '') { // поиск по данным пациента находит и умерших, и тестовых (в списке — пометки), как и «Чьи пациенты» он не учитывает
             $query->andWhere(Patient::notDeceasedCondition());
             $query->andWhere(Patient::notTestCondition());
         }
