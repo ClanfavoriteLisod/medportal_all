@@ -277,6 +277,10 @@ class PacsStudyFinder
             $linked[] = (string) $c->moid;
             $linked[] = (string) $c->branch_moid;
         }
+        // карточки, объединённые в МИС (spec/PATIENT-MERGE.md, 16): в МИС их больше нет, а исследования в PACS остались под их MOID
+        foreach (\common\models\PatientMisCard::find()->select(['moid'])->where(['patient_id' => $patient->id])->andWhere(['not', ['merged_into' => null]])->column() as $m) {
+            $linked[] = (string) $m;
+        }
         $ids = self::patientIds((string) $patient->moid, $linked);
         $servers = [];
         foreach (PacsServer::actives() as $srv) {
