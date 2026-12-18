@@ -1,0 +1,2 @@
+# Пакет medportal/viewer → Medportal\Viewer\ (spec/NAMESPACES.md, шаг 1). Имя не сокращается: «Archive» без «Viewer» читается как архив.
+common\components\pacs\ArchiveViewer    Medportal\Viewer\ArchiveViewer

@@ -1763,12 +1763,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-viewer.git",
-                "reference": "804f002d51d35aa49767c29e644d24e270629cb9"
+                "reference": "4f1195432dc2ab38f6fcbd4f6886616cb65af36c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-viewer/zipball/804f002d51d35aa49767c29e644d24e270629cb9",
-                "reference": "804f002d51d35aa49767c29e644d24e270629cb9",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-viewer/zipball/4f1195432dc2ab38f6fcbd4f6886616cb65af36c",
+                "reference": "4f1195432dc2ab38f6fcbd4f6886616cb65af36c",
                 "shasum": ""
             },
             "require": {

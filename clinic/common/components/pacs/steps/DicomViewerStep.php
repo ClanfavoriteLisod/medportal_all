@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\pacs\steps;
 
 use Medportal\Tasks;
-use common\components\pacs\ArchiveViewer;
+use Medportal\Viewer\ArchiveViewer;
 use common\components\pacs\PacsDownload;
 use Yii;
 

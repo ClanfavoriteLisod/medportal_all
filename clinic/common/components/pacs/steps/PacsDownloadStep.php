@@ -99,7 +99,7 @@ final class PacsDownloadStep implements Tasks\Step, Tasks\StepUnitsInterface, Ta
         }
         if ($ctx->param('viewer')) { // просмотрщик потом не собрать — не качаем зря
             try {
-                \common\components\pacs\ArchiveViewer::assertReady();
+                \Medportal\Viewer\ArchiveViewer::assertReady();
             } catch (PermanentFailure $e) {
                 throw new Tasks\StepFailed($e->getMessage());
             }
