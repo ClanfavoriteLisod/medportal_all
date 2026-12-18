@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\worker;
 
 use common\components\mis\MisImportService;
-use common\components\storage\DataRoot;
+use Medportal\Storage\DataRoot;
 use Medportal\Pacs\Models\PacsServer;
 use console\workers\BaseWorker;
 
@@ -42,8 +42,8 @@ class ClinicWorkerHooks extends WorkerHooks
     {
         PacsServer::closeAll(); // между проходами подключений к базам PACS не держим
         \common\components\mis\PatientIdentityMatcher::reset(); // настройки проверки личности (мусорные символы, мягко при связи) — со следующего прохода
-        if (class_exists(\common\components\storage\StorageRegistry::class)) {
-            \common\components\storage\StorageRegistry::reset(); // правка хранилища или доступа — со следующего прохода, без перезапуска (spec/AUDIT-FIXES.md 4.24)
+        if (class_exists(\Medportal\Storage\Registry::class)) {
+            \Medportal\Storage\Registry::reset(); // правка хранилища или доступа — со следующего прохода, без перезапуска (spec/AUDIT-FIXES.md 4.24)
         }
         WorkerState::tickEnd((string) $worker->name, $error, $worker->interval());
     }

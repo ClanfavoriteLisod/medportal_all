@@ -90,8 +90,8 @@ final class CommandApplier
                     $this->storageUpsert($envelope['payload']);
                     break;
                 case PortalCommand::STORAGE_DELETE:
-                    \common\models\StorageProfile::deleteAll(['code' => (string) $envelope['payload']['code']]);
-                    \common\components\storage\StorageRegistry::reset();
+                    \Medportal\Storage\Models\StorageProfile::deleteAll(['code' => (string) $envelope['payload']['code']]);
+                    \Medportal\Storage\Registry::reset();
                     break;
                 case PortalCommand::STUDY_UPSERT:
                     $this->study($envelope['payload']);
@@ -222,16 +222,16 @@ final class CommandApplier
     private function storageUpsert(array $p): void
     {
         $code = (string) $p['code'];
-        $m = \common\models\StorageProfile::findOne(['code' => $code]) ?? new \common\models\StorageProfile(['code' => $code]);
-        $driver = \common\components\storage\StorageProfileConfig::driver((string) $p['driver']);
+        $m = \Medportal\Storage\Models\StorageProfile::findOne(['code' => $code]) ?? new \Medportal\Storage\Models\StorageProfile(['code' => $code]);
+        $driver = \Medportal\Storage\ProfileConfig::driver((string) $p['driver']);
         $row = ['code' => $code, 'name' => $p['name'], 'driver' => $driver, 'bucket' => $p['bucket'] ?? null, 'region' => $p['region'] ?? null, 'endpoint' => $p['endpoint'] ?? null,
             'path_style' => !empty($p['path_style']) ? 1 : 0, 'prefix' => $p['prefix'] ?? null, 'encryption' => $p['encryption'] ?? 'AES256',
             'kms_key_id' => $p['kms_key_id'] ?? null, 'local_root' => $p['local_root'] ?? null];
         $key = trim((string) ($p['access_key'] ?? ''));
         $secret = isset($p['secret']) && $p['secret'] !== '' ? (string) $p['secret'] : null;
         $access = $m->isNewRecord ? null : $m->access;
-        $errors = array_merge(\common\components\storage\StorageProfileConfig::validate($row),
-            \common\components\storage\StorageProfileConfig::validateAccess($driver, $key, $secret !== null || (($key !== '' || $driver === 'remote') && $access !== null && (string) $access->secret !== '')));
+        $errors = array_merge(\Medportal\Storage\ProfileConfig::validate($row),
+            \Medportal\Storage\ProfileConfig::validateAccess($driver, $key, $secret !== null || (($key !== '' || $driver === 'remote') && $access !== null && (string) $access->secret !== '')));
         if ($errors !== []) {
             throw new CommandException(422, 'invalid_storage', implode(' ', $errors));
         }
@@ -246,8 +246,8 @@ final class CommandApplier
                 $access->delete();
             }
         } else {
-            $access ??= new \common\models\StorageAccess(['profile_id' => (int) $m->id, 'name' => 'От клиники']);
-            $access->mode = $buffer ? \common\models\StorageAccess::WRITE : \common\models\StorageAccess::READ;
+            $access ??= new \Medportal\Storage\Models\StorageAccess(['profile_id' => (int) $m->id, 'name' => 'От клиники']);
+            $access->mode = $buffer ? \Medportal\Storage\Models\StorageAccess::WRITE : \Medportal\Storage\Models\StorageAccess::READ;
             $access->access_key = $key !== '' ? $key : null;
             $access->note = 'передано клиникой';
             if ($secret !== null) {
@@ -259,16 +259,16 @@ final class CommandApplier
             }
         }
         // назначение «буфер» (upload) определяет клиника: у портала оно одно
-        $upload = \common\models\StorageAssignment::findOne(['purpose' => 'upload']);
+        $upload = \Medportal\Storage\Models\StorageAssignment::findOne(['purpose' => 'upload']);
         if ($buffer && !empty($p['active'])) {
-            $upload ??= new \common\models\StorageAssignment(['purpose' => 'upload']);
+            $upload ??= new \Medportal\Storage\Models\StorageAssignment(['purpose' => 'upload']);
             $upload->profile_id = (int) $m->id;
             $upload->access_id = null;
             $upload->save(false);
         } elseif ($upload !== null && (int) $upload->profile_id === (int) $m->id) {
             $upload->delete();
         }
-        \common\components\storage\StorageRegistry::reset();
+        \Medportal\Storage\Registry::reset();
     }
 
     /** Настройки, которыми управляет клиника (белый список — PortalCommand::syncedSettings(), т. е. схема настроек). */

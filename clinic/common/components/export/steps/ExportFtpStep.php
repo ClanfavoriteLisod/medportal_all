@@ -8,7 +8,7 @@ use Medportal\Tasks;
 use common\components\export\StudyExportLink;
 use common\components\export\StudyExportService;
 use common\components\i18n\Tr;
-use common\components\storage\StorageRegistry;
+use Medportal\Storage\Registry;
 use common\models\PatientEvent;
 use common\models\StudyExport;
 use Yii;
@@ -41,10 +41,10 @@ final class ExportFtpStep implements Tasks\Step, Tasks\StepUnitsInterface
         if ($file === '' || !is_file($file)) {
             throw new Tasks\StepFailed('Нет архива выгрузки (шаг «Архив»): повторите задачу.');
         }
-        $code = StorageRegistry::codeFor(StudyExportService::PURPOSE) ?? throw new Tasks\StepFailed('Не настроено хранилище «Выгрузка для описания» (backend → Хранилища → Назначения).');
+        $code = Registry::codeFor(StudyExportService::PURPOSE) ?? throw new Tasks\StepFailed('Не настроено хранилище «Выгрузка для описания» (backend → Хранилища → Назначения).');
         $e->updateAttributes(['status' => StudyExport::UPLOADING]);
         $ctx->progress(0, (int) ($a['size'] ?? 0), true);
-        StorageRegistry::forCode($code)->putFile((string) $a['name'], $file);
+        Registry::forCode($code)->putFile((string) $a['name'], $file);
         $days = max(1, (int) $ctx->param('days', 3));
         $e->updateAttributes([
             'status' => StudyExport::SENT, 'name' => (string) $a['name'], 'storage_code' => $code, 'size' => (int) ($a['size'] ?? 0), 'link' => StudyExportLink::make((string) $a['name']),

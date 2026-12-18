@@ -1,0 +1,31 @@
+# Пакет medportal/storage → Medportal\Storage\ (spec/NAMESPACES.md, шаг 11): повтор пакета убирается из имён (StorageRegistry → Registry, S3Storage → Drivers\S3);
+# интерфейсы остаются с именем пакета (решено 2026-12-19: тип, схема, интерфейс). Модели и исключение — прежние имена (имя формы, таблицы).
+# Контроллеры — через controllers в medportal.php (адреса и команды те же), виды — views/backend/, миграции — migrations/, JS — assets/js/, назначения по умолчанию — config/.
+common\modules\storage\StorageModule                           Medportal\Storage\Module
+common\components\storage\DataDiskUnavailable                  Medportal\Storage\DataDiskUnavailable
+common\components\storage\DataRoot                             Medportal\Storage\DataRoot
+common\components\storage\WorkDir                              Medportal\Storage\WorkDir
+common\components\storage\NoDownloadLinks                      Medportal\Storage\NoDownloadLinks
+common\components\storage\StorageException                     Medportal\Storage\StorageException
+common\components\storage\StorageInterface                     Medportal\Storage\StorageInterface
+common\components\storage\MultipartStorageInterface            Medportal\Storage\MultipartStorageInterface
+common\components\storage\RemovalOwnerInterface                Medportal\Storage\RemovalOwnerInterface
+common\components\storage\StorageAssignments                   Medportal\Storage\Assignments
+common\components\storage\StorageCheck                         Medportal\Storage\Check
+common\components\storage\StorageHooks                         Medportal\Storage\Hooks
+common\components\storage\StorageProfileConfig                 Medportal\Storage\ProfileConfig
+common\components\storage\StoragePurposes                      Medportal\Storage\Purposes
+common\components\storage\StorageRegistry                      Medportal\Storage\Registry
+common\components\storage\StorageRemoval                       Medportal\Storage\Removal
+common\components\storage\StorageTester                        Medportal\Storage\Tester
+common\components\storage\StorageUsage                         Medportal\Storage\Usage
+common\components\storage\FtpStorage                           Medportal\Storage\Drivers\Ftp
+common\components\storage\LocalStorage                         Medportal\Storage\Drivers\Local
+common\components\storage\MemoryStorage                        Medportal\Storage\Drivers\Memory
+common\components\storage\RemoteStorage                        Medportal\Storage\Drivers\Remote
+common\components\storage\S3Storage                            Medportal\Storage\Drivers\S3
+common\models\StorageAccess                                    Medportal\Storage\Models\StorageAccess
+common\models\StorageAssignment                                Medportal\Storage\Models\StorageAssignment
+common\models\StorageProfile                                   Medportal\Storage\Models\StorageProfile
+backend\controllers\StorageController                          Medportal\Storage\Backend\StorageController
+console\controllers\StorageController                          Medportal\Storage\Console\StorageController

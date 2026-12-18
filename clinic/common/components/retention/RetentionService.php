@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\retention;
 
 use common\components\i18n\Tr;
-use common\components\storage\StorageCheck;
+use Medportal\Storage\Check;
 use common\components\sync\PortalPublisher;
 use common\models\AuditLog;
 use common\models\Patient;
@@ -85,8 +85,8 @@ class RetentionService
             }
         }
         // файлы, которые раньше не удалось удалить из хранилищ, — повтор раз в сутки (spec/AUDIT-FIXES.md 4.1)
-        if (class_exists(\common\components\storage\StorageRemoval::class)) {
-            $r = \common\components\storage\StorageRemoval::retryDue(false, $now);
+        if (class_exists(\Medportal\Storage\Removal::class)) {
+            $r = \Medportal\Storage\Removal::retryDue(false, $now);
             $res['removed'] = $r['ok'];
             $res['errors'] += $r['failed'];
         }
@@ -127,8 +127,8 @@ class RetentionService
     /** Убрать видео из облака (файл и обложка) и у пациента; запись остаётся «удалено по сроку хранения», исходник в общей папке не трогается. */
     public function removeVideo(VideoRecord $v, string $why, ?int $now = null): void
     {
-        StorageCheck::dropQuietly($v->storage_key, $v->storage_code, \common\components\video\VideoRemovalOwner::OWNER, (string) $v->id);
-        StorageCheck::dropQuietly($v->poster_key, $v->storage_code, \common\components\video\VideoRemovalOwner::OWNER, (string) $v->id);
+        Check::dropQuietly($v->storage_key, $v->storage_code, \common\components\video\VideoRemovalOwner::OWNER, (string) $v->id);
+        Check::dropQuietly($v->poster_key, $v->storage_code, \common\components\video\VideoRemovalOwner::OWNER, (string) $v->id);
         $v->updateAttributes(['status' => VideoRecord::EXPIRED, 'storage_key' => null, 'poster_key' => null, 'retention_state' => RetentionPolicy::STATE_DELETED, 'retention_at' => $now ?? time(), 'updated_at' => time()]);
         \common\models\PatientEvent::log((int) $v->patient_id, 'video', (string) $v->uid, 'retention_delete', $why);
         try {
@@ -173,7 +173,7 @@ class RetentionService
     /** Убрать архив целиком: хранилище, локальный файл, запись; задание скачивания не должно оставаться «скачано». Пациент видит «срок минув» (при $canRebuild — с кнопкой «заново»). */
     public function removeArchive(StudyArchive $a, string $why, bool $canRebuild = false): void
     {
-        StorageCheck::dropQuietly($a->storage_key, $a->storage_code, \common\components\archive\ArchiveRemovalOwner::OWNER, (string) $a->id);
+        Check::dropQuietly($a->storage_key, $a->storage_code, \common\components\archive\ArchiveRemovalOwner::OWNER, (string) $a->id);
         if ($a->path !== null && is_file((string) $a->path)) {
             @unlink((string) $a->path);
         }

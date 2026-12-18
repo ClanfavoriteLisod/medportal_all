@@ -5,8 +5,8 @@ declare(strict_types=1);
 
 namespace common\components\health;
 
-use common\components\storage\StorageRegistry;
-use common\components\storage\StorageTester;
+use Medportal\Storage\Registry;
+use Medportal\Storage\Tester;
 use common\components\worker\WorkerOverview;
 use common\components\worker\WorkerState;
 use common\models\Branch;
@@ -121,14 +121,14 @@ final class ConnectionStatus
     private static function storages(): array
     {
         $out = [];
-        $inUse = StorageRegistry::inUse();
+        $inUse = Registry::inUse();
         if ($inUse === []) {
             return [self::row('Хранилища', 'Хранилища', 'warn', 'ни в одном назначении не выбрано хранилище')];
         }
         foreach ($inUse as ['profile' => $p, 'purposes' => $purposes]) {
             $what = implode(', ', $purposes);
             $out[] = self::probe('Хранилища', 'Хранилище «' . $p->name . '» (' . $what . ')', static function () use ($p): string {
-                $r = StorageTester::run(StorageRegistry::forCode((string) $p->code));
+                $r = Tester::run(Registry::forCode((string) $p->code));
                 if (!$r['ok']) {
                     throw new \RuntimeException(implode('; ', array_slice($r['lines'], -1)));
                 }

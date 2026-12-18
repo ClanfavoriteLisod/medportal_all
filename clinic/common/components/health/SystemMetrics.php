@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\health;
 
-use common\components\storage\DataRoot;
+use Medportal\Storage\DataRoot;
 use Medportal\Pacs\Models\PacsServer;
 use Yii;
 

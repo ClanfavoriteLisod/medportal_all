@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\export;
 
-use common\components\storage\RemovalOwnerInterface;
+use Medportal\Storage\RemovalOwnerInterface;
 use common\models\StudyExport;
 
 /** Архивы выгрузок для рентгенолога на странице «Ошибки удаления» (пакет storage, точка storage.removal модуля study_export; spec/AUDIT-FIXES.md 4.1). */

@@ -3,7 +3,7 @@
 namespace console\controllers;
 
 use common\components\archive\ArchiveUpload;
-use common\components\storage\StorageRegistry;
+use Medportal\Storage\Registry;
 use common\models\StudyArchive;
 use Yii;
 use yii\console\Controller;
@@ -36,12 +36,12 @@ class StorageOrphansController extends Controller
             $codes[(string) $c] = $c === null || $c === '' ? null : (string) $c;
         }
         $codes[''] = null; // хранилище архивов (записи без кода)
-        $active = StorageRegistry::codeFor('study');
+        $active = Registry::codeFor('study');
         $total = 0;
         $bytes = 0;
         foreach (array_unique(array_map(static fn ($c) => $c ?? $active, $codes)) as $code) {
             try {
-                $storage = StorageRegistry::forCode($code);
+                $storage = Registry::forCode($code);
                 $objects = $storage->listKeys('patient/');
             } catch (\Throwable $e) {
                 $this->stderr("Хранилище «{$code}»: пропущено — " . $e->getMessage() . "\n");

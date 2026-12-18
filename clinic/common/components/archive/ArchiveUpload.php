@@ -6,8 +6,8 @@ namespace common\components\archive;
 
 use common\components\i18n\Tr;
 use Medportal\Pacs\PermanentFailure;
-use common\components\storage\StorageException;
-use common\components\storage\StorageInterface;
+use Medportal\Storage\StorageException;
+use Medportal\Storage\StorageInterface;
 use common\components\study\StudyPublication;
 use common\models\StudyArchive;
 use Yii;
@@ -63,10 +63,10 @@ final class ArchiveUpload
     {
         $key = $a->storage_key ?: self::archiveKey($a);
         StudyArchive::updateAll(['upload_progress' => 0], ['id' => $a->id]);
-        $code = \common\components\storage\StorageRegistry::codeForUpload('study'); // новые выгрузки — в хранилище назначения «Архивы исследований»; запись запомнит его
-        $r = self::transfer(\common\components\storage\StorageRegistry::forCode($code), $key, (string) $a->path, $onProgress);
+        $code = \Medportal\Storage\Registry::codeForUpload('study'); // новые выгрузки — в хранилище назначения «Архивы исследований»; запись запомнит его
+        $r = self::transfer(\Medportal\Storage\Registry::forCode($code), $key, (string) $a->path, $onProgress);
         if (!StudyArchive::find()->where(['id' => $a->id])->exists()) { // публикацию отменили во время выгрузки: объект не нужен, убираем из хранилища
-            \common\components\storage\StorageCheck::dropQuietly($key, $code, ArchiveRemovalOwner::OWNER, (string) $a->id);
+            \Medportal\Storage\Check::dropQuietly($key, $code, ArchiveRemovalOwner::OWNER, (string) $a->id);
             throw new PermanentFailure(Tr::src('Публикация отменена: архив не нужен.'));
         }
         $a->upload_progress = 100;

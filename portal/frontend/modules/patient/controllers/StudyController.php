@@ -29,7 +29,7 @@ class StudyController extends SecuredController
             return $this->redirect(['/patient/default/index']);
         }
         try {
-            $url = \common\components\storage\StorageRegistry::forCode($study->archive_storage)->presignDownload((string) $study->archive_key, max(60, 3600 * (int) Yii::$app->settings->get('storage.url_ttl_hours')), $study->archive_name . '.zip');
+            $url = \Medportal\Storage\Registry::forCode($study->archive_storage)->presignDownload((string) $study->archive_key, max(60, 3600 * (int) Yii::$app->settings->get('storage.url_ttl_hours')), $study->archive_name . '.zip');
         } catch (\Throwable $e) {
             Yii::error('Ссылка на архив ' . $study->study_uid . ': ' . $e->getMessage(), 'portal');
             Yii::$app->session->setFlash('danger', Yii::t('portal', 'Не удалось получить ссылку. Попробуйте позже.'));
@@ -90,7 +90,7 @@ class StudyController extends SecuredController
     private function objectExists(string $key, ?string $storage): bool
     {
         try {
-            return \common\components\storage\StorageRegistry::forCode($storage)->exists($key);
+            return \Medportal\Storage\Registry::forCode($storage)->exists($key);
         } catch (\Throwable $e) {
             Yii::warning('Проверка объекта ' . $key . ': ' . $e->getMessage(), 'portal');
 

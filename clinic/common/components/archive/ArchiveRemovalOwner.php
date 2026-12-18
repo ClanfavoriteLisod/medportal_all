@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\archive;
 
-use common\components\storage\RemovalOwnerInterface;
+use Medportal\Storage\RemovalOwnerInterface;
 use common\models\HistoryWorkerArchive;
 use common\models\StudyArchive;
 

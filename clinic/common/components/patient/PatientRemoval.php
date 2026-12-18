@@ -6,7 +6,7 @@ namespace common\components\patient;
 
 use common\components\archive\ArchiveRemovalOwner;
 use common\components\consent\CabinetService;
-use common\components\storage\StorageCheck;
+use Medportal\Storage\Check;
 use common\components\sync\PortalPublisher;
 use common\models\AuditLog;
 use common\models\Patient;
@@ -19,7 +19,7 @@ use yii\db\Query;
 /**
  * Удаление персоны целиком (служебные карточки главной клиники с MOID меньше порога — mis/low-moid, решение Максима 2026-12-18):
  * кабинет и всё на портале, файлы в хранилищах (архивы, документы, видео, выгрузки, файлы от пациента), затем все строки с patient_id
- * в базе клиники и сама персона (и пустые персоны, объединённые в неё). Не удалилось из хранилища — «Ошибки удаления» (StorageRemoval).
+ * в базе клиники и сама персона (и пустые персоны, объединённые в неё). Не удалилось из хранилища — «Ошибки удаления» (Storage\Removal).
  */
 final class PatientRemoval
 {
@@ -57,7 +57,7 @@ final class PatientRemoval
             }
         }
         foreach (StudyArchive::find()->where(['patient_id' => $pid])->all() as $a) {
-            StorageCheck::dropQuietly($a->storage_key, $a->storage_code, ArchiveRemovalOwner::OWNER, (string) $a->id);
+            Check::dropQuietly($a->storage_key, $a->storage_code, ArchiveRemovalOwner::OWNER, (string) $a->id);
             if ($a->path !== null && $a->path !== '' && is_file((string) $a->path)) {
                 @unlink((string) $a->path);
             }

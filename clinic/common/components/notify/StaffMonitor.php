@@ -185,7 +185,7 @@ final class StaffMonitor
     private static function storages(): int
     {
         $n = 0;
-        foreach (\common\components\storage\StorageRegistry::inUse() as $code => ['profile' => $p]) {
+        foreach (\Medportal\Storage\Registry::inUse() as $code => ['profile' => $p]) {
             $code = (string) $code;
             if (time() - (self::$storageAt[$code] ?? 0) < 900) {
                 if (isset(self::$storageBad[$code])) {
@@ -196,7 +196,7 @@ final class StaffMonitor
             self::$storageAt[$code] = time();
             // та же проверка, что кнопка «Проверить» на странице хранилища: S3 на отсутствующий бакет отвечает «нет объекта», а не ошибкой, поэтому одного чтения мало
             try {
-                $r = \common\components\storage\StorageTester::run(\common\components\storage\StorageRegistry::forCode($code));
+                $r = \Medportal\Storage\Tester::run(\Medportal\Storage\Registry::forCode($code));
                 $err = $r['ok'] ? '' : implode('; ', array_slice($r['lines'], -1));
             } catch (\Throwable $e) {
                 $err = $e->getMessage();
@@ -283,8 +283,8 @@ final class StaffMonitor
     /** Диск данных обязателен (setup-data-disk.sh), но не подключён. */
     private static function datadisk(): int
     {
-        if (\common\components\storage\DataRoot::required() && !\common\components\storage\DataRoot::ready()) {
-            return self::it('disk.unmounted', 'data', ['name' => \common\components\storage\DataRoot::path()]);
+        if (\Medportal\Storage\DataRoot::required() && !\Medportal\Storage\DataRoot::ready()) {
+            return self::it('disk.unmounted', 'data', ['name' => \Medportal\Storage\DataRoot::path()]);
         }
 
         return 0;

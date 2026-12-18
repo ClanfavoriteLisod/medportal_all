@@ -4,8 +4,8 @@ namespace frontend\modules\patient\controllers;
 
 use common\components\i18n\Tr;
 use common\components\portal\PatientAuth;
-use common\components\storage\MultipartStorageInterface;
-use common\components\storage\StorageRegistry;
+use Medportal\Storage\MultipartStorageInterface;
+use Medportal\Storage\Registry;
 use common\components\upload\MultipartPlan;
 use common\components\upload\UploadRules;
 use common\components\upload\UploadStatus;
@@ -68,13 +68,13 @@ class UploadController extends SecuredController
         if ($v['errors'] !== []) {
             return $this->json(422, ['error' => $v['errors'][0]]);
         }
-        $profile = StorageRegistry::profileFor('upload');
+        $profile = Registry::profileFor('upload');
         if ($profile === null) {
             return $this->json(503, ['error' => Yii::t('portal', 'Отправка временно недоступна. Обратитесь к своему администратору.')]);
         }
         $ttl = max(10, (int) Yii::$app->settings->get('portal_intake.file.url_ttl_min')) * 60;
         try {
-            $store = StorageRegistry::forCode((string) $profile->code);
+            $store = Registry::forCode((string) $profile->code);
             if ($existing !== null && $existing->kind === $v['kind'] && $existing->storage_code === $profile->code) {
                 return $this->resume($existing, $v, $store, $now);
             }
@@ -146,7 +146,7 @@ class UploadController extends SecuredController
         }
         $ttl = max(10, (int) Yii::$app->settings->get('portal_intake.file.url_ttl_min')) * 60;
         try {
-            $store = StorageRegistry::forCode($u->storage_code);
+            $store = Registry::forCode($u->storage_code);
             $urls = [];
             foreach ($nums as $n) {
                 $urls[$n] = $store->multipartPresignPart($u->storage_key, (string) $u->multipart_id, $n, $ttl);
@@ -173,7 +173,7 @@ class UploadController extends SecuredController
             }
         }
         try {
-            $store = StorageRegistry::forCode($u->storage_code);
+            $store = Registry::forCode($u->storage_code);
             if (!$store->exists($u->storage_key)) {
                 return $this->json(409, ['error' => Yii::t('portal', 'Файл не получен. Попробуйте ещё раз.')]);
             }
@@ -213,7 +213,7 @@ class UploadController extends SecuredController
      */
     private function assemble(PatientUpload $u): ?array
     {
-        $store = StorageRegistry::forCode($u->storage_code);
+        $store = Registry::forCode($u->storage_code);
         try {
             $listed = $store->multipartParts($u->storage_key, (string) $u->multipart_id);
             $chk = MultipartPlan::check((int) $u->size, (int) $u->part_size, $listed);
@@ -242,7 +242,7 @@ class UploadController extends SecuredController
             return;
         }
         try {
-            $store = StorageRegistry::forCode($u->storage_code);
+            $store = Registry::forCode($u->storage_code);
             if ($store instanceof MultipartStorageInterface) {
                 $store->multipartAbort($u->storage_key, (string) $u->multipart_id);
             }
@@ -311,7 +311,7 @@ class UploadController extends SecuredController
     /** Доступно ли пациенту: включено в настройках и есть профиль хранилища «буфер». */
     public static function available(): bool
     {
-        return (bool) Yii::$app->settings->get('portal_intake.file.enabled') && StorageRegistry::profileFor('upload') !== null;
+        return (bool) Yii::$app->settings->get('portal_intake.file.enabled') && Registry::profileFor('upload') !== null;
     }
 
     /** @return array{enabled:bool,max_study_bytes:int,max_doc_bytes:int,per_day:int,pending_max:int} */
@@ -359,7 +359,7 @@ class UploadController extends SecuredController
             return;
         }
         try {
-            StorageRegistry::forCode($u->storage_code)->delete($u->storage_key);
+            Registry::forCode($u->storage_code)->delete($u->storage_key);
         } catch (\Throwable $e) {
             Yii::warning('Не удалось удалить файл отправки ' . $u->upload_uid . ': ' . $e->getMessage(), 'portal');
         }

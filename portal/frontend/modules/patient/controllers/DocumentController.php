@@ -45,7 +45,7 @@ class DocumentController extends SecuredController
         }
         $download = (bool) Yii::$app->request->get('download');
         try {
-            $store = \common\components\storage\StorageRegistry::forCode($doc->storage_code);
+            $store = \Medportal\Storage\Registry::forCode($doc->storage_code);
             if (!$store->exists((string) $doc->storage_key)) {
                 Yii::$app->session->setFlash('danger', Yii::t('portal', 'Файл временно недоступен. Обратитесь к своему администратору.'));
 

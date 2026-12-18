@@ -162,7 +162,7 @@ final class PatientCard
         foreach ($pacs['studies'] ?? [] as $st) {
             $ar = $st['archive'] ?? null;
             if ($ar !== null && $ar->status === \common\models\StudyArchive::READY && $ar->upload_status === \common\models\StudyArchive::UP_DONE && $ar->storage_key !== null) {
-                $out['archive'][(int) $ar->id] = \common\components\storage\StorageCheck::check((string) $ar->storage_key, $ar->storage_code);
+                $out['archive'][(int) $ar->id] = \Medportal\Storage\Check::check((string) $ar->storage_key, $ar->storage_code);
             }
         }
 

@@ -10,10 +10,10 @@ use common\models\PatientCabinet;
 use common\models\PatientStudyApproval;
 use Medportal\PortalLink\Models\PortalOutbox;
 use common\components\portal\Branding;
-use common\components\storage\StorageAssignments;
-use common\components\storage\StorageProfileConfig;
-use common\models\StorageAccess;
-use common\models\StorageProfile;
+use Medportal\Storage\Assignments;
+use Medportal\Storage\ProfileConfig;
+use Medportal\Storage\Models\StorageAccess;
+use Medportal\Storage\Models\StorageProfile;
 use common\models\User;
 use common\models\StudyArchive;
 use Medportal\PortalLink\Sync\PortalCommand;
@@ -81,12 +81,12 @@ final class PortalPublisher
     public static function storages(?string $deletedCode = null): int
     {
         $send = [];
-        foreach (StorageAssignments::rows('portal') as $row) {
+        foreach (Assignments::rows('portal') as $row) {
             if ($row->profile !== null) {
                 $send[(string) $row->profile->code] = self::storagePayload($row->profile, $row->access, 'main', false);
             }
         }
-        $buffer = StorageAssignments::rows('portal_upload')[0] ?? null;
+        $buffer = Assignments::rows('portal_upload')[0] ?? null;
         if ($buffer?->profile !== null) {
             $send[(string) $buffer->profile->code] = self::storagePayload($buffer->profile, $buffer->access, 'buffer', true); // буфер важнее: ключ с записью читает тоже
         }
@@ -130,7 +130,7 @@ final class PortalPublisher
             $p->refresh();
 
             return [
-                'code' => (string) $p->code, 'name' => (string) $p->name, 'purpose' => 'main', 'active' => $active, 'driver' => StorageProfileConfig::REMOTE_DRIVER,
+                'code' => (string) $p->code, 'name' => (string) $p->name, 'purpose' => 'main', 'active' => $active, 'driver' => ProfileConfig::REMOTE_DRIVER,
                 'bucket' => null, 'region' => null, 'endpoint' => trim((string) $p->endpoint), 'path_style' => false, 'prefix' => null, 'access_key' => null,
                 'secret' => $p->access?->plainSecret(), 'encryption' => 'none', 'kms_key_id' => null, 'local_root' => null,
             ];
@@ -140,7 +140,7 @@ final class PortalPublisher
 
         return [
             'code' => (string) $p->code, 'name' => (string) $p->name, 'purpose' => $purpose, 'active' => $active, 'driver' => (string) $p->driver,
-            'bucket' => $nz($p->bucket), 'region' => $r2 ? 'auto' : $nz($p->region), 'endpoint' => $r2 ? StorageProfileConfig::r2Endpoint((string) $p->endpoint) : $nz($p->endpoint), 'path_style' => $r2 ? true : (bool) $p->path_style,
+            'bucket' => $nz($p->bucket), 'region' => $r2 ? 'auto' : $nz($p->region), 'endpoint' => $r2 ? ProfileConfig::r2Endpoint((string) $p->endpoint) : $nz($p->endpoint), 'path_style' => $r2 ? true : (bool) $p->path_style,
             'prefix' => $nz($p->prefix), 'access_key' => $key !== '' ? $key : null, 'secret' => $key !== '' ? $access?->plainSecret() : null,
             'encryption' => $r2 ? 'none' : (string) ($p->encryption ?: 'AES256'), 'kms_key_id' => $nz($p->kms_key_id), 'local_root' => $nz($p->local_root),
         ];

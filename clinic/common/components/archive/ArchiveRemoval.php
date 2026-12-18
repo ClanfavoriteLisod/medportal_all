@@ -20,7 +20,7 @@ final class ArchiveRemoval
         StudyTasks::cancel((int) $patient->id, $iuid, $why); // идущая задача архива больше не нужна
         $n = 0;
         foreach (self::archives($patient, $iuid) as $a) {
-            \common\components\storage\StorageCheck::dropQuietly($a->storage_key, $a->storage_code, ArchiveRemovalOwner::OWNER, (string) $a->id);
+            \Medportal\Storage\Check::dropQuietly($a->storage_key, $a->storage_code, ArchiveRemovalOwner::OWNER, (string) $a->id);
             if ($a->path !== null && is_file((string) $a->path)) {
                 @unlink((string) $a->path);
             }

@@ -9,8 +9,8 @@ use common\components\archive\ArchiveRemoval;
 use common\components\archive\ArchiveRetention;
 use common\components\i18n\Tr;
 use common\components\pacs\PacsStudyFinder;
-use common\components\storage\StorageCheck;
-use common\components\storage\StorageRegistry;
+use Medportal\Storage\Check;
+use Medportal\Storage\Registry;
 use common\components\sync\PortalPublisher;
 use common\models\Branch;
 use common\models\PacsStudySize;
@@ -130,12 +130,12 @@ final class StudyActions
         if (ArchiveRetention::isExpired($a->expires_at !== null ? (int) $a->expires_at : null, time())) {
             throw new ActionException(Yii::t('medadmin', 'Срок хранения архива в хранилище истёк.'));
         }
-        if (StorageCheck::check((string) $a->storage_key, $a->storage_code, true)[0] === StorageCheck::MISSING) { // перед выдачей ссылки — без кэша
-            throw new ActionException(Yii::t('medadmin', 'Файл архива не найден в его хранилище («{storage}»; его могли удалить или хранилище недоступно): {key}. Воспользуйтесь «Выгрузить заново» (если локальный файл архива ещё есть на сервере) или «Создать заново».', ['storage' => StorageRegistry::label($a->storage_code), 'key' => $a->storage_key]));
+        if (Check::check((string) $a->storage_key, $a->storage_code, true)[0] === Check::MISSING) { // перед выдачей ссылки — без кэша
+            throw new ActionException(Yii::t('medadmin', 'Файл архива не найден в его хранилище («{storage}»; его могли удалить или хранилище недоступно): {key}. Воспользуйтесь «Выгрузить заново» (если локальный файл архива ещё есть на сервере) или «Создать заново».', ['storage' => Registry::label($a->storage_code), 'key' => $a->storage_key]));
         }
         try {
             $settings = Yii::$app->settings;
-            $url = StorageRegistry::forCode($a->storage_code)->presignDownload((string) $a->storage_key, max(60, 3600 * (int) $settings->get('storage.url_ttl_hours')), $a->name . '.zip');
+            $url = Registry::forCode($a->storage_code)->presignDownload((string) $a->storage_key, max(60, 3600 * (int) $settings->get('storage.url_ttl_hours')), $a->name . '.zip');
         } catch (\Throwable $e) {
             throw new ActionException(Yii::t('medadmin', 'Не удалось получить ссылку из хранилища: {error}', ['error' => mb_strimwidth($e->getMessage(), 0, 200, '…')]), 502);
         }
@@ -173,7 +173,7 @@ final class StudyActions
         $a->upload_retry_after = null;
         $a->upload_error = null;
         $a->save(false);
-        StorageCheck::dropQuietly($old, $oldCode, \common\components\archive\ArchiveRemovalOwner::OWNER, (string) $a->id);
+        Check::dropQuietly($old, $oldCode, \common\components\archive\ArchiveRemovalOwner::OWNER, (string) $a->id);
         StudyTasks::reupload($a); // задача «Выгрузить архив заново»: хранилище, затем портал
         PatientEvent::study((int) $patient->id, $iuid, 'archive_reupload', Tr::src('повторная выгрузка архива в хранилище'));
         try {

@@ -61,7 +61,7 @@
 | `dicom.compress` | `task-compress` | `DicomCompressStep` → `PacsCompress::compressDir` | нет шага, если `archive.recompress` выключено |
 | `dicom.dicomdir`, `dicom.viewer` | `task-prepare` | `DicomdirStep`, `DicomViewerStep` → `ArchiveViewer` (пакет medportal/viewer) | `DICOMDIR`, кадры JPEG, `VIEWER.html` (по настройкам) |
 | `archive.pack` | `task-archive` | `ArchivePackStep` → `ArchivePack::pack` → `Packer`, `SevenZip`, `Password`, `Namer` (пакет medportal/archive, `Medportal\Archive\`) | ZIP с паролем 6–8 цифр + проверка `7z t`; папка исследования удаляется |
-| `archive.upload` | `task-cloud` | `ArchiveUploadStep` → `ArchiveUpload::upload` → `StorageRegistry` | объект в S3/на диске, сверка размера, срок хранения |
+| `archive.upload` | `task-cloud` | `ArchiveUploadStep` → `ArchiveUpload::upload` → `Storage\Registry` | объект в S3/на диске, сверка размера, срок хранения |
 | `archive.portal` | `task-cloud` | `ArchivePortalStep` → `ArchiveUpload::announce` (`PortalPublisher::archiveReady`, `SmsQueue`/`EmailQueue::studyReady`) | команда порталу; шаг готов, когда портал её принял |
 
 Число снимков при скачивании: больше, чем в базе PACS → ожидание до `pacs.count_wait_min` (`PacsDownload::reconcileCount`, `CountPending`), без расхода попыток.

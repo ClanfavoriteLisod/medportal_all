@@ -36,7 +36,7 @@ class StudyPublication
             if ($a->status === $A::ERROR) {
                 continue; // сломанный архив ничего не готовит
             }
-            \common\components\storage\StorageCheck::dropQuietly($a->storage_key, $a->storage_code, \common\components\archive\ArchiveRemovalOwner::OWNER, (string) $a->id);
+            \Medportal\Storage\Check::dropQuietly($a->storage_key, $a->storage_code, \common\components\archive\ArchiveRemovalOwner::OWNER, (string) $a->id);
             if ($a->path !== null && is_file((string) $a->path)) {
                 @unlink((string) $a->path);
             }

@@ -24,7 +24,7 @@ final class VideoView
         // плеер выключен (video.staff_player) — файл отдаётся на скачивание, а не в браузерный плеер
         $inline = $poster || self::staffPlayer();
 
-        return \common\components\storage\StorageRegistry::forCode($r->storage_code)->presignDownload($key, 3600, $poster ? null : self::fileName($r), $inline);
+        return \Medportal\Storage\Registry::forCode($r->storage_code)->presignDownload($key, 3600, $poster ? null : self::fileName($r), $inline);
     }
 
     /** Смотреть видео в браузере в кабинете сотрудников (настройка video.staff_player); выключено — только «Скачать». */

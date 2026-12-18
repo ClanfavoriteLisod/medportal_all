@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\consent;
 
 use common\components\i18n\Tr;
-use common\components\storage\StorageRegistry;
+use Medportal\Storage\Registry;
 use common\components\sync\PortalPublisher;
 use common\models\AuditLog;
 use common\models\Patient;
@@ -165,9 +165,9 @@ final class CabinetService
             self::$skipped++; // ключ только на чтение (тестовый сервер с копией prod) или ключа нет: стереть нельзя и не нужно пытаться
             return;
         }
-        \common\components\storage\StorageCheck::forget($key, $code);
+        \Medportal\Storage\Check::forget($key, $code);
         try {
-            StorageRegistry::forCode($code)->delete($key);
+            Registry::forCode($code)->delete($key);
         } catch (\Throwable $e) {
             throw new \RuntimeException(Yii::t('medadmin', 'Не удалось удалить объект {key} (хранилище {code}): {error}', ['key' => $key, 'code' => $code ?: Yii::t('medadmin', 'по умолчанию'), 'error' => $e->getMessage()]), 0, $e);
         }
@@ -179,7 +179,7 @@ final class CabinetService
         if ($code === null || $code === '') {
             return true; // прежнее хранилище из файла настроек
         }
-        $p = \common\models\StorageProfile::findOne(['code' => $code]);
+        $p = \Medportal\Storage\Models\StorageProfile::findOne(['code' => $code]);
         if ($p === null) {
             return false; // хранилища уже нет — объекты в нём недоступны
         }
@@ -188,6 +188,6 @@ final class CabinetService
         }
         $a = $p->access;
 
-        return $a !== null && $a->mode === \common\models\StorageAccess::WRITE && (string) $a->access_key !== '';
+        return $a !== null && $a->mode === \Medportal\Storage\Models\StorageAccess::WRITE && (string) $a->access_key !== '';
     }
 }

@@ -11,7 +11,7 @@
  *
  * return [
  *     'storage' => [
- *         'class' => \common\components\storage\S3Storage::class,
+ *         'class' => \Medportal\Storage\Drivers\S3::class,
  *         'bucket' => 'имя-бакета-данных',
  *         'region' => 'eu-central-1',
  *         'key' => 'ключ доступа', 'secret' => 'секрет',

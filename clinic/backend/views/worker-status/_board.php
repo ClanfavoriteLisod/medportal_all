@@ -28,7 +28,7 @@ $bad = count($board['attention']);
         <?php endif; ?>
     </div>
 
-    <?php $removalFails = class_exists(\common\components\storage\StorageRemoval::class) ? \common\components\storage\StorageRemoval::count() : 0; ?>
+    <?php $removalFails = class_exists(\Medportal\Storage\Removal::class) ? \Medportal\Storage\Removal::count() : 0; ?>
     <?php if ($removalFails > 0): ?>
         <div class="alert alert-warning py-2">
             Файлов, которые не удалось удалить из хранилищ: <strong><?= $removalFails ?></strong> — <?= Html::a('Хранилища → Ошибки удаления', ['/storage/removals']) ?> (повтор раз в сутки).

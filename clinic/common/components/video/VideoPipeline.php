@@ -6,8 +6,8 @@ declare(strict_types=1);
 namespace common\components\video;
 
 use common\components\i18n\Tr;
-use common\components\storage\StorageCheck;
-use common\components\storage\StorageRegistry;
+use Medportal\Storage\Check;
+use Medportal\Storage\Registry;
 use common\models\PatientEvent;
 use common\models\VideoRecord;
 use common\components\media\Ffmpeg;
@@ -101,7 +101,7 @@ final class VideoPipeline
         if (VideoFiles::fingerprint($full) !== $r->fingerprint) {
             throw new VideoFailure(Tr::fmt('файл по пути {path} изменился после привязки: удалите запись и привяжите файл заново', ['path' => $r->source_path]));
         }
-        \common\components\storage\DataRoot::assertReady();
+        \Medportal\Storage\DataRoot::assertReady();
         $dir = $r->workDir();
         if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
             throw new \RuntimeException('Не удалось создать папку ' . $dir);
@@ -159,8 +159,8 @@ final class VideoPipeline
         if (!is_file($file)) {
             throw new VideoFailure(Tr::src('готовый файл записи на сервере клиники пропал: удалите запись и привяжите файл заново'));
         }
-        $code = StorageRegistry::codeForUpload('video');
-        $storage = StorageRegistry::forCode($code);
+        $code = Registry::codeForUpload('video');
+        $storage = Registry::forCode($code);
         $base = 'patient/' . \common\components\document\StorageKeys::patient($r->patient?->moid, (int) $r->patient_id) . '/video/' . $r->uid;
         $key = $base . '.mp4';
         $last = [0, 0.0];
@@ -208,8 +208,8 @@ final class VideoPipeline
     {
         self::removeDir($r->workDir());
         if ($r->storage_key !== null) {
-            StorageCheck::dropQuietly($r->storage_key, $r->storage_code, VideoRemovalOwner::OWNER, (string) $r->id);
-            StorageCheck::dropQuietly($r->poster_key, $r->storage_code, VideoRemovalOwner::OWNER, (string) $r->id);
+            Check::dropQuietly($r->storage_key, $r->storage_code, VideoRemovalOwner::OWNER, (string) $r->id);
+            Check::dropQuietly($r->poster_key, $r->storage_code, VideoRemovalOwner::OWNER, (string) $r->id);
         }
         $r->updateAttributes(['purged_at' => time(), 'local_path' => null]);
     }
@@ -291,7 +291,7 @@ final class VideoPipeline
     /** Рабочая папка записи — только внутри каталога видео на диске данных (защита от ошибки в пути). */
     private static function removeDir(string $dir): void
     {
-        if (str_starts_with($dir, \common\components\storage\DataRoot::sub('video') . '/')) {
+        if (str_starts_with($dir, \Medportal\Storage\DataRoot::sub('video') . '/')) {
             \common\components\files\Dirs::remove($dir);
         }
     }

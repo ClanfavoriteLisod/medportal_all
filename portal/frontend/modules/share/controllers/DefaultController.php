@@ -77,7 +77,7 @@ class DefaultController extends SecuredController
             return $this->redirect(['/share/default/index', 't' => $share->tag()]);
         }
         try {
-            $store = \common\components\storage\StorageRegistry::forCode($study->archive_storage);
+            $store = \Medportal\Storage\Registry::forCode($study->archive_storage);
             if (!$store->exists((string) $study->archive_key)) {
                 Yii::$app->session->setFlash('danger', Yii::t('portal', 'Файл временно недоступен. Обратитесь к пациенту.'));
 
@@ -125,7 +125,7 @@ class DefaultController extends SecuredController
             throw new NotFoundHttpException(Yii::t('portal', 'Страница не найдена.'));
         }
         try {
-            $store = \common\components\storage\StorageRegistry::forCode($doc->storage_code);
+            $store = \Medportal\Storage\Registry::forCode($doc->storage_code);
             if (!$store->exists((string) $doc->storage_key)) {
                 Yii::$app->session->setFlash('danger', Yii::t('portal', 'Файл временно недоступен. Обратитесь к пациенту.'));
 

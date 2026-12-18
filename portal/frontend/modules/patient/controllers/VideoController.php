@@ -3,7 +3,7 @@
 namespace frontend\modules\patient\controllers;
 
 use common\components\portal\PatientAuth;
-use common\components\storage\StorageRegistry;
+use Medportal\Storage\Registry;
 use Medportal\PortalLink\Sync\EventApi;
 use common\models\Document;
 use Medportal\PortalLink\Models\PortalEvent;
@@ -28,7 +28,7 @@ class VideoController extends SecuredController
         $urls = $docs = [];
         foreach ($videos as $v) {
             try {
-                $store = StorageRegistry::forCode($v->storage_code);
+                $store = Registry::forCode($v->storage_code);
                 $urls[$v->video_uid] = [
                     'src' => $player ? $store->presignDownload((string) $v->storage_key, $ttl, null, true) : null,
                     'poster' => $v->poster_key ? $store->presignDownload((string) $v->poster_key, $ttl, null, true) : null,
@@ -62,7 +62,7 @@ class VideoController extends SecuredController
     {
         $v = $this->find($id);
         try {
-            $url = StorageRegistry::forCode($v->storage_code)->presignDownload((string) $v->storage_key, 3600, $v->fileName(), false);
+            $url = Registry::forCode($v->storage_code)->presignDownload((string) $v->storage_key, 3600, $v->fileName(), false);
         } catch (\Throwable $e) {
             Yii::error('Скачивание видео ' . $v->video_uid . ': ' . $e->getMessage(), 'portal');
             Yii::$app->session->setFlash('danger', Yii::t('portal', 'Не удалось получить ссылку. Попробуйте позже.'));

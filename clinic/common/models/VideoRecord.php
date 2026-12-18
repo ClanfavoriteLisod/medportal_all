@@ -154,7 +154,7 @@ class VideoRecord extends ActiveRecord
     /** Рабочая папка записи на диске данных клиники: копия исходника, готовый MP4, обложка. */
     public function workDir(): string
     {
-        return \common\components\storage\DataRoot::sub('video') . '/' . $this->uid;
+        return \Medportal\Storage\DataRoot::sub('video') . '/' . $this->uid;
     }
 
     /** Не удалённые записи. */

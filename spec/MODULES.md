@@ -320,7 +320,7 @@ build.sh                  дерево app/ = platform + shared + clinic (или
   (`portal/common/config/modules-off.php`; `ModuleRegistry::offByDefault()`): LDAP нет, почта — из файла, как раньше.
   Включить на портале — `php yii module/enable <id>`, но настроек ldap.*/mail.source у портала нет (они только клиники) — пока работает как выключено.
 - Сделано в шаге Б: `BaseWorker`, `WorkerController`, `HeartbeatWorker` — в основе; реестр = `console/config/workers.php` (основа) + `app-workers.php` (приложение); приложение дополняет проход через компонент `workerHooks` (клиника: `worker_state`, диск данных, закрытие PACS, быстрый выход MIS).
-- Сделано в шаге Б: драйверы хранилищ (`StorageInterface`, `MultipartStorageInterface`, `LocalStorage`, `S3Storage`, `MemoryStorage`, `RemoteStorage` — драйвер `remote`, прежде `clinic`/`ClinicStorage`, `StorageTester`, `StorageException`) и каталог данных (`DataRoot`, `DataDiskUnavailable`, `WorkDir`, алиас `@core-runtime` в `bootstrap.php`) — в основе; `aws/aws-sdk-php` — в composer основы. Модуль «Хранилища» целиком — в основе (раздел 12, сделано 2026-12-02): хранилища, доступы, назначения, backend «Хранилища», `StorageRegistry`, `StorageUsage` по `storageRefs()` модулей; у клиники — `storage-purposes.php` и `ClinicStorageHooks` (передача порталу).
+- Сделано в шаге Б: драйверы хранилищ (`StorageInterface`, `MultipartStorageInterface`, `Storage\Drivers\Local`, `Storage\Drivers\S3`, `Storage\Drivers\Memory`, `Storage\Drivers\Remote` — драйвер `remote`, прежде `clinic`/`ClinicStorage`, `Storage\Tester`, `StorageException`) и каталог данных (`DataRoot`, `DataDiskUnavailable`, `WorkDir`, алиас `@core-runtime` в `bootstrap.php`) — в основе; `aws/aws-sdk-php` — в composer основы. Модуль «Хранилища» целиком — в основе (раздел 12, сделано 2026-12-02): хранилища, доступы, назначения, backend «Хранилища», `Storage\Registry`, `Storage\Usage` по `storageRefs()` модулей; у клиники — `storage-purposes.php` и `ClinicStorageHooks` (передача порталу).
 - Сделано в шаге Б (2026-12-02): `Tr` и английский словарь `app` — в основе; языки сотрудника — параметр `languages`, словарь `Tr` по умолчанию — `tr.category` (приложение — `common/config/app-params.php`); шапки backend/frontend — только в основе, меню из конфигурации (`NavMenu`: `<app>/config/menu.php` основы + `app-menu.php` приложения), дополнение шапки frontend — `frontend/views/layouts/_topbar.php` приложения.
 - **Шаг Б (дальше, с этапа 2)**: общее не медицинское из `shared/` → `platform/`; предметное → `modules/<id>/` по одному модулю.
   Заменяет этап 4 (раскладка кода по папкам модулей). Проверка чистоты: пустое приложение `tools/apps/empty` (только platform) собирается и проходит `php -l`.
@@ -375,7 +375,7 @@ clinic/
 ### 12.2. Доступы (`storage_access`, кнопка «Доступы» у хранилища)
 Название, ключ, секрет (SecretBox, кнопка «Показать»), режим **«чтение»** или **«запись»** (запись включает чтение), заметка.
 - `local`: доступ — ключ подписи ссылок (создаётся сам при задании публичного адреса); режим не проверяется — ссылка всегда только на чтение.
-- «Проверить» у доступа: «запись» — полный тест (`StorageTester::run`), «чтение» — чтение и подписанная ссылка без записи.
+- «Проверить» у доступа: «запись» — полный тест (`Storage\Tester::run`), «чтение» — чтение и подписанная ссылка без записи.
 - Смена ключей без простоя: новый доступ → выбрать его → проверить → удалить старый. Используемый доступ удалить нельзя.
 
 ### 12.3. Назначения (`storage_assignment`, `common/config/storage-purposes.php` приложения)
@@ -392,14 +392,14 @@ clinic/
 - `same_as`: хранилище берётся из другого назначения, выбирается только доступ.
 - Пусто — назначение выключено: новые выгрузки завершаются ошибкой «Хранилище выключено…» (как сейчас без активного профиля).
 - Смена хранилища: новые файлы идут в новое, старые записи помнят свой код (`storage_code`).
-- Код: `StorageRegistry::for('study')`, `codeForUpload('study')`, `forCode($code)` — как раньше, но по назначению вместо `main`/`buffer`.
+- Код: `Storage\Registry::for('study')`, `codeForUpload('study')`, `forCode($code)` — как раньше, но по назначению вместо `main`/`buffer`.
 
 ### 12.4. Медпортал
 - Клиника: `study`, `document` (по умолчанию одно хранилище, можно разные), `upload` (буфер), `portal`, `portal_upload`; потом `video`.
 - Портал: только `upload`. Хранилища и доступы портал получает от клиники командой `storage.upsert` (формат прежний: доступ портала в
   `access_key`/`secret`, `purpose`/`active`: `buffer`+`true` — назначение `upload` портала). На портале страницы хранилищ нет (нет backend).
 - `local` с публичным адресом уходит порталу драйвером `remote` (ссылки на клинику).
-- Подсчёт записей: модуль объявляет, какие таблицы ссылаются на хранилище (`AppModule::storageRefs()`); `StorageUsage` основы считает по ним.
+- Подсчёт записей: модуль объявляет, какие таблицы ссылаются на хранилище (`AppModule::storageRefs()`); `Storage\Usage` основы считает по ним.
 
 ### 12.5. Переход (миграции)
 1. Основа: `storage_access`, `storage_assignment`, `storage_profile.access_id`; ключ/секрет профиля → доступ «Основной» («запись»).

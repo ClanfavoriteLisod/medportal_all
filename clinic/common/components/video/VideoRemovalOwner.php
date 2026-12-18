@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\video;
 
-use common\components\storage\RemovalOwnerInterface;
+use Medportal\Storage\RemovalOwnerInterface;
 use common\models\VideoRecord;
 
 /** Видео процедур (файл и обложка) на странице «Ошибки удаления» (пакет storage, точка storage.removal модуля video; spec/AUDIT-FIXES.md 4.1). */

@@ -12,7 +12,7 @@ use common\components\export\steps\StudyExportTemplate;
 use common\components\i18n\Tr;
 use common\components\notify\StaffContacts;
 use common\components\pacs\PacsStudyFinder;
-use common\components\storage\StorageRegistry;
+use Medportal\Storage\Registry;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\PatientMisCard;
@@ -52,7 +52,7 @@ final class StudyExportService
         if ($iuids === []) {
             throw new ActionException(Yii::t('medadmin', 'Отметьте исследования для выгрузки.'));
         }
-        if (StorageRegistry::codeFor(self::PURPOSE) === null) {
+        if (Registry::codeFor(self::PURPOSE) === null) {
             throw new ActionException(Yii::t('medadmin', 'Не настроено хранилище «Выгрузка для описания» (backend → Хранилища → Назначения).'));
         }
         if (!StudyExportLink::configured()) {
@@ -238,8 +238,8 @@ final class StudyExportService
         if ($task !== null && in_array($task->status, [Tasks\Models\Task::ACTIVE, Tasks\Models\Task::ERROR], true)) {
             Tasks\Engine::cancel($task, 'Выгрузку отменили или удалили.');
         }
-        if ($e->name !== null && $e->name !== '' && $e->removed_at === null) { // не удалось — «Ошибки удаления», повтор раз в сутки (StorageRemoval)
-            \common\components\storage\StorageRemoval::remove($e->storage_code, (string) $e->name, ExportRemovalOwner::OWNER, (string) $e->id);
+        if ($e->name !== null && $e->name !== '' && $e->removed_at === null) { // не удалось — «Ошибки удаления», повтор раз в сутки (Storage\Removal)
+            \Medportal\Storage\Removal::remove($e->storage_code, (string) $e->name, ExportRemovalOwner::OWNER, (string) $e->id);
         }
         $e->updateAttributes(['status' => $status, 'removed_at' => time()]);
     }
