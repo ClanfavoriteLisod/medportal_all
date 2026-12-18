@@ -13,7 +13,6 @@ use common\components\i18n\Tr;
 use common\components\notify\StaffContacts;
 use common\components\pacs\PacsStudyFinder;
 use common\components\storage\StorageRegistry;
-use common\components\sync\PortalCommand;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\PatientMisCard;
@@ -104,7 +103,7 @@ final class StudyExportService
         };
         foreach ($docIds as $id) {
             $d = Docs\Finder::one((int) $patient->id, $id) ?? throw new ActionException(Yii::t('medadmin', 'Документ не найден у этого пациента.'));
-            $ext = PortalCommand::DOC_MIME[(string) $d->current?->mime] ?? 'pdf';
+            $ext = \Medportal\Documents\FileRule::MIME[(string) $d->current?->mime] ?? 'pdf';
             $out[] = ['document_id' => (int) $d->id, 'name' => $name(Docs\FileRule::cleanName(Docs\View::title($d) . '.' . $ext, $ext)), 'file' => null, 'size' => $d->current?->size];
         }
         if ($misDocs !== [] && (!(bool) Yii::$app->settings->get('study_export.docs_mis') || !ModuleRegistry::isEnabled('mis_document') || !class_exists(\Medportal\Mis\Document\Actions::class))) {

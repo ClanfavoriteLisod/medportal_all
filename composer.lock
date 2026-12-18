@@ -1242,19 +1242,18 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-documents.git",
-                "reference": "b499429a6bbd02395007bfe4526ad5d96c9596e6"
+                "reference": "24e4c7a4fbc927ef632aa7e2411dbc95ee73cfa2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-documents/zipball/b499429a6bbd02395007bfe4526ad5d96c9596e6",
-                "reference": "b499429a6bbd02395007bfe4526ad5d96c9596e6",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-documents/zipball/24e4c7a4fbc927ef632aa7e2411dbc95ee73cfa2",
+                "reference": "24e4c7a4fbc927ef632aa7e2411dbc95ee73cfa2",
                 "shasum": ""
             },
             "require": {
                 "php": ">=8.2",
                 "medportal/core": "*",
                 "medportal/storage": "*",
-                "medportal/portal-link": "*",
                 "medportal/tasks": "*",
                 "medportal/patient-merge": "*"
             },
