@@ -9,6 +9,7 @@ use common\modules\ModuleRegistry;
 use Yii;
 use yii\db\ActiveRecord;
 use yii\db\Query;
+use Medportal\Netshare\Models\NetShare;
 
 /**
  * Источник видео процедур (spec/MODULES.md, 7.1): общая папка кабинета (`\\server\205\RECORD`) — сетевой диск модуля основы

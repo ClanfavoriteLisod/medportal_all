@@ -4,7 +4,7 @@ namespace backend\controllers;
 
 use common\components\video\VideoShare;
 use common\models\AuditLog;
-use common\models\NetShare;
+use Medportal\Netshare\Models\NetShare;
 use common\models\VideoSource;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;

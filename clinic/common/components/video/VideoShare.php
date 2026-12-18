@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\video;
 
-use common\components\netshare\NetShareCheck;
+use Medportal\Netshare\Check;
 use common\models\VideoSource;
 use Yii;
 
@@ -185,15 +185,15 @@ final class VideoShare
         return ['files' => $found, 'partial' => $partial];
     }
 
-    /** Подключение, в котором лежит путь (точка, тип ФС, источник, только чтение) — см. NetShareCheck::mountOf. */
+    /** Подключение, в котором лежит путь (точка, тип ФС, источник, только чтение) — см. Check::mountOf. */
     public static function mountOf(string $path, string $mountinfo = '/proc/self/mountinfo'): ?array
     {
-        return NetShareCheck::mountOf($path, $mountinfo);
+        return Check::mountOf($path, $mountinfo);
     }
 
     private static function processUser(): string
     {
-        return NetShareCheck::processUser();
+        return Check::processUser();
     }
 
     private static function result(bool $ok, string $message, array $lines, array $files = [], int $total = 0, bool $partial = false): array

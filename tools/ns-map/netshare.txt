@@ -1,0 +1,8 @@
+# Пакет medportal/netshare → Medportal\Netshare\ (spec/NAMESPACES.md, шаг 6): имена без повтора пакета; модель — прежнее имя (имя формы).
+# Контроллеры — через ключ controllers в medportal.php (адреса и команды те же), виды — views/backend/, миграции — migrations/.
+common\modules\netshare\NetshareModule           Medportal\Netshare\Module
+common\components\netshare\NetShareCheck         Medportal\Netshare\Check
+common\components\netshare\NetShareJob           Medportal\Netshare\Job
+common\models\NetShare                           Medportal\Netshare\Models\NetShare
+backend\controllers\NetshareController           Medportal\Netshare\Backend\NetshareController
+console\controllers\NetshareController           Medportal\Netshare\Console\NetshareController
