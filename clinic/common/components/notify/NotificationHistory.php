@@ -53,7 +53,7 @@ final class NotificationHistory
                 'status' => (string) $r['status'],
                 'status_label' => $status[$r['status']] ?? (string) $r['status'],
                 'attempts' => (int) $r['attempts'],
-                'error' => $r['error'] !== null && $r['error'] !== '' ? \common\components\i18n\Tr::out((string) $r['error']) : null,
+                'error' => $r['error'] !== null && $r['error'] !== '' ? \Medportal\Core\I18n\Tr::out((string) $r['error']) : null,
                 'created_at' => (int) $r['created_at'],
                 'sent_at' => $r['sent_at'] !== null ? (int) $r['sent_at'] : null,
             ];

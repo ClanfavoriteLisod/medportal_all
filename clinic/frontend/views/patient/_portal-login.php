@@ -36,7 +36,7 @@ $linkUrl = $linkKey !== null && $portal !== null ? AccessKey::url((string) $port
             </div>
             <?php if ($linkUrl !== null): ?>
                 <div class="form-text"><?= Yii::t('medadmin', 'QR-код ссылки для входа') ?>: <?= Yii::t('medadmin', 'наведите камеру телефона — пациент войдёт без пароля') ?></div>
-                <?php \common\components\web\ViewScript::js($this, '@frontend/assets/js/patient-qr.js'); ?>
+                <?php \Medportal\Core\Web\ViewScript::js($this, '@frontend/assets/js/patient-qr.js'); ?>
             <?php endif; ?>
             <div class="pv-foot">
                 <?php if (\frontend\components\Cabinet::can('cabinet/portal-link')): ?>
@@ -54,7 +54,7 @@ $linkUrl = $linkKey !== null && $portal !== null ? AccessKey::url((string) $port
                 <?= Html::button(Yii::t('medadmin', 'Печать буклета'), ['class' => 'btn btn-outline-primary btn-sm', 'disabled' => true, 'title' => Yii::t('medadmin', 'Сначала выдайте пароль или ссылку')]) ?>
             <?php endif; ?>
             <?php // кнопки модулей-плагинов (точка cabinet.portal-tool), напр. «Инструкция»
-            foreach (\common\modules\ModuleRegistry::extensions(\common\components\cabinet\CabinetPortalTool::POINT) as $ext) {
+            foreach (\Medportal\Core\Modules\ModuleRegistry::extensions(\common\components\cabinet\CabinetPortalTool::POINT) as $ext) {
                 if ($ext['enabled'] && is_subclass_of($ext['class'], \common\components\cabinet\CabinetPortalTool::class)) {
                     echo (new $ext['class']())->render($this, $patient);
                 }

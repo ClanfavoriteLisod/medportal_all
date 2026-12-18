@@ -21,14 +21,14 @@ return [
         'viewScriptHooks' => ['class' => \Medportal\Common\Web\ScriptI18nHooks::class], // переводы pt()/mt() для JS
         'portalLinkHooks' => ['class' => \common\components\sync\PortalApplyHooks::class], // команды клиники применяет CommandApplier
         'settings' => [
-            'class' => \common\components\settings\SettingsService::class,
+            'class' => \Medportal\Core\Settings\SettingsService::class,
             'project' => 'portal',
         ],
-        'mailConfig' => ['class' => \common\components\mail\MailConfig::class],
-        'loginThrottle' => ['class' => \common\components\security\LoginThrottle::class],
+        'mailConfig' => ['class' => \Medportal\Core\Mail\MailConfig::class],
+        'loginThrottle' => ['class' => \Medportal\Core\Security\LoginThrottle::class],
         'noIndex' => ['class' => \common\components\web\NoIndex::class], // поисковикам: не индексировать (X-Robots-Tag)
-        'appName' => ['class' => \common\components\settings\AppName::class],
-        'viewAs' => ['class' => \common\components\rbac\ViewAs::class],
+        'appName' => ['class' => \Medportal\Core\Settings\AppName::class],
+        'viewAs' => ['class' => \Medportal\Core\Rbac\ViewAs::class],
         // переводы: общий словарь ядра 'app', словарь кабинета 'medadmin' (ключ — русский текст, значение — перевод)
         // и словарь 'portal' — всё, что видит пациент (портал, письма, SMS): uk-UA, en-US; русский — сам ключ
         'i18n' => [

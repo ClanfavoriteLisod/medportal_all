@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
-use common\components\mail\MailAccounts;
+use Medportal\Core\Mail\MailAccounts;
 use common\models\Patient;
 use Yii;
 
@@ -72,7 +72,7 @@ final class CabinetMailTo
 
     public static function assertSender(): void
     {
-        if (!filter_var(\common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account'), FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var(\Medportal\Core\Mail\MailAccounts::sender('email.sender', 'notify.mail_account'), FILTER_VALIDATE_EMAIL)) {
             throw new CabinetActionException(Yii::t('medadmin', 'Не задан адрес отправителя писем (настройка email.sender).'));
         }
     }
@@ -92,7 +92,7 @@ final class CabinetMailTo
         if ($to === '') {
             throw new CabinetActionException(Yii::t('medadmin', 'У вас не указан адрес электронной почты: он берётся из каталога пользователей.'));
         }
-        if (!filter_var(\common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account'), FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var(\Medportal\Core\Mail\MailAccounts::sender('email.sender', 'notify.mail_account'), FILTER_VALIDATE_EMAIL)) {
             throw new CabinetActionException(Yii::t('medadmin', 'Не задан адрес отправителя писем (настройка email.sender).'));
         }
 
@@ -106,7 +106,7 @@ final class CabinetMailTo
         if ($to === []) {
             throw new CabinetActionException(Yii::t('medadmin', 'У пациента не указан адрес электронной почты: внесите его в кабинете пациента.'));
         }
-        if (!filter_var(\common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account'), FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var(\Medportal\Core\Mail\MailAccounts::sender('email.sender', 'notify.mail_account'), FILTER_VALIDATE_EMAIL)) {
             throw new CabinetActionException(Yii::t('medadmin', 'Не задан адрес отправителя писем (настройка email.sender).'));
         }
 

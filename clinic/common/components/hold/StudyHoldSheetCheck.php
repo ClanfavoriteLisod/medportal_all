@@ -39,7 +39,7 @@ final class StudyHoldSheetCheck
     public static function run(): array
     {
         $none = ['read' => false, 'rows' => 0, 'allowed' => 0, 'mismatch' => 0, 'unchecked' => 0, 'error' => null];
-        if (!\common\modules\ModuleRegistry::isEnabled('study_hold') || !self::configured() || !StudyHoldActions::anyWaitingStep()) {
+        if (!\Medportal\Core\Modules\ModuleRegistry::isEnabled('study_hold') || !self::configured() || !StudyHoldActions::anyWaitingStep()) {
             return $none;
         }
         try {

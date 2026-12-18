@@ -6,7 +6,7 @@ declare(strict_types=1);
 namespace common\components\menu;
 
 use Medportal\PortalIntake\File\Models\IntakeFile;
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleRegistry;
 use Yii;
 
 /**

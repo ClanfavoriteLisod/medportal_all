@@ -4,6 +4,7 @@ namespace console\workers;
 
 use common\components\retention\RetentionService;
 use Yii;
+use Medportal\Core\Worker\BaseWorker;
 
 /**
  * Воркер retention: политика сроков хранения (Син-12): раз в storage.policy_check_interval_min проверяет архивы исследований, документы и видео —

@@ -11,6 +11,7 @@ use Symfony\Component\Process\Process;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Подразделения (А-21): главная клиника и любое число филиалов с их подключением к МИС. Всё хранится в БД и

@@ -13,7 +13,7 @@ use yii\helpers\Html;
 /** @var array<string,string> $studyLabels исследования пациента для «прикрепить» при принятии документа (UID => подпись; в карточке; на общей странице — нет) */
 
 $studyLabels ??= [];
-$docsOn = \common\modules\ModuleRegistry::isEnabled('document');
+$docsOn = \Medportal\Core\Modules\ModuleRegistry::isEnabled('document');
 $docTypes = $docsOn ? \Medportal\Documents\View::types() : [];
 
 $tone = [UploadStatus::UPLOADED => 'info', UploadStatus::CHECKING => 'primary', UploadStatus::REVIEW => 'warning', UploadStatus::ACCEPTED => 'success', UploadStatus::DONE => 'success', UploadStatus::REJECTED => 'danger',
@@ -45,12 +45,12 @@ $mb = static fn(int $b): string => $b >= 1073741824 ? round($b / 1073741824, 1) 
                         <?php if ($u->patient_removed_at): ?><div class="small text-danger fw-semibold mt-1"><?= Yii::t('medadmin', 'пациент убрал отправку, файл в буфере удалён') ?> (<?= Html::encode(date('d.m.Y H:i', (int) $u->patient_removed_at)) ?>)</div><?php elseif (!$u->hasFile() && in_array($u->status, [UploadStatus::ACCEPTED, UploadStatus::DONE, UploadStatus::REJECTED, UploadStatus::DUPLICATE], true)): ?><div class="small text-danger fw-semibold mt-1"><?= Yii::t('medadmin', 'файл удалён из буфера') ?></div><?php endif; ?>
                         <?php if ($u->identityIssues() !== []): ?>
                             <div class="alert alert-danger py-1 px-2 small mt-2 mb-1"><strong><?= Yii::t('medadmin', 'Возможно, это исследование другого пациента') ?></strong>
-                                <?php foreach ($u->identityIssues() as $w): ?><div><?= Html::encode(\common\components\i18n\Tr::out($w)) ?></div><?php endforeach; ?>
+                                <?php foreach ($u->identityIssues() as $w): ?><div><?= Html::encode(\Medportal\Core\I18n\Tr::out($w)) ?></div><?php endforeach; ?>
                                 <div><?= Yii::t('medadmin', 'Сверьте данные в отчёте проверки с карточкой пациента, прежде чем принимать.') ?></div></div>
                         <?php endif; ?>
-                        <?php if ($u->reason): ?><div class="small text-muted mt-1"><?= Html::encode(\common\components\i18n\Tr::out($u->reason)) ?></div><?php endif; ?>
-                        <?php if ($u->error): ?><div class="small text-danger mt-1"><?= Html::encode(\common\components\i18n\Tr::out($u->error)) ?></div><?php endif; ?>
-                        <?php if ($u->status === UploadStatus::ACCEPTED && $u->queue_error): ?><div class="small text-danger mt-1"><?= Yii::t('medadmin', 'Программа загрузки в PACS не смогла отправить: {error}', ['error' => Html::encode(\common\components\i18n\Tr::out($u->queue_error))]) ?></div><?php endif; ?>
+                        <?php if ($u->reason): ?><div class="small text-muted mt-1"><?= Html::encode(\Medportal\Core\I18n\Tr::out($u->reason)) ?></div><?php endif; ?>
+                        <?php if ($u->error): ?><div class="small text-danger mt-1"><?= Html::encode(\Medportal\Core\I18n\Tr::out($u->error)) ?></div><?php endif; ?>
+                        <?php if ($u->status === UploadStatus::ACCEPTED && $u->queue_error): ?><div class="small text-danger mt-1"><?= Yii::t('medadmin', 'Программа загрузки в PACS не смогла отправить: {error}', ['error' => Html::encode(\Medportal\Core\I18n\Tr::out($u->queue_error))]) ?></div><?php endif; ?>
                         <?php if ($u->status === UploadStatus::ACCEPTED && \Medportal\PortalIntake\File\PacsQueue::claimed($u)): ?><div class="small text-muted mt-1"><?= Yii::t('medadmin', 'В работе у программы загрузки в PACS: {client}', ['client' => Html::encode((string) $u->queue_client)]) ?></div><?php endif; ?>
                         <?php if ($u->document_id): ?><div class="small mt-1"><?= Html::a(Yii::t('medadmin', 'Документ пациента'), ['patient/view', 'id' => $u->patient_id, 'tab' => 'docs']) ?></div><?php endif; ?>
                         <?php if ((int) $u->result_sent === 0 && !in_array($u->status, [UploadStatus::UPLOADED, UploadStatus::CHECKING], true)): ?><div class="small text-muted"><?= Yii::t('medadmin', 'порталу ещё не сообщено') ?></div><?php endif; ?>
@@ -126,8 +126,8 @@ $mb = static fn(int $b): string => $b >= 1073741824 ? round($b / 1073741824, 1) 
                         <?php else: ?>
                             <div class="small"><?= Yii::t('medadmin', 'Тип: {type}, страниц: {pages}', ['type' => Html::encode(strtoupper((string) ($rep['type'] ?? ''))), 'pages' => (int) ($rep['pages'] ?? 0)]) ?><?= !empty($rep['width']) ? ', ' . (int) $rep['width'] . '×' . (int) $rep['height'] . ' px' : '' ?><?= !empty($rep['normalized']) ? ' · ' . Yii::t('medadmin', 'приведено к PDF') : '' ?></div>
                         <?php endif; ?>
-                        <?php foreach ($rep['warnings'] ?? [] as $w): ?><div class="small text-warning-emphasis">⚠ <?= Html::encode(\common\components\i18n\Tr::out($w)) ?></div><?php endforeach; ?>
-                        <?php foreach ($rep['errors'] ?? [] as $w): ?><div class="small text-danger">✖ <?= Html::encode(\common\components\i18n\Tr::out($w)) ?></div><?php endforeach; ?>
+                        <?php foreach ($rep['warnings'] ?? [] as $w): ?><div class="small text-warning-emphasis">⚠ <?= Html::encode(\Medportal\Core\I18n\Tr::out($w)) ?></div><?php endforeach; ?>
+                        <?php foreach ($rep['errors'] ?? [] as $w): ?><div class="small text-danger">✖ <?= Html::encode(\Medportal\Core\I18n\Tr::out($w)) ?></div><?php endforeach; ?>
                     </details>
         </div></div>
         <?php endif; ?>

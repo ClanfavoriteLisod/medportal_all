@@ -2,7 +2,7 @@
 // namespace backend\views\task
 
 use common\components\live\TaskTopic;
-use common\components\web\ViewScript;
+use Medportal\Core\Web\ViewScript;
 use yii\helpers\Json;
 use yii\helpers\Url;
 

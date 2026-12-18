@@ -4,7 +4,7 @@
 use common\components\portal\PatientAuth;
 use yii\bootstrap5\BootstrapAsset;
 use yii\helpers\Html;
-use common\components\web\ViewScript;
+use Medportal\Core\Web\ViewScript;
 
 /** @var yii\web\View $this */
 /** @var string $content */

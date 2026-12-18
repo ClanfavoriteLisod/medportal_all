@@ -2,8 +2,8 @@
 
 namespace frontend\components;
 
-use common\components\i18n\Tr;
-use common\models\User;
+use Medportal\Core\I18n\Tr;
+use Medportal\Core\Models\User;
 use Yii;
 use yii\helpers\Html;
 

@@ -6,7 +6,7 @@ declare(strict_types=1);
 namespace common\components\handout;
 
 use common\models\Patient;
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleRegistry;
 use Yii;
 use yii\helpers\Html;
 use yii\helpers\Url;

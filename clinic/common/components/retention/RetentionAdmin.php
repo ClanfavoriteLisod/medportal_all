@@ -108,7 +108,7 @@ final class RetentionAdmin
     /** Видео процедур в списках: модуль включён и миграция сроков выполнена. */
     public static function videos(): bool
     {
-        if (!\common\modules\ModuleRegistry::isEnabled('video')) {
+        if (!\Medportal\Core\Modules\ModuleRegistry::isEnabled('video')) {
             return false;
         }
         $t = Yii::$app->db->getTableSchema('{{%video_record}}');

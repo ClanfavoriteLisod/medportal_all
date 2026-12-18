@@ -61,7 +61,7 @@ $fmt = Yii::$app->formatter;
                                 <?= Html::beginForm(['video/update', 'id' => $r->id], 'post', ['class' => 'mt-2']) ?>
                                     <label class="form-label mb-1"><?= Yii::t('medadmin', 'Название') ?></label>
                                     <?= Html::textInput('title', $r->title, ['class' => 'form-control form-control-sm mb-2', 'maxlength' => 255, 'required' => true, 'list' => 'vt-' . (int) $r->id]) ?>
-                                    <datalist id="vt-<?= (int) $r->id ?>"><?php foreach ($r->source !== null ? (\common\components\lists\Lists::strings('video.titles', $r->source->listScope()) ?? []) : [] as $t): ?><option value="<?= Html::encode($t) ?>"><?php endforeach; ?></datalist>
+                                    <datalist id="vt-<?= (int) $r->id ?>"><?php foreach ($r->source !== null ? (\Medportal\Core\Lists\Lists::strings('video.titles', $r->source->listScope()) ?? []) : [] as $t): ?><option value="<?= Html::encode($t) ?>"><?php endforeach; ?></datalist>
                                     <label class="form-label mb-1"><?= Yii::t('medadmin', 'Дата записи') ?></label>
                                     <?= Html::input('datetime-local', 'recorded_at', $r->recorded_at ? date('Y-m-d\\TH:i', (int) $r->recorded_at) : '', ['class' => 'form-control form-control-sm mb-2']) ?>
                                     <label class="form-label mb-1"><?= Yii::t('medadmin', 'Врач') ?></label>
@@ -79,7 +79,7 @@ $fmt = Yii::$app->formatter;
                         <?php if (in_array($r->status, VideoRecord::ACTIVE, true) || in_array($r->status, [VideoRecord::FAILED, VideoRecord::REVIEW], true)): // в работе, ошибка или ждёт публикации — ход по шагам, как у исследований ?>
                             <?= $this->render('_study-steps', [
                                 'pipe' => \common\components\video\VideoSteps::of($r),
-                                'pipeErr' => $r->status === VideoRecord::FAILED && (string) $r->error !== '' ? \common\components\i18n\Tr::out((string) $r->error) : null,
+                                'pipeErr' => $r->status === VideoRecord::FAILED && (string) $r->error !== '' ? \Medportal\Core\I18n\Tr::out((string) $r->error) : null,
                                 'title' => Yii::t('medadmin', 'Ход обработки: копирование из папки, подготовка, выгрузка в хранилище, публикация'),
                             ]) ?>
                         <?php else: ?>
@@ -131,7 +131,7 @@ $fmt = Yii::$app->formatter;
                             <?php endif; ?>
                         </div>
                     </div></div>
-<?php if (\common\modules\ModuleRegistry::isEnabled('document')): ?>
+<?php if (\Medportal\Core\Modules\ModuleRegistry::isEnabled('document')): ?>
 <?= $this->render('_doc-links', ['patient' => $patient, 'docs' => $docs, 'target' => 'video', 'targetId' => (string) $r->id, 'ui' => $ui,
     'hint' => Yii::t('medadmin', 'Видео: {label}', ['label' => '<strong>' . Html::encode($r->title) . '</strong>'])]) ?>
 <?php endif; ?>
@@ -153,11 +153,11 @@ $fmt = Yii::$app->formatter;
     // частые названия и врачи — свои у каждого источника (списки модуля «Списки»); окно меняет их при выборе папки
     $bySource = [];
     foreach ($sources as $s) {
-        $bySource[(int) $s->id] = ['presets' => \common\components\lists\Lists::strings('video.titles', $s->listScope()) ?? [], 'doctors' => VideoActions::doctors($s, $userId)];
+        $bySource[(int) $s->id] = ['presets' => \Medportal\Core\Lists\Lists::strings('video.titles', $s->listScope()) ?? [], 'doctors' => VideoActions::doctors($s, $userId)];
     }
     $presets = $bySource[(int) $source0->id]['presets'];
     $doctors = $bySource[(int) $source0->id]['doctors'];
-    \common\components\web\ViewScript::js($this, '@frontend/assets/js/video-add.js', [
+    \Medportal\Core\Web\ViewScript::js($this, '@frontend/assets/js/video-add.js', [
         'browse' => Url::to(['video/browse', 'patientId' => $patient->id]),
         'preview' => Url::to(['video/preview']),
         'add' => Url::to(['video/add', 'patientId' => $patient->id]),

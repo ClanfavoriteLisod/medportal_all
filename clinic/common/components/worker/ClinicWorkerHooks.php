@@ -7,7 +7,8 @@ namespace common\components\worker;
 use common\components\mis\MisImportService;
 use Medportal\Storage\DataRoot;
 use Medportal\Pacs\Models\PacsServer;
-use console\workers\BaseWorker;
+use Medportal\Core\Worker\BaseWorker;
+use Medportal\Core\Worker\WorkerHooks;
 
 /**
  * Жизненный цикл воркеров клиники (компонент `workerHooks`): состояние для страницы мониторинга (WorkerState),

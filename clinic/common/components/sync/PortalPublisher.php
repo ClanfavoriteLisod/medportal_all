@@ -14,7 +14,7 @@ use Medportal\Storage\Assignments;
 use Medportal\Storage\ProfileConfig;
 use Medportal\Storage\Models\StorageAccess;
 use Medportal\Storage\Models\StorageProfile;
-use common\models\User;
+use Medportal\Core\Models\User;
 use common\models\StudyArchive;
 use Medportal\PortalLink\Sync\PortalCommand;
 
@@ -35,7 +35,7 @@ final class PortalPublisher
             $values[$name] = \Yii::$app->settings->get($name);
         }
 
-        return ['values' => $values, 'modules' => \common\modules\ModuleRegistry::enabledIds()];
+        return ['values' => $values, 'modules' => \Medportal\Core\Modules\ModuleRegistry::enabledIds()];
     }
 
     /** Изменилась настройка: если она относится к порталу, он получит свежий снимок. Сбой очереди не должен мешать сохранению настройки. */

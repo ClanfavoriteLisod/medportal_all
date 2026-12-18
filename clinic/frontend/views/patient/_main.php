@@ -5,7 +5,7 @@ use yii\helpers\Html;
 
 /** @var yii\web\View $this */
 /** @var array<int,common\models\Branch> $branches */
-/** @var array<int,array{staff_id:?string,user:?common\models\User,name:?string,mapped:bool}> $cardAdmins администратор по id карточки */
+/** @var array<int,array{staff_id:?string,user:?\Medportal\Core\Models\User,name:?string,mapped:bool}> $cardAdmins администратор по id карточки */
 /** @var common\models\PatientMisCard[] $cards */
 /** @var array|null $cardChanges история изменений карточек МИС (PatientCard::cardChanges()), null — нет права patient.history */
 /** @var common\models\PatientMisCard[] $archiveCards карточки архивных МИС (старая МИС подразделения): только показ, на профиль не влияют */

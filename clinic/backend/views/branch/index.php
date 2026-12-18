@@ -59,7 +59,7 @@ $this->params['breadcrumbs'][] = $this->title;
                             <?php if ($st !== null && $st->last_run_at): ?>
                                 <?= Html::encode(date('Y-m-d H:i', (int) $st->last_run_at)) ?>: <?= Html::encode((string) $st->last_status) ?>,
                                 всего <?= (int) $st->total_processed ?>
-                                <?= $st->last_error ? '<div class="text-danger" title="' . Html::encode(\common\components\i18n\Tr::out($st->last_error)) . '">' . Html::encode(mb_strimwidth(\common\components\i18n\Tr::out($st->last_error), 0, 80, '…')) . '</div>' : '' ?>
+                                <?= $st->last_error ? '<div class="text-danger" title="' . Html::encode(\Medportal\Core\I18n\Tr::out($st->last_error)) . '">' . Html::encode(mb_strimwidth(\Medportal\Core\I18n\Tr::out($st->last_error), 0, 80, '…')) . '</div>' : '' ?>
                             <?php else: ?>—<?php endif; ?>
                         </td>
                         <td class="pe-3 text-nowrap">
@@ -97,7 +97,7 @@ $this->params['breadcrumbs'][] = $this->title;
                         <td class="small">
                             <?php if ($st !== null && $st->last_run_at): ?>
                                 <?= Html::encode(date('Y-m-d H:i', (int) $st->last_run_at)) ?>: <?= Html::encode((string) $st->last_status) ?>, прочитано <?= (int) $st->last_processed ?>
-                                <?= $st->last_error ? '<div class="text-danger" title="' . Html::encode(\common\components\i18n\Tr::out($st->last_error)) . '">' . Html::encode(mb_strimwidth(\common\components\i18n\Tr::out($st->last_error), 0, 80, '…')) . '</div>' : '' ?>
+                                <?= $st->last_error ? '<div class="text-danger" title="' . Html::encode(\Medportal\Core\I18n\Tr::out($st->last_error)) . '">' . Html::encode(mb_strimwidth(\Medportal\Core\I18n\Tr::out($st->last_error), 0, 80, '…')) . '</div>' : '' ?>
                             <?php else: ?>ещё не связывали<?php endif; ?>
                         </td>
                         <td><?= (int) ($archiveCards[(int) $b->id] ?? 0) ?></td>

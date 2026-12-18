@@ -3,7 +3,7 @@
 
 use common\components\pacs\PacsStudySearch;
 use Medportal\Pacs\Models\PacsServer;
-use common\components\web\ViewScript;
+use Medportal\Core\Web\ViewScript;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */

@@ -21,7 +21,7 @@ use yii\helpers\Html;
             <?php if ($flags?->isRefused()): ?>
                 <div class="alert alert-danger py-2 small mb-2"><?= Yii::t('medadmin', 'Пациент против портала (отмечено {date}{by}){note}: кабинет сам не создаётся.', [
                     'date' => Yii::$app->formatter->asDatetime((int) $flags->refused_at, 'php:d.m.Y H:i'),
-                    'by' => $flags->refused_by ? ', ' . Html::encode(\common\models\User::findOne($flags->refused_by)?->getDisplayName() ?? '') : '',
+                    'by' => $flags->refused_by ? ', ' . Html::encode(\Medportal\Core\Models\User::findOne($flags->refused_by)?->getDisplayName() ?? '') : '',
                     'note' => $flags->refused_note !== null ? ': «' . Html::encode($flags->refused_note) . '»' : '',
                 ]) ?></div>
             <?php elseif ($flags?->wasDeleted()): ?>

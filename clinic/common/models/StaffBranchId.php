@@ -4,6 +4,8 @@ namespace common\models;
 
 use Yii;
 use yii\db\ActiveRecord;
+use Medportal\Core\Models\User;
+use Medportal\Core\Models\AuditLog;
 
 /**
  * Идентификатор сотрудника в МИС подразделения (А-21, А-22).

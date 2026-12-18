@@ -36,7 +36,7 @@ use yii\helpers\Html;
                         <span class="badge text-bg-<?= NotificationHistory::STATUS_TONE[$n['status']] ?? 'secondary' ?>"><?= Html::encode($n['status_label']) ?></span>
                         <?php if ($n['sent_at'] !== null): ?><div class="text-muted"><?= date('d.m.Y H:i', $n['sent_at']) ?></div><?php endif; ?>
                         <?php if ($n['attempts'] > 1 || $n['status'] === 'failed'): ?><div class="text-muted"><?= Yii::t('medadmin', 'попыток: {n}', ['n' => $n['attempts']]) ?></div><?php endif; ?>
-                        <?php if ($n['error'] !== null): ?><div class="text-danger"><?= Html::encode(\common\components\i18n\Tr::out($n['error'])) ?></div><?php endif; ?>
+                        <?php if ($n['error'] !== null): ?><div class="text-danger"><?= Html::encode(\Medportal\Core\I18n\Tr::out($n['error'])) ?></div><?php endif; ?>
                     </td>
                     <td class="small"><details><summary class="text-muted"><?= Html::encode($n['subject'] ?? mb_strimwidth($n['text'], 0, 40, '…')) ?></summary><div class="mt-1" style="white-space:pre-line"><?= Html::encode($n['text']) ?></div></details></td>
                 </tr>

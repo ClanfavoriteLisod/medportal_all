@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\sync;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\PatientCabinet;
 use Medportal\PortalLink\Models\PortalOutbox;
 use Medportal\PortalLink\Sync\Hooks;

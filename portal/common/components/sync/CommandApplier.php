@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\sync;
 
-use common\components\security\SecretBox;
+use Medportal\Core\Security\SecretBox;
 use Medportal\Common\Portal\PatientMergeInbox;
 use common\models\Document;
 use common\models\Patient;

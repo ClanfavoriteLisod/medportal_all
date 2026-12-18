@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace common\components\sync;
 
-use common\modules\ModuleChangedEvent;
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleChangedEvent;
+use Medportal\Core\Modules\ModuleRegistry;
 use yii\base\BootstrapInterface;
 use yii\base\Event;
 

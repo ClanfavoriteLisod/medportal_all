@@ -30,7 +30,7 @@ foreach (array_reverse($exports) as $e0) {
     <?php if (!$pacs['configured']): ?>
         <div class="card"><div class="card-body text-muted"><?= Yii::t('medadmin', 'Подключение к PACS не настроено (backend → Интеграции → PACS).') ?></div></div>
     <?php elseif ($pacs['error'] !== null): ?>
-        <div class="card"><div class="card-body text-danger"><?= Html::encode(\common\components\i18n\Tr::out($pacs['error'])) ?></div></div>
+        <div class="card"><div class="card-body text-danger"><?= Html::encode(\Medportal\Core\I18n\Tr::out($pacs['error'])) ?></div></div>
     <?php elseif ($pacs['studies'] === []): ?>
         <div class="card"><div class="card-body text-muted"><?= Yii::t('medadmin', 'Исследований не найдено.') ?></div></div>
     <?php else: ?>
@@ -75,7 +75,7 @@ foreach (array_reverse($exports) as $e0) {
                     </div>
                 <?php endforeach; ?>
             <?php endif; ?>
-            <?php if ((bool) Yii::$app->settings->get('study_export.docs_mis') && \common\modules\ModuleRegistry::isEnabled('mis_document') && Yii::$app->user->can('mis_document.view')): ?>
+            <?php if ((bool) Yii::$app->settings->get('study_export.docs_mis') && \Medportal\Core\Modules\ModuleRegistry::isEnabled('mis_document') && Yii::$app->user->can('mis_document.view')): ?>
                 <div class="mt-2" id="se-mis-docs">
                     <button type="button" class="btn btn-sm btn-outline-secondary" data-se-mis="<?= Html::encode(\yii\helpers\Url::to(['mis-document/pick', 'patientId' => $patient->id])) ?>"><?= Yii::t('medadmin', 'Документ из МИС, которого нет в карточке…') ?></button>
                     <div class="mt-1" id="se-mis-body"></div>

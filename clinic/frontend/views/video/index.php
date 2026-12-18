@@ -48,7 +48,7 @@ $filters = ['' => Yii::t('medadmin', 'Все'), 'work' => Yii::t('medadmin', 'В
                     <td class="text-nowrap"><?= $r->recorded_at ? $fmt->asDatetime($r->recorded_at, 'php:d.m.Y H:i') : '—' ?></td>
                     <td><?= Html::a(Html::encode(\common\components\video\VideoView::patientName($r->patient)), ['patient/view', 'id' => $r->patient_id, '#' => 'videos']) ?></td>
                     <td><?= Html::encode($r->title) ?></td>
-                    <td><span class="badge text-bg-<?= $r->statusTone() ?>"><?= Html::encode($r->statusLabel()) ?><?= $r->progress !== null && in_array($r->status, VideoRecord::ACTIVE, true) ? ' ' . (int) $r->progress . '%' : '' ?></span><?php if ($r->status === VideoRecord::FAILED && (string) $r->error !== ''): ?><div class="small text-danger"><?= Html::encode(\common\components\i18n\Tr::out((string) $r->error)) ?></div><?php endif; ?></td>
+                    <td><span class="badge text-bg-<?= $r->statusTone() ?>"><?= Html::encode($r->statusLabel()) ?><?= $r->progress !== null && in_array($r->status, VideoRecord::ACTIVE, true) ? ' ' . (int) $r->progress . '%' : '' ?></span><?php if ($r->status === VideoRecord::FAILED && (string) $r->error !== ''): ?><div class="small text-danger"><?= Html::encode(\Medportal\Core\I18n\Tr::out((string) $r->error)) ?></div><?php endif; ?></td>
                     <td class="small"><?= Html::encode($r->doctor?->getDisplayName() ?? '—') ?></td>
                     <td class="small"><?= Html::encode($r->source?->title ?? '—') ?></td>
                     <td class="small text-nowrap"><?= $fmt->asDatetime($r->created_at, 'php:d.m.Y H:i') ?></td>

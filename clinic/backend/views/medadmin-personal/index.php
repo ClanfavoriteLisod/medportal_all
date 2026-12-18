@@ -27,7 +27,7 @@ $this->params['breadcrumbs'][] = $this->title;
         <div class="alert alert-success"><?= Html::encode(Yii::$app->session->getFlash('success')) ?></div>
     <?php endif; ?>
 
-    <?php $listSlots = \common\components\lists\Lists::slots('staff'); ?>
+    <?php $listSlots = \Medportal\Core\Lists\Lists::slots('staff'); ?>
     <?php if ($listSlots !== []): ?>
         <div class="card mb-3"><div class="card-body">
             <p class="small text-muted mb-2">Кто личный администратор и кто помощник — списки модуля «Списки» (выберите или создайте; правка — «изменить»).

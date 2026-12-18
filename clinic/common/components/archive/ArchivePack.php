@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\archive;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use Medportal\Archive\Namer;
 use Medportal\Archive\Packer;
 use common\components\pacs\PacsDownload;

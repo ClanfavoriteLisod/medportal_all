@@ -40,7 +40,7 @@ $linkText = static fn ($l): string => match ($l->target) {
                 <div class="form-text"><?= Yii::t('medadmin', 'Выписки, заключения, назначения. Видит ли документ пациент — в строке документа; показанный документ появляется в кабинете портала после выгрузки в облако.') ?></div>
             </div>
             <div class="d-flex gap-2 align-items-start">
-            <?php if (\common\modules\ModuleRegistry::isEnabled('mis_document') && \frontend\components\Cabinet::can('mis-document/list')): ?>
+            <?php if (\Medportal\Core\Modules\ModuleRegistry::isEnabled('mis_document') && \frontend\components\Cabinet::can('mis-document/list')): ?>
                 <?= $this->render('@frontend/views/mis-document/_button', ['patient' => $patient]) ?>
             <?php endif; ?>
             <?php if ($canUpload): ?>

@@ -29,7 +29,7 @@ if ($ar !== null && $ar->status === 'ready' && $ar->upload_status === 'uploaded'
 <?= $this->render('_study-info', ['patient' => $patient, 'st' => $st]) ?>
 <?= $this->render('_study-decision', ['canDl' => $canDl, 'events' => $events, 'patient' => $patient, 'pipe' => $pipe, 'st' => $st, 'ui' => $ui]) ?>
 <?= $this->render('_study-archive', ['ar' => $ar, 'patient' => $patient, 'pipe' => $pipe, 'pipeErr' => $pipeErr, 'st' => $st]) ?>
-<?php if (\common\modules\ModuleRegistry::isEnabled('document')): ?>
+<?php if (\Medportal\Core\Modules\ModuleRegistry::isEnabled('document')): ?>
 <?= $this->render('_doc-links', ['patient' => $patient, 'docs' => $docs, 'target' => 'study', 'targetId' => (string) $st['study_iuid'], 'ui' => $ui,
     'hint' => Yii::t('medadmin', 'Исследование: {label}', ['label' => '<strong>' . yii\helpers\Html::encode($studyLabels[(string) $st['study_iuid']] ?? '') . '</strong>'])]) ?>
 <?php endif; ?>

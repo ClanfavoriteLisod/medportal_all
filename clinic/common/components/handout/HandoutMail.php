@@ -5,13 +5,13 @@ declare(strict_types=1);
 
 namespace common\components\handout;
 
-use common\components\mail\MailAccounts;
+use Medportal\Core\Mail\MailAccounts;
 use common\components\cabinet\BookletSheet;
 use common\components\cabinet\CabinetActionException;
 use common\components\cabinet\CabinetMailTo;
 use common\components\email\EmailSender;
 use Medportal\Common\I18n\PortalLang;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\Notification;
 use common\models\Patient;
 use Yii;
@@ -77,14 +77,14 @@ final class HandoutMail
      */
     private static function deliver(Patient $patient, string $to, string $subject, array $mail, string $lang, array $files): array
     {
-        $sender = \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account');
+        $sender = \Medportal\Core\Mail\MailAccounts::sender('email.sender', 'notify.mail_account');
         if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
             return ['ok' => false, 'error' => Tr::src('Не задан корректный адрес отправителя (email.sender).')];
         }
         if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
             return ['ok' => false, 'error' => Tr::src('Некорректный адрес получателя.')];
         }
-        $mailer = \common\components\mail\MailAccounts::forEmail();
+        $mailer = \Medportal\Core\Mail\MailAccounts::forEmail();
         $mark = count(Yii::getLogger()->messages);
         $prevLang = Yii::$app->language;
         Yii::$app->language = $lang;
@@ -103,7 +103,7 @@ final class HandoutMail
             } else {
                 $msg = $mailer->compose(['html' => $mail['view']], $mail['params']);
             }
-            $msg->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($mail['text']);
+            $msg->setFrom(\Medportal\Core\Mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($mail['text']);
             foreach ($files as $f) {
                 $msg->attachContent($f['data'], ['fileName' => $f['name'], 'contentType' => $f['mime']]);
             }

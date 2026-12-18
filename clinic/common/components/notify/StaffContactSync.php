@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\notify;
 
-use common\models\User as UserModel;
+use Medportal\Core\Models\User as UserModel;
 use yii\base\BootstrapInterface;
 use yii\base\Component;
 use yii\base\Event;

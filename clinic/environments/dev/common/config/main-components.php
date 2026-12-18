@@ -6,7 +6,7 @@
 // Почта ниже — запасная: письма пишутся в runtime/mail, пока в backend не заведён ящик.
 return [
     'bootstrap' => [
-        \common\bootstrap\MailerBootstrap::class,
+        \Medportal\Core\Mail\MailerBootstrap::class,
     ],
     'components' => [
         'formatter' => [

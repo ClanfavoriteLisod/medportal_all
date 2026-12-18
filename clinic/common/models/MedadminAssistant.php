@@ -4,6 +4,7 @@ namespace common\models;
 
 use Yii;
 use yii\db\ActiveRecord;
+use Medportal\Core\Models\User;
 
 /**
  * Помощник администратора: учётка из списка «Помощники мед.администраторов» (модуль «Списки», слот staff.helpers), закреплённая
@@ -87,7 +88,7 @@ class MedadminAssistant extends ActiveRecord
     /** id помощников: список `staff.helpers` (модуль «Списки») без личных администраторов. @return int[] */
     public static function markedIds(): array
     {
-        return array_values(array_diff(\common\components\lists\Lists::ids('staff.helpers') ?? [], MedadminPersonal::userIds()));
+        return array_values(array_diff(\Medportal\Core\Lists\Lists::ids('staff.helpers') ?? [], MedadminPersonal::userIds()));
     }
 
     /** Отмеченные помощники (среди кандидатов): [id => «ФИО (логин)»]. */
@@ -100,7 +101,7 @@ class MedadminAssistant extends ActiveRecord
     public static function prune(): void
     {
         // списки не выбраны или модуль выключен — пусто не значит «никого»: закрепления не трогаем
-        if (!\common\components\lists\Lists::enabled() || \common\components\lists\Lists::boundId('staff.helpers') === null || \common\components\lists\Lists::boundId('staff.personal_admins') === null) {
+        if (!\Medportal\Core\Lists\Lists::enabled() || \Medportal\Core\Lists\Lists::boundId('staff.helpers') === null || \Medportal\Core\Lists\Lists::boundId('staff.personal_admins') === null) {
             return;
         }
         $marked = self::markedIds();

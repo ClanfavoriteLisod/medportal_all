@@ -4,8 +4,8 @@
 use Medportal\Mis\MisTypes;
 use yii\bootstrap5\ActiveForm;
 use yii\helpers\Html;
-use common\components\web\SecretField;
-use common\components\web\ViewScript;
+use Medportal\Core\Web\SecretField;
+use Medportal\Core\Web\ViewScript;
 
 /** @var yii\web\View $this */
 /** @var common\models\Branch $model */

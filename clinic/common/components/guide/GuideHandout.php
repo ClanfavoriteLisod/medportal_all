@@ -7,7 +7,7 @@ namespace common\components\guide;
 
 use common\components\handout\HandoutDoc;
 use Medportal\Templates\Tpl\TplDoc;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\Patient;
 use common\models\PatientEvent;
 use Medportal\PortalLink\Models\PortalServer;

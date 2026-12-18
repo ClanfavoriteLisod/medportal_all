@@ -7,6 +7,7 @@ use common\components\sync\PortalPublisher;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\UploadedFile;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Оформление кабинета пациента: логотип в шапке (картинка PNG/JPEG/WebP до 150 КБ). Логотип хранится у клиники и уходит порталу командой. Доступ — общие правила SecuredController backend.

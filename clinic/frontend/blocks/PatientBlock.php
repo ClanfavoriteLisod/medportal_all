@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace frontend\blocks;
 
-use common\modules\CardBlock;
+use Medportal\Core\Modules\CardBlock;
 use frontend\components\PatientCard;
 use yii\web\View;
 

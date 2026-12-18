@@ -21,7 +21,7 @@ $config = [
             ],
         ],
         'user' => [
-            'identityClass' => \common\models\User::class,
+            'identityClass' => \Medportal\Core\Models\User::class,
             'enableAutoLogin' => true,
             'identityCookie' => ['name' => '_identity-frontend', 'httpOnly' => true],
         ],

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace common\components\retention;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use Medportal\Storage\Check;
 use common\components\sync\PortalPublisher;
-use common\models\AuditLog;
+use Medportal\Core\Models\AuditLog;
 use common\models\Patient;
 use common\models\PatientStudyApproval;
 use common\models\StudyArchive;
@@ -49,7 +49,7 @@ class RetentionService
                 Yii::error('Срок хранения архива ' . $a->id . ': ' . $e->getMessage(), 'retention');
             }
         }
-        if (\common\modules\ModuleRegistry::isEnabled('document') && class_exists(\Medportal\Documents\Retention::class)) {
+        if (\Medportal\Core\Modules\ModuleRegistry::isEnabled('document') && class_exists(\Medportal\Documents\Retention::class)) {
             $res['documents'] = \Medportal\Documents\Retention::run($now); // документы: пакет documents (document.retention_days, document.expiry_policy)
         }
         if (Yii::$app->db->getTableSchema('{{%video_record}}') !== null && isset(Yii::$app->db->getTableSchema('{{%video_record}}')->columns['retention_state'])) {

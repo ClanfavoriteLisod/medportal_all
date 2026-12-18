@@ -4,7 +4,7 @@
 use yii\bootstrap5\LinkPager;
 use yii\helpers\Html;
 use yii\helpers\Url;
-use common\components\web\ViewScript;
+use Medportal\Core\Web\ViewScript;
 
 /** @var yii\web\View $this */
 /** @var yii\data\ActiveDataProvider $provider */
@@ -12,7 +12,7 @@ use common\components\web\ViewScript;
 /** @var common\models\Branch[] $branches */
 /** @var array<int,string> $admins */
 /** @var array<int,string> $branchNames id подразделения => название */
-/** @var array<int,array{staff_id:?string,user:?common\models\User,name:?string,mapped:bool}> $cardAdmins администратор по id карточки */
+/** @var array<int,array{staff_id:?string,user:?\Medportal\Core\Models\User,name:?string,mapped:bool}> $cardAdmins администратор по id карточки */
 /** @var array<int,int> $viewerBranches подразделения текущего сотрудника (ИД показывается по ним) */
 
 $this->title = Yii::t('medadmin', 'Пациенты');

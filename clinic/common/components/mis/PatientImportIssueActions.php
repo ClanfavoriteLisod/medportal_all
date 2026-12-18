@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\mis;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\Branch;
 use common\models\PatientEvent;
 use Yii;

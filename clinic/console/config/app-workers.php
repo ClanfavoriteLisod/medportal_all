@@ -47,7 +47,7 @@ return [
         'class' => \console\workers\SystemMonitorWorker::class,
     ],
     'heartbeat' => [
-        'class' => \console\workers\HeartbeatWorker::class,
+        'class' => \Medportal\Core\Worker\HeartbeatWorker::class,
         'intervalSetting' => 'queue.poll_interval_sec',
     ],
 ];

@@ -100,7 +100,7 @@ final class StudyProgress
         $pipe = self::pipeline($st, $delivery);
 
         return [
-            'job' => $job === null ? null : ['status' => (string) $job->status, 'status_label' => StudyTaskJob::statusLabels()[(string) $job->status] ?? (string) $job->status, 'error' => $job->error === null ? null : \common\components\i18n\Tr::out($job->error), 'warning' => $job->warningText() !== '' ? $job->warningText() : null],
+            'job' => $job === null ? null : ['status' => (string) $job->status, 'status_label' => StudyTaskJob::statusLabels()[(string) $job->status] ?? (string) $job->status, 'error' => $job->error === null ? null : \Medportal\Core\I18n\Tr::out($job->error), 'warning' => $job->warningText() !== '' ? $job->warningText() : null],
             'pipeline' => [
                 'overall' => $pipe['overall'],
                 'state' => $pipe['overallState'], // active | wait | done | error | skip | idle

@@ -66,7 +66,7 @@ class UploadsController extends Controller
 
         return array_map(static fn($r) => [
             'uid' => $r['upload_uid'], 'kind' => $r['kind'], 'filename' => $r['filename'], 'size' => (int) $r['size'], 'storage_key' => $r['storage_key'], 'storage_code' => $r['storage_code'],
-            'password' => $r['archive_password'] !== null && $r['archive_password'] !== '' ? \common\components\security\SecretBox::decrypt((string) $r['archive_password']) : null,
+            'password' => $r['archive_password'] !== null && $r['archive_password'] !== '' ? \Medportal\Core\Security\SecretBox::decrypt((string) $r['archive_password']) : null,
             'doc_type' => $r['doc_type'], 'doc_date' => $r['doc_date'], 'comment' => $r['comment'], 'modality' => $r['modality'], 'clinic' => $r['clinic_name'],
             'uploaded_at' => (int) $r['uploaded_at'], 'patient_id' => (int) $r['patient_id'], 'moid' => $r['moid'], 'full_name' => $r['full_name'], 'dob' => $r['dob'],
         ], $rows);

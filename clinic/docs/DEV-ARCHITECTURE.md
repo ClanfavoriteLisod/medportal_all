@@ -58,7 +58,7 @@
 | `common/models` | ActiveRecord-модели таблиц клиники (см. 4) |
 | `common/mail` | шаблоны писем пациентам |
 | `console/controllers` | CLI-команды (`php yii <контроллер>/<действие>`) |
-| `console/workers` | воркеры; реестр — `console/config/app-workers.php` (основа: `workers.php`, `BaseWorker`, `heartbeat`) |
+| `console/workers` | воркеры; реестр — `console/config/app-workers.php` (основа: `workers.php`, `Medportal\Core\Worker\BaseWorker`, `heartbeat`) |
 | `console/migrations` | миграции клиники (повторно запускаемые: проверяют наличие колонок/таблиц) |
 | `scripts/systemd` | шаблон юнита воркера; `scripts/setup-dicomtools.sh` — установка Python-утилит DICOM |
 | `third-party` | место для готового архива окружения `dicomtools-env-*.tar.gz` (утилиты — пакет medportal/dicomtools, просмотрщик — medportal/viewer) |
@@ -89,12 +89,12 @@
 |---|---|
 | `common/config/settings-schema.php` | **схема всех настроек** (ключ → тип, умолчание, группа, подпись). Группы по префиксам: `archive`, `pacs`, `storage`, `mis`, `sms`, `email`, `upload`, `consent`, `document`, `share`, `patient_api` и др. |
 | `common/config/settings-groups.php`, `app-settings-groups.php` | группы настроек основы и приложения (подзаголовки на страницах модулей) |
-| `common/components/settings` | `SettingsService` — чтение/запись настроек |
+| `Medportal\Core\Settings` (основа) | `SettingsService` — чтение/запись настроек |
 | `medportal/storage` (`Medportal\Storage\`, `src/`) | пакет — модуль «Хранилища»: хранилища, доступы, назначения (`Storage\Registry::for('study')`, `Storage\Purposes`, `Storage\Assignments`, `Storage\Usage` по `AppModule::storageRefs()`), драйверы (`Storage\Drivers\S3`, `Storage\Drivers\Local`, `Storage\Drivers\Remote` — портал → ссылки на файлы сервера клиники, драйвер `remote`; `Storage\Drivers\Memory`), `Storage\Tester`, `DataRoot`, `WorkDir`. У клиники — `ClinicStorageHooks` (изменения → `PortalPublisher::storages()`) и `common/config/storage-purposes.php` |
 | `common/components/sync` | `ClinicSignature` (подпись HMAC), `EventApi` (типы событий портала), `PortalCommand` (валидация команд), `AccessKey`, `LinkKeyBox` |
 | `medportal/common` (`Medportal\Common\Upload\`) | `UploadRules`, `ZipInspector`, `DicomHeader`, `DocumentInspector`, `UploadApi`, `UploadStatus` |
-| `common/components/security` | `SecretBox` (шифрование секретов в БД), `LoginThrottle` |
-| `common/models` | `Setting`, `StorageProfile` |
+| `Medportal\Core\Security` (основа) | `SecretBox` (шифрование секретов в БД), `LoginThrottle` |
+| `Medportal\Core\Models` (основа), `Medportal\Storage\Models` | `Setting`, `StorageProfile` |
 
 ## 3. Слои и правила зависимостей
 

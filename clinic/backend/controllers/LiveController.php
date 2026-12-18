@@ -6,6 +6,7 @@ namespace backend\controllers;
 use Medportal\Live\Tickets;
 use Yii;
 use yii\web\Response;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Живые обновления для страниц backend (пока — «Воркеры и очереди»): POST /live/ticket (темы в теле, CSRF как у остальных действий) →

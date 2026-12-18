@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\archive\steps;
 
 use Medportal\Tasks;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use Medportal\Viewer\ArchiveViewer;
 use Medportal\Pacs\RecompressFormat;
 use common\models\PatientEvent;

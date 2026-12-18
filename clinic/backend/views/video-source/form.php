@@ -7,7 +7,7 @@ use yii\helpers\Html;
 
 /** @var yii\web\View $this */
 /** @var VideoSource $model */
-/** @var common\models\AccessGroup[] $groups группы доступа */
+/** @var \Medportal\Core\Models\AccessGroup[] $groups группы доступа */
 /** @var array<int, string> $disks сетевые диски (модуль «Сетевые диски» выключен — пусто) */
 
 $this->title = $model->isNewRecord ? 'Новый источник видео' : 'Источник видео: ' . $model->title;
@@ -64,7 +64,7 @@ $selected = array_map('intval', (array) $model->groupIdsInput);
         <div class="mt-3"><?= $form->field($model, 'publish_policy')->dropDownList(VideoSource::POLICIES)->hint('«Коллега» — другой сотрудник из групп источника, не тот, кто привязал, и не врач записи.') ?></div>
     </div></div>
 
-    <?php if (\common\components\lists\Lists::enabled() && !$model->isNewRecord && ($slots = \common\components\lists\Lists::slots('video', 'video_source')) !== []): ?>
+    <?php if (\Medportal\Core\Lists\Lists::enabled() && !$model->isNewRecord && ($slots = \Medportal\Core\Lists\Lists::slots('video', 'video_source')) !== []): ?>
     <div class="card mb-3"><div class="card-body">
         <h2 class="h6">Списки этого источника</h2>
         <div class="form-text mb-2">Частые названия процедур и врачи в «Додати відео» при выборе этой папки. Один список можно выбрать у нескольких источников; правится в «Система → Списки».</div>

@@ -36,7 +36,7 @@ class PatientEvent extends ActiveRecord
     /** Текст действия в БД — кодом (Tr::store), на язык интерфейса его переводит Tr::out при выводе. */
     public function beforeSave($insert)
     {
-        \common\components\i18n\Tr::storeAttrs($this, ['detail']);
+        \Medportal\Core\I18n\Tr::storeAttrs($this, ['detail']);
 
         return parent::beforeSave($insert);
     }

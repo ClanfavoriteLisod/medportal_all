@@ -8,7 +8,7 @@ namespace common\components\cabinet;
 use common\models\CabinetPatient;
 use common\models\Patient;
 use Medportal\PortalLink\Models\PortalServer;
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleRegistry;
 use Yii;
 
 /**
@@ -60,8 +60,8 @@ final class CabinetAuto
         CabinetPatient::deleteAll(['patient_id' => $patient->id]);
         if ($refused) { // в журнал пациента: отметку сняли (кнопкой или ответом в окне при публикации)
             \common\models\PatientEvent::cabinet((int) $patient->id, 'refuse_off', $onPublish
-                ? \common\components\i18n\Tr::src('отметка «против портала» снята при публикации пациенту, кабинет создан')
-                : \common\components\i18n\Tr::src('отметка «против портала» снята, кабинет создан'));
+                ? \Medportal\Core\I18n\Tr::src('отметка «против портала» снята при публикации пациенту, кабинет создан')
+                : \Medportal\Core\I18n\Tr::src('отметка «против портала» снята, кабинет создан'));
         }
         if (!$auto) {
             return $msg;
@@ -145,7 +145,7 @@ final class CabinetAuto
         if ($cache[$id] === null) {
             return [];
         }
-        \common\components\web\ViewScript::js($view, '@frontend/assets/js/cabinet-gate.js', ['cancel' => Yii::t('medadmin', 'Отмена')]);
+        \Medportal\Core\Web\ViewScript::js($view, '@frontend/assets/js/cabinet-gate.js', ['cancel' => Yii::t('medadmin', 'Отмена')]);
 
         return ['data-cabinet-gate' => json_encode($cache[$id] + ['checked' => $onlyIfChecked], JSON_UNESCAPED_UNICODE)];
     }
@@ -167,8 +167,8 @@ final class CabinetAuto
         $f->refused_note = $refused && trim($note) !== '' ? mb_substr(trim($note), 0, 255) : null;
         $f->save(false);
         \common\models\PatientEvent::cabinet((int) $patient->id, $refused ? 'refuse' : 'refuse_off', $refused
-            ? \common\components\i18n\Tr::fmt('пациент против портала{note}', ['note' => $f->refused_note !== null ? ': ' . $f->refused_note : ''])
-            : \common\components\i18n\Tr::src('отметка «против портала» снята'));
+            ? \Medportal\Core\I18n\Tr::fmt('пациент против портала{note}', ['note' => $f->refused_note !== null ? ': ' . $f->refused_note : ''])
+            : \Medportal\Core\I18n\Tr::src('отметка «против портала» снята'));
 
         return $refused ? Yii::t('medadmin', 'Отмечено: пациент против портала — кабинет сам не создаётся.') : Yii::t('medadmin', 'Отметка «против портала» снята: кабинет создастся при следующей публикации.');
     }

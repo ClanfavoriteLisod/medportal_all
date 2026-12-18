@@ -3,6 +3,7 @@
 namespace backend\controllers;
 
 use Yii;
+use Medportal\Core\Backend\DashboardController;
 
 /**
  * Панель Backend клиники (backend/config/controller-map.php: 'dashboard' => этот класс): панель основы + блоки

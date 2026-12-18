@@ -2,7 +2,7 @@
 
 namespace common\models;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use yii\db\ActiveRecord;
 
 /**
@@ -30,7 +30,7 @@ class PortalShare extends ActiveRecord
 
     public function key(): ?string
     {
-        return $this->key_enc === null || $this->key_enc === '' ? null : \common\components\security\SecretBox::decrypt((string) $this->key_enc);
+        return $this->key_enc === null || $this->key_enc === '' ? null : \Medportal\Core\Security\SecretBox::decrypt((string) $this->key_enc);
     }
 
     public function isActive(): bool
@@ -115,7 +115,7 @@ class PortalShare extends ActiveRecord
         }
         $s = new static(['patient_id' => $patientId, 'study_uid' => $uid, 'tag' => $tag, 'created_at' => $at, 'expires_at' => (int) ($data['until'] ?? $at)]);
         if ($key !== null) {
-            $s->key_enc = \common\components\security\SecretBox::encrypt($key);
+            $s->key_enc = \Medportal\Core\Security\SecretBox::encrypt($key);
         }
         $s->save(false);
     }

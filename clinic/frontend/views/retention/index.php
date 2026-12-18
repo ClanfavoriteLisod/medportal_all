@@ -44,7 +44,7 @@ $this->params['breadcrumbs'][] = $this->title;
                         <td><?= Html::a(Html::encode($names[(int) $r->patient_id] ?? ('№' . $r->patient_id)), ['patient/view', 'id' => $r->patient_id]) ?></td>
                         <td class="small text-muted"><?= Html::encode($r->study_uid) ?></td>
                         <td><span class="badge text-bg-<?= ['new' => 'info', 'done' => 'success', 'error' => 'danger'][$r->status] ?? 'secondary' ?>"><?= Html::encode(['new' => Yii::t('medadmin', 'принято'), 'done' => Yii::t('medadmin', 'принято в работу'), 'error' => Yii::t('medadmin', 'не выполнено')][$r->status] ?? $r->status) ?></span>
-                            <?php if ($r->note): ?><div class="small text-muted"><?= Html::encode(\common\components\i18n\Tr::out($r->note)) ?></div><?php endif; ?></td>
+                            <?php if ($r->note): ?><div class="small text-muted"><?= Html::encode(\Medportal\Core\I18n\Tr::out($r->note)) ?></div><?php endif; ?></td>
                     </tr>
                 <?php endforeach; ?>
                 <?php if ($requests === []): ?><tr><td colspan="4" class="ps-3 text-muted py-3"><?= Yii::t('medadmin', 'Заявок нет.') ?></td></tr><?php endif; ?>

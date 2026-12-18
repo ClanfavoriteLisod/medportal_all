@@ -4,7 +4,7 @@ namespace frontend\controllers;
 
 use Medportal\Documents\View as DocumentView;
 use Medportal\Mis\Document\Actions;
-use common\models\AuditLog;
+use Medportal\Core\Models\AuditLog;
 use Yii;
 use yii\web\NotFoundHttpException;
 

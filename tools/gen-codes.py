@@ -5,7 +5,7 @@
     python3 tools/gen-codes.py --check    только проверить: код выхода 1, если у какого-то текста нет кода
     python3 tools/gen-codes.py --dry-run  показать, какие коды были бы добавлены, файл не менять
 
-Как это устроено (см. common/components/i18n/Tr.php): в коде текст пишется по-русски через Tr::src('…') или
+Как это устроено (см. vendor/medportal/core/src/I18n/Tr.php): в коде текст пишется по-русски через Tr::src('…') или
 Tr::fmt('…{param}…', [...]), а в БД сохраняется код ('study_queued_for_download_from_pacs?name=a.zip').
 codes.php — таблица «код => русский ключ словаря» по категориям ('medadmin', 'portal').
 

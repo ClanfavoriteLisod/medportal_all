@@ -6,7 +6,7 @@ use Medportal\Ldap\Authenticator;
 use Medportal\Ldap\Directory;
 use Medportal\Ldap\UserProvisioner;
 use common\components\notify\StaffContacts;
-use common\models\User;
+use Medportal\Core\Models\User;
 use Yii;
 use yii\console\Controller;
 use yii\console\ExitCode;

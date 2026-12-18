@@ -9,6 +9,7 @@ use Medportal\GoogleSheets\ServiceAccount;
 use Medportal\GoogleSheets\SheetException;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Таблица врачей Google Sheets модуля «Выдача после разрешения» (spec/STUDY-HOLD.md): состояние чтения, адрес сервисного аккаунта

@@ -2,7 +2,7 @@
 // namespace backend\views\worker-status
 
 use yii\helpers\Html;
-use common\components\web\ViewScript;
+use Medportal\Core\Web\ViewScript;
 
 /** @var yii\web\View $this */
 /** @var array $board раскладка WorkerBoard::build() */

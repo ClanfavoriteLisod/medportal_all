@@ -7,7 +7,7 @@ use common\models\Branch;
 use common\models\Patient;
 use common\models\PatientCabinet;
 use common\models\PatientMisCard;
-use common\models\User;
+use Medportal\Core\Models\User;
 use frontend\components\PatientCard;
 use Yii;
 use yii\data\ActiveDataProvider;
@@ -115,7 +115,7 @@ class PatientController extends PatientBaseController
         return $this->renderPartial('_study', [
             'avail' => PatientCard::availability($pacs),
             'delivery' => \common\components\study\StudyProgress::delivery($pacs['studies'] ?? []),
-            'docs' => \common\modules\ModuleRegistry::isEnabled('document') ? \Medportal\Documents\Finder::forPatient((int) $patient->id) : [],
+            'docs' => \Medportal\Core\Modules\ModuleRegistry::isEnabled('document') ? \Medportal\Documents\Finder::forPatient((int) $patient->id) : [],
             'events' => \common\models\PatientEvent::forPatient((int) $patient->id),
             'patient' => $patient,
             'st' => $pacs['studies'][0],
@@ -167,7 +167,7 @@ class PatientController extends PatientBaseController
         $names = [];
         if ($feed === 'events') {
             $ids = array_values(array_unique(array_filter(array_map(static fn ($e) => $e->user_id, $rows))));
-            foreach ($ids === [] ? [] : \common\models\User::find()->with('profile')->where(['id' => $ids])->all() as $u) {
+            foreach ($ids === [] ? [] : \Medportal\Core\Models\User::find()->with('profile')->where(['id' => $ids])->all() as $u) {
                 $who[(int) $u->id] = (string) $u->displayName;
             }
             $labels = \common\components\patient\EventText::labels((int) $patient->id, array_merge(array_map(static fn ($e) => (string) $e->detail, $rows), array_map(static fn ($e) => $e->entity === \common\models\PatientEvent::STUDY ? (string) $e->entity_key : '', $rows)));

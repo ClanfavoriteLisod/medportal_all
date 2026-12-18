@@ -4,6 +4,7 @@ namespace common\models;
 
 use Yii;
 use yii\db\ActiveRecord;
+use Medportal\Core\Models\User;
 
 /**
  * Кабинет пациента на портале (доступ), регистрирует мед.администратор. Телефон необязателен; если указан — это логин при входе по паролю.
@@ -59,13 +60,13 @@ class PatientCabinet extends ActiveRecord
     /** Временный пароль, выданный администратором, или null, если его нет (не выдавался, пациент сменил его сам, выдан до появления поля). */
     public function tempPassword(): ?string
     {
-        return $this->password_enc === null || $this->password_enc === '' ? null : \common\components\security\SecretBox::decrypt((string) $this->password_enc);
+        return $this->password_enc === null || $this->password_enc === '' ? null : \Medportal\Core\Security\SecretBox::decrypt((string) $this->password_enc);
     }
 
     /** Запоминает выданный пароль (зашифрованным) и сбрасывает отметку «пациент сменил»; запись в базу — на вызывающем. */
     public function setTempPassword(string $password, int $now): void
     {
-        $this->password_enc = \common\components\security\SecretBox::encrypt($password);
+        $this->password_enc = \Medportal\Core\Security\SecretBox::encrypt($password);
         $this->password_at = $now;
         $this->password_changed_at = null;
     }
@@ -73,13 +74,13 @@ class PatientCabinet extends ActiveRecord
     /** Ключ ссылки для входа или null, если клиника его не знает. */
     public function linkKey(): ?string
     {
-        return $this->link_key_enc === null || $this->link_key_enc === '' ? null : \common\components\security\SecretBox::decrypt((string) $this->link_key_enc);
+        return $this->link_key_enc === null || $this->link_key_enc === '' ? null : \Medportal\Core\Security\SecretBox::decrypt((string) $this->link_key_enc);
     }
 
     /** Сохранить (или стереть при null) ключ ссылки в зашифрованном виде; запись в базу — на вызывающем. */
     public function setLinkKey(?string $key): void
     {
-        $this->link_key_enc = $key === null ? null : \common\components\security\SecretBox::encrypt($key);
+        $this->link_key_enc = $key === null ? null : \Medportal\Core\Security\SecretBox::encrypt($key);
     }
 
     public function isActive(): bool

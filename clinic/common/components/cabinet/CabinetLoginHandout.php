@@ -9,7 +9,7 @@ use common\components\handout\HandoutDoc;
 use Medportal\Templates\Tpl\TplDoc;
 use Medportal\Templates\HandoutException;
 use Medportal\Common\I18n\PortalLang;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\Patient;
 use common\models\PatientEvent;
 use Yii;

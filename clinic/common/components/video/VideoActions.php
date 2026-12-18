@@ -6,7 +6,7 @@ declare(strict_types=1);
 namespace common\components\video;
 
 use common\components\action\ActionException;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\VideoRecord;
@@ -258,9 +258,9 @@ final class VideoActions
      */
     public static function doctors(?VideoSource $source, int $userId): array
     {
-        $ids = \common\components\lists\Lists::ids('video.doctors', $source?->listScope() ?? '');
+        $ids = \Medportal\Core\Lists\Lists::ids('video.doctors', $source?->listScope() ?? '');
         if ($ids === null) {
-            $ids = \common\components\rbac\AccessGroups::roleUserIds('video.add');
+            $ids = \Medportal\Core\Rbac\AccessGroups::roleUserIds('video.add');
             $roles = $source?->groupRoles() ?? [];
             if ($roles !== []) {
                 $members = [];
@@ -274,7 +274,7 @@ final class VideoActions
             return [];
         }
         $out = [];
-        foreach (\common\models\User::find()->with('profile')->where(['id' => array_values(array_unique($ids)), 'status' => \common\models\User::STATUS_ACTIVE])->all() as $u) {
+        foreach (\Medportal\Core\Models\User::find()->with('profile')->where(['id' => array_values(array_unique($ids)), 'status' => \Medportal\Core\Models\User::STATUS_ACTIVE])->all() as $u) {
             $out[(int) $u->id] = $u->getDisplayName();
         }
         asort($out, SORT_NATURAL | SORT_FLAG_CASE);

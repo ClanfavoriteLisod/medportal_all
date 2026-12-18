@@ -151,7 +151,7 @@ final class PacsDownloadStep implements Tasks\Step, Tasks\StepUnitsInterface, Ta
                 throw new Tasks\StepRetry('ждём, пока база PACS обновит число снимков', self::COUNT_RETRY_DELAY, false);
             }
             Dirs::remove($dicomDir);
-            throw new Tasks\StepFailed(\common\components\i18n\Tr::fmt('База PACS не обновилась за {min} мин. {error}', ['min' => (int) Yii::$app->settings->get('pacs.count_wait_min'), 'error' => $e->getMessage()]));
+            throw new Tasks\StepFailed(\Medportal\Core\I18n\Tr::fmt('База PACS не обновилась за {min} мин. {error}', ['min' => (int) Yii::$app->settings->get('pacs.count_wait_min'), 'error' => $e->getMessage()]));
         } catch (\Throwable $e) {
             Dirs::remove($dicomDir);
             if ($ctx->cancelled()) {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\video;
 
-use common\components\lists\Lists;
+use Medportal\Core\Lists\Lists;
 use common\models\VideoRecord;
 
 /**

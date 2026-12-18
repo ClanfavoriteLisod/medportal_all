@@ -5,7 +5,7 @@ use Medportal\Common\Upload\UploadRules;
 use Medportal\Common\Upload\UploadStatus;
 use yii\helpers\Html;
 use yii\helpers\Url;
-use common\components\web\ViewScript;
+use Medportal\Core\Web\ViewScript;
 
 /** @var yii\web\View $this */
 /** @var bool $enabled */
@@ -85,7 +85,7 @@ $badge = [UploadStatus::CREATED => 'secondary', UploadStatus::UPLOADED => 'info'
                         <td class="text-nowrap" data-label="<?= Html::encode(Yii::t('portal', 'Дата')) ?>"><?= Html::encode(date('d-m-Y H:i', (int) $r->created_at)) ?></td>
                         <td data-label="<?= Html::encode(Yii::t('portal', 'Состояние')) ?>">
                             <span class="badge text-bg-<?= $badge[$r->status] ?? 'secondary' ?>"><?= Html::encode($labels[$r->status] ?? $r->status) ?></span>
-                            <?php if ($r->reason): ?><div class="small text-muted mt-1"><?= Html::encode(\common\components\i18n\Tr::out($r->reason, 'portal')) ?></div><?php endif; ?>
+                            <?php if ($r->reason): ?><div class="small text-muted mt-1"><?= Html::encode(\Medportal\Core\I18n\Tr::out($r->reason, 'portal')) ?></div><?php endif; ?>
                             <?php if ($r->status === UploadStatus::CREATED && $r->multipart_id): ?><div class="small text-muted mt-1"><?= Html::encode(Yii::t('portal', 'Файл загружен не полностью. Чтобы продолжить, выберите этот же файл в форме «Исследование (архив)» и нажмите «Отправить» (можно до {until}).', ['until' => date('d-m-Y H:i', (int) $r->expires_at)])) ?></div><?php endif; ?>
                         </td>
                         <td class="pe-3 text-nowrap">

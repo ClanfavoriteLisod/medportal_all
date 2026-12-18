@@ -21,7 +21,7 @@ class SmsController extends Controller
     public function actionTest(string $phone): int
     {
         $s = Yii::$app->settings;
-        $this->stdout(sprintf("Шлюз: %s, отправитель: %s, вид номера: %s\n", $s->get('sms.gateway_domain') ?: '—', \common\components\mail\MailAccounts::sender('sms.sender', 'sms.mail_account') ?: '—', $s->get('sms.phone_format')));
+        $this->stdout(sprintf("Шлюз: %s, отправитель: %s, вид номера: %s\n", $s->get('sms.gateway_domain') ?: '—', \Medportal\Core\Mail\MailAccounts::sender('sms.sender', 'sms.mail_account') ?: '—', $s->get('sms.phone_format')));
         $this->stdout('Почта SMS: ' . Sender::mailerLabel() . "\n");
         $r = Sender::send($phone, PortalLang::t('Тест SMS из клиники.', [], PortalLang::DEFAULT));
         $this->stdout('Адрес письма: ' . ($r['address'] ?? '—') . "\n");
@@ -38,7 +38,7 @@ class SmsController extends Controller
     public function actionStatus(): int
     {
         $s = Yii::$app->settings;
-        $this->stdout(sprintf("SMS: %s; шлюз %s; отправитель %s; почта: %s\n", $s->get('sms.enabled') ? 'ВКЛЮЧЕНЫ' : 'выключены (глобально)', $s->get('sms.gateway_domain') ?: '—', \common\components\mail\MailAccounts::sender('sms.sender', 'sms.mail_account') ?: '—', Sender::mailerLabel()));
+        $this->stdout(sprintf("SMS: %s; шлюз %s; отправитель %s; почта: %s\n", $s->get('sms.enabled') ? 'ВКЛЮЧЕНЫ' : 'выключены (глобально)', $s->get('sms.gateway_domain') ?: '—', \Medportal\Core\Mail\MailAccounts::sender('sms.sender', 'sms.mail_account') ?: '—', Sender::mailerLabel()));
         foreach (['queued' => 'в очереди', 'sent' => 'отправлено', 'failed' => 'не удалось'] as $st => $label) {
             $this->stdout(sprintf("  %-12s %d\n", $label, (int) Yii::$app->db->createCommand("SELECT COUNT(*) FROM {{%notification}} WHERE channel = 'sms' AND status = :s", [':s' => $st])->queryScalar()));
         }

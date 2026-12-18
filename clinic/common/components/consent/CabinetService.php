@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace common\components\consent;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use Medportal\Storage\Registry;
 use common\components\sync\PortalPublisher;
-use common\models\AuditLog;
+use Medportal\Core\Models\AuditLog;
 use common\models\Patient;
 use common\models\PatientCabinet;
 use common\models\PatientStudyApproval;
@@ -101,7 +101,7 @@ final class CabinetService
         RetentionRequest::updateAll(['status' => RetentionRequest::ERROR, 'note' => Tr::store(Tr::src('кабинет удалён')), 'done_at' => $now], ['patient_id' => $pid, 'status' => RetentionRequest::NEW]);
 
         // 3. Документы (пакет documents): облачные копии и файлы на сервере клиники стираются, документы — удалённые (записи остаются для журнала).
-        if (class_exists(\Medportal\Documents\Finder::class) && \common\modules\ModuleRegistry::isEnabled('document')) {
+        if (class_exists(\Medportal\Documents\Finder::class) && \Medportal\Core\Modules\ModuleRegistry::isEnabled('document')) {
             foreach (\Medportal\Documents\Finder::forPatient($pid) as $doc) {
                 \Medportal\Documents\Removal::remove($doc, $userId);
                 $out['documents']++;

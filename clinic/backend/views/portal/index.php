@@ -4,7 +4,7 @@
 use Medportal\PortalLink\Models\PortalOutbox;
 use yii\bootstrap5\ActiveForm;
 use yii\helpers\Html;
-use common\components\web\SecretField;
+use Medportal\Core\Web\SecretField;
 
 /** @var yii\web\View $this */
 /** @var \Medportal\PortalLink\Models\PortalServer $model */
@@ -76,7 +76,7 @@ $labels = PortalOutbox::statusLabels();
                     <td><span class="badge text-bg-<?= ['queued' => 'info', 'sent' => 'success', 'dead' => 'danger'][$c->status] ?? 'secondary' ?>"><?= Html::encode($labels[$c->status] ?? $c->status) ?></span></td>
                     <td><?= (int) $c->attempts ?></td>
                     <td class="small text-nowrap"><?= Html::encode(date('d.m.Y H:i', (int) $c->created_at)) ?></td>
-                    <td class="small text-danger"><?= Html::encode(\common\components\i18n\Tr::out($c->error ?? '')) ?></td>
+                    <td class="small text-danger"><?= Html::encode(\Medportal\Core\I18n\Tr::out($c->error ?? '')) ?></td>
                     <td class="pe-3"><?php if ($c->status === 'dead'): ?><?= Html::beginForm(['retry', 'id' => $c->id], 'post', ['class' => 'd-inline']) ?><?= Html::submitButton('Вернуть в очередь', ['class' => 'btn btn-sm btn-outline-primary']) ?><?= Html::endForm() ?><?php endif; ?></td>
                 </tr>
             <?php endforeach; ?>

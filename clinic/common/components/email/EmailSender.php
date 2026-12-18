@@ -15,14 +15,14 @@ final class EmailSender
      */
     public static function send(string $to, string $subject, string $text, ?string $lang = null): array
     {
-        $sender = \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account');
+        $sender = \Medportal\Core\Mail\MailAccounts::sender('email.sender', 'notify.mail_account');
         if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
-            return ['ok' => false, 'error' => \common\components\i18n\Tr::src('Не задан корректный адрес отправителя (email.sender).'), 'fileTransport' => false];
+            return ['ok' => false, 'error' => \Medportal\Core\I18n\Tr::src('Не задан корректный адрес отправителя (email.sender).'), 'fileTransport' => false];
         }
         if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
-            return ['ok' => false, 'error' => \common\components\i18n\Tr::src('Некорректный адрес получателя.'), 'fileTransport' => false];
+            return ['ok' => false, 'error' => \Medportal\Core\I18n\Tr::src('Некорректный адрес получателя.'), 'fileTransport' => false];
         }
-        $mailer = \common\components\mail\MailAccounts::forEmail();
+        $mailer = \Medportal\Core\Mail\MailAccounts::forEmail();
         $file = (bool) ($mailer->useFileTransport ?? false);
         $mark = count(Yii::getLogger()->messages);
         $prevLang = Yii::$app->language;
@@ -32,16 +32,16 @@ final class EmailSender
             self::useTemplates($mailer);
             // шаблоны писем — в @common/mail (patient-notice-html / patient-notice-text, оболочка layouts/html и layouts/text)
             $ok = $mailer->compose(['html' => 'patient-notice-html', 'text' => 'patient-notice-text'], ['paragraphs' => $paragraphs, 'url' => $url])
-                ->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject(\common\components\mail\MailAccounts::cleanLine($subject))->send();
+                ->setFrom(\Medportal\Core\Mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject(\Medportal\Core\Mail\MailAccounts::cleanLine($subject))->send();
         } catch (\Throwable $e) {
             Yii::$app->language = $prevLang;
 
-            return ['ok' => false, 'error' => \common\components\i18n\Tr::fmt('Почта: {error}', ['error' => mb_strimwidth($e->getMessage(), 0, 300, '…')]), 'fileTransport' => $file];
+            return ['ok' => false, 'error' => \Medportal\Core\I18n\Tr::fmt('Почта: {error}', ['error' => mb_strimwidth($e->getMessage(), 0, 300, '…')]), 'fileTransport' => $file];
         }
 
         Yii::$app->language = $prevLang;
 
-        return ['ok' => (bool) $ok, 'error' => $ok ? null : (($why = \common\components\mail\MailAccounts::logSince($mark)) !== '' ? \common\components\i18n\Tr::fmt('Почтовый компонент не принял письмо: {why}', ['why' => $why]) : \common\components\i18n\Tr::src('Почтовый компонент не принял письмо (причину см. в логе приложения: runtime/logs).')), 'fileTransport' => $file];
+        return ['ok' => (bool) $ok, 'error' => $ok ? null : (($why = \Medportal\Core\Mail\MailAccounts::logSince($mark)) !== '' ? \Medportal\Core\I18n\Tr::fmt('Почтовый компонент не принял письмо: {why}', ['why' => $why]) : \Medportal\Core\I18n\Tr::src('Почтовый компонент не принял письмо (причину см. в логе приложения: runtime/logs).')), 'fileTransport' => $file];
     }
 
     /**
@@ -71,6 +71,6 @@ final class EmailSender
     /** Шаблоны писем пациентам — в @common/mail приложения (patient-notice-html / patient-notice-text). */
     public static function useTemplates(\yii\mail\BaseMailer $mailer): void
     {
-        \common\components\mail\MailAccounts::useViews($mailer, 'patient-notice-html');
+        \Medportal\Core\Mail\MailAccounts::useViews($mailer, 'patient-notice-html');
     }
 }

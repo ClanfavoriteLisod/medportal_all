@@ -1,8 +1,8 @@
 <?php
 // namespace frontend\views\patient
 
-use common\components\web\ViewScript;
-use common\modules\ModuleRegistry;
+use Medportal\Core\Web\ViewScript;
+use Medportal\Core\Modules\ModuleRegistry;
 use frontend\components\Cabinet;
 use yii\helpers\Html;
 

@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\rbac;
 
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleRegistry;
 use Yii;
 
 /**

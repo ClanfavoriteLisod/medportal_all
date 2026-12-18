@@ -2,7 +2,7 @@
 
 namespace frontend\controllers;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\components\cabinet\CabinetActionException;
 use common\components\cabinet\CabinetActions;
 use common\components\cabinet\CabinetEmails;

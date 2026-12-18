@@ -21,7 +21,7 @@ class RetentionRequest extends ActiveRecord
     /** В БД тексты ошибок и причин пишутся кодами (Tr::store), на язык интерфейса их переводит Tr::out при выводе. */
     public function beforeSave($insert)
     {
-        \common\components\i18n\Tr::storeAttrs($this, ['note']);
+        \Medportal\Core\I18n\Tr::storeAttrs($this, ['note']);
 
         return parent::beforeSave($insert);
     }

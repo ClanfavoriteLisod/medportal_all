@@ -2,7 +2,7 @@
 // namespace frontend\modules\patient\views\settings
 
 use yii\helpers\Html;
-use common\components\web\ViewScript;
+use Medportal\Core\Web\ViewScript;
 
 /** @var yii\web\View $this */
 /** @var common\models\Patient $patient */

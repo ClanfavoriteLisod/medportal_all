@@ -93,7 +93,7 @@ final class StudyHoldView
         if ($h->allowed_at === null) {
             return '';
         }
-        $who = $h->allowed_by !== null ? (string) (\common\models\User::findOne((int) $h->allowed_by)?->getDisplayName() ?? ("#" . $h->allowed_by)) : '';
+        $who = $h->allowed_by !== null ? (string) (\Medportal\Core\Models\User::findOne((int) $h->allowed_by)?->getDisplayName() ?? ("#" . $h->allowed_by)) : '';
 
         return match ((string) $h->allowed_via) {
             StudyHold::VIA_SHEET => Yii::t('medadmin', 'таблица врачей ({note})', ['note' => (string) $h->allowed_note]),

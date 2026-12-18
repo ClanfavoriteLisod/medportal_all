@@ -8,7 +8,7 @@ use common\components\archive\ArchiveRemovalOwner;
 use common\components\consent\CabinetService;
 use Medportal\Storage\Check;
 use common\components\sync\PortalPublisher;
-use common\models\AuditLog;
+use Medportal\Core\Models\AuditLog;
 use common\models\Patient;
 use common\models\StudyArchive;
 use common\models\StudyExport;

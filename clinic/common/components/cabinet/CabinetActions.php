@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\components\consent\CabinetService;
 use Medportal\PortalLink\Sync\AccessKey;
 use common\components\sync\PortalPassword;

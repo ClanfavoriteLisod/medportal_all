@@ -107,7 +107,7 @@ class ClinicRbacController extends Controller
 
         // роли — группы доступа 1:1 (spec/MODULES.md, раздел 3); таблицы нет (миграции не выполнены) — пропускаем
         if (Yii::$app->db->getTableSchema('{{%access_group}}', true) !== null) {
-            $adopted = \common\components\rbac\AccessGroups::adoptRoles(['medadmin', 'doctor', 'admin']);
+            $adopted = \Medportal\Core\Rbac\AccessGroups::adoptRoles(['medadmin', 'doctor', 'admin']);
             if ($adopted !== []) {
                 $this->stdout('Группы доступа созданы для ролей: ' . implode(', ', $adopted) . "\n");
             }

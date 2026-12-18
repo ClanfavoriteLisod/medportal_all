@@ -30,12 +30,12 @@ class StudyShare extends ActiveRecord
     /** Ключ ссылки или null, если он не сохранён. */
     public function key(): ?string
     {
-        return $this->key_enc === null || $this->key_enc === '' ? null : \common\components\security\SecretBox::decrypt((string) $this->key_enc);
+        return $this->key_enc === null || $this->key_enc === '' ? null : \Medportal\Core\Security\SecretBox::decrypt((string) $this->key_enc);
     }
 
     public function setKey(string $key): void
     {
-        $this->key_enc = \common\components\security\SecretBox::encrypt($key);
+        $this->key_enc = \Medportal\Core\Security\SecretBox::encrypt($key);
     }
 
     /** Ссылку выдала клиника (пациент без кабинета). */

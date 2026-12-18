@@ -6,7 +6,7 @@ declare(strict_types=1);
 namespace common\components\cabinet;
 
 use Medportal\Common\I18n\PortalLang;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\PatientStudyApproval;

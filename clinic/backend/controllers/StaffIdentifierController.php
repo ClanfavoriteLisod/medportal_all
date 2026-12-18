@@ -4,11 +4,12 @@ namespace backend\controllers;
 
 use common\models\Branch;
 use common\models\StaffBranchId;
-use common\models\User;
+use Medportal\Core\Models\User;
 use Yii;
 use yii\helpers\ArrayHelper;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Идентификаторы сотрудников в МИС подразделений (А-21): кто из пользователей системы — какой «ответственный

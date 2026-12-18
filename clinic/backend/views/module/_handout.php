@@ -5,7 +5,7 @@ use yii\helpers\Html;
 
 /** Блок страницы модуля «Печать и отправка пациенту»: шаблоны документов (конструктор). */
 /** @var yii\web\View $this */
-/** @var common\modules\AppModule $module */
+/** @var \Medportal\Core\Modules\AppModule $module */
 /** @var bool $enabled */
 ?>
 <div class="card mb-3">

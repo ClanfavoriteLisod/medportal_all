@@ -3,7 +3,7 @@
 
 namespace common\components\patient;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\PatientStudyApproval;
 use Yii;
 

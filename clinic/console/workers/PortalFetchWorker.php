@@ -3,6 +3,7 @@
 namespace console\workers;
 
 use common\components\sync\PortalEvents;
+use Medportal\Core\Worker\BaseWorker;
 
 /**
  * Воркер portal-fetch: клиника сама забирает с портала события пациентов — скачал архив, открыл документ, попросил «Підготувати образ» (Син-13).

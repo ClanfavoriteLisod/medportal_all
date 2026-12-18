@@ -3,12 +3,13 @@
 namespace backend\controllers;
 
 use common\components\video\VideoShare;
-use common\models\AuditLog;
+use Medportal\Core\Models\AuditLog;
 use Medportal\Netshare\Models\NetShare;
 use common\models\VideoSource;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Источники модуля «Видео процедур» (список — на странице модуля, блок _video): добавить, изменить, удалить, «Проверить доступ».
@@ -62,7 +63,7 @@ class VideoSourceController extends SecuredController
                 try {
                     $s->save(false);
                     $s->saveGroups($s->groupIdsInput);
-                    \backend\controllers\ListsController::saveBindings((array) $request->post('lists', []), $s->listScope()); // частые названия, врачи
+                    \Medportal\Core\Backend\ListsController::saveBindings((array) $request->post('lists', []), $s->listScope()); // частые названия, врачи
                     AuditLog::log('video_source', (string) $s->id, $isNew ? AuditLog::ACTION_CREATE : AuditLog::ACTION_UPDATE, ['title' => $s->title, 'path' => $s->path()]);
                     $tx->commit();
                 } catch (\Throwable $e) {
@@ -77,7 +78,7 @@ class VideoSourceController extends SecuredController
 
         return $this->render('form', [
             'model' => $s,
-            'groups' => \common\models\AccessGroup::find()->orderBy(['title' => SORT_ASC])->all(),
+            'groups' => \Medportal\Core\Models\AccessGroup::find()->orderBy(['title' => SORT_ASC])->all(),
             'disks' => VideoSource::disksAvailable() ? NetShare::options(false) : [],
         ]);
     }

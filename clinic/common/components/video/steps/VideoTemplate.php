@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\video\steps;
 
 use Medportal\Tasks;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\PatientEvent;
 use common\models\VideoRecord;
 

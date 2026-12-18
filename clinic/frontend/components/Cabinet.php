@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace frontend\components;
 
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleRegistry;
 
 /**
  * Кабинет сотрудника (spec/MODULES.md, раздел 5): страницы — обычные контроллеры frontend клиники (`/patient`, `/video`, `/pacs-study`…),

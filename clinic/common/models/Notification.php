@@ -33,7 +33,7 @@ class Notification extends ActiveRecord
     /** В БД тексты ошибок и причин пишутся кодами (Tr::store), на язык интерфейса их переводит Tr::out при выводе. */
     public function beforeSave($insert)
     {
-        \common\components\i18n\Tr::storeAttrs($this, ['error']);
+        \Medportal\Core\I18n\Tr::storeAttrs($this, ['error']);
 
         return parent::beforeSave($insert);
     }
@@ -153,7 +153,7 @@ class Notification extends ActiveRecord
     /** Оператор отменил сообщение в очереди. */
     public function cancel(): void
     {
-        $done = static::updateAll(['status' => self::FAILED, 'error' => \common\components\i18n\Tr::store(\common\components\i18n\Tr::src('Отменено оператором'))], ['id' => $this->id, 'status' => self::QUEUED]);
+        $done = static::updateAll(['status' => self::FAILED, 'error' => \Medportal\Core\I18n\Tr::store(\Medportal\Core\I18n\Tr::src('Отменено оператором'))], ['id' => $this->id, 'status' => self::QUEUED]);
         if ($done === 1 && ($step = $this->taskStepId()) !== null) {
             \common\components\notify\TaskMail::result($step, false, 'письмо отменено оператором');
         }

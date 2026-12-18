@@ -5,8 +5,8 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
-use common\components\i18n\Tr;
-use common\components\security\SecretBox;
+use Medportal\Core\I18n\Tr;
+use Medportal\Core\Security\SecretBox;
 use Medportal\PortalLink\Sync\AccessKey;
 use common\components\sync\PortalPublisher;
 use common\models\Patient;

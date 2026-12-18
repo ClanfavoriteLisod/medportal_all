@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\email;
 
-use common\components\mail\MailAccounts;
+use Medportal\Core\Mail\MailAccounts;
 use Medportal\PortalLink\Models\PortalServer;
 use Medportal\Common\I18n\PortalLang;
 use Medportal\Common\I18n\PortalText;

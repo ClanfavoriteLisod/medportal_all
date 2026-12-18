@@ -6,11 +6,11 @@ namespace common\components\export;
 
 use Medportal\Templates\Tpl\Tpl;
 use Medportal\Templates\Tpl\TplDoc;
-use common\components\mail\MailAccounts;
+use Medportal\Core\Mail\MailAccounts;
 use common\models\StudyExport;
 use common\models\StudyExportDocument;
 use common\models\StudyExportItem;
-use common\models\User;
+use Medportal\Core\Models\User;
 use Yii;
 
 /**

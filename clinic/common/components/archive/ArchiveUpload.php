@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\archive;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use Medportal\Pacs\PermanentFailure;
 use Medportal\Storage\StorageException;
 use Medportal\Storage\StorageInterface;

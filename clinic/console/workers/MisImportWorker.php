@@ -9,6 +9,7 @@ use common\models\MisImportState;
 use common\models\Branch;
 use Throwable;
 use Yii;
+use Medportal\Core\Worker\BaseWorker;
 
 /**
  * Воркер импорта карточек из МИС (А-19, Н-9): за один проход обходит все активные подразделения с включённым импортом

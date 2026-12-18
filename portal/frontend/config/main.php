@@ -18,7 +18,7 @@ $controllerMap = is_file(__DIR__ . '/controller-map.php') ? require __DIR__ . '/
 return [
     'id' => 'app-frontend',
     'basePath' => dirname(__DIR__),
-    'bootstrap' => ['log', \common\components\ops\MaintenanceGate::class], // режим обслуживания — 503 (spec/BACKUP-UPDATE.md, 1.3)
+    'bootstrap' => ['log', \Medportal\Core\Ops\MaintenanceGate::class], // режим обслуживания — 503 (spec/BACKUP-UPDATE.md, 1.3)
     'controllerNamespace' => 'frontend\controllers',
     'controllerMap' => $controllerMap,
     'modules' => $modules,

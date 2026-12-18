@@ -7,7 +7,7 @@ namespace frontend\blocks;
 
 use common\components\export\StudyExportService;
 use common\models\StudyExport;
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleRegistry;
 use frontend\components\PatientCard;
 use Yii;
 use yii\web\View;

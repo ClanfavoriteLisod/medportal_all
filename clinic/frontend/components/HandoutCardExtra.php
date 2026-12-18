@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace frontend\components;
 
 use common\components\patient\PatientCardExtra;
-use common\components\web\ViewScript;
+use Medportal\Core\Web\ViewScript;
 use common\models\Patient;
 use yii\web\View;
 

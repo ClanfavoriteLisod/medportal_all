@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\notify;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use Yii;
 use common\components\action\ActionException;
 use common\components\email\EmailQueue;

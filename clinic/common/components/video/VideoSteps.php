@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\video;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\components\worker\Steps;
 use common\components\worker\WorkerState;
 use common\models\VideoRecord;

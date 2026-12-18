@@ -3,9 +3,10 @@
 namespace backend\controllers;
 
 use common\models\MedadminPersonal;
-use common\models\User;
+use Medportal\Core\Models\User;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Личные мед.администраторы и помощники — списки модуля «Списки» (выбор здесь), закрепление помощников за администраторами — здесь. Доступ — право manageSystem (SecuredController).

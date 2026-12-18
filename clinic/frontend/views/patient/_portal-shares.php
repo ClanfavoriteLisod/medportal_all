@@ -14,7 +14,7 @@ use yii\helpers\Html;
     $clinic = \common\components\cabinet\GuestLinks::rows((int) $patient->id, $pacs['studies'] ?? []);
     $labels = \common\components\patient\EventText::labels($patient->id, array_merge(array_map(static fn ($x) => (string) $x['share']->study_uid, $clinic), array_map(static fn ($x) => (string) $x->study_uid, $shares)));
     ?>
-    <?php \common\components\web\ViewScript::js($this, '@frontend/assets/js/patient-qr.js'); // QR-коды ссылок (скрипт один и для входа в кабинет) ?>
+    <?php \Medportal\Core\Web\ViewScript::js($this, '@frontend/assets/js/patient-qr.js'); // QR-коды ссылок (скрипт один и для входа в кабинет) ?>
     <div data-pv-block="portal-shares">
     <?php if (!empty($clinic)): ?>
         <div class="card mb-3"><div class="card-body">

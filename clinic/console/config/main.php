@@ -16,7 +16,7 @@ return [
     'controllerNamespace' => 'console\controllers',
     // migrate: после миграций сбрасываются кеш схемы БД и RBAC (общий кеш приложений)
     'controllerMap' => [
-        'migrate' => \common\components\db\MigrateController::class,
+        'migrate' => \Medportal\Core\Db\MigrateController::class,
     ],
     'aliases' => [
         '@bower' => '@vendor/bower-asset',

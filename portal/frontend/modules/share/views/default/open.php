@@ -2,7 +2,7 @@
 // namespace frontend\modules\share\views\default
 
 use yii\helpers\Url;
-use common\components\web\ViewScript;
+use Medportal\Core\Web\ViewScript;
 
 /** @var yii\web\View $this */
 

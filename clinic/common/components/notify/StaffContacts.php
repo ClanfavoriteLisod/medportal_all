@@ -6,7 +6,7 @@ namespace common\components\notify;
 
 use Medportal\Ldap\Authenticator;
 use Medportal\Ldap\Directory;
-use common\models\User;
+use Medportal\Core\Models\User;
 use Yii;
 
 /**

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\models;
 
-use common\components\security\SecretBox;
+use Medportal\Core\Security\SecretBox;
 use yii\db\ActiveRecord;
 
 /**

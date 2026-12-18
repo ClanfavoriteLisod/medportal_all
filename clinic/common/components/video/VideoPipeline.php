@@ -5,13 +5,13 @@ declare(strict_types=1);
 
 namespace common\components\video;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use Medportal\Storage\Check;
 use Medportal\Storage\Registry;
 use common\models\PatientEvent;
 use common\models\VideoRecord;
-use common\components\media\Ffmpeg;
-use common\components\media\MediaException;
+use Medportal\Core\Media\Ffmpeg;
+use Medportal\Core\Media\MediaException;
 use Yii;
 
 /**
@@ -221,7 +221,7 @@ final class VideoPipeline
     }
 
     /**
-     * ffprobe (основа: common\components\media\Ffmpeg): формат, длительность, первая видео- и звуковая дорожки.
+     * ffprobe (основа: \Medportal\Core\Media\Ffmpeg): формат, длительность, первая видео- и звуковая дорожки.
      *
      * @return array{format: string, duration: float, video: ?array{codec: string, width: int, height: int, pix_fmt: string}, audio: ?array{codec: string}}
      */

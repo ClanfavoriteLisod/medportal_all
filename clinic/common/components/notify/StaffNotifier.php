@@ -8,7 +8,7 @@ use common\models\Patient;
 use common\models\PatientCabinet;
 use common\models\PatientStudyApproval;
 use common\models\StaffNotification;
-use common\models\User;
+use Medportal\Core\Models\User;
 use Yii;
 
 /**

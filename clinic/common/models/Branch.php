@@ -2,9 +2,9 @@
 
 namespace common\models;
 
-use common\components\AuditLogBehavior;
+use Medportal\Core\Audit\AuditLogBehavior;
 use Medportal\Mis\MisTypes;
-use common\components\security\SecretBox;
+use Medportal\Core\Security\SecretBox;
 use yii\db\ActiveRecord;
 
 /**

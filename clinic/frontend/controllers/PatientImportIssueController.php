@@ -7,7 +7,7 @@ use common\components\mis\PatientIdentityMatcher;
 use common\components\mis\PatientImportIssueActions;
 use common\components\mis\PatientImportIssueStore;
 use common\models\Branch;
-use common\models\User;
+use Medportal\Core\Models\User;
 use Yii;
 use yii\data\ArrayDataProvider;
 use yii\db\Query;

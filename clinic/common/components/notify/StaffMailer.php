@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace common\components\notify;
 
-use common\components\mail\MailAccounts;
+use Medportal\Core\Mail\MailAccounts;
 use common\components\email\EmailSender;
 use common\models\StaffNotification;
-use common\models\UserProfile;
-use common\components\qr\QrCode;
+use Medportal\Core\Models\UserProfile;
+use Medportal\Core\Qr\QrCode;
 use Yii;
 
 /**
@@ -31,8 +31,8 @@ final class StaffMailer
     {
         $rows = StaffNotification::find()->where(['email_status' => 'queued'])->orderBy(['id' => SORT_ASC])->limit($limit)->all();
         $sent = 0;
-        $sender = \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account');
-        $mailer = \common\components\mail\MailAccounts::forEmail();
+        $sender = \Medportal\Core\Mail\MailAccounts::sender('email.sender', 'notify.mail_account');
+        $mailer = \Medportal\Core\Mail\MailAccounts::forEmail();
         foreach ($rows as $n) {
             $to = StaffContacts::email((int) $n->user_id);
             if (!(bool) Yii::$app->settings->get('notify.staff_email') || $to === null) {
@@ -42,7 +42,7 @@ final class StaffMailer
             }
             if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
                 $n->email_status = 'failed';
-                $n->email_error = \common\components\i18n\Tr::src('Не задан корректный адрес отправителя (email.sender).');
+                $n->email_error = \Medportal\Core\I18n\Tr::src('Не задан корректный адрес отправителя (email.sender).');
                 $n->save(false);
                 continue;
             }
@@ -57,7 +57,7 @@ final class StaffMailer
                 $mv->params['mailTitle'] = $view['title'];
                 $mv->params['mailFooter'] = $view['foot'];
                 try {
-                    $ok = $mailer->compose(['html' => 'booklet-mail-html'], ['m' => $view['m'], 'qr' => $view['qr'], 'button' => $view['button']])->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($body)->send();
+                    $ok = $mailer->compose(['html' => 'booklet-mail-html'], ['m' => $view['m'], 'qr' => $view['qr'], 'button' => $view['button']])->setFrom(\Medportal\Core\Mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($body)->send();
                 } finally {
                     unset($mv->params['mailTitle'], $mv->params['mailFooter']);
                 }

@@ -4,10 +4,11 @@ namespace backend\controllers;
 
 use common\components\notify\StaffPrefs;
 use common\models\StaffNotification;
-use common\models\User;
+use Medportal\Core\Models\User;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Уведомления для IT: воркер завершил проход с ошибкой или молчит, нет связи с PACS, хранилищем, порталом, МИС и LDAP, мало места на диске,

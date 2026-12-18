@@ -113,7 +113,7 @@ final class WorkerJobList
                     [$no, $obj, $own] = WorkerOverview::numbered((int) $m['id'], 'пациент ' . \common\components\patient\PatientMoid::of((int) $m['patient_id']) . ($doc ? ' · документ' : ' · исследование'), $doc ? null : (string) $m['entity_key']);
 
                     return WorkerOverview::item($no, $obj, $status, $tone,
-                        \common\components\i18n\Tr::out((string) $m['detail']), (int) $m['created_at'], (int) $m['created_at'], 100, null, [], $own);
+                        \Medportal\Core\I18n\Tr::out((string) $m['detail']), (int) $m['created_at'], (int) $m['created_at'], 100, null, [], $own);
                 }, false];
 
             case 'portal-intake':

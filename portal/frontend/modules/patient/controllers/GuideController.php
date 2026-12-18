@@ -3,7 +3,7 @@
 namespace frontend\modules\patient\controllers;
 
 use Medportal\Common\Guide\Guide;
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleRegistry;
 use Yii;
 use yii\web\NotFoundHttpException;
 

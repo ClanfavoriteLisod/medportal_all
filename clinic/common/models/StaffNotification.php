@@ -30,7 +30,7 @@ class StaffNotification extends ActiveRecord
     /** В БД тексты ошибок и причин пишутся кодами (Tr::store), на язык интерфейса их переводит Tr::out при выводе. */
     public function beforeSave($insert)
     {
-        \common\components\i18n\Tr::storeAttrs($this, ['email_error']);
+        \Medportal\Core\I18n\Tr::storeAttrs($this, ['email_error']);
 
         return parent::beforeSave($insert);
     }

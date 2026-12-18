@@ -4,7 +4,7 @@
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
-/** @var common\models\User $user */
+/** @var \Medportal\Core\Models\User $user */
 /** @var array{default:string,channels:array<string,string>,kinds:list<array>,email:?string,email_global:bool} $prefs */
 /** @var int $unread */
 /** @var bool $self правит свои настройки */

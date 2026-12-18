@@ -66,9 +66,9 @@ $badge = [StudyExport::SENT => 'success', StudyExport::ERROR => 'danger', StudyE
     </div></div>
 </div>
 <?php
-\common\components\web\ViewScript::js($this, '@frontend/assets/js/live.js');
-\common\components\web\ViewScript::js($this, '@frontend/assets/js/steps-render.js');
-\common\components\web\ViewScript::js($this, '@frontend/assets/js/list-refresh.js', [
+\Medportal\Core\Web\ViewScript::js($this, '@frontend/assets/js/live.js');
+\Medportal\Core\Web\ViewScript::js($this, '@frontend/assets/js/steps-render.js');
+\Medportal\Core\Web\ViewScript::js($this, '@frontend/assets/js/list-refresh.js', [
     'id' => 'se-list', 'topic' => 'export', 'liveUrl' => \yii\helpers\Url::to(['/study-export/live-ticket']),
     'fastMs' => 1000 * max(1, min(60, (int) Yii::$app->settings->get('medadmin.refresh_seconds'))), 'slowMs' => 60000,
 ]);

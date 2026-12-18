@@ -29,7 +29,7 @@ class HistoryWorkerArchive extends ActiveRecord
     /** В БД тексты ошибок и причин пишутся кодами (Tr::store), на язык интерфейса их переводит Tr::out при выводе. */
     public function beforeSave($insert)
     {
-        \common\components\i18n\Tr::storeAttrs($this, ['error', 'upload_error', 'reason']);
+        \Medportal\Core\I18n\Tr::storeAttrs($this, ['error', 'upload_error', 'reason']);
 
         return parent::beforeSave($insert);
     }
@@ -42,7 +42,7 @@ class HistoryWorkerArchive extends ActiveRecord
     {
         $list = [];
         foreach (self::RETENTION_REASONS as $ru) {
-            $list[] = \common\components\i18n\Tr::codeOf($ru) ?? $ru;
+            $list[] = \Medportal\Core\I18n\Tr::codeOf($ru) ?? $ru;
             $list[] = $ru;
         }
 

@@ -33,7 +33,7 @@ $this->params['breadcrumbs'][] = $this->title;
     <?php foreach ($branches as $id => $name): $s = $states[$id] ?? null; ?>
         <div class="small <?= $s && $s->users_error ? 'text-danger' : 'text-muted' ?>">
             <?= Html::encode($name) ?>: <?= $s && $s->users_synced_at ? 'обновлено ' . date('d.m.Y H:i', (int) $s->users_synced_at) . ', записей ' . (int) $s->users_count : 'ещё не загружалось' ?>
-            <?= $s && $s->users_error ? ' — ошибка: ' . Html::encode(mb_strimwidth(\common\components\i18n\Tr::out($s->users_error), 0, 300, '…')) : '' ?>
+            <?= $s && $s->users_error ? ' — ошибка: ' . Html::encode(mb_strimwidth(\Medportal\Core\I18n\Tr::out($s->users_error), 0, 300, '…')) : '' ?>
         </div>
     <?php endforeach; ?>
 

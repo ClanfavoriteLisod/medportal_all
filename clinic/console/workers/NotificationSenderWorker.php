@@ -8,6 +8,7 @@ use Medportal\Sms\Sender;
 use common\models\Notification;
 use common\models\Patient;
 use Yii;
+use Medportal\Core\Worker\BaseWorker;
 
 /**
  * Воркер отправки уведомлений пациентам: один на оба канала. Берёт из очереди (таблица notification) сообщения, которым пора уйти,

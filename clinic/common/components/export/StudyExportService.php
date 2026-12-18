@@ -9,7 +9,7 @@ use Medportal\Tasks;
 use common\components\action\ActionException;
 use common\components\export\steps\ExportDocsStep;
 use common\components\export\steps\StudyExportTemplate;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\components\notify\StaffContacts;
 use common\components\pacs\PacsStudyFinder;
 use Medportal\Storage\Registry;
@@ -19,8 +19,8 @@ use common\models\PatientMisCard;
 use common\models\StudyExport;
 use common\models\StudyExportDocument;
 use common\models\StudyExportItem;
-use common\models\User;
-use common\modules\ModuleRegistry;
+use Medportal\Core\Models\User;
+use Medportal\Core\Modules\ModuleRegistry;
 use Yii;
 
 /**
@@ -202,7 +202,7 @@ final class StudyExportService
      */
     public static function recipients(int $userId): array
     {
-        $ids = array_unique(array_merge([$userId], \common\components\rbac\AccessGroups::roleUserIds('study_export.create')));
+        $ids = array_unique(array_merge([$userId], \Medportal\Core\Rbac\AccessGroups::roleUserIds('study_export.create')));
         $mails = (new \yii\db\Query())->select(['email', 'user_id'])->from('{{%staff_contact}}')->where(['user_id' => $ids])->andWhere(['<>', 'email', ''])->indexBy('user_id')->column();
         $out = [];
         foreach (User::find()->where(['id' => array_keys($mails)])->all() as $u) {

@@ -9,7 +9,7 @@ use common\models\MisUser;
 use common\models\Patient;
 use common\models\PatientMisCard;
 use common\models\StaffBranchId;
-use common\models\User;
+use Medportal\Core\Models\User;
 
 /**
  * Ответственные администраторы пациента. Администратор — свойство карточки в МИС подразделения (admin_staff_id),

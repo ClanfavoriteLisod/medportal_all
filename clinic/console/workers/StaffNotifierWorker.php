@@ -6,6 +6,7 @@ use common\components\notify\StaffContacts;
 use common\components\notify\StaffMailer;
 use common\components\notify\StaffMonitor;
 use Yii;
+use Medportal\Core\Worker\BaseWorker;
 
 /**
  * Воркер staff-notifier: уведомления сотрудникам. На каждом проходе — проверки для IT (StaffMonitor), отправка писем (StaffMailer);

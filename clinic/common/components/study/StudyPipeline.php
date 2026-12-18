@@ -221,8 +221,8 @@ final class StudyPipeline
     {
         // «хранилище выключено»: текст начинается с OFF_PREFIX или лежит в БД кодом (Tr::store) — прежний текст (до 2026-12-02) или нынешний
         $off = \Medportal\Storage\Registry::isOffMessage($error) || ($error !== null && in_array($error, array_filter([
-            \common\components\i18n\Tr::codeOf(\common\components\i18n\Tr::src('Хранилище выключено: активного профиля нет. Включите профиль в backend → Хранилище («Сделать активным»).')),
-            \common\components\i18n\Tr::codeOf(\common\components\i18n\Tr::src('Хранилище выключено: для этого назначения хранилище не выбрано (backend → Хранилища → Назначения).')),
+            \Medportal\Core\I18n\Tr::codeOf(\Medportal\Core\I18n\Tr::src('Хранилище выключено: активного профиля нет. Включите профиль в backend → Хранилище («Сделать активным»).')),
+            \Medportal\Core\I18n\Tr::codeOf(\Medportal\Core\I18n\Tr::src('Хранилище выключено: для этого назначения хранилище не выбрано (backend → Хранилища → Назначения).')),
         ]), true));
         if (!$off) {
             return $error;
@@ -232,7 +232,7 @@ final class StudyPipeline
             return \Yii::t('medadmin', 'Хранилище выключено. Обратитесь в IT.');
         }
 
-        return $error === null ? null : \common\components\i18n\Tr::out($error);
+        return $error === null ? null : \Medportal\Core\I18n\Tr::out($error);
     }
 
     /** Первая найденная причина ошибки по шагам (для вывода под цепочкой). */

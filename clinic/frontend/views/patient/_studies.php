@@ -22,7 +22,7 @@ use yii\helpers\Html;
         <?php if (!$pacs['configured']): ?>
             <div class="card"><div class="card-body text-muted"><?= Yii::t('medadmin', 'Подключение к PACS не настроено (backend → Интеграции → PACS).') ?></div></div>
         <?php elseif ($pacs['error'] !== null): ?>
-            <div class="card"><div class="card-body text-danger"><?= Html::encode(\common\components\i18n\Tr::out($pacs['error'])) ?></div></div>
+            <div class="card"><div class="card-body text-danger"><?= Html::encode(\Medportal\Core\I18n\Tr::out($pacs['error'])) ?></div></div>
         <?php elseif ($pacs['studies'] === []): ?>
             <div class="card"><div class="card-body text-muted"><?= Yii::t('medadmin', 'Исследований не найдено.') ?></div></div>
         <?php else: ?>

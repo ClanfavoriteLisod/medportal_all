@@ -8,7 +8,7 @@ use common\models\Branch;
 use common\models\MisImportState;
 use common\models\MisUser;
 use common\models\StaffBranchId;
-use common\models\User;
+use Medportal\Core\Models\User;
 use Yii;
 use Medportal\Mis\MisSourceInterface;
 

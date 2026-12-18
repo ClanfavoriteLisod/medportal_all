@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\worker;
 
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleRegistry;
 use Yii;
 
 /**
@@ -103,7 +103,7 @@ final class WorkerBoard
             $out['groups'][$code]['items'][] = $it;
         }
         // устаревшие: запись о воркере есть, а в этой версии его нет (убран или переименован) — службу отключить, запись убрать («Убрать из списка»)
-        $registry = $registry ?? \common\components\worker\WorkerRegistry::all();
+        $registry = $registry ?? \Medportal\Core\Worker\WorkerRegistry::all();
         foreach ($states as $name => $row) {
             if (isset($catalog[$name]) || isset($registry[$name])) {
                 continue;

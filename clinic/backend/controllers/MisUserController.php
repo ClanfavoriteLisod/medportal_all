@@ -6,14 +6,15 @@ use common\components\mis\MisUserSyncService;
 use common\models\Branch;
 use common\models\MisImportState;
 use common\models\MisUser;
-use common\models\AuditLog;
+use Medportal\Core\Models\AuditLog;
 use common\models\StaffBranchId;
-use common\models\User;
+use Medportal\Core\Models\User;
 use Yii;
 use yii\data\ActiveDataProvider;
 use yii\helpers\ArrayHelper;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Пользователи МИС подразделений (справочник, обновляется раз в сутки командой/воркером) и их сопоставление с учётными

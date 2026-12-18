@@ -5,6 +5,7 @@ namespace frontend\controllers;
 use frontend\components\Cabinet;
 use Yii;
 use yii\filters\AccessControl;
+use Medportal\Core\Frontend\SecuredController;
 
 /**
  * Базовый контроллер страниц кабинета сотрудника (spec/MODULES.md, раздел 5; `/patient`, `/video`, `/pacs-study`…): поверх общего правила
@@ -107,7 +108,7 @@ abstract class StaffController extends SecuredController
         }
         $this->view->registerCss((string) file_get_contents(Yii::getAlias('@frontend/assets/css/medadmin.css')));
 
-        \common\components\web\ViewScript::js($this->view, '@frontend/assets/js/toasts.js');
+        \Medportal\Core\Web\ViewScript::js($this->view, '@frontend/assets/js/toasts.js');
 
         return true;
     }

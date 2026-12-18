@@ -3,7 +3,7 @@
 namespace common\components\study;
 
 use common\components\archive\ArchiveRemoval;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\Patient;
 use Yii;
 

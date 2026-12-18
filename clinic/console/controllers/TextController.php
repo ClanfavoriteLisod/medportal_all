@@ -2,7 +2,7 @@
 
 namespace console\controllers;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use Yii;
 use yii\console\Controller;
 use yii\console\ExitCode;

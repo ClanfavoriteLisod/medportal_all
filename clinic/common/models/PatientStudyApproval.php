@@ -2,7 +2,7 @@
 
 namespace common\models;
 
-use common\components\AuditLogBehavior;
+use Medportal\Core\Audit\AuditLogBehavior;
 use yii\db\ActiveRecord;
 
 /**

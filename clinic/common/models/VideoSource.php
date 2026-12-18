@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\models;
 
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleRegistry;
 use Yii;
 use yii\db\ActiveRecord;
 use yii\db\Query;

@@ -26,12 +26,12 @@ use yii\helpers\Url;
             <div class="input-group input-group-sm mb-1"><span class="input-group-text">+380</span>
                 <?= Html::input('tel', 'notify_phone', PhoneNumber::toLocal($cab->notify_phone), ['class' => 'form-control', 'autocomplete' => 'off', 'inputmode' => 'numeric', 'placeholder' => '501234567', 'maxlength' => 13, 'data-phone-ua' => true]) ?></div>
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Только номер Украины: код +380 уже стоит, введите 9 цифр (например, 501234567).') ?></div>
-            <?php \common\components\web\ViewScript::js($this, '@frontend/assets/js/phone-input.js'); ?>
+            <?php \Medportal\Core\Web\ViewScript::js($this, '@frontend/assets/js/phone-input.js'); ?>
             <div class="form-text mb-2"><?= Yii::t('medadmin', 'Отдельный номер только для уведомлений; его также может указать сам пациент на портале.') ?></div>
             <label class="form-label"><?= Yii::t('medadmin', 'E-mail для писем') ?></label>
             <?= Html::hiddenInput('emails_form', 1) ?>
             <?php $misFrom = null; ?>
-            <?php \common\components\web\ViewScript::js($this, '@frontend/assets/js/email-switch.js', ['yes' => Yii::t('medadmin', 'да'), 'no' => Yii::t('medadmin', 'нет'), 'url' => Url::to(['cabinet/email-set', 'id' => $patient->id])]); ?>
+            <?php \Medportal\Core\Web\ViewScript::js($this, '@frontend/assets/js/email-switch.js', ['yes' => Yii::t('medadmin', 'да'), 'no' => Yii::t('medadmin', 'нет'), 'url' => Url::to(['cabinet/email-set', 'id' => $patient->id])]); ?>
             <div class="table-responsive mb-2"><table class="table table-sm align-middle mb-0 border">
                 <?php if ($cab->emails() !== []): ?>
                 <thead class="small text-muted"><tr>

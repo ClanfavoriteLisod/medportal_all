@@ -37,7 +37,7 @@ foreach ($q['counts'] ?? [] as [$label, $n, $t]) {
         <?php endif; ?>
         <?php if ($row !== null && $row['last_error']): ?>
             <?php $fresh = $h === WorkerState::FAILING; // ошибка прошла, если после неё были удачные проходы ?>
-            <div class="mb-2 small"><?= $fresh ? '' : '<span class="text-muted">Последняя ошибка (после неё проходы идут без ошибок):</span> ' ?><span class="<?= $fresh ? 'text-danger' : 'text-muted' ?>"><?= Html::encode(\common\components\i18n\Tr::out((string) $row['last_error'])) ?></span> <span class="text-muted">— <?= WorkerState::agoTag((int) $row['last_error_at'], $now) ?></span></div>
+            <div class="mb-2 small"><?= $fresh ? '' : '<span class="text-muted">Последняя ошибка (после неё проходы идут без ошибок):</span> ' ?><span class="<?= $fresh ? 'text-danger' : 'text-muted' ?>"><?= Html::encode(\Medportal\Core\I18n\Tr::out((string) $row['last_error'])) ?></span> <span class="text-muted">— <?= WorkerState::agoTag((int) $row['last_error_at'], $now) ?></span></div>
         <?php endif; ?>
         <?php foreach ($it['commands'] as $cmd): ?>
             <div class="ws-cmd mb-1"><code><?= Html::encode($cmd) ?></code> <button type="button" class="btn btn-sm btn-outline-secondary py-0 ws-copy" data-copy="<?= Html::encode($cmd) ?>">копировать</button></div>

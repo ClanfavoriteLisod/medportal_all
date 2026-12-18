@@ -2,7 +2,8 @@
 
 namespace common\models;
 
-use common\components\lists\Lists;
+use Medportal\Core\Lists\Lists;
+use Medportal\Core\Models\User;
 
 /**
  * Личные мед.администраторы: список «Личные мед.администраторы» (модуль «Списки», слот staff.personal_admins) среди мед.администраторов.
@@ -26,7 +27,7 @@ final class MedadminPersonal
      */
     public static function medadminIds(): array
     {
-        return \common\components\rbac\AccessGroups::roleUserIds('accessMedadmin', 'manageSystem');
+        return \Medportal\Core\Rbac\AccessGroups::roleUserIds('accessMedadmin', 'manageSystem');
     }
 
     /** Мед.администраторы, активные и помеченные как личные: [id => ФИО]. */

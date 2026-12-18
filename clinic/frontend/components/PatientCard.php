@@ -143,7 +143,7 @@ final class PatientCard
     /** Документы пациента (пакет documents; модуль выключен — пусто): вкладка «Документы» и колонки «Документы» исследований и видео. @return \Medportal\Documents\Models\Document[] */
     public function documents(): array
     {
-        return $this->once('documents', fn () => \common\modules\ModuleRegistry::isEnabled('document') ? \Medportal\Documents\Finder::forPatient($this->pid()) : []);
+        return $this->once('documents', fn () => \Medportal\Core\Modules\ModuleRegistry::isEnabled('document') ? \Medportal\Documents\Finder::forPatient($this->pid()) : []);
     }
 
     /**

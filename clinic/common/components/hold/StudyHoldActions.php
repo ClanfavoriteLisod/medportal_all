@@ -6,7 +6,7 @@ namespace common\components\hold;
 
 use common\components\action\ActionException;
 use common\components\hold\steps\HoldWaitStep;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\StudyArchive;
@@ -27,7 +27,7 @@ final class StudyHoldActions
      */
     public static function holdFor(Patient $patient, array $st, ?int $userId): bool
     {
-        if (!\common\modules\ModuleRegistry::isEnabled('study_hold')) {
+        if (!\Medportal\Core\Modules\ModuleRegistry::isEnabled('study_hold')) {
             return false;
         }
         $iuid = (string) $st['study_iuid'];

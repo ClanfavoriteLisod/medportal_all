@@ -3,6 +3,7 @@
 namespace frontend\controllers;
 
 use Yii;
+use Medportal\Core\Frontend\SecuredController;
 
 /**
  * Стартовая страница сайта клиники (адрес «/» и «site/index»). Сотрудник с кабинетом сразу попадает

@@ -40,7 +40,7 @@ class Document extends ActiveRecord
     {
         // тип из списка клиники — подпись, присланная с документом (на языке пациента); встроенные — словарь портала
         $own = $this->type_labels !== null && $this->type_labels !== '' ? json_decode((string) $this->type_labels, true) : null;
-        if (is_array($own) && ($t = \common\components\lists\Lists::translate(array_map('strval', $own))) !== '') {
+        if (is_array($own) && ($t = \Medportal\Core\Lists\Lists::translate(array_map('strval', $own))) !== '') {
             return $t;
         }
 

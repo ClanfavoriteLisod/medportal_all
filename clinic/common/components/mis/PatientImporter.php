@@ -495,7 +495,7 @@ final class PatientImporter
     /** Адрес почты в карточке МИС изменился — адреса для писем в кабинете пациента следуют за МИС (модуль «Кабинет пациента»). */
     private function emailChanged(int $patientId): void
     {
-        if (!class_exists(\common\components\cabinet\CabinetActions::class) || !\common\modules\ModuleRegistry::isEnabled('cabinet')) {
+        if (!class_exists(\common\components\cabinet\CabinetActions::class) || !\Medportal\Core\Modules\ModuleRegistry::isEnabled('cabinet')) {
             return;
         }
         try {

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Меню backend клиники поверх backend/config/menu.php основы (формат — common\components\web\NavMenu).
+ * Меню backend клиники поверх backend/config/menu.php основы (формат — \Medportal\Core\Web\NavMenu).
  */
 return [
     'system' => [

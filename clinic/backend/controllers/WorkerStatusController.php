@@ -8,6 +8,7 @@ use common\components\worker\WorkerOverview;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\Response;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Воркеры и очереди для системного оператора: жив ли каждый воркер, когда был последний проход, что у него в очереди и что сломалось.
@@ -40,7 +41,7 @@ class WorkerStatusController extends SecuredController
             throw new MethodNotAllowedHttpException('Только POST.');
         }
         $name = (string) Yii::$app->request->post('name');
-        if ($name !== '' && !isset(WorkerOverview::catalog()[$name]) && !isset(\common\components\worker\WorkerRegistry::all()[$name])) {
+        if ($name !== '' && !isset(WorkerOverview::catalog()[$name]) && !isset(\Medportal\Core\Worker\WorkerRegistry::all()[$name])) {
             Yii::$app->db->createCommand()->delete('{{%worker_state}}', ['name' => $name])->execute();
             Yii::$app->session->setFlash('success', 'Устаревший воркер «' . $name . '» убран из списка. Если его служба ещё включена, он появится снова — отключите службу.');
         }
@@ -81,7 +82,7 @@ class WorkerStatusController extends SecuredController
         $op = (string) $r->post('op');
         try {
             $message = WorkerJobs::apply($worker, $id, $op);
-            \common\models\AuditLog::log('worker_job', $id, \common\models\AuditLog::ACTION_RUN, ['worker_job' => [$worker, $op]]);
+            \Medportal\Core\Models\AuditLog::log('worker_job', $id, \Medportal\Core\Models\AuditLog::ACTION_RUN, ['worker_job' => [$worker, $op]]);
 
             return ['ok' => true, 'message' => $message];
         } catch (\RuntimeException $e) {
@@ -96,7 +97,7 @@ class WorkerStatusController extends SecuredController
         return [
             'board' => \common\components\worker\WorkerBoard::build(WorkerOverview::catalog(), WorkerOverview::states(), $now),
             'queues' => WorkerOverview::queues($now),
-            'maintenance' => \common\components\ops\Maintenance::state(),
+            'maintenance' => \Medportal\Core\Ops\Maintenance::state(),
             'maintenanceOff' => \common\components\worker\WorkerBoard::maintenanceOffCommand(),
             'now' => $now,
         ];

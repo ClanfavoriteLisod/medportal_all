@@ -7,7 +7,7 @@ namespace common\components\export\steps;
 use Medportal\Tasks;
 use common\components\export\StudyExportLink;
 use common\components\export\StudyExportService;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use Medportal\Storage\Registry;
 use common\models\PatientEvent;
 use common\models\StudyExport;

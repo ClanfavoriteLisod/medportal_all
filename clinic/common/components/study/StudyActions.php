@@ -7,7 +7,7 @@ namespace common\components\study;
 use common\components\action\ActionException;
 use common\components\archive\ArchiveRemoval;
 use common\components\archive\ArchiveRetention;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\components\pacs\PacsStudyFinder;
 use Medportal\Storage\Check;
 use Medportal\Storage\Registry;

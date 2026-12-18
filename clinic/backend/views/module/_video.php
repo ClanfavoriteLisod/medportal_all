@@ -5,11 +5,11 @@ use common\models\VideoSource;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
-/** @var common\modules\AppModule $module */
+/** @var \Medportal\Core\Modules\AppModule $module */
 /** @var bool $enabled */
 
 $sources = VideoSource::find()->orderBy(['title' => SORT_ASC])->all();
-$groupTitles = \common\models\AccessGroup::find()->select(['title', 'id'])->indexBy('id')->column();
+$groupTitles = \Medportal\Core\Models\AccessGroup::find()->select(['title', 'id'])->indexBy('id')->column();
 $check = Yii::$app->session->getFlash('video-check');
 $fmt = Yii::$app->formatter;
 $icon = ['ok' => '<span class="text-success">✓</span>', 'warn' => '<span class="text-warning">!</span>', 'fail' => '<span class="text-danger">✗</span>'];

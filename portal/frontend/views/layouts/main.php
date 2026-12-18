@@ -8,15 +8,15 @@ use yii\widgets\Breadcrumbs;
 /** @var yii\web\View $this */
 /** @var string $content */
 
-\frontend\assets\AppAsset::register($this);
+\Medportal\Core\Frontend\AppAsset::register($this);
 
 $route = Yii::$app->controller->id . '/' . Yii::$app->controller->action->id;
 
 // Тема интерфейса — из профиля пользователя (БД), см. User::currentTheme().
 // Ставится сервером прямо в <html>, поэтому страница приходит сразу в нужной
 // теме: без мигания светлой и без зависимости от JS/localStorage.
-$theme = \common\models\User::currentTheme();
-$isDark = $theme === \common\models\UserProfile::THEME_DARK;
+$theme = \Medportal\Core\Models\User::currentTheme();
+$isDark = $theme === \Medportal\Core\Models\UserProfile::THEME_DARK;
 
 /** Пункт бокового меню; активный подсвечивается по точному маршруту. */
 $navLink = static function (string $label, string $url, string $exactRoute) use ($route): string {
@@ -69,7 +69,7 @@ $this->beginPage();
             </button>
             &nbsp;·&nbsp;
         <?php endif; ?>
-        <?php foreach (\common\models\User::availableLanguages() as $langCode => $langLabel): ?>
+        <?php foreach (\Medportal\Core\Models\User::availableLanguages() as $langCode => $langLabel): ?>
             <?php if ($langCode === Yii::$app->language): ?>
                 <strong><?= Html::encode(substr($langCode, 0, 2)) ?></strong>
             <?php else: ?>
@@ -77,7 +77,7 @@ $this->beginPage();
             <?php endif; ?>
         <?php endforeach; ?>
         <?php if (!Yii::$app->user->isGuest): ?>
-            <?= \common\components\rbac\ViewAs::switcher() ?>
+            <?= \Medportal\Core\Rbac\ViewAs::switcher() ?>
             &nbsp;·&nbsp;<?= Html::encode(Yii::$app->user->identity->displayName) ?>
             &nbsp;·&nbsp;<?= Html::a(Yii::t('app', 'Выйти'), ['/site/logout'], ['data-method' => 'post']) ?>
         <?php endif; ?>

@@ -4,6 +4,7 @@ namespace console\workers;
 
 use common\components\health\SystemMetrics;
 use Yii;
+use Medportal\Core\Worker\BaseWorker;
 
 /**
  * Следит за сервером: диски (системный, диск данных, каталоги PACS), память, подкачка, нагрузка. Раз в минуту пишет снимок

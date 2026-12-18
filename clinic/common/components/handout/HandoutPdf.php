@@ -5,8 +5,8 @@ declare(strict_types=1);
 
 namespace common\components\handout;
 
-use common\components\pdf\HtmlPdf;
-use common\components\pdf\PdfException;
+use Medportal\Core\Pdf\HtmlPdf;
+use Medportal\Core\Pdf\PdfException;
 use common\models\Patient;
 use Yii;
 use Medportal\Templates\HandoutException;

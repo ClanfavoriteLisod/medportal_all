@@ -9,6 +9,7 @@ use Symfony\Component\Process\Process;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Серверы PACS (dcm4chee 2.x): их может быть несколько (на время переезда и дальше). У каждого — строка подключения, пользователь только на чтение,

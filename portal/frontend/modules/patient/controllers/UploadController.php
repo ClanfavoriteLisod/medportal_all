@@ -2,7 +2,7 @@
 
 namespace frontend\modules\patient\controllers;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\components\portal\PatientAuth;
 use Medportal\Storage\MultipartStorageInterface;
 use Medportal\Storage\Registry;
@@ -105,7 +105,7 @@ class UploadController extends SecuredController
         $u = new PatientUpload([
             'upload_uid' => $uid, 'patient_id' => $patient->id, 'kind' => $v['kind'], 'status' => UploadStatus::CREATED, 'filename' => $v['safeName'], 'size' => $v['size'],
             'doc_type' => $v['doc_type'], 'doc_date' => $v['date'], 'comment' => $v['comment'], 'modality' => $v['modality'], 'clinic_name' => $v['clinic'],
-            'content_type' => $v['contentType'], 'archive_password' => $v['password'] !== null ? \common\components\security\SecretBox::encrypt($v['password']) : null, 'storage_key' => $key, 'storage_code' => $profile->code,
+            'content_type' => $v['contentType'], 'archive_password' => $v['password'] !== null ? \Medportal\Core\Security\SecretBox::encrypt($v['password']) : null, 'storage_key' => $key, 'storage_code' => $profile->code,
             'multipart_id' => $multipartId, 'part_size' => $multipartId !== null ? $partSize : null, 'expires_at' => $expires, 'created_at' => $now, 'updated_at' => $now,
         ]);
         $u->save(false);
@@ -124,7 +124,7 @@ class UploadController extends SecuredController
         $u->modality = $v['modality'];
         $u->clinic_name = $v['clinic'];
         if ($v['password'] !== null) {
-            $u->archive_password = \common\components\security\SecretBox::encrypt($v['password']);
+            $u->archive_password = \Medportal\Core\Security\SecretBox::encrypt($v['password']);
         }
         $u->expires_at = $now + max(1, (int) Yii::$app->settings->get('portal_intake.file.resume_hours')) * 3600;
         $u->updated_at = $now;
@@ -269,7 +269,7 @@ class UploadController extends SecuredController
 
             return $this->redirect(['index']);
         }
-        $u->archive_password = \common\components\security\SecretBox::encrypt($pw);
+        $u->archive_password = \Medportal\Core\Security\SecretBox::encrypt($pw);
         if ($u->status === UploadStatus::REJECTED) {
             $u->status = UploadStatus::UPLOADED; // клиника заберёт заново и проверит с паролем
             $u->reason = null;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace common\models;
 
 use yii\db\ActiveRecord;
+use Medportal\Core\Models\User;
 
 /**
  * Выгрузка исследований пациента для описания (spec/STUDY-EXPORT.md). Обрабатывает воркер study-export (StudyExportService).

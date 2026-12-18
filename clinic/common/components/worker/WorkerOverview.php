@@ -272,6 +272,6 @@ final class WorkerOverview
 
     public static function item(string $id, string $object, string $status, string $tone, string $detail, ?int $since, ?int $finished, ?int $progress, ?string $error, array $actions = [], ?int $ref = null): array
     {
-        return ['id' => $id, 'object' => $object, 'status' => $status, 'tone' => $tone, 'detail' => $detail, 'since' => $since, 'finished' => $finished, 'progress' => $progress, 'error' => $error === null ? null : \common\components\i18n\Tr::out($error), 'actions' => $actions, 'ref' => $ref];
+        return ['id' => $id, 'object' => $object, 'status' => $status, 'tone' => $tone, 'detail' => $detail, 'since' => $since, 'finished' => $finished, 'progress' => $progress, 'error' => $error === null ? null : \Medportal\Core\I18n\Tr::out($error), 'actions' => $actions, 'ref' => $ref];
     }
 }

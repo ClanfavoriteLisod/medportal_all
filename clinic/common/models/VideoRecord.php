@@ -7,6 +7,7 @@ namespace common\models;
 
 use Yii;
 use yii\db\ActiveRecord;
+use Medportal\Core\Models\User;
 
 /**
  * Запись видео процедуры (spec/MODULES.md, 7.2): файл из общей папки (источник), привязанный к пациенту вручную в окне «Додати відео».

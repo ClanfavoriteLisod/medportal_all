@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace console\workers;
 
 use common\components\hold\StudyHoldSheetCheck;
+use Medportal\Core\Worker\BaseWorker;
 
 /**
  * study-hold-sheet — таблица врачей Google Sheets → разрешения на выдачу (модуль study_hold, spec/STUDY-HOLD.md).

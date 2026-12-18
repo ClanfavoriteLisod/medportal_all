@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\hold;
 
 use common\components\pacs\PacsStudyFinder;
-use common\modules\ModuleRegistry;
+use Medportal\Core\Modules\ModuleRegistry;
 use Yii;
 
 /**

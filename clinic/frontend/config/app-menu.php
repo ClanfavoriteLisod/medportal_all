@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Меню frontend клиники поверх frontend/config/menu.php основы (формат — common\components\web\NavMenu):
+ * Меню frontend клиники поверх frontend/config/menu.php основы (формат — \Medportal\Core\Web\NavMenu):
  * разделы кабинета сотрудника из MedadminMenu — одно меню для всех, пункты по правам; «Главная» сотруднику с кабинетом не нужна.
  * У «Файлы от пациентов» — счётчик ждущих решения, у «Проблемные карточки МИС» — на проверке.
  */

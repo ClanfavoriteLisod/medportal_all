@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
-use common\components\mail\MailAccounts;
+use Medportal\Core\Mail\MailAccounts;
 use common\components\handout\Handout;
 use common\components\handout\HandoutDoc;
 use Medportal\Templates\HandoutException;
 use common\components\handout\HandoutPdf;
 use Medportal\Templates\Tpl\TplDoc;
 use Medportal\Common\I18n\PortalLang;
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\models\Notification;
 use common\models\Patient;
 use common\models\PatientEvent;
@@ -190,20 +190,20 @@ final class BookletMail
      */
     private static function send(string $to, string $subject, TplDoc $tpl, string $lang, ?array $file = null, array $extra = []): array
     {
-        $sender = \common\components\mail\MailAccounts::sender('email.sender', 'notify.mail_account');
+        $sender = \Medportal\Core\Mail\MailAccounts::sender('email.sender', 'notify.mail_account');
         if ($sender === '' || filter_var($sender, FILTER_VALIDATE_EMAIL) === false) {
             return ['ok' => false, 'error' => Tr::src('Не задан корректный адрес отправителя (email.sender).'), 'fileTransport' => false];
         }
         if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {
             return ['ok' => false, 'error' => Tr::src('Некорректный адрес получателя.'), 'fileTransport' => false];
         }
-        $mailer = \common\components\mail\MailAccounts::forEmail();
+        $mailer = \Medportal\Core\Mail\MailAccounts::forEmail();
         $toFile = (bool) ($mailer->useFileTransport ?? false);
         $mark = count(Yii::getLogger()->messages);
         try {
             $msg = $mailer->compose();
             $msg->setHtmlBody($tpl->renderer($lang, ['embed' => static fn (string $data, string $mime, string $name): string => $msg->embedContent($data, ['fileName' => $name, 'contentType' => $mime])])->mail());
-            $msg->setFrom(\common\components\mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($tpl->renderer($lang)->text());
+            $msg->setFrom(\Medportal\Core\Mail\MailAccounts::from($sender, 'notify.mail_account'))->setTo($to)->setSubject($subject)->setTextBody($tpl->renderer($lang)->text());
             if ($file !== null) { // текст и ссылка — в самом письме, буклет — ещё и файлом
                 $msg->attachContent($file['data'], ['fileName' => $file['name'], 'contentType' => $file['mime']]);
             }

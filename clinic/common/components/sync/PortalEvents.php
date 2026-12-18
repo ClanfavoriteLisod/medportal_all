@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace common\components\sync;
 
-use common\components\i18n\Tr;
+use Medportal\Core\I18n\Tr;
 use common\components\patient\PatientMergeWorkflow;
 use common\components\patient\PatientMergeOperationStore;
-use common\models\AuditLog;
+use Medportal\Core\Models\AuditLog;
 use common\models\Patient;
 use common\models\PatientStudyApproval;
 use Medportal\PortalLink\Models\PortalServer;

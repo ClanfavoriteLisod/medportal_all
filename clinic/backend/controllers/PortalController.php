@@ -10,6 +10,7 @@ use Symfony\Component\Process\Process;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;
 use yii\web\NotFoundHttpException;
+use Medportal\Core\Backend\SecuredController;
 
 /**
  * Связь с порталом пациента: адрес, номер ключа и секрет HMAC (хранится зашифрованным, в форме не показывается), проверка связи, очередь команд.

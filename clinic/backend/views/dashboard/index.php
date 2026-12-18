@@ -1,12 +1,12 @@
 <?php
 // namespace backend\views\dashboard
 
-use common\models\AuditLog;
+use Medportal\Core\Models\AuditLog;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
 /** @var array $stats usersTotal, usersActive, usersLdap, roles */
-/** @var common\models\AuditLog[] $recentLogs */
+/** @var \Medportal\Core\Models\AuditLog[] $recentLogs */
 
 $this->title = Yii::t('app', 'Панель управления');
 $this->params['breadcrumbs'][] = $this->title;
