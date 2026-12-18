@@ -7,6 +7,7 @@ use yii\helpers\Html;
 /** @var array<int,common\models\Branch> $branches */
 /** @var array<int,array{staff_id:?string,user:?common\models\User,name:?string,mapped:bool}> $cardAdmins администратор по id карточки */
 /** @var common\models\PatientMisCard[] $cards */
+/** @var array|null $cardChanges история изменений карточек МИС (PatientCard::cardChanges()), null — нет права patient.history */
 /** @var common\models\PatientMisCard[] $archiveCards карточки архивных МИС (старая МИС подразделения): только показ, на профиль не влияют */
 /** @var array $events история действий: ['cabinet'|'study'|'upload'|'doc' => ...] (PatientEvent::forPatient) */
 /** @var int $me ИД текущего сотрудника */
@@ -92,6 +93,9 @@ use yii\helpers\Html;
                     </tbody>
                 </table>
             </div></div>
+            <?php if (!empty($cardChanges['rows'])): ?>
+                <?= $this->render('_card-changes', ['changes' => $cardChanges, 'branches' => $branches]) ?>
+            <?php endif; ?>
         </div>
     </div>
     </div>

@@ -89,7 +89,9 @@ final class PatientImportIssueActions
     private static function apply(array $issue, array $decision): void
     {
         Branch::resetMainIdsCache();
-        $result = (new PatientImporter(new DbPatientRepository(), Branch::mainIds()))->import([$issue['record']], true, $decision);
+        $repo = new DbPatientRepository();
+        $repo->source = 'decision'; // история изменений карточки (spec/PATIENT-CARD-HISTORY.md)
+        $result = (new PatientImporter($repo, Branch::mainIds()))->import([$issue['record']], true, $decision);
         if ($result['errors'] !== []) {
             $error = preg_replace('/^[^:]*\)\: /u', '', (string) $result['errors'][0]);
             throw new \RuntimeException(Yii::t('medadmin', 'Не применено: {error}', ['error' => $error]));

@@ -20,6 +20,7 @@ final class MisArchiveImport
 {
     public function __construct(private DbPatientRepository $repo, private int $archiveBranchId, private int $ownerBranchId)
     {
+        $this->repo->source = 'archive'; // история изменений карточки (spec/PATIENT-CARD-HISTORY.md)
     }
 
     /**

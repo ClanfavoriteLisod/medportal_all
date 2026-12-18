@@ -52,6 +52,40 @@ final class PatientCard
         return $this->once('cards', fn () => PatientMisCard::find()->where(['patient_id' => $this->patient->id])->andWhere(PatientMisCard::current())->orderBy(['branch_id' => SORT_ASC])->all());
     }
 
+    /**
+     * История изменений карточек МИС пациента (spec/PATIENT-CARD-HISTORY.md), последние сверху, до 200: строки patient_mis_card_change
+     * + changes (массив) + admins (имена администраторов МИС для полей admin_staff_id: [branch_id|mis_id => имя]).
+     */
+    public function cardChanges(): array
+    {
+        return $this->once('cardChanges', function (): array {
+            $db = \Yii::$app->db;
+            if ($db->getTableSchema('{{%patient_mis_card_change}}') === null) {
+                return [];
+            }
+            $rows = (new \yii\db\Query())->from('{{%patient_mis_card_change}}')->where(['patient_id' => $this->patient->id])
+                ->orderBy(['created_at' => SORT_DESC, 'id' => SORT_DESC])->limit(200)->all();
+            $want = [];
+            foreach ($rows as &$r) {
+                $r['changes'] = json_decode((string) $r['changes'], true) ?: [];
+                foreach ($r['changes']['admin_staff_id'] ?? [] as $v) {
+                    if ($v !== null && $v !== '') {
+                        $want[(int) $r['branch_id']][] = (string) $v;
+                    }
+                }
+            }
+            unset($r);
+            $admins = [];
+            foreach ($want as $branch => $ids) {
+                foreach (\common\models\MisUser::find()->where(['branch_id' => $branch, 'mis_id' => array_unique($ids)])->all() as $u) {
+                    $admins[$branch . '|' . $u->mis_id] = (string) $u->full_name;
+                }
+            }
+
+            return ['rows' => $rows, 'admins' => $admins];
+        });
+    }
+
     /** @return PatientMisCard[] карточки архивных МИС (старая МИС подразделения, spec/MIS-ARCHIVE.md): только показ */
     public function archiveCards(): array
     {

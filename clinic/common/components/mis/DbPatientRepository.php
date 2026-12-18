@@ -11,8 +11,14 @@ use yii\db\Query;
 /** Хранилище импорта в БД приложения: таблицы patient и patient_mis_card. */
 final class DbPatientRepository implements PatientRepositoryInterface
 {
+    /** Отслеживаемые поля карточки для истории изменений (spec/PATIENT-CARD-HISTORY.md, решение 4). */
+    public const TRACKED = ['fullname', 'dob', 'sex', 'email', 'country', 'county', 'city', 'alive', 'is_test', 'admin_staff_id', 'moid', 'branch_moid', 'provider_ref'];
+
     /** @var Connection */
     private $db;
+
+    /** Источник записей истории карточки: import, archive, decision (решение по проблемной карточке). */
+    public string $source = 'import';
 
     public function __construct(?Connection $db = null)
     {
@@ -85,9 +91,54 @@ final class DbPatientRepository implements PatientRepositoryInterface
         $existing = $this->findCard((int) $fields['branch_id'], (string) $fields['mis_pt_id']);
         if ($existing === null) {
             $this->db->createCommand()->insert('{{%patient_mis_card}}', $fields + ['patient_id' => $patientId])->execute();
+            $initial = [];
+            foreach (self::TRACKED as $f) {
+                if (array_key_exists($f, $fields) && $fields[$f] !== null && (string) $fields[$f] !== '') {
+                    $initial[$f] = [null, (string) $fields[$f]];
+                }
+            }
+            $this->logChange($patientId, (int) $this->db->getLastInsertID(), $fields, 'added', $initial);
         } else {
             $this->db->createCommand()->update('{{%patient_mis_card}}', $fields + ['patient_id' => $patientId], ['id' => $existing['id']])->execute();
+            $diff = [];
+            foreach (self::TRACKED as $f) {
+                if (!array_key_exists($f, $fields)) {
+                    continue;
+                }
+                $old = $existing[$f] === null ? null : (string) $existing[$f];
+                $new = $fields[$f] === null ? null : (string) $fields[$f];
+                if (($old ?? '') !== ($new ?? '')) {
+                    $diff[$f] = [$old, $new];
+                }
+            }
+            if ((int) $existing['patient_id'] !== $patientId) {
+                $this->logChange((int) $existing['patient_id'], (int) $existing['id'], $fields, 'moved', ['patient' => [(string) $existing['patient_id'], (string) $patientId]]);
+            }
+            if ($diff !== []) {
+                $this->logChange($patientId, (int) $existing['id'], $fields, 'changed', $diff);
+            }
         }
+    }
+
+    /** Запись истории изменений карточки (spec/PATIENT-CARD-HISTORY.md); нет таблицы (до миграции) — пропуск. */
+    private function logChange(int $patientId, int $cardId, array $fields, string $kind, array $changes): void
+    {
+        static $has = null;
+        $has ??= $this->db->getTableSchema('{{%patient_mis_card_change}}') !== null;
+        if (!$has) {
+            return;
+        }
+        $this->db->createCommand()->insert('{{%patient_mis_card_change}}', [
+            'patient_id' => $patientId,
+            'card_id' => $cardId,
+            'branch_id' => (int) $fields['branch_id'],
+            'mis_pt_id' => (string) $fields['mis_pt_id'],
+            'kind' => $kind,
+            'changes' => json_encode($changes, JSON_UNESCAPED_UNICODE),
+            'source' => $this->source,
+            'dlc' => isset($fields['dlc']) ? mb_substr((string) $fields['dlc'], 0, 40) : null,
+            'created_at' => time(),
+        ])->execute();
     }
 
     public function cardsOf(int $patientId): array
