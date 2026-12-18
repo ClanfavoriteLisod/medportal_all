@@ -1216,12 +1216,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-dicomtools.git",
-                "reference": "9011178faf80fb16065dadf5b599d2c51c0bd613"
+                "reference": "2af131fc57af8e2ea990505d0c91f7a3a309d70e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-dicomtools/zipball/9011178faf80fb16065dadf5b599d2c51c0bd613",
-                "reference": "9011178faf80fb16065dadf5b599d2c51c0bd613",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-dicomtools/zipball/2af131fc57af8e2ea990505d0c91f7a3a309d70e",
+                "reference": "2af131fc57af8e2ea990505d0c91f7a3a309d70e",
                 "shasum": ""
             },
             "default-branch": true,
