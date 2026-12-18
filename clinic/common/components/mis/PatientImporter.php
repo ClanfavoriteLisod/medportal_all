@@ -411,6 +411,15 @@ final class PatientImporter
         if ((string) ($card['admin_staff_id'] ?? '') !== (string) ($r->adminMisId ?? '')) {
             $this->adminChanged($patientId);
         }
+        // в МИС исправили ФИО, дату рождения или пол — проблемные карточки этой персоны проверяются заново сами
+        if ($card !== null && [(string) $card['fullname'], (string) $card['dob'], (string) $card['sex']] !== [(string) $r->fullname, (string) $r->dob, (string) $r->sex]
+            && class_exists(\Yii::class, false) && isset(\Yii::$app)) {
+            try {
+                (new PatientImportIssueStore())->requeueForPatient($patientId);
+            } catch (\Throwable $e) {
+                \Yii::warning('Проблемные карточки персоны ' . $patientId . ' на повтор: ' . $e->getMessage(), 'mis');
+            }
+        }
     }
 
     /**

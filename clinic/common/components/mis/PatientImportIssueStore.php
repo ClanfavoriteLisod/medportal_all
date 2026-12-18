@@ -258,6 +258,16 @@ final class PatientImportIssueStore
         return $this->db->createCommand()->update('{{%patient_import_issue}}', $attrs, ['id' => $id, 'status' => $fromStatuses])->execute() === 1;
     }
 
+    /**
+     * У персоны изменились ФИО, дата рождения или пол в карточке МИС: проблемные карточки «на проверке», где она участвует, — на повтор
+     * (данные исправили в МИС — объединение пройдёт без «Повторить»). Возвращает число карточек.
+     */
+    public function requeueForPatient(int $patientId): int
+    {
+        return $this->db->createCommand()->update('{{%patient_import_issue}}', ['status' => self::STATUS_READY, 'attempts' => 0, 'updated_at' => time()],
+            ['and', ['status' => self::STATUS_MANUAL_REVIEW], ['or', ['patient_id' => $patientId], ['conflicting_patient_id' => $patientId]]])->execute();
+    }
+
     /** Карточка, пропущенная сотрудником, изменилась в МИС и импортирована обычным путём — проблема закрыта. */
     public function closeSkipped(int $branchId, string $misPtId): void
     {
