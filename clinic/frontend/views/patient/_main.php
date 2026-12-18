@@ -70,41 +70,46 @@ use yii\helpers\Html;
                 <table class="table table-sm mb-0">
                     <thead><tr><th class="ps-3"><?= Yii::t('medadmin', 'Подразделение') ?></th><th><?= Yii::t('medadmin', 'MOID') ?></th><th><?= Yii::t('medadmin', 'Связь') ?></th><th><?= Yii::t('medadmin', 'Данные карточки') ?></th><th><?= Yii::t('medadmin', 'Изменено в МИС') ?></th><th class="pe-3"></th></tr></thead>
                     <tbody>
-                    <?php foreach ($cards as $c): ?>
-                        <tr>
-                            <td class="ps-3"><?= Html::encode($branches[$c->branch_id]->name ?? $c->branch_id) ?></td>
-                            <td><code><?= Html::encode($c->moid) ?></code></td>
-                            <td><?= $c->branch_moid !== null ? '<code>' . Html::encode($c->branch_moid) . '</code>' : '<span class="text-muted">' . Yii::t('medadmin', 'первичная') . '</span>' ?></td>
-                            <td class="small"><?= Html::encode(\common\components\mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
-                            <td class="small"><?= Html::encode(substr((string) $c->dlc, 0, 19)) ?></td>
-                            <td class="pe-3"><?= !$c->alive ? '<span class="badge text-bg-secondary">' . Yii::t('medadmin', 'умер') . '</span>' : '' ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    <?php $byPt = []; foreach ($cards as $x) { $byPt[$x->branch_id . ':' . $x->mis_pt_id] = $x; }
-                    // связь старой МИС (archive_link) есть и в рабочей: карточка X ссылается на MOID архивной или наоборот (spec/PATIENT-MERGE.md, 17)
+                    <?php
+                    $archiveIds = array_keys(array_filter($branches, static fn ($b) => $b->archive_of !== null));
+                    $old = array_values(array_filter($archiveCards ?? [], static fn ($c) => !$c->isMergedInMis())); // карточки старой МИС — обычными строками
+                    $mergedInMis = array_values(array_filter($archiveCards ?? [], static fn ($c) => $c->isMergedInMis()));
+                    $byPt = [];
+                    foreach ($cards as $x) {
+                        $byPt[$x->branch_id . ':' . $x->mis_pt_id] = $x;
+                    }
+                    // связь карточки старой МИС есть и в рабочей: карточка рабочей МИС ссылается на её MOID или на её связь (spec/PATIENT-MERGE.md, 17)
                     $activeLink = static function ($a) use ($cards): bool {
                         foreach ($cards as $x) {
-                            if (((string) $x->moid === (string) $a->archive_link && (string) $x->branch_moid === (string) $a->moid)
-                                || ((string) $x->moid === (string) $a->moid && (string) $x->branch_moid === (string) $a->archive_link)) {
+                            if (((string) $x->moid === (string) $a->branch_moid && (string) $x->branch_moid === (string) $a->moid)
+                                || ((string) $x->moid === (string) $a->moid && (string) $x->branch_moid === (string) $a->branch_moid)) {
                                 return true;
                             }
                         }
 
                         return false;
-                    }; ?>
-                    <?php foreach ($archiveCards ?? [] as $c): $b = $branches[$c->branch_id] ?? null; $into = $c->isMergedInMis() ? ($byPt[$c->branch_id . ':' . $c->merged_into] ?? null) : null; ?>
-                        <tr class="text-muted">
-                            <td class="ps-3"><?= Html::encode($b !== null ? $b->name : $c->branch_id) ?><?= $c->isMergedInMis() ? '' : '<div class="small">' . Yii::t('medadmin', 'архивная карточка старой МИС') . '</div>' ?></td>
-                            <td><code class="text-muted"><?= Html::encode($c->moid) ?></code></td>
-                            <td class="small"><?= $c->isMergedInMis()
-                                ? Yii::t('medadmin', 'объединена в МИС в') . ' ' . ($into !== null ? '<code>' . Html::encode($into->moid) . '</code>' : '№ ' . Html::encode($c->merged_into))
-                                : ($c->archive_link !== null && $c->archive_link !== ''
-                                    ? Yii::t('medadmin', 'в старой МИС: {moid}', ['moid' => '<code>' . Html::encode($c->archive_link) . '</code>'])
-                                        . ($activeLink($c) ? '' : '<div class="text-warning">' . Yii::t('medadmin', 'в рабочей МИС этой связи нет') . '</div>')
-                                    : '—') ?></td>
+                    };
+                    ?>
+                    <?php foreach (array_merge($cards, $old) as $c): $isOld = in_array((int) $c->branch_id, $archiveIds, true); ?>
+                        <tr>
+                            <td class="ps-3"><?= Html::encode($branches[$c->branch_id]->name ?? $c->branch_id) ?><?= $isOld ? '<div class="small text-muted">' . Yii::t('medadmin', 'старая МИС') . '</div>' : '' ?></td>
+                            <td><code><?= Html::encode($c->moid) ?></code></td>
+                            <td><?= $c->branch_moid !== null && $c->branch_moid !== ''
+                                ? '<code>' . Html::encode($c->branch_moid) . '</code>' . ($isOld && !$activeLink($c) ? '<div class="small text-warning">' . Yii::t('medadmin', 'в рабочей МИС этой связи нет') . '</div>' : '')
+                                : '<span class="text-muted">' . ($isOld ? '—' : Yii::t('medadmin', 'первичная')) . '</span>' ?></td>
                             <td class="small"><?= Html::encode(\common\components\mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
                             <td class="small"><?= Html::encode(substr((string) $c->dlc, 0, 19)) ?></td>
-                            <td class="pe-3"><?= $c->isMergedInMis() ? '' : '<span class="badge text-bg-secondary">' . Yii::t('medadmin', 'архив') . '</span>' ?></td>
+                            <td class="pe-3"><?= !$c->alive ? '<span class="badge text-bg-secondary">' . Yii::t('medadmin', 'умер') . '</span>' : '' ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    <?php foreach ($mergedInMis as $c): $into = $byPt[$c->branch_id . ':' . $c->merged_into] ?? null; ?>
+                        <tr class="text-muted">
+                            <td class="ps-3"><?= Html::encode($branches[$c->branch_id]->name ?? $c->branch_id) ?></td>
+                            <td><code class="text-muted"><?= Html::encode($c->moid) ?></code></td>
+                            <td class="small"><?= Yii::t('medadmin', 'объединена в МИС в') . ' ' . ($into !== null ? '<code>' . Html::encode($into->moid) . '</code>' : '№ ' . Html::encode($c->merged_into)) ?></td>
+                            <td class="small"><?= Html::encode(\common\components\mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
+                            <td class="small"><?= Html::encode(substr((string) $c->dlc, 0, 19)) ?></td>
+                            <td class="pe-3"></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

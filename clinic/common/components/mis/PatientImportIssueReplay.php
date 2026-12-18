@@ -27,7 +27,7 @@ final class PatientImportIssueReplay
         }
 
         Branch::resetMainIdsCache();
-        $importer = new PatientImporter(new DbPatientRepository(), Branch::mainIds());
+
         foreach ($ids as $id) {
             $issue = null;
             try {
@@ -36,7 +36,7 @@ final class PatientImportIssueReplay
                     continue;
                 }
 
-                $result = $importer->import([$issue['record']], true);
+                $result = MisImportService::importerFor((int) $issue['branch_id'], new DbPatientRepository())->import([$issue['record']], true);
                 if ($result['errors'] !== []) {
                     $message = (string) $result['errors'][0];
                     if ((int) $issue['attempts'] >= 5) {

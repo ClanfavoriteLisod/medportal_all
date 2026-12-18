@@ -91,7 +91,7 @@ final class PatientImportIssueActions
         Branch::resetMainIdsCache();
         $repo = new DbPatientRepository();
         $repo->source = 'decision'; // история изменений карточки (spec/PATIENT-CARD-HISTORY.md)
-        $result = (new PatientImporter($repo, Branch::mainIds()))->import([$issue['record']], true, $decision);
+        $result = MisImportService::importerFor((int) $issue['branch_id'], $repo)->import([$issue['record']], true, $decision);
         if ($result['errors'] !== []) {
             $error = preg_replace('/^[^:]*\)\: /u', '', (string) $result['errors'][0]);
             throw new \RuntimeException(Yii::t('medadmin', 'Не применено: {error}', ['error' => $error]));

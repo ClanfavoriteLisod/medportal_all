@@ -85,11 +85,11 @@ final class PatientMergeCandidateFinder
         // связь только в старой МИС: архивная карточка была связана с карточкой другой нашей персоны, в рабочей МИС связи нет —
         // объединяет так же, как связь рабочей МИС (spec/PATIENT-MERGE.md, 17): пары оцениваются вместе со связанными
         $archiveOnly = [];
-        if (Yii::$app->db->getTableSchema('{{%patient_mis_card}}')?->getColumn('archive_link') !== null) {
-            foreach ((new Query())->select(['patient_id', 'moid', 'archive_link'])->from('{{%patient_mis_card}}')
-                ->where(['in', 'branch_id', \common\models\Branch::archiveIdsQuery()])->andWhere(['not', ['archive_link' => null]])->andWhere(['<>', 'archive_link', ''])->each(5000) as $c) {
+        {
+            foreach ((new Query())->select(['patient_id', 'moid', 'branch_moid'])->from('{{%patient_mis_card}}')
+                ->where(['in', 'branch_id', \common\models\Branch::archiveIdsQuery()])->andWhere(['not', ['branch_moid' => null]])->andWhere(['<>', 'branch_moid', ''])->each(5000) as $c) {
                 $pid = (int) $c['patient_id'];
-                $l = (string) $c['archive_link'];
+                $l = (string) $c['branch_moid'];
                 $others = array_keys($cardOwnerByMoid[$l] ?? []);
                 if (isset($byMoid[$l])) {
                     $others[] = $byMoid[$l];

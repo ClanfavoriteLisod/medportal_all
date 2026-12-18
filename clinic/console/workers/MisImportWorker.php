@@ -63,14 +63,6 @@ class MisImportWorker extends BaseWorker
     /** Объединения карточек в МИС: незавершённые (ожидание карточки, объединение персон) — на каждом проходе, МИС не читается. */
     private function processMisMerges(): void
     {
-        try { // связи из старой (архивной) МИС — тоже объединяют (spec/PATIENT-MERGE.md, 17)
-            $a = \common\components\mis\ArchiveLinkSync::process();
-            if (($a['requested'] ?? 0) + ($a['rejected'] ?? 0) > 0) {
-                fwrite(STDOUT, sprintf("[%s] связи старой МИС: %s\n", date('c'), json_encode($a)));
-            }
-        } catch (Throwable $e) {
-            fwrite(STDERR, sprintf("[%s] связи старой МИС: %s\n", date('c'), $e->getMessage()));
-        }
         try {
             $r = \common\components\mis\MisCardMergeSync::process();
             if ($r !== [] && array_diff(array_keys($r), [\common\components\mis\MisCardMergeSync::MERGING, \common\components\mis\MisCardMergeSync::WAITING]) !== []) {

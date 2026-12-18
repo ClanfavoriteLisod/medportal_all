@@ -26,7 +26,6 @@ use yii\db\ActiveRecord;
  * @property int|null $synced_at когда карточка записана импортом из МИС; пусто — после переноса структуры, ещё не перечитана
  * @property string|null $merged_into карточка объединена в МИС в эту (mis_pt_id той же МИС); в МИС её больше нет (spec/PATIENT-MERGE.md, 16)
  * @property int|null $merged_at когда узнали об объединении в МИС
- * @property string|null $archive_link архивная МИС: с какой карточкой (MOID) была связана в старой МИС — только показ
  */
 class PatientMisCard extends ActiveRecord
 {

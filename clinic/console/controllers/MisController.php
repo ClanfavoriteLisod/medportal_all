@@ -26,7 +26,6 @@ use yii\console\ExitCode;
  *   php yii mis/state                    # состояние по подразделениям
  *   php yii mis/merges [2]               # объединения карточек в МИС: прочитать новые и обработать (spec/PATIENT-MERGE.md, 16)
  *   php yii mis/merges --retry           # то же, и «не удалось» — заново
- *   php yii mis/archive-links            # связи из старой (архивной) МИС: объединить персоны сейчас (иначе — воркер mis-import)
  *   php yii mis/low-moid                 # служебные карточки главной клиники (MOID меньше mis.import_min_moid): что будет удалено
  *   php yii mis/low-moid --delete        # удалить: персону целиком (кабинет, портал, файлы, записи); есть другие карточки — только эту карточку
  *   php yii mis/repair-text --dry        # показать записи, где текст испорчен кодировкой («Òåðíîïiëüñüêà»), и во что они превратятся
@@ -359,22 +358,6 @@ class MisController extends Controller
         }
 
         return $failed > 0 ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK;
-    }
-
-    /** Связи из старой (архивной) МИС: объединить персоны сейчас (spec/PATIENT-MERGE.md, 17); то же делает воркер mis-import на каждом проходе. */
-    public function actionArchiveLinks(): int
-    {
-        $total = [];
-        do {
-            $r = \common\components\mis\ArchiveLinkSync::process(200);
-            foreach ($r as $k => $n) {
-                $total[$k] = ($total[$k] ?? 0) + $n;
-            }
-        } while (($r['requested'] ?? 0) + ($r['rejected'] ?? 0) >= 200);
-        $this->stdout(sprintf("Связи старой МИС: объединение начато %d, отклонено %d (причина — «Объединённые персоны» → «отклонены»), временно нельзя %d.\n",
-            $total['requested'] ?? 0, $total['rejected'] ?? 0, $total['waiting'] ?? 0));
-
-        return ExitCode::OK;
     }
 
     /** Объединения карточек в МИС (spec/PATIENT-MERGE.md, 16): прочитать новые (подразделения с Doctor Eleks) и обработать — как воркер mis-import. */

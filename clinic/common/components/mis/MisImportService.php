@@ -74,10 +74,7 @@ final class MisImportService
         $reachedEnd = false;
 
         Branch::resetMainIdsCache(); // воркер живёт долго: подразделения могли измениться
-        // архивная МИС (spec/MIS-ARCHIVE.md) — только связь по MOID, пациенты не создаются, профиль не меняется
-        $importer = $branch->archive_of !== null
-            ? new MisArchiveImport(new DbPatientRepository(), (int) $branch->id, (int) $branch->archive_of)
-            : new PatientImporter(new DbPatientRepository(), Branch::mainIds());
+        $importer = self::importerFor((int) $branch->id, new DbPatientRepository());
 
         $total = ['processed' => 0, 'created' => 0, 'updated' => 0, 'merged' => 0, 'issues' => 0, 'skipped' => 0, 'errors' => [], 'pages' => 0, 'status' => 'ok', 'seconds' => 0.0];
         $started = time();
@@ -225,6 +222,21 @@ final class MisImportService
         self::$queries[(int) $branch->id] = $query;
 
         return MisTypes::create($branch->mis_type, $query, (int) $branch->id, $charset);
+    }
+
+    /**
+     * Импортёр подразделения: архивная (старая) МИС — MisArchiveImport (карточка к пациенту с тем же MOID, пациенты не создаются;
+     * spec/MIS-ARCHIVE.md), остальные — PatientImporter. Тот же выбор — повтор и решения по проблемным карточкам.
+     *
+     * @return PatientImporter|MisArchiveImport
+     */
+    public static function importerFor(int $branchId, DbPatientRepository $repo): object
+    {
+        $branch = Branch::findOne($branchId);
+
+        return $branch !== null && $branch->archive_of !== null
+            ? new MisArchiveImport($repo, (int) $branch->id, (int) $branch->archive_of)
+            : new PatientImporter($repo, Branch::mainIds());
     }
 
     /** @var array<int, callable> запрос к МИС подразделения (для разведки и чтения документов) */
