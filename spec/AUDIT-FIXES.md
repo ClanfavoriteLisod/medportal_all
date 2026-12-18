@@ -1,6 +1,6 @@
 # Исправления по аудиту пакетов и синхронизации клиника ↔ портал (ТЗ)
 
-Статус: согласовано 2026-12-18. **Этапы 1а, 1б и 2 сделаны** (на dev не проверены). Этап 3 — не начат.
+Статус: согласовано 2026-12-18. **Этапы 1а, 1б, 2 и 3 сделаны** (на dev не проверены). Остаётся сверка с порталом (раздел 7) — отдельным ТЗ, когда понадобится.
 Связано: `spec/DOCUMENTS.md` — документы пациента (пакет `documents`); `spec/PACKAGES.md` — границы пакетов; `core/app/docs/PORTAL-SYNC.md` — обмен клиника ↔ портал; `spec/TASKS.md` — задачи публикации.
 
 **Исходные условия (Максим, 2026-12-18):**
@@ -201,6 +201,8 @@
 Протокол и команды не меняются — портал ничего не замечает.
 
 ## 6. Этап 3 — `portal-link` проще (П1, П2, К1)
+
+Сделано 2026-12-18 (на dev не проверено): проверки содержимого — `validators/` (`PayloadRules` — общие правила полей; `PatientValidator`, `CabinetValidator`, `SettingsValidator`, `StorageValidator`, `StudyValidator`, `DocumentValidator`, `VideoValidator`, `IntakeValidator`), `PortalCommand` — имена, состояния, конверт и выбор проверки (584 → 197 строк); ответы проверки совпадают с прежними на 35 образцах команд. Адрес R2 — проверка формата (`https://…` или ИД аккаунта), `portal-link` больше не требует `storage`. `Branding::MAX_BYTES` — своё значение, протокол — свой предел.
 
 - `PortalCommand` остаётся единым описанием протокола (имена команд, состояния, общий `validate()`), проверки содержимого — по типам команд в `common/components/sync/validators/` (`PatientValidator`, `StudyValidator`, `DocumentValidator`, `VideoValidator`, `StorageValidator`, `CabinetValidator`). Внешний вызов не меняется.
 - Проверку адреса R2 (`StorageProfileConfig::r2Endpoint`) — заменить проверкой формата в протоколе (строка `https://…`) или перенести в приложение портала; зависимость `portal-link` → `storage` убрать.
