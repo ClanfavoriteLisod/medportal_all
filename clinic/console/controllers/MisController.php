@@ -79,7 +79,7 @@ class MisController extends Controller
             return array_merge(parent::options($actionID), ['table', 'patient', 'card', 'where', 'limit', 'words']);
         }
 
-        return array_merge(parent::options($actionID), $actionID === 'import' ? ['full', 'limit', 'budget', 'batch'] : (in_array($actionID, ['users', 'repair-text', 'refresh-persons'], true) ? ['dry'] : []));
+        return array_merge(parent::options($actionID), $actionID === 'import' ? ['full', 'limit', 'budget', 'batch'] : (in_array($actionID, ['users', 'repair-text', 'refresh-persons', 'fix-moid'], true) ? ['dry'] : []));
     }
 
     /** Завершение команды: после ODBC процесс заканчивается без останова PHP (иначе возможен Segmentation fault при закрытии соединения). */
@@ -387,6 +387,50 @@ class MisController extends Controller
         $this->stdout(sprintf("Персон: %d, сменился MOID: %d, не изменено из-за занятого MOID: %d.%s\n", count($ids), $changed, $conflicts, $this->dry ? ' Только показ (--dry).' : ''));
 
         return ExitCode::OK;
+    }
+
+    /**
+     * MOID и связь карточек, сохранённые с ошибкой: русские буквы вместо латинских («ВК100535») и испорченная кодировка ARIA («ÂÊ100535»).
+     * Карточка с исправленными MOID и связью проходит импорт заново (из сохранённых данных, без обращения к МИС): связь и объединение —
+     * по обычным правилам (проверка личности, «Проблемные карточки МИС»). С --dry только показывает.
+     */
+    public function actionFixMoid(): int
+    {
+        $rows = (new \yii\db\Query())->from('{{%patient_mis_card}}')->where(['merged_into' => null])
+            ->andWhere(['or', ['not regexp', 'moid', '^[A-Za-z0-9._-]*$'], ['not regexp', 'branch_moid', '^[A-Za-z0-9._-]*$']])->orderBy(['branch_id' => SORT_ASC, 'id' => SORT_ASC])->all();
+        $fix = static fn ($v): ?string => $v === null ? null : \common\components\mis\CharsetFix::moid((string) $v, \common\components\mis\CharsetFix::NONE);
+        $done = $failed = 0;
+        foreach ($rows as $c) {
+            [$moid, $link] = [$fix($c['moid']) ?? (string) $c['moid'], $fix($c['branch_moid'])];
+            if ($moid === (string) $c['moid'] && $link === $c['branch_moid']) {
+                continue;
+            }
+            $this->stdout(sprintf("  #%d (персона #%d, подразделение %d): MOID %s → %s, связь %s → %s\n", $c['id'], $c['patient_id'], $c['branch_id'], $c['moid'], $moid, $c['branch_moid'] ?? '—', $link ?? '—'));
+            if ($this->dry) {
+                $done++;
+                continue;
+            }
+            $record = new \common\components\mis\PatientRecord([
+                'branchId' => (int) $c['branch_id'], 'misPtId' => (string) $c['mis_pt_id'], 'misMoid' => $moid, 'branchMoid' => $link,
+                'fullname' => (string) $c['fullname'], 'dob' => $c['dob'], 'sex' => $c['sex'], 'country' => $c['country'], 'city' => $c['city'], 'county' => $c['county'],
+                'email' => $c['email'], 'providerRef' => $c['provider_ref'], 'alive' => (bool) $c['alive'], 'isTest' => (bool) $c['is_test'],
+                'profit' => $c['profit'] === null ? null : (bool) $c['profit'], 'adminMisId' => $c['admin_staff_id'], 'operatorId' => $c['operator_id'],
+                'createdAt' => $c['created_mis_at'] === null ? null : (int) $c['created_mis_at'], 'dlc' => (string) $c['dlc'],
+            ]);
+            $res = MisImportService::importerFor((int) $c['branch_id'], new \common\components\mis\DbPatientRepository(), false)->import([$record]);
+            if ($res['errors'] !== []) {
+                $failed++;
+                $this->stderr('    ' . implode('; ', $res['errors']) . "\n");
+            } else {
+                $done++;
+                if ($res['issues'] > 0) {
+                    $this->stdout("    → «Проблемные карточки МИС» / объединение персон\n");
+                }
+            }
+        }
+        $this->stdout(sprintf("Исправлено: %d, ошибок: %d.%s\n", $done, $failed, $this->dry ? ' Только показ (--dry).' : ''));
+
+        return $failed > 0 ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK;
     }
 
     /** Объединения карточек в МИС (spec/PATIENT-MERGE.md, 16): прочитать новые (подразделения с Doctor Eleks) и обработать — как воркер mis-import. */

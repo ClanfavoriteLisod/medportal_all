@@ -235,13 +235,13 @@ final class MisImportService
      *
      * @return PatientImporter|MisArchiveImport
      */
-    public static function importerFor(int $branchId, DbPatientRepository $repo): object
+    public static function importerFor(int $branchId, DbPatientRepository $repo, bool $skipUnchanged = true): object
     {
         $branch = Branch::findOne($branchId);
 
         return $branch !== null && $branch->archive_of !== null
             ? new MisArchiveImport($repo, (int) $branch->id, (int) $branch->archive_of)
-            : new PatientImporter($repo, Branch::mainIds());
+            : new PatientImporter($repo, Branch::mainIds(), $skipUnchanged);
     }
 
     /** @var array<int, callable> запрос к МИС подразделения (для разведки и чтения документов) */
