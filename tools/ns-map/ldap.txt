@@ -1,0 +1,11 @@
+# Пакет medportal/ldap → Medportal\Ldap\ (spec/NAMESPACES.md, шаг 7): имена без повтора пакета; LdapException — прежнее (просто «Exception» путается со встроенным).
+# Контроллеры — через ключ controllers в medportal.php (адреса и команды те же), settings.php модуля — рядом с Module (src/), виды — views/backend/, миграции — migrations/.
+common\modules\ldap\LdapModule                  Medportal\Ldap\Module
+common\components\ldap\LdapAuthenticator        Medportal\Ldap\Authenticator
+common\components\ldap\LdapConfig               Medportal\Ldap\Config
+common\components\ldap\LdapDirectory            Medportal\Ldap\Directory
+common\components\ldap\LdapGroups               Medportal\Ldap\Groups
+common\components\ldap\LdapUserProvisioner      Medportal\Ldap\UserProvisioner
+common\components\ldap\LdapException            Medportal\Ldap\LdapException
+backend\controllers\LdapController              Medportal\Ldap\Backend\LdapController
+console\controllers\LdapController              Medportal\Ldap\Console\LdapController

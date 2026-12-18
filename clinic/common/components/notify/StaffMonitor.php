@@ -254,7 +254,7 @@ final class StaffMonitor
             return 0;
         }
         try {
-            $conn = \common\components\ldap\LdapDirectory::connect(Yii::$app->get('ldap'));
+            $conn = \Medportal\Ldap\Directory::connect(Yii::$app->get('ldap'));
             @ldap_close($conn);
 
             return 0;

@@ -108,7 +108,7 @@ final class VideoModule extends AppModule
 Каждая группа — роль RBAC с тем же именем. Права группы — дочерние права этой роли (RBAC). Права пользователя = объединение прав всех его групп + личные права (3.2).
 
 ### 3.2. Членство и личные права
-- Группа AD: при каждом входе и в `php yii ldap-sync/import` Core сам выдаёт и снимает роли по `ldap.groupRoleMap` (DN → имя роли, вложенные группы — `nestedGroups`). Компонент `ldap` собирает overlay (`LdapConfig`, bootstrap `ldapConfig`): параметры — из настроек модуля `ldap`, `groupRoleMap` — из `access_group_dn` (группы каталога группы доступа, несколько; DN или CN → имя роли). Пока `ldap.source = file` — секция файла + группы из БД. Core не меняется.
+- Группа AD: при каждом входе и в `php yii ldap-sync/import` Core сам выдаёт и снимает роли по `ldap.groupRoleMap` (DN → имя роли, вложенные группы — `nestedGroups`). Компонент `ldap` собирает overlay (`Medportal\Ldap\Config`, bootstrap `ldapConfig`): параметры — из настроек модуля `ldap`, `groupRoleMap` — из `access_group_dn` (группы каталога группы доступа, несколько; DN или CN → имя роли). Пока `ldap.source = file` — секция файла + группы из БД. Core не меняется.
 - Локальная группа: участники назначаются вручную в backend (учётки не из AD).
 - Роли, выданные вручную и не связанные с группой AD, Core не трогает (как сейчас).
 - **Личные дополнительные права**: IT может дать конкретному пользователю права сверх его групп (backend → карточка пользователя → «Дополнительные права», те же галочки по модулям, доступ к рабочим местам) или включить его в локальную группу. Технически — прямое назначение права RBAC пользователю (учёт выдачи — `access_grant`: кто, кому, что, когда); синхронизация с AD такие назначения не трогает. В карточке пользователя видно, какие права пришли из групп AD, а какие выданы лично (кем и когда — в журнале).
@@ -244,7 +244,7 @@ final class VideoModule extends AppModule
 
 ## 8. Этапы
 1. **Каркас**: `ModuleRegistry`, `system_module`, `access_group`, bootstrap `groupRoleMap` из БД, проверка «модуль включён» в `ViewAsAuthManager`; backend «Модули» (со страницей модуля и его настройками) и «Группы доступа»; перенос нынешних ролей в группы 1:1 и 128 настроек в модули (ключи те же). Поведение для пользователей не меняется.
-   **Сделано 2026-12-01** (в `dev`, на стенде ещё не проверено): реестр `common/modules` (19 модулей), `settings-schema.php` собирается из модулей; миграция `m261201_100001_modules_access` (`system_module`, `access_group`, `access_grant`, группы для medadmin/doctor/admin); настройки входа через домен — в модуле `ldap` (`LdapConfig`, миграция `m261201_120001_ldap_settings_db` переносит секцию файла, пароль — `system_secret`, группы каталога — `access_group_dn`); воркеры выключенного модуля простаивают; backend «Модули», «Группы доступа», «Права пользователей»; «Настройки системы» — только модуль `system` + ссылки; консоль `module/list|sync-permissions|check-tables|enable|disable`.
+   **Сделано 2026-12-01** (в `dev`, на стенде ещё не проверено): реестр `common/modules` (19 модулей), `settings-schema.php` собирается из модулей; миграция `m261201_100001_modules_access` (`system_module`, `access_group`, `access_grant`, группы для medadmin/doctor/admin); настройки входа через домен — в модуле `ldap` (`Medportal\Ldap\Config`, миграция `m261201_120001_ldap_settings_db` переносит секцию файла, пароль — `system_secret`, группы каталога — `access_group_dn`); воркеры выключенного модуля простаивают; backend «Модули», «Группы доступа», «Права пользователей»; «Настройки системы» — только модуль `system` + ссылки; консоль `module/list|sync-permissions|check-tables|enable|disable`.
 2. **Права по действиям, блоки и экраны модулей**: разделы карточки и экраны `medadmin` по одному выносятся в функциональные модули (блоки, общие контроллеры, `sections()`), старые крупные права заменяются; кабинет работает как раньше.
 3. **Модуль «Рабочее место» + «Видео»**: `workplace` (экземпляры из backend), `video_source`, `video_record`, `video_document`, воркеры, окно привязки, портал. Первый экземпляр — «Ендоскопія».
 3а. ~~«Мед.администраторы» — экземпляр рабочего места~~ — **отменено 2026-12-12**: вместо рабочих мест один кабинет сотрудника (раздел 5).
@@ -313,7 +313,7 @@ build.sh                  дерево app/ = platform + shared + clinic (или
   Точки расширения вместо копий файлов: `common/config/project.php` (необязателен), `app-modules.php`, `audit-labels.php`,
   `frontend/config/modules.php` и `url-rules.php` (правило `''` — главная). `build.sh` проверяет основу саму по себе (`tools/apps/empty`, `tools/platform-check.py`).
 - **Шаг Б, часть 2 (сделана 2026-12-02)**: в `platform/` — модули `mail` (почтовые ящики; `email.enabled`/`email.sender` и таблица `email_message`
-  отошли модулю `notify`), группы доступа и личные права (`AccessGroups`, `AccessGroup`), LDAP из backend (`LdapConfig`, `LdapDirectory`),
+  отошли модулю `notify`), группы доступа и личные права (`AccessGroups`, `AccessGroup`), LDAP из backend (`Medportal\Ldap\Config`, `Directory`),
   почта (`MailAccounts`, `MailConfig`, `MailAccount`), `SystemSecret`, `SecretField` + `SecretController` (секреты приложения — `secret-fields.php`),
   backend «Модули», «Группы доступа», «Права пользователей», «Настройки системы», ящики почты; консоль `module`; миграции этапа 1.
   Группы настроек: `settings-groups.php` основы + `app-settings-groups.php` приложения. **На портале `ldap` и `mail` выключены по умолчанию**
@@ -343,7 +343,7 @@ clinic/
 │   ├── components/
 │   │   ├── rbac/ViewAsAuthManager.php      + «модуль выключен → false»
 │   │   ├── rbac/AccessGroups.php           группы, личные права; ldap.groupRoleMap из access_group_dn
-│   │   ├── ldap/LdapConfig.php             компонент ldap Core из настроек модуля ldap
+│   │   ├── (пакет ldap) src/Config.php     компонент ldap Core из настроек модуля ldap
 │   │   ├── workplace/WorkplaceContext.php  текущий экземпляр (код, область, разделы, блоки)
 │   │   ├── workplace/WorkplaceUrlRule.php  /<код>/<модуль>/<действие> → контроллер модуля
 │   │   └── workplace/MenuBuilder.php       меню из sections() включённых модулей по can()

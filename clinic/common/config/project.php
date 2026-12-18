@@ -56,7 +56,7 @@ return [
         ],
         'clinicLoginRedirect' => ['class' => \common\components\security\ClinicLoginRedirect::class],
         'staffContactSync' => ['class' => \common\components\notify\StaffContactSync::class],
-        'ldapConfig' => ['class' => \common\components\ldap\LdapConfig::class],
+        'ldapConfig' => ['class' => \Medportal\Ldap\Config::class],
         'workerHooks' => ['class' => \common\components\worker\ClinicWorkerHooks::class],
         'storageHooks' => ['class' => \common\components\storage\ClinicStorageHooks::class],
         'viewScriptHooks' => ['class' => \common\components\web\ScriptI18nHooks::class], // переводы pt()/mt() для JS

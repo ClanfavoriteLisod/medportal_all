@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace common\components\notify;
 
-use common\components\ldap\LdapAuthenticator;
-use common\components\ldap\LdapDirectory;
+use Medportal\Ldap\Authenticator;
+use Medportal\Ldap\Directory;
 use common\models\User;
 use Yii;
 
@@ -44,9 +44,9 @@ final class StaffContacts
             if (!$force && $checked !== false && $checked !== null && time() - (int) $checked < self::FRESH) {
                 return;
             }
-            /** @var LdapAuthenticator $ldap */
+            /** @var Authenticator $ldap */
             $ldap = Yii::$app->get('ldap');
-            $mails = LdapDirectory::mailsByLogin($ldap, [$user->username]);
+            $mails = Directory::mailsByLogin($ldap, [$user->username]);
             if (array_key_exists($user->username, $mails)) {
                 self::set((int) $user->id, $mails[$user->username]);
             }
@@ -82,9 +82,9 @@ final class StaffContacts
         if ($users === []) {
             return 0;
         }
-        /** @var LdapAuthenticator $ldap */
+        /** @var Authenticator $ldap */
         $ldap = Yii::$app->get('ldap');
-        $mails = LdapDirectory::mailsByLogin($ldap, array_map(static fn (User $u) => $u->username, $users));
+        $mails = Directory::mailsByLogin($ldap, array_map(static fn (User $u) => $u->username, $users));
         $n = 0;
         foreach ($users as $u) {
             if (array_key_exists($u->username, $mails)) {

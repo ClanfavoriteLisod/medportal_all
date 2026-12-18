@@ -2,9 +2,9 @@
 
 namespace console\controllers;
 
-use common\components\ldap\LdapAuthenticator;
-use common\components\ldap\LdapDirectory;
-use common\components\ldap\LdapUserProvisioner;
+use Medportal\Ldap\Authenticator;
+use Medportal\Ldap\Directory;
+use Medportal\Ldap\UserProvisioner;
 use common\components\notify\StaffContacts;
 use common\models\User;
 use Yii;
@@ -44,7 +44,7 @@ class LdapSyncController extends Controller
 
             return ExitCode::CONFIG;
         }
-        /** @var LdapAuthenticator $ldap */
+        /** @var Authenticator $ldap */
         $ldap = Yii::$app->get('ldap');
         if (empty($ldap->groupRoleMap)) {
             $this->stderr("groupRoleMap пуст — нечего импортировать.\n");
@@ -53,7 +53,7 @@ class LdapSyncController extends Controller
         }
 
         try {
-            $conn = LdapDirectory::connect($ldap);
+            $conn = Directory::connect($ldap);
             $people = $this->collect($conn, $ldap);
         } catch (\Throwable $e) {
             $this->stderr('ОШИБКА: ' . $e->getMessage() . "\n");
@@ -65,7 +65,7 @@ class LdapSyncController extends Controller
 
         // создание нужно независимо от autoCreate (он относится ко входу через сайт)
         $ldap->autoCreate = true;
-        $provisioner = new LdapUserProvisioner($ldap);
+        $provisioner = new UserProvisioner($ldap);
         $stat = ['создано' => 0, 'обновлено' => 0, 'пропущено' => 0, 'связей с МИС' => 0];
 
         foreach ($people as $found) {
@@ -105,10 +105,10 @@ class LdapSyncController extends Controller
     }
 
     /** @return array<string, array{dn: string, username: string, fullName: ?string, mail: ?string, groups: string[]}> по логину */
-    private function collect($conn, LdapAuthenticator $ldap): array
+    private function collect($conn, Authenticator $ldap): array
     {
         $uacAttr = 'userAccountControl';
-        $attrs = array_values(array_unique(array_filter([$ldap->usernameAttribute, $ldap->groupAttribute, $ldap->fullNameAttribute, $uacAttr, LdapDirectory::mailAttribute()], static fn ($a) => $a !== '')));
+        $attrs = array_values(array_unique(array_filter([$ldap->usernameAttribute, $ldap->groupAttribute, $ldap->fullNameAttribute, $uacAttr, Directory::mailAttribute()], static fn ($a) => $a !== '')));
         $base = str_replace('{username}', '*', $ldap->userFilter);
         $people = [];
 
@@ -121,7 +121,7 @@ class LdapSyncController extends Controller
             $member = $ldap->nestedGroups
                 ? $ldap->groupAttribute . ':1.2.840.113556.1.4.1941:=' . ldap_escape($groupDn, '', LDAP_ESCAPE_FILTER)
                 : $ldap->groupAttribute . '=' . ldap_escape($groupDn, '', LDAP_ESCAPE_FILTER);
-            $entries = LdapDirectory::search($conn, $ldap, "(&{$base}({$member}))", $attrs);
+            $entries = Directory::search($conn, $ldap, "(&{$base}({$member}))", $attrs);
             $this->stdout("  группа {$groupDn}: " . count($entries) . "\n");
 
             foreach ($entries as $e) {
@@ -144,7 +144,7 @@ class LdapSyncController extends Controller
                     'dn' => $e['dn'],
                     'username' => $login,
                     'fullName' => $ldap->fullNameAttribute !== '' ? ($e[strtolower($ldap->fullNameAttribute)][0] ?? null) : null,
-                    'mail' => LdapDirectory::mailOf($e),
+                    'mail' => Directory::mailOf($e),
                     'groups' => array_values(array_unique(array_merge($prev, $groups))),
                 ];
             }
@@ -155,13 +155,13 @@ class LdapSyncController extends Controller
     }
 
     /** Ключ groupRoleMap — полный DN (берём как есть) или просто CN (ищем группу в каталоге). */
-    private function groupDn($conn, LdapAuthenticator $ldap, string $key): ?string
+    private function groupDn($conn, Authenticator $ldap, string $key): ?string
     {
         if (str_contains($key, '=')) {
             return $key;
         }
         $f = '(&(|(objectClass=group)(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))(cn=' . ldap_escape($key, '', LDAP_ESCAPE_FILTER) . '))';
-        $found = LdapDirectory::search($conn, $ldap, $f, ['cn']);
+        $found = Directory::search($conn, $ldap, $f, ['cn']);
 
         return $found[0]['dn'] ?? null;
     }

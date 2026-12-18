@@ -71,7 +71,7 @@ medportal-<пакет>/
 | `ops-jobs` | системные заявки (выполняет исполнитель заявок, иногда от root): «резервная копия», «подключить сетевой диск» … | `['netshare' => \Medportal\Netshare\Job::class]` | исполнитель заявок |
 | `root-actions` | действия root, которые пакет поручает `ops-runner.sh` | `['netshare-apply']` | `ops-runner.sh` |
 | `ops-tick` | работа по расписанию: исполнитель заявок вызывает, когда очередь свободна | `[BackupSchedule::class . '::tick']` | исполнитель заявок |
-| `directory-groups` | поиск групп в каталоге (AD) для «Групп доступа» | `[LdapGroups::class]` | группы доступа |
+| `directory-groups` | поиск групп в каталоге (AD) для «Групп доступа» | `[\Medportal\Ldap\Groups::class]` | группы доступа |
 | `mis-types` | виды МИС, которые умеет пакет (подключение подразделения) | `['doctoreleks' => ['label' => 'Doctor Eleks', 'class' => …, 'charset' => …, 'documents' => …]]` | список МИС |
 
 Объявлять не нужно (подключается само):

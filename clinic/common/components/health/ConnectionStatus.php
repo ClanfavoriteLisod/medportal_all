@@ -193,7 +193,7 @@ final class ConnectionStatus
         }
 
         return [self::probe('LDAP', 'Каталог LDAP', static function (): string {
-            $conn = \common\components\ldap\LdapDirectory::connect(Yii::$app->get('ldap'));
+            $conn = \Medportal\Ldap\Directory::connect(Yii::$app->get('ldap'));
             @ldap_close($conn);
 
             return '';
