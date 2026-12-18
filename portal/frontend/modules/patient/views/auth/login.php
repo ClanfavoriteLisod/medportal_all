@@ -17,7 +17,9 @@ $this->title = Yii::t('portal', 'Вход в кабинет пациента');
             <?= Html::beginForm(['/patient/auth/login'], 'post', ['autocomplete' => 'on']) ?>
             <div class="mb-3">
                 <label class="form-label" for="phone"><?= Yii::t('portal', 'Номер телефона') ?></label>
-                <?= Html::textInput('phone', $phone, ['id' => 'phone', 'class' => 'form-control', 'placeholder' => '+380501234567', 'inputmode' => 'tel', 'autocomplete' => 'username', 'autofocus' => true, 'maxlength' => 13, 'data-phone-ua' => true]) ?>
+                <div class="input-group"><span class="input-group-text">+380</span>
+                <?= Html::textInput('phone', $phone, ['id' => 'phone', 'class' => 'form-control', 'placeholder' => '501234567', 'inputmode' => 'numeric', 'autocomplete' => 'username', 'autofocus' => true, 'maxlength' => 13, 'data-phone-ua' => true]) ?>
+                </div>
             </div>
             <div class="mb-3">
                 <label class="form-label" for="password"><?= Yii::t('portal', 'Пароль') ?></label>

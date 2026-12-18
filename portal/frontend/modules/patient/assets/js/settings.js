@@ -98,10 +98,10 @@
     var btn = e.target.closest('.js-contact-save'); if (!btn) { return; }
     var phone = card.querySelector('.js-contact[data-key="phone"]');
     btn.disabled = true; state.textContent = '';
-    post(card.dataset.contacts, {phone: phone.value})
+    post(card.dataset.contacts, {phone: window.phoneUa ? window.phoneUa.full(phone) : phone.value}) // «+380» стоит перед полем (phone-input.js)
       .then(function (d) {
         if (!d.ok) { state.textContent = d.message || pt('Не удалось сохранить.'); return; }
-        phone.value = d.phone || '';
+        phone.value = window.phoneUa ? window.phoneUa.local(d.phone || '') : (d.phone || '');
         state.textContent = pt('Сохранено.');
       })
       .catch(function () { state.textContent = pt('Не удалось сохранить. Попробуйте ещё раз.'); })

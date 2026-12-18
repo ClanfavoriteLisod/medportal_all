@@ -1,31 +1,23 @@
-// Поле телефона пациента (data-phone-ua): номер Украины сразу приводится к виду +380XXXXXXXXX во время ввода.
-// 0501234567 → +380501234567, 380501234567 → +380501234567, 80501234567 → +380501234567, 501234567 → +380501234567;
-// лишнее (пробелы, скобки, дефисы, буквы) убирается, длина — не больше 13 символов. Пустая заготовка «+38»/«+380» при уходе из поля очищается.
+// Поле телефона пациента (data-phone-ua): код страны «+380» стоит перед полем и не стирается, в поле — 9 цифр номера.
+// Ввод приводится сразу: 0501234567 → 501234567, вставка +380501234567 / 380501234567 / 80501234567 → 501234567;
+// лишнее (пробелы, скобки, дефисы, буквы) убирается, не больше 9 цифр. Полный номер для отправки — phoneUa.full(поле): «+380» + цифры или ''.
 (function () {
-  function format(v) {
+  function local(v) {
     var d = String(v).replace(/\D/g, '');
-    if (d === '') { return String(v).indexOf('+') === 0 ? '+' : ''; }
-    if (d.charAt(0) === '3') {
-      // уже с кодом страны (380…) или его начало («3», «38») — как есть
-    } else if (d.indexOf('80') === 0) {
-      d = '3' + d;
-    } else if (d.charAt(0) === '0') {
-      d = '38' + d;
-    } else {
-      d = '380' + d;
-    }
-    return ('+' + d).slice(0, 13);
+    if (d.length > 9 && d.indexOf('380') === 0) { d = d.slice(3); }
+    else if (d.length > 9 && d.indexOf('80') === 0) { d = d.slice(2); }
+    if (d.charAt(0) === '0') { d = d.slice(1); }
+    return d.slice(0, 9);
   }
+  window.phoneUa = {
+    local: local,
+    full: function (el) { var d = local(el.value); return d === '' ? '' : '+380' + d; }
+  };
   document.querySelectorAll('input[data-phone-ua]').forEach(function (el) {
+    el.value = local(el.value);
     el.addEventListener('input', function () {
-      var f = format(el.value);
-      if (f !== el.value) { el.value = f; el.setSelectionRange(f.length, f.length); }
-    });
-    el.addEventListener('blur', function () {
-      if (el.value === '+' || el.value === '+3' || el.value === '+38' || el.value === '+380') {
-        el.value = '';
-        el.dispatchEvent(new Event('change', {bubbles: true}));
-      }
+      var d = local(el.value);
+      if (d !== el.value) { el.value = d; el.setSelectionRange(d.length, d.length); }
     });
   });
 })();
