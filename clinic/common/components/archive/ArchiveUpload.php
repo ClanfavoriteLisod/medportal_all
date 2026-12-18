@@ -66,7 +66,7 @@ final class ArchiveUpload
         $code = \common\components\storage\StorageRegistry::codeForUpload('study'); // новые выгрузки — в хранилище назначения «Архивы исследований»; запись запомнит его
         $r = self::transfer(\common\components\storage\StorageRegistry::forCode($code), $key, (string) $a->path, $onProgress);
         if (!StudyArchive::find()->where(['id' => $a->id])->exists()) { // публикацию отменили во время выгрузки: объект не нужен, убираем из хранилища
-            \common\components\storage\StorageCheck::dropQuietly($key, $code);
+            \common\components\storage\StorageCheck::dropQuietly($key, $code, ArchiveRemovalOwner::OWNER, (string) $a->id);
             throw new PermanentFailure(Tr::src('Публикация отменена: архив не нужен.'));
         }
         $a->upload_progress = 100;

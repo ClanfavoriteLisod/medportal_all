@@ -98,7 +98,7 @@ final class StudyArchiveTemplate implements Tasks\Template
                 break;
             case Tasks\Models\Task::CANCELLED:
                 if ($a !== null && !($a->status === StudyArchive::READY && $a->upload_status === StudyArchive::UP_DONE)) {
-                    \common\components\storage\StorageCheck::dropQuietly($a->storage_key, $a->storage_code);
+                    \common\components\storage\StorageCheck::dropQuietly($a->storage_key, $a->storage_code, \common\components\archive\ArchiveRemovalOwner::OWNER, (string) $a->id);
                     if ($a->path !== null && is_file((string) $a->path)) {
                         @unlink((string) $a->path);
                     }

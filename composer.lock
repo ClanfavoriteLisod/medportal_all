@@ -1539,12 +1539,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-portal-intake.git",
-                "reference": "154c250ae3b117dc88388af08e0974b0a1f39e5e"
+                "reference": "60ef6882c7dcf8e421d2a9b45252fe3de0c43938"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/154c250ae3b117dc88388af08e0974b0a1f39e5e",
-                "reference": "154c250ae3b117dc88388af08e0974b0a1f39e5e",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/60ef6882c7dcf8e421d2a9b45252fe3de0c43938",
+                "reference": "60ef6882c7dcf8e421d2a9b45252fe3de0c43938",
                 "shasum": ""
             },
             "require": {
@@ -1652,12 +1652,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-storage.git",
-                "reference": "10dd5d9600943fe1f356c83033ea054605294ff9"
+                "reference": "6a27adf298c2897101c074beeb068f3c63d3a47d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-storage/zipball/10dd5d9600943fe1f356c83033ea054605294ff9",
-                "reference": "10dd5d9600943fe1f356c83033ea054605294ff9",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-storage/zipball/6a27adf298c2897101c074beeb068f3c63d3a47d",
+                "reference": "6a27adf298c2897101c074beeb068f3c63d3a47d",
                 "shasum": ""
             },
             "require": {

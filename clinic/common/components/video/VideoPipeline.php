@@ -208,8 +208,8 @@ final class VideoPipeline
     {
         self::removeDir($r->workDir());
         if ($r->storage_key !== null) {
-            StorageCheck::dropQuietly($r->storage_key, $r->storage_code);
-            StorageCheck::dropQuietly($r->poster_key, $r->storage_code);
+            StorageCheck::dropQuietly($r->storage_key, $r->storage_code, VideoRemovalOwner::OWNER, (string) $r->id);
+            StorageCheck::dropQuietly($r->poster_key, $r->storage_code, VideoRemovalOwner::OWNER, (string) $r->id);
         }
         $r->updateAttributes(['purged_at' => time(), 'local_path' => null]);
     }

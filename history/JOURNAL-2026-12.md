@@ -2,6 +2,7 @@
 
 Перенесено из `STATE.md` дословно (в STATE — последние 30 записей). Новые — сверху.
 
+- 2026-12-16: **объединение персон, локальный координатор**: в `medportal/patient-merge` добавлены `PatientMergeCoordinator` и `PatientMergeTransactionInterface`: в одной локальной транзакции выполняются сначала все `validate()`, затем все `merge()`. Автономный тест автомата состояний позднее запущен локально на PHP 8.4; полный `php tests/run.php` в собранном приложении не запускался. Пакет: `7ea05a2` (позже обновлён до `6d938da`).
 - 2026-12-16: **объединение персон, история пациента**: в `medportal/common` добавлен `PatientHistoryMerge`, модуль `patient` регистрирует его для Clinic; переносит `patient_event`, объединяет `patient_recent` по `user_id`, сохраняя максимальный `opened_at`. `composer.lock` обновлён на `medportal-common` `a88116a`.
 - 2026-12-16: **объединение персон, подключение пакета к сборке**: `medportal/patient-merge` добавлен в корневые `composer.json`/`composer.lock`, зависимость `medportal/common` зафиксирована; path-репозитории добавлены в `clinic/composer.json` и `portal/composer.json`, чтобы `build.sh` включал пакет в оба набора. Сборки ещё не запускались.
 - 2026-12-16: **объединение персон, обработчик карточек МИС**: `medportal/common` получил зависимость `medportal/patient-merge`; `MisModule` регистрирует `PatientMisCardMerge`, который проверяет пересечение карточек и переносит `patient_mis_card.patient_id`. `composer.lock` обновлён на коммиты `medportal-common` и `medportal-patient-merge`.

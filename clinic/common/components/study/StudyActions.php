@@ -173,7 +173,7 @@ final class StudyActions
         $a->upload_retry_after = null;
         $a->upload_error = null;
         $a->save(false);
-        StorageCheck::dropQuietly($old, $oldCode);
+        StorageCheck::dropQuietly($old, $oldCode, \common\components\archive\ArchiveRemovalOwner::OWNER, (string) $a->id);
         StudyTasks::reupload($a); // задача «Выгрузить архив заново»: хранилище, затем портал
         PatientEvent::study((int) $patient->id, $iuid, 'archive_reupload', Tr::src('повторная выгрузка архива в хранилище'));
         try {

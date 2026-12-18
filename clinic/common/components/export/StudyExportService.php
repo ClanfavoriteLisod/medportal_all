@@ -239,8 +239,8 @@ final class StudyExportService
         if ($task !== null && in_array($task->status, [Tasks\Models\Task::ACTIVE, Tasks\Models\Task::ERROR], true)) {
             Tasks\Engine::cancel($task, 'Выгрузку отменили или удалили.');
         }
-        if ($e->name !== null && $e->name !== '' && $e->removed_at === null) {
-            StorageRegistry::forCode($e->storage_code)->delete((string) $e->name);
+        if ($e->name !== null && $e->name !== '' && $e->removed_at === null) { // не удалось — «Ошибки удаления», повтор раз в сутки (StorageRemoval)
+            \common\components\storage\StorageRemoval::remove($e->storage_code, (string) $e->name, ExportRemovalOwner::OWNER, (string) $e->id);
         }
         $e->updateAttributes(['status' => $status, 'removed_at' => time()]);
     }
