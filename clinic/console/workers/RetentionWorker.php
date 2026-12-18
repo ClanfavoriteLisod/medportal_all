@@ -8,7 +8,8 @@ use Yii;
 /**
  * Воркер retention: политика сроков хранения (Син-12): раз в storage.policy_check_interval_min проверяет архивы исследований, документы и видео —
  * продлевает, скрывает или удаляет по настройкам storage.expiry_policy / document.expiry_policy / video.expiry_policy, сообщает порталу, пишет в журнал аудита;
- * заодно удаляет с FTP архивы выгрузок для описания по сроку и убирает с сервера и из облака удалённые видео.
+ * заодно удаляет с FTP архивы выгрузок для описания по сроку, убирает с сервера и из облака удалённые видео и раз в сутки повторяет
+ * удаление файлов из списка «Ошибки удаления» (StorageRemoval).
  * Тик частый (раз в минуту), сама проверка — по своему интервалу, чтобы правка настройки подхватывалась без перезапуска.
  */
 class RetentionWorker extends BaseWorker
@@ -29,8 +30,8 @@ class RetentionWorker extends BaseWorker
         $this->last = time();
         $r = (new RetentionService())->run();
         if (array_sum($r) > 0) {
-            fwrite(STDOUT, sprintf("[%s] сроки хранения: архивов %d, документов %d, видео %d, выгрузок для описания %d, удалённых видео убрано %d, ошибок %d\n",
-                date('c'), $r['archives'], $r['documents'], $r['videos'], $r['exports'], $r['purged'], $r['errors']));
+            fwrite(STDOUT, sprintf("[%s] сроки хранения: архивов %d, документов %d, видео %d, выгрузок для описания %d, удалённых видео убрано %d, файлов удалено повтором %d, ошибок %d\n",
+                date('c'), $r['archives'], $r['documents'], $r['videos'], $r['exports'], $r['purged'], $r['removed'], $r['errors']));
         }
     }
 }

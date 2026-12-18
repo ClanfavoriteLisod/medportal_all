@@ -38,7 +38,7 @@ class RetentionService
     public function run(?int $now = null): array
     {
         $now ??= time();
-        $res = ['archives' => 0, 'documents' => 0, 'videos' => 0, 'exports' => 0, 'purged' => 0, 'errors' => 0];
+        $res = ['archives' => 0, 'documents' => 0, 'videos' => 0, 'exports' => 0, 'purged' => 0, 'removed' => 0, 'errors' => 0];
         $cfg = self::config('archive');
         foreach (StudyArchive::find()->where(['upload_status' => StudyArchive::UP_DONE])->andWhere(['not', ['storage_key' => null]])
             ->andWhere(['or', ['and', ['retention_state' => null], ['not', ['expires_at' => null]], ['<=', 'expires_at', $now + $cfg['lead']]], ['retention_state' => RetentionPolicy::STATE_HIDDEN]])->each(50) as $a) {
@@ -83,6 +83,12 @@ class RetentionService
                     break; // хранилище не отвечает — следующая проверка попробует снова
                 }
             }
+        }
+        // файлы, которые раньше не удалось удалить из хранилищ, — повтор раз в сутки (spec/AUDIT-FIXES.md 4.1)
+        if (class_exists(\common\components\storage\StorageRemoval::class)) {
+            $r = \common\components\storage\StorageRemoval::retryDue(false, $now);
+            $res['removed'] = $r['ok'];
+            $res['errors'] += $r['failed'];
         }
 
         return $res;

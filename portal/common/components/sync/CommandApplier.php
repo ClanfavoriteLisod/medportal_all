@@ -15,11 +15,14 @@ use yii\db\Exception as DbException;
 
 /**
  * Применение команды клиники на портале (ТЗ Син-4). Команда идемпотентна: по её id в api_command; повторная отправка (клиника не получила ответ)
- * возвращает «duplicate» и ничего не меняет. Порядок команд обеспечивает клиника (следующая уходит после успеха предыдущей).
+ * возвращает «duplicate» и ничего не меняет; номера хранятся KEEP_DAYS дней. Порядок команд обеспечивает клиника (следующая уходит после успеха предыдущей).
  * Исследование без известного пациента не принимается (409): клиника повторит позже, пациент уже должен быть передан.
  */
 final class CommandApplier
 {
+    /** Сколько дней хранить номера применённых команд (api_command). */
+    public const KEEP_DAYS = 90;
+
     /** @return string applied | duplicate */
     public function apply(array $envelope): string
     {
@@ -40,6 +43,9 @@ final class CommandApplier
                     return 'duplicate';
                 }
                 throw $e;
+            }
+            if (random_int(1, 500) === 1) { // номера применённых команд — 90 дней (повтор бывает только в часы после потерянного ответа; spec/AUDIT-FIXES.md 4.4)
+                $db->createCommand()->delete('{{%api_command}}', ['<', 'applied_at', time() - self::KEEP_DAYS * 86400])->execute();
             }
             switch ($envelope['type']) {
                 case PortalCommand::PING:

@@ -28,6 +28,13 @@ $bad = count($board['attention']);
         <?php endif; ?>
     </div>
 
+    <?php $removalFails = class_exists(\common\components\storage\StorageRemoval::class) ? \common\components\storage\StorageRemoval::count() : 0; ?>
+    <?php if ($removalFails > 0): ?>
+        <div class="alert alert-warning py-2">
+            Файлов, которые не удалось удалить из хранилищ: <strong><?= $removalFails ?></strong> — <?= Html::a('Хранилища → Ошибки удаления', ['/storage/removals']) ?> (повтор раз в сутки).
+        </div>
+    <?php endif; ?>
+
     <?php if ($bad > 0): ?>
         <div class="card border-danger mb-4">
             <div class="card-header bg-danger-subtle fw-semibold">Требует внимания</div>
