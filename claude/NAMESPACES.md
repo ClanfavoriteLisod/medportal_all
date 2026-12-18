@@ -42,7 +42,7 @@
 | № | Решение | Почему |
 | --- | --- | --- |
 | 1 | **Один пакет — одна часть работы и одна выкладка на dev**: коммит пакета + обновление ссылок во всех местах + `composer.lock`; проверка на dev, потом следующий | откатить или найти ошибку проще в маленьком шаге |
-| 2 | **Только перенос**: новое пространство имён и папка по предмету; из имён классов убирается только повтор пакета (`SmsSender` → `Medportal\Sms\Sender`); прочие переименования по `spec/NAMING.md` — отдельно | переименования по `spec/NAMING.md` — отдельно, иначе в одном диффе два вида изменений |
+| 2 | **Только перенос**: новое пространство имён и папка по предмету; из имён классов убирается только повтор пакета (`SmsSender` → `Medportal\Sms\Sender`), **кроме общих по смыслу названий — тип, схема, интерфейс: они остаются с именем пакета** (`MisTypes`, `PacsSchema`, `MisSourceInterface`; решено Максимом 2026-12-19); прочие переименования по `spec/NAMING.md` — отдельно | переименования по `spec/NAMING.md` — отдельно, иначе в одном диффе два вида изменений |
 | 3 | **Перенос делает скрипт** `tools/ns-move.php` по таблице «старое имя → новое»: переносит файлы (`git mv`), меняет `namespace`, `use`, полные имена в коде и строках конфигов (`app-module-parts.php`, `app-workers.php`, `controller-map.php`, `medportal.php`), **дописывает `use` там, где класс брался без `use` из общего пространства** | вручную сотни правок; ссылки без `use` руками не найти |
 | 4 | **Новая проверка `tools/class-check.php`** (в `build.sh`, как `pkg-deps-check.py`): разбирает все PHP-файлы приложений и пакетов, для каждого имени класса (`new`, `::`, `extends`, `implements`, `instanceof`, `catch`, типы параметров, `::class`) вычисляет полное имя по `namespace`/`use` и проверяет, что класс находится автозагрузкой | ломаная ссылка ловится сборкой, а не на prod |
 | 5 | **Без временных псевдонимов** (`class_alias` со старым именем) | весь код наш и в одном месте; псевдонимы прячут ошибки и остаются навсегда |
@@ -88,10 +88,10 @@
 | 2 | `sms` | `Medportal\Sms\` — `Sender`, `Address`, `Module` — **сделано 2026-12-18** |
 | 3 | `live` | `Medportal\Live\` — `Hub`, `Tickets`, `Topic`, `Topics`, `TopicAccess`, `Models\Ticket`, `Workers\HubWorker` — **сделано 2026-12-18** |
 | 4 | `archive` | `Medportal\Archive\` — `Packer`, `Namer`, `Password`, `SevenZip`, `NameTranslit`, `PackerException` — **сделано 2026-12-18** |
-| 5 | `pacs` | `Medportal\Pacs\` — `Schema`, `DicomQuery`, `PyDicom`, `RecompressFormat`, `CountPending`, `PermanentFailure`, `Models\PacsServer`, `Models\PacsReceiver` — **сделано 2026-12-18** |
+| 5 | `pacs` | `Medportal\Pacs\` — `PacsSchema`, `DicomQuery`, `PyDicom`, `RecompressFormat`, `CountPending`, `PermanentFailure`, `Models\PacsServer`, `Models\PacsReceiver` — **сделано 2026-12-18** |
 | 6 | `netshare` | `Medportal\Netshare\` — `Check`, `Job`, `Module`, `Models\NetShare`, `Backend\NetshareController`, `Console\NetshareController` — **сделано 2026-12-18** |
 | 7 | `ldap` | `Medportal\Ldap\` — `Authenticator`, `Config`, `Directory`, `Groups`, `UserProvisioner`, `LdapException`, `Module`, `Backend\LdapController`, `Console\LdapController` — **сделано 2026-12-18** (перед этим убран режим «из файла») |
-| 8 | `mis` (остаток) | `Medportal\Mis\` — `Types`, `SourceInterface`, `MergeSourceInterface`, `BaseSource`, `Page`, `PatientRecord`, `UserRecord`, `CharsetFix`, `DoctorEleks\Source`, `DoctorEleks\DocProbe`, `Aria\Source` (документы уже там) — **сделано 2026-12-19** |
+| 8 | `mis` (остаток) | `Medportal\Mis\` — `MisTypes`, `MisSourceInterface`, `MisMergeSourceInterface`, `BaseSource`, `Page`, `PatientRecord`, `UserRecord`, `CharsetFix`, `DoctorEleks\Source`, `DoctorEleks\DocProbe`, `Aria\Source` (документы уже там) — **сделано 2026-12-19** |
 | 9 | `templates` | `Medportal\Templates\` — `Tpl\…`, `HandoutException`, `Backend\…` — **сделано 2026-12-19** |
 | 10 | `backup` | `Medportal\Backup\` — `Backup\…`, `Update\…`, `Models\BackupCopy`, `Backend\…` |
 | 11 | `storage` | `Medportal\Storage\` — `Registry`, `Check`, `Removal`, `Drivers\S3|Ftp|Local|Remote|Memory`, `Models\…`, `Backend\…`, `Console\…` |

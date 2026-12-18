@@ -196,7 +196,7 @@ SmsQueue::studyReady / EmailQueue::studyReady  ─►  notification (sms / email
 | Новый воркер | класс в `console/workers` (наследник `BaseWorker`, метод `tick()`), строка в `console/config/app-workers.php`, при необходимости настройка интервала; описать в `WORKERS.md` |
 | Новый шаг подготовки исследования | `StudyPipeline` (шаги, веса `WEIGHTS`, `activeStep`), воркер и статусы в `PacsDownloadJob`/`StudyArchive`, отображение в `views/patient/_study-steps.php` |
 | Новая страница кабинета | контроллер в `frontend/controllers` (наследник `StaffController`), право действия — в `actions()` модуля (интерфейс `medadmin`), view с комментарием `// namespace`, глаголы POST — в списке `StaffController`; пункт меню — `sections()` модуля |
-| Новый источник МИС | класс-источник (`SourceInterface` / `BaseSource`) и строка в `Types` |
+| Новый источник МИС | класс-источник (`MisSourceInterface` / `BaseSource`) и строка в `MisTypes` |
 
 Порядок работы: правка в нужном слое (основа и пакеты `vendor/medportal/*`, `clinic`, `portal`) → `php -l` изменённых файлов → `./tools/build.sh` → проверка собранного `dist/medportal-install/app` → обновление на сервере (`./tools/deploy.sh dev`; повторно безопасно, миграции применяются `php yii migrate`).
 

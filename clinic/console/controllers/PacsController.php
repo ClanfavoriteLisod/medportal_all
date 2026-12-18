@@ -8,7 +8,7 @@ use yii\console\ExitCode;
 use yii\db\Connection;
 use yii\db\Expression;
 use yii\db\Query;
-use Medportal\Pacs\Schema;
+use Medportal\Pacs\PacsSchema;
 use common\components\patient\Moid;
 
 /**
@@ -134,7 +134,7 @@ class PacsController extends Controller
             if (in_array('study', $names, true)) {
                 $this->stdout("\n== Последние исследования ==\n");
                 $srv = $this->schemaServer($db);
-                $this->rows(Schema::rows($srv, Schema::studyQuery($srv)->limit(3), $db));
+                $this->rows(PacsSchema::rows($srv, PacsSchema::studyQuery($srv)->limit(3), $db));
             }
             foreach (['files', 'filesystem'] as $t) {
                 if (in_array($t, $names, true)) {
@@ -315,15 +315,15 @@ class PacsController extends Controller
             $db = $this->db();
             $v = (new Query())->select(new Expression('VERSION()'))->scalar($db);
             $srv = $this->schemaServer($db);
-            $bad = Schema::mismatch($srv);
+            $bad = PacsSchema::mismatch($srv);
             if ($bad !== null) {
                 throw new \RuntimeException($bad);
             }
             $n = (new Query())->from('study')->count('*', $db);
-            $last = Schema::isV5($srv)
-                ? Schema::rows($srv, Schema::studyQuery($srv)->limit(1), $db)[0]['study_datetime'] ?? null
+            $last = PacsSchema::isV5($srv)
+                ? PacsSchema::rows($srv, PacsSchema::studyQuery($srv)->limit(1), $db)[0]['study_datetime'] ?? null
                 : (new Query())->from('study')->max('study_datetime', $db);
-            $this->stdout('PACS ' . (Schema::isV5($srv) ? 'dcm4chee-arc 5.x' : 'dcm4chee 2.x') . ", БД $v, исследований $n, последнее " . ($last ?: '—') . ".\n");
+            $this->stdout('PACS ' . (PacsSchema::isV5($srv) ? 'dcm4chee-arc 5.x' : 'dcm4chee 2.x') . ", БД $v, исследований $n, последнее " . ($last ?: '—') . ".\n");
         } catch (\Throwable $e) {
             $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
 
@@ -481,7 +481,7 @@ class PacsController extends Controller
         try {
             $db = $this->db();
             $srv = $this->schemaServer($db);
-            $this->rows(Schema::rows($srv, Schema::studyQuery($srv)->where(['p.pat_id' => $patId]), $db));
+            $this->rows(PacsSchema::rows($srv, PacsSchema::studyQuery($srv)->where(['p.pat_id' => $patId]), $db));
         } catch (\Throwable $e) {
             $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
 
@@ -500,7 +500,7 @@ class PacsController extends Controller
         }
         if ($srv === null) {
             $srv = new \Medportal\Pacs\Models\PacsServer();
-            $srv->db_schema = Schema::detect($db);
+            $srv->db_schema = PacsSchema::detect($db);
         }
 
         return $srv;

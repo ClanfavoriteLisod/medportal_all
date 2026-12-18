@@ -8,8 +8,8 @@ use common\models\Branch;
 use common\models\MisImportState;
 use Yii;
 use yii\db\Connection;
-use Medportal\Mis\SourceInterface;
-use Medportal\Mis\Types;
+use Medportal\Mis\MisSourceInterface;
+use Medportal\Mis\MisTypes;
 use Medportal\Mis\CharsetFix;
 use Medportal\Mis\Aria;
 use Medportal\Mis\Page;
@@ -162,7 +162,7 @@ final class MisImportService
     /**
      * Обновляет число карточек в МИС не чаще раза в $intervalMin минут (лёгкий COUNT); сбой подсчёта не влияет на импорт.
      */
-    private static function refreshMisTotal(MisImportState $state, SourceInterface $source, int $intervalMin): void
+    private static function refreshMisTotal(MisImportState $state, MisSourceInterface $source, int $intervalMin): void
     {
         if ($state->mis_total !== null && $state->mis_total_at !== null && time() - (int) $state->mis_total_at < $intervalMin * 60) {
             return;
@@ -175,7 +175,7 @@ final class MisImportService
         }
     }
 
-    public function createSource(Branch $branch): SourceInterface
+    public function createSource(Branch $branch): MisSourceInterface
     {
         if (!$branch->hasMisSource()) {
             throw new \RuntimeException("У подразделения «{$branch->name}» не настроен источник МИС (тип и строка подключения): backend → Система → Подразделения.");
@@ -222,11 +222,11 @@ final class MisImportService
                 }
             }
         };
-        $types = Types::all();
+        $types = MisTypes::all();
         $charset = $branch->mis_charset !== '' ? $branch->mis_charset : ($types[$branch->mis_type]['charset'] ?? CharsetFix::NONE);
         self::$queries[(int) $branch->id] = $query;
 
-        $source = Types::create($branch->mis_type, $query, (int) $branch->id, $charset);
+        $source = MisTypes::create($branch->mis_type, $query, (int) $branch->id, $charset);
         if ($branch->archive_of !== null && $source instanceof Aria\Source) {
             $source->byId = true; // старая МИС не меняется: страницы по ключу карточки, без сортировки всей таблицы по дате
         }

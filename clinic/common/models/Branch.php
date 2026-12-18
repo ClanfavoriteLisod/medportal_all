@@ -3,7 +3,7 @@
 namespace common\models;
 
 use common\components\AuditLogBehavior;
-use Medportal\Mis\Types;
+use Medportal\Mis\MisTypes;
 use common\components\security\SecretBox;
 use yii\db\ActiveRecord;
 
@@ -60,17 +60,17 @@ class Branch extends ActiveRecord
             ['moid_external_suffix', 'trim'],
             ['moid_external_suffix', 'string', 'max' => 16],
             ['moid_external_suffix', 'default', 'value' => ''],
-            ['mis_type', 'in', 'range' => array_keys(Types::labels())],
+            ['mis_type', 'in', 'range' => array_keys(MisTypes::labels())],
             [['mis_dsn', 'mis_username'], 'trim'],
             // обязателен только когда выбран тип МИС; условие дублируется для проверки в браузере (whenClient), иначе форма требует DSN всегда
-            ['mis_dsn', 'required', 'when' => fn () => $this->mis_type !== Types::NONE,
+            ['mis_dsn', 'required', 'when' => fn () => $this->mis_type !== MisTypes::NONE,
                 'whenClient' => "function () { return document.getElementById('branch-mis_type').value !== 'none'; }",
                 'message' => 'Укажите строку подключения к МИС.'],
             ['mis_dsn', 'string', 'max' => 255],
             ['mis_dsn', 'match', 'pattern' => '/^(dblib|odbc|sqlsrv|mysql|pgsql|sybase):/i', 'message' => 'Строка подключения должна начинаться с драйвера: dblib:, odbc: …'],
             ['mis_username', 'string', 'max' => 128],
             ['newPassword', 'string', 'max' => 200],
-            ['mis_charset', 'in', 'range' => array_keys(Types::charsets())],
+            ['mis_charset', 'in', 'range' => array_keys(MisTypes::charsets())],
             ['is_main', 'validateSingleMain'],
             ['archive_of', 'default', 'value' => null],
             ['archive_of', 'integer'],
@@ -166,12 +166,12 @@ class Branch extends ActiveRecord
     /** Подключение к МИС настроено полностью. */
     public function hasMisSource(): bool
     {
-        return $this->mis_type !== Types::NONE && $this->mis_type !== '' && $this->mis_dsn !== null && $this->mis_dsn !== '';
+        return $this->mis_type !== MisTypes::NONE && $this->mis_type !== '' && $this->mis_dsn !== null && $this->mis_dsn !== '';
     }
 
     public function getMisTypeLabel(): string
     {
-        return Types::labels()[$this->mis_type] ?? $this->mis_type;
+        return MisTypes::labels()[$this->mis_type] ?? $this->mis_type;
     }
 
     /** Активная главная клиника или null (пока не добавлена). */

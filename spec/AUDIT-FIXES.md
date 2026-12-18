@@ -43,7 +43,7 @@
 | К5 | `common` использует `portal-link` и в объединении персон (`PatientMergeInbox`, `PortalHistoryMerge`) | да — это протокол объединения (PREPARE/COMMIT/ACK), зависимость нужна | без изменений |
 | К6 | Делить `common` на несколько пакетов? | — | нет (вариант A аудита): один продуктовый пакет, развязывать внутри |
 | М1 | `mis`: запасная реализация `Hooks` (когда `mis.hooks` не задан) не реализует `hasCabinet()` и `patientMoid()` интерфейса — при её создании PHP падает | да — `src/Hooks.php` | этап 1а (4.12) |
-| Х1 | `pacs`: `Medportal\Pacs\Schema::detect()` / `mismatch()` определяют версию dcm4chee через `DATABASE()` (только MySQL); при PACS на PostgreSQL — неверная версия, проверка молча пропускается (`pacs/schema` PostgreSQL учитывает) | да — `Medportal\Pacs\Schema.php`, строки 192, 220 | этап 1б (4.13) |
+| Х1 | `pacs`: `Medportal\Pacs\PacsSchema::detect()` / `mismatch()` определяют версию dcm4chee через `DATABASE()` (только MySQL); при PACS на PostgreSQL — неверная версия, проверка молча пропускается (`pacs/schema` PostgreSQL учитывает) | да — `Medportal\Pacs\PacsSchema.php`, строки 192, 220 | этап 1б (4.13) |
 | А1 | `archive`: пароль архива передаётся 7-Zip аргументом `-p…` — виден в списке процессов (`/proc/<pid>/cmdline`) другим пользователям сервера | да; другого способа у 7-Zip без диалога нет | без изменений (решение Максима 2026-12-18: не проблема) |
 | А2 | `archive`: шаблон имени архива допускает `{patient}` | да — это ИД пациента в PACS (не ФИО), подсказка настройки предупреждает | без изменений: решает администратор |
 | В1 | `viewer`: граница правильная | да | без изменений |
@@ -157,7 +157,7 @@
 
 ### 4.13. Версия dcm4chee на PostgreSQL (Х1)
 
-`Medportal\Pacs\Schema::hasArcTables()` — одна проверка таблицы `study_query_attrs` для `detect()` и `mismatch()`: MySQL/MariaDB `table_schema = DATABASE()`, PostgreSQL `table_schema = current_schema()`. `pacs/schema` PostgreSQL учитывал и раньше.
+`Medportal\Pacs\PacsSchema::hasArcTables()` — одна проверка таблицы `study_query_attrs` для `detect()` и `mismatch()`: MySQL/MariaDB `table_schema = DATABASE()`, PostgreSQL `table_schema = current_schema()`. `pacs/schema` PostgreSQL учитывал и раньше.
 
 ### 4.15. Срок жизни соединения live (Л2)
 
