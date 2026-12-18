@@ -221,7 +221,12 @@ final class MisImportService
         $charset = $branch->mis_charset !== '' ? $branch->mis_charset : ($types[$branch->mis_type]['charset'] ?? CharsetFix::NONE);
         self::$queries[(int) $branch->id] = $query;
 
-        return MisTypes::create($branch->mis_type, $query, (int) $branch->id, $charset);
+        $source = MisTypes::create($branch->mis_type, $query, (int) $branch->id, $charset);
+        if ($branch->archive_of !== null && $source instanceof AriaSource) {
+            $source->byId = true; // старая МИС не меняется: страницы по ключу карточки, без сортировки всей таблицы по дате
+        }
+
+        return $source;
     }
 
     /**

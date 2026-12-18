@@ -33,7 +33,8 @@ final class MisCardMergeSync
     private const TABLE = '{{%mis_card_merge}}';
     /** Временные причины отказа — повтор на следующем проходе. */
     private const TRANSIENT = ['outbox_pending'];
-    private const PAGE = 500;
+    /** Объединений за проход (два запроса к МИС на пачку). */
+    private const PAGE = 50;
 
     /**
      * Прочитать новые объединения подразделения из МИС (после последней прочитанной записи).
@@ -47,23 +48,20 @@ final class MisCardMergeSync
         }
         $after = (int) (new Query())->from(self::TABLE)->where(['branch_id' => (int) $branch->id])->max('merge_mark');
         $n = 0;
-        do {
-            $rows = $source->fetchMerges($after, self::PAGE);
-            foreach ($rows as $r) {
-                $after = max($after, (int) $r['id']);
-                if ($r['source'] === $r['target']
-                    || (new Query())->from(self::TABLE)->where(['branch_id' => (int) $branch->id, 'source_pt_id' => (string) $r['source']])->exists()) {
-                    continue; // уже прочитана (строки одного объединения могли прийти на границе страниц)
-                }
-                $now = time();
-                Yii::$app->db->createCommand()->insert(self::TABLE, [
-                    'branch_id' => (int) $branch->id, 'merge_mark' => (int) $r['id'], 'source_pt_id' => (string) $r['source'],
-                    'target_pt_id' => $r['target'], 'merged_mis_at' => $r['at'] !== null ? substr((string) $r['at'], 0, 32) : null,
-                    'status' => $r['target'] === null ? self::UNKNOWN : self::NEW, 'created_at' => $now, 'updated_at' => $now,
-                ])->execute();
-                $n++;
+        // одна пачка за проход: два запроса к МИС; остальное — на следующих проходах (не грузим базу МИС, spec/PATIENT-MERGE.md 16)
+        foreach ($source->fetchMerges($after, self::PAGE) as $r) {
+            if ($r['source'] === $r['target']
+                || (new Query())->from(self::TABLE)->where(['branch_id' => (int) $branch->id, 'source_pt_id' => (string) $r['source']])->exists()) {
+                continue; // уже прочитана (строки одного объединения могли прийти на границе пачек)
             }
-        } while (count($rows) === self::PAGE);
+            $now = time();
+            Yii::$app->db->createCommand()->insert(self::TABLE, [
+                'branch_id' => (int) $branch->id, 'merge_mark' => (int) $r['id'], 'source_pt_id' => (string) $r['source'],
+                'target_pt_id' => $r['target'], 'merged_mis_at' => $r['at'] !== null ? substr((string) $r['at'], 0, 32) : null,
+                'status' => $r['target'] === null ? self::UNKNOWN : self::NEW, 'created_at' => $now, 'updated_at' => $now,
+            ])->execute();
+            $n++;
+        }
 
         return $n;
     }

@@ -1390,12 +1390,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-mis.git",
-                "reference": "e14cc0e0e352b4092904c408cae96628025bd808"
+                "reference": "6932fb57d206c046085b3656991904de7ddc2f9e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-mis/zipball/e14cc0e0e352b4092904c408cae96628025bd808",
-                "reference": "e14cc0e0e352b4092904c408cae96628025bd808",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-mis/zipball/6932fb57d206c046085b3656991904de7ddc2f9e",
+                "reference": "6932fb57d206c046085b3656991904de7ddc2f9e",
                 "shasum": ""
             },
             "require": {
