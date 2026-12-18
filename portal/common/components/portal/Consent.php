@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace common\components\portal;
 
-use common\components\sync\EventApi;
+use Medportal\PortalLink\Sync\EventApi;
 use common\models\PatientConsent;
-use common\models\PortalEvent;
+use Medportal\PortalLink\Models\PortalEvent;
 use Yii;
 
 /**

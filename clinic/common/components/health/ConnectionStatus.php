@@ -12,7 +12,7 @@ use common\components\worker\WorkerState;
 use common\models\Branch;
 use common\models\MisImportState;
 use Medportal\Pacs\Models\PacsServer;
-use common\models\PortalServer;
+use Medportal\PortalLink\Models\PortalServer;
 use Yii;
 
 /**
@@ -157,8 +157,8 @@ final class ConnectionStatus
 
             return $text;
         });
-        $dead = (int) \common\models\PortalOutbox::find()->where(['status' => \common\models\PortalOutbox::DEAD])->count();
-        $queued = (int) \common\models\PortalOutbox::find()->where(['status' => \common\models\PortalOutbox::QUEUED])->count();
+        $dead = (int) \Medportal\PortalLink\Models\PortalOutbox::find()->where(['status' => \Medportal\PortalLink\Models\PortalOutbox::DEAD])->count();
+        $queued = (int) \Medportal\PortalLink\Models\PortalOutbox::find()->where(['status' => \Medportal\PortalLink\Models\PortalOutbox::QUEUED])->count();
         $q = self::row('Портал', 'Очередь команд порталу', $dead > 0 ? 'warn' : 'ok', 'ждёт отправки: ' . $queued . ($dead > 0 ? '; отклонено порталом: ' . $dead : ''));
 
         return [$row, $q];

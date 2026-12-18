@@ -4,9 +4,9 @@ namespace frontend\modules\patient\controllers;
 
 use common\components\portal\PatientAuth;
 use common\components\storage\StorageRegistry;
-use common\components\sync\EventApi;
+use Medportal\PortalLink\Sync\EventApi;
 use common\models\Document;
-use common\models\PortalEvent;
+use Medportal\PortalLink\Models\PortalEvent;
 use common\models\Video;
 use Yii;
 use yii\web\NotFoundHttpException;

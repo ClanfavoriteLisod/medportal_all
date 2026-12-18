@@ -3,8 +3,8 @@
 namespace frontend\modules\patient\controllers;
 
 use common\components\portal\PatientAuth;
-use common\components\sync\EventApi;
-use common\models\PortalEvent;
+use Medportal\PortalLink\Sync\EventApi;
+use Medportal\PortalLink\Models\PortalEvent;
 use common\models\Study;
 use Yii;
 use yii\web\NotFoundHttpException;
@@ -81,7 +81,7 @@ class StudyController extends SecuredController
         if ($password === null || $password === '') {
             return ['ok' => false, 'message' => Yii::t('portal', 'Пароль недоступен. Обратитесь в клинику.')];
         }
-        \common\models\PortalEvent::action(\common\components\sync\EventApi::TYPE_STUDY_PASSWORD, (int) $study->patient_id, (string) $study->study_uid);
+        \Medportal\PortalLink\Models\PortalEvent::action(\Medportal\PortalLink\Sync\EventApi::TYPE_STUDY_PASSWORD, (int) $study->patient_id, (string) $study->study_uid);
 
         return ['ok' => true, 'password' => $password];
     }

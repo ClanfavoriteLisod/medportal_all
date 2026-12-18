@@ -3,8 +3,8 @@
 namespace common\components\portal;
 
 use common\components\i18n\PortalLang;
-use common\components\sync\EventApi;
-use common\models\PortalEvent;
+use Medportal\PortalLink\Sync\EventApi;
+use Medportal\PortalLink\Models\PortalEvent;
 use Yii;
 use yii\base\BootstrapInterface;
 use yii\base\Component;

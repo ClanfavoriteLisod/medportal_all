@@ -110,7 +110,7 @@ class PortalShare extends ActiveRecord
         if ($s !== null) {
             return;
         }
-        if ($key !== null && substr(\common\components\sync\AccessKey::hash($key), 0, 8) !== $tag) {
+        if ($key !== null && substr(\Medportal\PortalLink\Sync\AccessKey::hash($key), 0, 8) !== $tag) {
             $key = null; // ключ не от этой ссылки
         }
         $s = new static(['patient_id' => $patientId, 'study_uid' => $uid, 'tag' => $tag, 'created_at' => $at, 'expires_at' => (int) ($data['until'] ?? $at)]);

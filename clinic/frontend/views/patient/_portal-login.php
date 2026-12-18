@@ -1,14 +1,14 @@
 <?php
 // namespace frontend\views\patient
 
-use common\components\sync\AccessKey;
+use Medportal\PortalLink\Sync\AccessKey;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
 /** @var common\models\PatientCabinet|null $cab кабинет пациента */
 /** @var string|null $linkKey ключ входа по ссылке */
 /** @var common\models\Patient $patient */
-/** @var common\models\PortalServer|null $portal сервер портала */
+/** @var \Medportal\PortalLink\Models\PortalServer|null $portal сервер портала */
 /** @var int|null $lockedUntil до какого времени вход пациента заблокирован (null — не заблокирован) */
 $tempPassword = $cab->tempPassword();
 $linkUrl = $linkKey !== null && $portal !== null ? AccessKey::url((string) $portal->url, $linkKey) : null;

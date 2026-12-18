@@ -11,7 +11,7 @@ class SettingsController extends SecuredController
     public function actionIndex()
     {
         $patient = PatientAuth::current();
-        \common\models\PortalEvent::pageView((int) $patient->id, 'settings');
+        \Medportal\PortalLink\Models\PortalEvent::pageView((int) $patient->id, 'settings');
 
         return $this->render('index', ['patient' => $patient]);
     }
@@ -27,7 +27,7 @@ class SettingsController extends SecuredController
         $post = \Yii::$app->request->post();
         $sms = !empty($post['sms']) ? 1 : 0;
         $patient->updateAttributes(['sms_enabled' => $sms, 'updated_at' => time()]);
-        \common\models\PortalEvent::action(\common\components\sync\EventApi::TYPE_NOTIFY_PREFS, (int) $patient->id, null, ['sms' => (bool) $sms]);
+        \Medportal\PortalLink\Models\PortalEvent::action(\Medportal\PortalLink\Sync\EventApi::TYPE_NOTIFY_PREFS, (int) $patient->id, null, ['sms' => (bool) $sms]);
 
         return ['ok' => true, 'sms' => (bool) $sms];
     }
@@ -47,7 +47,7 @@ class SettingsController extends SecuredController
             return ['ok' => false, 'message' => Yii::t('portal', 'Номер телефона: только номер Украины в формате +380501234567.')];
         }
         $patient->updateAttributes(['notify_phone' => $phone, 'updated_at' => time()]);
-        \common\models\PortalEvent::action(\common\components\sync\EventApi::TYPE_NOTIFY_CONTACTS, (int) $patient->id, null, ['phone' => $phone]);
+        \Medportal\PortalLink\Models\PortalEvent::action(\Medportal\PortalLink\Sync\EventApi::TYPE_NOTIFY_CONTACTS, (int) $patient->id, null, ['phone' => $phone]);
 
         return ['ok' => true, 'phone' => $phone];
     }
@@ -93,7 +93,7 @@ class SettingsController extends SecuredController
         }
         $patient->setEmails($out);
         $patient->updateAttributes(['notify_emails' => $patient->notify_emails, 'notify_email' => $patient->notify_email, 'updated_at' => time()]);
-        \common\models\PortalEvent::action(\common\components\sync\EventApi::TYPE_NOTIFY_EMAIL, (int) $patient->id, null, ['op' => $op, 'email' => $email]);
+        \Medportal\PortalLink\Models\PortalEvent::action(\Medportal\PortalLink\Sync\EventApi::TYPE_NOTIFY_EMAIL, (int) $patient->id, null, ['op' => $op, 'email' => $email]);
 
         return ['ok' => true, 'emails' => $patient->emails()];
     }

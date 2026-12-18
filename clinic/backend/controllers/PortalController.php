@@ -3,8 +3,8 @@
 namespace backend\controllers;
 
 use common\components\sync\PortalPublisher;
-use common\models\PortalOutbox;
-use common\models\PortalServer;
+use Medportal\PortalLink\Models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalServer;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 use Yii;

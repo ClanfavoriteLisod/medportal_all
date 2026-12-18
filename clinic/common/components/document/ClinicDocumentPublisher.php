@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace common\components\document;
 
-use common\components\sync\PortalCommand;
-use common\models\PortalOutbox;
+use Medportal\PortalLink\Sync\PortalCommand;
+use Medportal\PortalLink\Models\PortalOutbox;
 use Medportal\Documents\DocumentPublisherInterface;
 use Medportal\Documents\Finder;
 use Medportal\Documents\Models\Document;

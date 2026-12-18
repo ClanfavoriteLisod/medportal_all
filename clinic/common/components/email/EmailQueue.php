@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\email;
 
 use common\components\mail\MailAccounts;
-use common\models\PortalServer;
+use Medportal\PortalLink\Models\PortalServer;
 use common\components\i18n\PortalLang;
 use common\components\i18n\PortalText;
 use common\models\Notification;

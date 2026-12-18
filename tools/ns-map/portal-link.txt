@@ -1,0 +1,30 @@
+# Пакет medportal/portal-link → Medportal\PortalLink\ (spec/NAMESPACES.md, шаг 12): повтор пакета убирается только из PortalLinkHooks → Hooks.
+# Модели — прежние имена (имя формы, таблицы). Модуль clinicapi: адреса /clinicapi/… те же; контроллеры пакета — через controllerMap модуля,
+# UploadsController остаётся в приложении портала (controllerNamespace модуля — прежний).
+common\components\sync\AccessKey                               Medportal\PortalLink\Sync\AccessKey
+common\components\sync\ClinicRequestGuard                      Medportal\PortalLink\Sync\ClinicRequestGuard
+common\components\sync\ClinicSignature                         Medportal\PortalLink\Sync\ClinicSignature
+common\components\sync\CommandException                        Medportal\PortalLink\Sync\CommandException
+common\components\sync\EventApi                                Medportal\PortalLink\Sync\EventApi
+common\components\sync\LinkKeyBox                              Medportal\PortalLink\Sync\LinkKeyBox
+common\components\sync\NonceStore                              Medportal\PortalLink\Sync\NonceStore
+common\components\sync\PortalClient                            Medportal\PortalLink\Sync\PortalClient
+common\components\sync\PortalCommand                           Medportal\PortalLink\Sync\PortalCommand
+common\components\sync\PortalSender                            Medportal\PortalLink\Sync\PortalSender
+common\components\sync\PortalLinkHooks                         Medportal\PortalLink\Sync\Hooks
+common\components\sync\validators\CabinetValidator             Medportal\PortalLink\Sync\Validators\CabinetValidator
+common\components\sync\validators\DocumentValidator            Medportal\PortalLink\Sync\Validators\DocumentValidator
+common\components\sync\validators\IntakeValidator              Medportal\PortalLink\Sync\Validators\IntakeValidator
+common\components\sync\validators\PatientValidator             Medportal\PortalLink\Sync\Validators\PatientValidator
+common\components\sync\validators\SettingsValidator            Medportal\PortalLink\Sync\Validators\SettingsValidator
+common\components\sync\validators\StorageValidator             Medportal\PortalLink\Sync\Validators\StorageValidator
+common\components\sync\validators\StudyValidator               Medportal\PortalLink\Sync\Validators\StudyValidator
+common\components\sync\validators\VideoValidator               Medportal\PortalLink\Sync\Validators\VideoValidator
+common\components\sync\validators\PayloadRules                 Medportal\PortalLink\Sync\Validators\PayloadRules
+common\models\PortalEvent                                      Medportal\PortalLink\Models\PortalEvent
+common\models\PortalOutbox                                     Medportal\PortalLink\Models\PortalOutbox
+common\models\PortalServer                                     Medportal\PortalLink\Models\PortalServer
+frontend\modules\clinicapi\Module                              Medportal\PortalLink\ClinicApi\Module
+frontend\modules\clinicapi\controllers\CommandsController      Medportal\PortalLink\ClinicApi\CommandsController
+frontend\modules\clinicapi\controllers\EventsController        Medportal\PortalLink\ClinicApi\EventsController
+frontend\modules\clinicapi\controllers\PingController          Medportal\PortalLink\ClinicApi\PingController

@@ -4,9 +4,9 @@ namespace frontend\modules\patient\controllers;
 
 use common\components\portal\PasswordPolicy;
 use common\components\portal\PatientAuth;
-use common\components\sync\AccessKey;
-use common\components\sync\EventApi;
-use common\models\PortalEvent;
+use Medportal\PortalLink\Sync\AccessKey;
+use Medportal\PortalLink\Sync\EventApi;
+use Medportal\PortalLink\Models\PortalEvent;
 use Yii;
 
 /** Вход, выход и смена пароля пациента (ТЗ П-1). Тексты для пациента — украинской. */
@@ -78,7 +78,7 @@ class AuthController extends SecuredController
             // ключ едет клинике зашифрованным общим секретом канала и стирается из события, когда клиника его получила (LinkKeyBox)
             $keys = (array) (Yii::$app->params['clinicApi']['keys'] ?? []);
             $keyId = (string) array_key_last($keys);
-            PortalEvent::action(EventApi::TYPE_ACCESS_LINK, (int) $patient->id, substr($hash, 0, 32), $keyId !== '' ? ['sealed' => \common\components\sync\LinkKeyBox::seal($key, $keyId, (string) $keys[$keyId])] : []);
+            PortalEvent::action(EventApi::TYPE_ACCESS_LINK, (int) $patient->id, substr($hash, 0, 32), $keyId !== '' ? ['sealed' => \Medportal\PortalLink\Sync\LinkKeyBox::seal($key, $keyId, (string) $keys[$keyId])] : []);
             $newUrl = rtrim(Yii::$app->request->hostInfo, '/') . AccessKey::PATH . '#k=' . $key;
         }
 

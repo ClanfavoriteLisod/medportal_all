@@ -4,10 +4,10 @@ namespace frontend\modules\patient\controllers;
 
 use common\components\portal\PatientAuth;
 use common\components\portal\ShareAuth;
-use common\components\sync\AccessKey;
-use common\components\sync\EventApi;
-use common\components\sync\LinkKeyBox;
-use common\models\PortalEvent;
+use Medportal\PortalLink\Sync\AccessKey;
+use Medportal\PortalLink\Sync\EventApi;
+use Medportal\PortalLink\Sync\LinkKeyBox;
+use Medportal\PortalLink\Models\PortalEvent;
 use common\models\Study;
 use common\models\StudyShare;
 use Yii;

@@ -1,7 +1,7 @@
 <?php
 
-use common\components\sync\PortalCommand;
-use common\components\sync\PortalSender;
+use Medportal\PortalLink\Sync\PortalCommand;
+use Medportal\PortalLink\Sync\PortalSender;
 use yii\db\Migration;
 
 /**
@@ -26,7 +26,7 @@ class m261218_300001_portal_outbox_strip_secrets extends Migration
             }
         }
         echo "    > секреты стёрты в $n записях\n";
-        echo '    > старых записей удалено: ' . \common\models\PortalOutbox::purge() . "\n";
+        echo '    > старых записей удалено: ' . \Medportal\PortalLink\Models\PortalOutbox::purge() . "\n";
     }
 
     public function safeDown()

@@ -7,7 +7,7 @@ namespace common\components\cabinet;
 
 use common\models\CabinetPatient;
 use common\models\Patient;
-use common\models\PortalServer;
+use Medportal\PortalLink\Models\PortalServer;
 use common\modules\ModuleRegistry;
 use Yii;
 

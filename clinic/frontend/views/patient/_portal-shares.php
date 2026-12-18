@@ -6,7 +6,7 @@ use yii\helpers\Html;
 /** @var yii\web\View $this */
 /** @var common\models\Patient $patient */
 /** @var array $pacs исследования PACS */
-/** @var common\models\PortalServer|null $portal сервер портала */
+/** @var \Medportal\PortalLink\Models\PortalServer|null $portal сервер портала */
 /** @var common\models\PortalShare[] $shares ссылки на исследования: выданные клиникой и те, которыми пациент поделился */
 ?>
     <?php

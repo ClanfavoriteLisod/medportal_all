@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace common\components\document;
 
 use common\components\sms\SmsQueue;
-use common\components\sync\PortalCommand;
+use Medportal\PortalLink\Sync\PortalCommand;
 use common\components\sync\PortalPublisher;
 use common\models\Patient;
 use common\models\PatientEvent;
-use common\models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalOutbox;
 
 /** Крючки пакета documents в клинике (параметр `documents.hooks`): журнал пациента, папка пациента в хранилище, портал, SMS. */
 final class ClinicDocumentHooks implements \Medportal\Documents\HooksInterface

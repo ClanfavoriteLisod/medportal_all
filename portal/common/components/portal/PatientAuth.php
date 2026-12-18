@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace common\components\portal;
 
-use common\components\sync\AccessKey;
+use Medportal\PortalLink\Sync\AccessKey;
 use common\models\Patient;
 use common\models\PatientCabinet;
-use common\models\PortalEvent;
-use common\components\sync\EventApi;
+use Medportal\PortalLink\Models\PortalEvent;
+use Medportal\PortalLink\Sync\EventApi;
 use Yii;
 
 /**

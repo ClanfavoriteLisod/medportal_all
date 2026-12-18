@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\worker;
 
-use common\models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalOutbox;
 use Yii;
 
 /**

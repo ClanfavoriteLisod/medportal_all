@@ -9,7 +9,7 @@ use common\components\worker\WorkerState;
 use common\models\Branch;
 use common\models\MisImportState;
 use Medportal\Pacs\Models\PacsServer;
-use common\models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalOutbox;
 use common\models\StaffNotification;
 use common\models\StudyArchive;
 use Yii;
@@ -213,7 +213,7 @@ final class StaffMonitor
 
     private static function portal(): int
     {
-        if (\common\models\PortalServer::current() === null) {
+        if (\Medportal\PortalLink\Models\PortalServer::current() === null) {
             return 0;
         }
         $now = time();

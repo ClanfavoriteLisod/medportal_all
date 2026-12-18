@@ -2,7 +2,7 @@
 
 namespace frontend\modules\clinicapi\controllers;
 
-use common\components\sync\ClinicRequestGuard;
+use Medportal\PortalLink\Sync\ClinicRequestGuard;
 use common\components\upload\UploadApi;
 use common\components\upload\UploadStatus;
 use common\models\PatientUpload;

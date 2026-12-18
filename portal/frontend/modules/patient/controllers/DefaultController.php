@@ -12,7 +12,7 @@ class DefaultController extends SecuredController
     public function actionIndex()
     {
         $patient = PatientAuth::current();
-        \common\models\PortalEvent::pageView((int) $patient->id, 'studies');
+        \Medportal\PortalLink\Models\PortalEvent::pageView((int) $patient->id, 'studies');
         $studies = Study::find()->where(['patient_id' => $patient->id, 'status' => ['preparing', 'ready', 'expired']])
             ->orderBy(['study_date' => SORT_DESC, 'created_at' => SORT_DESC])->all();
 

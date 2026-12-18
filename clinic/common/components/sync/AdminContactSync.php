@@ -7,7 +7,7 @@ namespace common\components\sync;
 use common\models\MisUser;
 use common\models\Patient;
 use common\models\PatientCabinet;
-use common\models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalOutbox;
 use common\models\StaffBranchId;
 use common\models\User;
 use common\models\UserProfile;
@@ -16,6 +16,7 @@ use yii\base\BootstrapInterface;
 use yii\base\Event;
 use yii\db\ActiveRecord;
 use yii\db\AfterSaveEvent;
+use Medportal\PortalLink\Sync\PortalCommand;
 
 /**
  * Контакт ответственного администратора (имя, телефон) у пациента на портале — по событию, только когда он действительно меняется,

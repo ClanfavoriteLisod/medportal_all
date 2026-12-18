@@ -7,7 +7,7 @@ namespace common\components\consent;
 use common\components\i18n\Tr;
 use common\models\Patient;
 use common\models\PatientCabinet;
-use common\models\PortalServer;
+use Medportal\PortalLink\Models\PortalServer;
 use Yii;
 
 /**

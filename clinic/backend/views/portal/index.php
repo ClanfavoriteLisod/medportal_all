@@ -1,15 +1,15 @@
 <?php
 // namespace backend\views\portal
 
-use common\models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalOutbox;
 use yii\bootstrap5\ActiveForm;
 use yii\helpers\Html;
 use common\components\web\SecretField;
 
 /** @var yii\web\View $this */
-/** @var common\models\PortalServer $model */
+/** @var \Medportal\PortalLink\Models\PortalServer $model */
 /** @var array<string,int> $counts */
-/** @var common\models\PortalOutbox[] $items */
+/** @var \Medportal\PortalLink\Models\PortalOutbox[] $items */
 
 $this->title = 'Портал пациента';
 $this->params['breadcrumbs'][] = $this->title;

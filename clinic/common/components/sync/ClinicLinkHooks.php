@@ -7,12 +7,13 @@ namespace common\components\sync;
 
 use common\components\i18n\Tr;
 use common\models\PatientCabinet;
-use common\models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalOutbox;
+use Medportal\PortalLink\Sync\Hooks;
 
 /**
  * Связь с порталом — что знает только клиника (компонент `portalLinkHooks`, common/config/project.php; пакет medportal/portal-link).
  */
-final class ClinicLinkHooks extends PortalLinkHooks
+final class ClinicLinkHooks extends Hooks
 {
     /** Команда по пациенту, у которого в клинике нет кабинета (его не передавали или удалили): на 409 unknown_patient портал не ответит иначе никогда. */
     public function undeliverable(PortalOutbox $item, string $error): ?string

@@ -47,7 +47,7 @@ use yii\helpers\Html;
             <?php endif; ?>
         </div></div>
     <?php else: ?>
-    <?php $linkKey = $cab->linkKey(); $portal = \common\models\PortalServer::current(); ?>
+    <?php $linkKey = $cab->linkKey(); $portal = \Medportal\PortalLink\Models\PortalServer::current(); ?>
 
     <div class="card mb-3"><div class="card-body"><div class="row g-3">
 <?= $this->render('_portal-cabinet', ['cab' => $cab, 'patient' => $patient]) ?>
@@ -58,5 +58,5 @@ use yii\helpers\Html;
     <?php /* 3) посилання на дослідження: видані клінікою і ті, якими пацієнт поділився */ ?>
 <?= $this->render('_portal-shares', ['patient' => $patient, 'portal' => $portal, 'shares' => $shares, 'pacs' => $pacs]) ?>
     <?php endif; ?>
-<?= $cab === null ? $this->render('_portal-shares', ['patient' => $patient, 'portal' => \common\models\PortalServer::current(), 'shares' => $shares, 'pacs' => $pacs]) : '' ?>
+<?= $cab === null ? $this->render('_portal-shares', ['patient' => $patient, 'portal' => \Medportal\PortalLink\Models\PortalServer::current(), 'shares' => $shares, 'pacs' => $pacs]) : '' ?>
     </div>

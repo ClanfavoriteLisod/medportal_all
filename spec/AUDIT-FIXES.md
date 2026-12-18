@@ -9,7 +9,7 @@
 
 ## 1. Зачем
 
-Аудит в целом подтвердил архитектуру: документы — отдельный предметный пакет; сборка документов МИС через интерфейс (`BuildInterface`, `PublicationPolicyInterface`); обмен с порталом — очередь в БД клиники, подпись HMAC, идемпотентный приём на портале, обратный канал — клиника сама забирает события; приложения подключаются крючками (`HooksInterface`, `PortalLinkHooks`). Переписывать не нужно. Найдены места, где теряется надёжность (файлы в облаке без ссылки, запись без транзакции, параллельная отправка, рост таблицы), и места, где пакеты знают лишнее друг о друге.
+Аудит в целом подтвердил архитектуру: документы — отдельный предметный пакет; сборка документов МИС через интерфейс (`BuildInterface`, `PublicationPolicyInterface`); обмен с порталом — очередь в БД клиники, подпись HMAC, идемпотентный приём на портале, обратный канал — клиника сама забирает события; приложения подключаются крючками (`HooksInterface`, `Hooks` — `Medportal\PortalLink\Sync\Hooks`). Переписывать не нужно. Найдены места, где теряется надёжность (файлы в облаке без ссылки, запись без транзакции, параллельная отправка, рост таблицы), и места, где пакеты знают лишнее друг о друге.
 
 ## 2. Что нашёл аудит и что проверено
 
@@ -204,7 +204,7 @@
 
 Сделано 2026-12-18 (на dev не проверено): проверки содержимого — `validators/` (`PayloadRules` — общие правила полей; `PatientValidator`, `CabinetValidator`, `SettingsValidator`, `StorageValidator`, `StudyValidator`, `DocumentValidator`, `VideoValidator`, `IntakeValidator`), `PortalCommand` — имена, состояния, конверт и выбор проверки (584 → 197 строк); ответы проверки совпадают с прежними на 35 образцах команд. Адрес R2 — проверка формата (`https://…` или ИД аккаунта), `portal-link` больше не требует `storage`. `Branding::MAX_BYTES` — своё значение, протокол — свой предел.
 
-- `PortalCommand` остаётся единым описанием протокола (имена команд, состояния, общий `validate()`), проверки содержимого — по типам команд в `common/components/sync/validators/` (`PatientValidator`, `StudyValidator`, `DocumentValidator`, `VideoValidator`, `StorageValidator`, `CabinetValidator`). Внешний вызов не меняется.
+- `PortalCommand` остаётся единым описанием протокола (имена команд, состояния, общий `validate()`), проверки содержимого — по типам команд в `src/Sync/Validators/` пакета portal-link (`PatientValidator`, `StudyValidator`, `DocumentValidator`, `VideoValidator`, `StorageValidator`, `CabinetValidator`). Внешний вызов не меняется.
 - Проверку адреса R2 (`StorageProfileConfig::r2Endpoint`) — заменить проверкой формата в протоколе (строка `https://…`) или перенести в приложение портала; зависимость `portal-link` → `storage` убрать.
 - Предел размера логотипа — у `Branding` (`common`); протокол держит свой предел тела команды и отвергает больше (К1).
 
@@ -277,7 +277,7 @@
 - Модели и таблицы документов (`document`, `document_version`, `document_link`), портальная модель документа — своя.
 - Протокол обмена: команды, события, подпись, повторы, идемпотентность.
 - Состав пакетов: `documents`, `portal-link`, `storage` остаются отдельными.
-- Крючки `HooksInterface` (documents), `PortalLinkHooks` (portal-link).
+- Крючки `HooksInterface` (documents), `Hooks` (portal-link, `Medportal\PortalLink\Sync\Hooks`).
 
 ## Порядок работ
 

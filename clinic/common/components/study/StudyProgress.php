@@ -5,10 +5,10 @@ declare(strict_types=1);
 
 namespace common\components\study;
 
-use common\components\sync\PortalCommand;
+use Medportal\PortalLink\Sync\PortalCommand;
 use common\models\Patient;
 use common\models\PatientStudyApproval;
-use common\models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalOutbox;
 use common\models\StudyArchive;
 
 /**

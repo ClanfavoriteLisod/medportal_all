@@ -2,14 +2,14 @@
 
 namespace console\controllers;
 
-use common\components\sync\PortalClient;
-use common\components\sync\PortalCommand;
+use Medportal\PortalLink\Sync\PortalClient;
+use Medportal\PortalLink\Sync\PortalCommand;
 use common\components\sync\PortalPublisher;
-use common\components\sync\PortalSender;
+use Medportal\PortalLink\Sync\PortalSender;
 use common\models\Patient;
 use common\models\PatientStudyApproval;
-use common\models\PortalOutbox;
-use common\models\PortalServer;
+use Medportal\PortalLink\Models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalServer;
 use common\models\StudyArchive;
 use Yii;
 use yii\console\Controller;
@@ -156,7 +156,7 @@ class PortalController extends Controller
             }
             $key = $cab->linkKey();
             if ($key !== null) {
-                PortalPublisher::accessLink($patient, $cab, \common\components\sync\AccessKey::hash($key));
+                PortalPublisher::accessLink($patient, $cab, \Medportal\PortalLink\Sync\AccessKey::hash($key));
                 $cred++;
             }
         }

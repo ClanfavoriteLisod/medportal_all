@@ -32,7 +32,7 @@ final class LoginBookletDoc implements TplSource
 
     public function sample(): array
     {
-        $portal = rtrim((string) (\common\models\PortalServer::current()?->url ?? ''), '/') ?: 'https://portal.example';
+        $portal = rtrim((string) (\Medportal\PortalLink\Models\PortalServer::current()?->url ?? ''), '/') ?: 'https://portal.example';
 
         return [
             'vars' => ['name' => 'Іваненко Іван Іванович', 'link' => $portal . '/patient/auth/link?k=Xb3dEf7hJk9mNp2qRs5tUv8wYz', 'portal' => $portal, 'login' => '+380501234567', 'password' => 'Kp7mQ2xa'],

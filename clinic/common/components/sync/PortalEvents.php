@@ -10,10 +10,12 @@ use common\components\patient\PatientMergeOperationStore;
 use common\models\AuditLog;
 use common\models\Patient;
 use common\models\PatientStudyApproval;
-use common\models\PortalServer;
+use Medportal\PortalLink\Models\PortalServer;
 use common\models\RetentionRequest;
 use common\models\StudyArchive;
 use Yii;
+use Medportal\PortalLink\Sync\PortalClient;
+use Medportal\PortalLink\Sync\EventApi;
 
 /**
  * События портала в клинике (воркер portal-fetch): клиника сама приходит за тем, что сделал пациент, начиная с запомненного номера.
@@ -217,7 +219,7 @@ class PortalEvents
                 $key = null;
                 $server = PortalServer::current();
                 if ($server !== null && isset($data['sealed']) && is_string($data['sealed'])) {
-                    $key = \common\components\sync\LinkKeyBox::open($data['sealed'], (string) $server->key_id, (string) $server->plainSecret());
+                    $key = \Medportal\PortalLink\Sync\LinkKeyBox::open($data['sealed'], (string) $server->key_id, (string) $server->plainSecret());
                 }
                 \common\models\PortalShare::created($patientId, $uid, $at, $data, $key);
                 break;
@@ -326,8 +328,8 @@ class PortalEvents
         $key = null;
         $server = PortalServer::current();
         if ($sealed !== null && $server !== null) {
-            $key = \common\components\sync\LinkKeyBox::open($sealed, (string) $server->key_id, (string) $server->plainSecret());
-            if ($key !== null && substr(\common\components\sync\AccessKey::hash($key), 0, 32) !== $uid) {
+            $key = \Medportal\PortalLink\Sync\LinkKeyBox::open($sealed, (string) $server->key_id, (string) $server->plainSecret());
+            if ($key !== null && substr(\Medportal\PortalLink\Sync\AccessKey::hash($key), 0, 32) !== $uid) {
                 $key = null;
             }
         }

@@ -8,7 +8,7 @@ use common\models\Branch;
 use common\models\MisImportState;
 use Medportal\Pacs\Models\PacsReceiver;
 use common\models\PatientMisCard;
-use common\models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalOutbox;
 use common\models\StudyArchive;
 use Yii;
 
@@ -170,7 +170,7 @@ final class WorkerOverview
         $soon = (int) (clone $arc)->andWhere(['retention_state' => null])->andWhere(['between', 'expires_at', $now + 1, $now + 7 * 86400])->count();
         $q['retention'] = ['counts' => [['просрочено', $overdue, 'danger'], ['скрыто, ждёт удаления', $hidden, 'warning'], ['истекает за 7 дней', $soon, 'info']], 'items' => WorkerJobList::page('retention', self::PREVIEW, 0, 'all', $now)['items'], 'note' => null];
         $newReq = (int) \common\models\RetentionRequest::find()->where(['status' => 'new'])->count();
-        $q['portal-fetch'] = ['counts' => [['заявок «заново» в работе', $newReq, 'info'], ['событий портала учтено', (int) (\common\models\PortalServer::current()->events_cursor ?? 0), 'secondary']], 'items' => [], 'note' => null];
+        $q['portal-fetch'] = ['counts' => [['заявок «заново» в работе', $newReq, 'info'], ['событий портала учтено', (int) (\Medportal\PortalLink\Models\PortalServer::current()->events_cursor ?? 0), 'secondary']], 'items' => [], 'note' => null];
 
         // ---- импорт из МИС
         $items = [];

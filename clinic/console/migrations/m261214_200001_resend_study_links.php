@@ -11,7 +11,7 @@ class m261214_200001_resend_study_links extends Migration
 {
     public function safeUp()
     {
-        if (\common\models\PortalServer::current() === null) {
+        if (\Medportal\PortalLink\Models\PortalServer::current() === null) {
             return;
         }
         $n = 0;

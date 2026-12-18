@@ -9,5 +9,5 @@ declare(strict_types=1);
 return [
     'pacs' => [\Medportal\Pacs\Models\PacsServer::class, ['password', 'web_password', 'web_token']],
     'branch' => [\common\models\Branch::class, ['mis_password']],
-    'portal' => [\common\models\PortalServer::class, ['secret']],
+    'portal' => [\Medportal\PortalLink\Models\PortalServer::class, ['secret']],
 ];

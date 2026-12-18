@@ -3,9 +3,9 @@
 namespace frontend\modules\patient\controllers;
 
 use common\components\portal\PatientAuth;
-use common\components\sync\EventApi;
+use Medportal\PortalLink\Sync\EventApi;
 use common\models\Document;
-use common\models\PortalEvent;
+use Medportal\PortalLink\Models\PortalEvent;
 use Yii;
 use yii\web\NotFoundHttpException;
 
@@ -18,7 +18,7 @@ class DocumentController extends SecuredController
     public function actionIndex()
     {
         $patient = PatientAuth::current();
-        \common\models\PortalEvent::pageView((int) $patient->id, 'documents');
+        \Medportal\PortalLink\Models\PortalEvent::pageView((int) $patient->id, 'documents');
         $docs = Document::visibleFor((int) $patient->id);
         $uids = array_map(static fn ($d) => $d->document_uid, $docs);
         $rows = $uids === [] ? [] : (new \yii\db\Query())->from('{{%document_study}}')->where(['document_uid' => $uids])->all();

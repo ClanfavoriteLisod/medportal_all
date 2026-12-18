@@ -32,7 +32,7 @@ final class StudyBookletDoc implements TplSource
 
     public function sample(): array
     {
-        $portal = rtrim((string) (\common\models\PortalServer::current()?->url ?? ''), '/') ?: 'https://portal.example';
+        $portal = rtrim((string) (\Medportal\PortalLink\Models\PortalServer::current()?->url ?? ''), '/') ?: 'https://portal.example';
 
         return [
             'vars' => ['name' => 'Іваненко Іван Іванович', 'link' => $portal . '/share/Q8wErT5yUi', 'what' => 'CT · ОГК', 'date' => date('d.m.Y', strtotime('-2 days')), 'until' => date('d.m.Y', strtotime('+30 days'))],

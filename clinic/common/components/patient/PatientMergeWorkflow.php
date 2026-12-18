@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace common\components\patient;
 
-use common\components\sync\EventApi;
-use common\components\sync\PortalCommand;
+use Medportal\PortalLink\Sync\EventApi;
+use Medportal\PortalLink\Sync\PortalCommand;
 use common\models\Patient;
-use common\models\PortalOutbox;
-use common\models\PortalServer;
+use Medportal\PortalLink\Models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalServer;
 use Medportal\PatientMerge\PatientMergeContext;
 use Medportal\PatientMerge\PatientMergeCoordinator;
 use Medportal\PatientMerge\PatientMergeHandlers;

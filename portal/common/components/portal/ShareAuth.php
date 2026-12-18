@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\portal;
 
-use common\components\sync\AccessKey;
+use Medportal\PortalLink\Sync\AccessKey;
 use common\models\PatientCabinet;
 use common\models\StudyShare;
 use Yii;

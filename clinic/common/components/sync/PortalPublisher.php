@@ -8,7 +8,7 @@ use common\components\email\EmailRecipientRule;
 use common\models\Patient;
 use common\models\PatientCabinet;
 use common\models\PatientStudyApproval;
-use common\models\PortalOutbox;
+use Medportal\PortalLink\Models\PortalOutbox;
 use common\components\portal\Branding;
 use common\components\storage\StorageAssignments;
 use common\components\storage\StorageProfileConfig;
@@ -16,6 +16,7 @@ use common\models\StorageAccess;
 use common\models\StorageProfile;
 use common\models\User;
 use common\models\StudyArchive;
+use Medportal\PortalLink\Sync\PortalCommand;
 
 /**
  * Что клиника сообщает порталу и когда (ТЗ Син-4): пациент, подтверждение исследования («готовится»), готовый архив, отзыв.

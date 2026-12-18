@@ -75,7 +75,7 @@ use yii\helpers\Html;
                         $arGone = $ar0 !== null ? ($ar0->retention_state === 'deleted' || ($ar0->expires_at !== null && (int) $ar0->expires_at <= time()))
                             : \common\models\HistoryWorkerArchive::retentionRemoval((int) $patient->id, (string) $st['study_iuid']) !== null;
                         $gl = ($st['decision'] ?? null) === 'approved' && !$arGone ? \common\components\cabinet\GuestLinks::active((int) $patient->id, (string) $st['study_iuid']) : null;
-                        $glp = \common\models\PortalServer::current();
+                        $glp = \Medportal\PortalLink\Models\PortalServer::current();
                         $glUrl = $gl !== null && $glp !== null ? $gl->url((string) $glp->url) : null;
                         ?>
                         <?php $cabClosed = $patient->cabinet !== null && !$patient->cabinet->isActive(); ?>

@@ -10,7 +10,7 @@ use Medportal\Templates\Tpl\TplDoc;
 use common\components\i18n\Tr;
 use common\models\Patient;
 use common\models\PatientEvent;
-use common\models\PortalServer;
+use Medportal\PortalLink\Models\PortalServer;
 use Yii;
 
 /**

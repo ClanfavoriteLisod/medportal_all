@@ -3,9 +3,9 @@
 namespace frontend\modules\share\controllers;
 
 use common\components\portal\ShareAuth;
-use common\components\sync\EventApi;
+use Medportal\PortalLink\Sync\EventApi;
 use common\models\Document;
-use common\models\PortalEvent;
+use Medportal\PortalLink\Models\PortalEvent;
 use common\models\StudyShare;
 use Yii;
 use yii\web\NotFoundHttpException;

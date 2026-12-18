@@ -2,7 +2,7 @@
 
 namespace console\workers;
 
-use common\components\sync\PortalSender;
+use Medportal\PortalLink\Sync\PortalSender;
 
 /**
  * Воркер отправки команд на портал (ТЗ Син-4, Н-9): очередь уходит строго по порядку, при отсутствии интернета стоит и повторяет с нарастающей

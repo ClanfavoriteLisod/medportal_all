@@ -6,5 +6,5 @@ declare(strict_types=1);
 return [
     'patient' => ['class' => \frontend\modules\patient\Module::class],
     'share' => ['class' => \frontend\modules\share\Module::class],
-    'clinicapi' => ['class' => \frontend\modules\clinicapi\Module::class],
+    'clinicapi' => ['class' => \Medportal\PortalLink\ClinicApi\Module::class, 'controllerNamespace' => 'frontend\modules\clinicapi\controllers'], // UploadsController — приложение; commands, events, ping — пакет (controllerMap)
 ];

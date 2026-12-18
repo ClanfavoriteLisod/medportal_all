@@ -25,7 +25,7 @@ class UploadController extends SecuredController
     public function actionIndex()
     {
         if (($who = PatientAuth::current()) !== null) {
-            \common\models\PortalEvent::pageView((int) $who->id, 'uploads');
+            \Medportal\PortalLink\Models\PortalEvent::pageView((int) $who->id, 'uploads');
         }
         $patient = PatientAuth::current();
         $now = time();
@@ -202,7 +202,7 @@ class UploadController extends SecuredController
         $u->uploaded_at = time();
         $u->updated_at = $u->uploaded_at;
         $u->save(false);
-        \common\models\PortalEvent::action(\common\components\sync\EventApi::TYPE_UPLOAD_SENT, (int) $patient->id, (string) $u->upload_uid, ['name' => mb_substr((string) $u->filename, 0, 120), 'size' => (int) $u->size, 'kind' => (string) $u->kind]);
+        \Medportal\PortalLink\Models\PortalEvent::action(\Medportal\PortalLink\Sync\EventApi::TYPE_UPLOAD_SENT, (int) $patient->id, (string) $u->upload_uid, ['name' => mb_substr((string) $u->filename, 0, 120), 'size' => (int) $u->size, 'kind' => (string) $u->kind]);
 
         return $this->json(200, ['ok' => true]);
     }
@@ -287,7 +287,7 @@ class UploadController extends SecuredController
     {
         $u = $this->own((string) Yii::$app->request->post('uid'), [UploadStatus::CREATED, UploadStatus::UPLOADED]);
         $this->dropObject($u);
-        \common\models\PortalEvent::action(\common\components\sync\EventApi::TYPE_UPLOAD_CANCELLED, (int) $u->patient_id, (string) $u->upload_uid, ['name' => mb_substr((string) $u->filename, 0, 120), 'kind' => (string) $u->kind]);
+        \Medportal\PortalLink\Models\PortalEvent::action(\Medportal\PortalLink\Sync\EventApi::TYPE_UPLOAD_CANCELLED, (int) $u->patient_id, (string) $u->upload_uid, ['name' => mb_substr((string) $u->filename, 0, 120), 'kind' => (string) $u->kind]);
         $u->status = UploadStatus::CANCELLED;
         $u->archive_password = null;
         $u->updated_at = time();
@@ -302,7 +302,7 @@ class UploadController extends SecuredController
     {
         $u = $this->own((string) Yii::$app->request->post('uid'), UploadStatus::FINAL);
         $this->dropObject($u);
-        \common\models\PortalEvent::action(\common\components\sync\EventApi::TYPE_UPLOAD_REMOVED, (int) $u->patient_id, (string) $u->upload_uid, ['name' => mb_substr((string) $u->filename, 0, 120), 'kind' => (string) $u->kind, 'status' => (string) $u->status]);
+        \Medportal\PortalLink\Models\PortalEvent::action(\Medportal\PortalLink\Sync\EventApi::TYPE_UPLOAD_REMOVED, (int) $u->patient_id, (string) $u->upload_uid, ['name' => mb_substr((string) $u->filename, 0, 120), 'kind' => (string) $u->kind, 'status' => (string) $u->status]);
         $u->delete();
 
         return $this->redirect(['index']);

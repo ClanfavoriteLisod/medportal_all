@@ -12,6 +12,8 @@ use common\models\PatientCabinet;
 use common\models\Study;
 use Yii;
 use yii\db\Exception as DbException;
+use Medportal\PortalLink\Sync\PortalCommand;
+use Medportal\PortalLink\Sync\CommandException;
 
 /**
  * Применение команды клиники на портале (ТЗ Син-4). Команда идемпотентна: по её id в api_command; повторная отправка (клиника не получила ответ)
