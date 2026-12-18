@@ -147,7 +147,7 @@
 
 ## 5. Таблицы и код
 - `system_job` (основа, модуль `system`), `backup_copy`, `update_install` (история: из/в версию, заявка, итог).
-- `platform/common/modules/backup/`, `platform/common/modules/update/` (классы модулей, настройки, права),
+- пакет `medportal/backup` (`Medportal\Backup\`, с 2026-12-19): `src/Backup/` (модуль, настройки, заявки копии, проверки, восстановление, расписание), `src/Update/` (модуль, настройки, заявка обновления, источник релизов), `src/Models/BackupCopy`, `src/Backend/` (страницы), `views/backend/`, `migrations/`;
   компоненты `common/components/ops/` (заявки, исполнитель, режим обслуживания), консоль `ops`, backend «Система → …».
 - Установщик: ставит `ops-runner.sh` и службу (сервер), на хостинге выводит строку cron.
 - Ручные `backup-db.sh` и `deploy.sh` остаются (на случай, если сломан сам backend).

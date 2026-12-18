@@ -1,0 +1,17 @@
+# Пакет medportal/backup → Medportal\Backup\ (spec/NAMESPACES.md, шаг 10): два предмета — резервные копии (Backup\) и обновление (Update\);
+# повтор пакета убирается (BackupJob → Backup\Job). Модель — прежнее имя (имя формы, таблица). Контроллеры — через controllers в medportal.php (адреса те же).
+common\modules\backup\BackupModule               Medportal\Backup\Backup\Module
+common\modules\update\UpdateModule               Medportal\Backup\Update\Module
+common\components\backup\BackupJob               Medportal\Backup\Backup\Job
+common\components\backup\BackupSchedule          Medportal\Backup\Backup\Schedule
+common\components\backup\BackupStore             Medportal\Backup\Backup\Store
+common\components\backup\BackupVerify            Medportal\Backup\Backup\Verify
+common\components\backup\DbLoader                Medportal\Backup\Backup\DbLoader
+common\components\backup\RestoreJob              Medportal\Backup\Backup\RestoreJob
+common\components\backup\RestoreTest             Medportal\Backup\Backup\RestoreTest
+common\components\backup\VerifyJob               Medportal\Backup\Backup\VerifyJob
+common\components\update\UpdateJob               Medportal\Backup\Update\Job
+common\components\update\UpdateSource            Medportal\Backup\Update\Source
+common\models\BackupCopy                         Medportal\Backup\Models\BackupCopy
+backend\controllers\BackupController             Medportal\Backup\Backend\BackupController
+backend\controllers\UpdateController             Medportal\Backup\Backend\UpdateController
