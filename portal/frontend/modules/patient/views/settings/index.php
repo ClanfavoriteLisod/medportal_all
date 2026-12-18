@@ -17,7 +17,7 @@ $this->title = Yii::t('portal', 'Настройки');
         <div class="note text-muted small mb-2"><?= Yii::t('portal', 'Клиника сообщит вам, когда появится новое исследование или документ. В сообщении нет медицинских данных.') ?></div>
         <label class="d-block"><input type="checkbox" class="js-notify" data-key="sms"<?= (int) $patient->sms_enabled ? ' checked' : '' ?>> <?= Yii::t('portal', 'SMS на телефон') ?></label>
         <div class="mt-3 row g-2 align-items-end">
-            <div class="col-sm-8"><label class="form-label small mb-1" for="notify-phone"><?= Yii::t('portal', 'Номер для SMS') ?></label><input type="tel" id="notify-phone" class="form-control form-control-sm js-contact" data-key="phone" maxlength="13" pattern="\+380[0-9]{9}" autocomplete="tel" placeholder="+380501234567" value="<?= Html::encode((string) $patient->notify_phone) ?>"></div>
+            <div class="col-sm-8"><label class="form-label small mb-1" for="notify-phone"><?= Yii::t('portal', 'Номер для SMS') ?></label><input type="tel" id="notify-phone" class="form-control form-control-sm js-contact" data-key="phone" data-phone-ua maxlength="13" pattern="\+380[0-9]{9}" autocomplete="tel" placeholder="+380501234567" value="<?= Html::encode((string) $patient->notify_phone) ?>"></div>
             <div class="col-sm-4"><button type="button" class="btn btn-sm btn-lisod w-100 js-contact-save"><?= Yii::t('portal', 'Сохранить') ?></button></div>
         </div>
         <div class="note text-muted small mt-1"><?= Yii::t('portal', 'Этот номер нужен только для уведомлений; он не меняет номер, по которому вы входите в кабинет. Чтобы не получать SMS, снимите галочку или оставьте поле пустым.') ?></div>
@@ -48,6 +48,7 @@ $this->title = Yii::t('portal', 'Настройки');
     </div>
 </div>
 <?php
+ViewScript::js($this, '@frontend/modules/patient/assets/js/phone-input.js');
 ViewScript::js($this, '@frontend/modules/patient/assets/js/settings.js', [
     'emails' => $patient->emails(),
     'emailUrl' => \yii\helpers\Url::to(['/patient/settings/email-set']),
