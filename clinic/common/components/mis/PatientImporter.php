@@ -227,7 +227,10 @@ final class PatientImporter
 
                 // Даже привязка к одной найденной персоне требует подтверждения личности:
                 // branch_moid не является доказательством, что это тот же человек.
-                foreach ($candidates as $candidate) {
+                // Карточка уже в этой персоне и другой персоны связь не даёт — привязывать нечего, карточка просто обновляется
+                // (spec/PATIENT-MERGE.md, 4.2: персона прежнего импорта с карточками на русском и украинском не стопорит обновление).
+                $alreadyHere = $cardPatient !== null && count($candidates) === 1 && (int) $candidates[0]['id'] === (int) $cardPatient['id'];
+                foreach ($alreadyHere ? [] : $candidates as $candidate) {
                     $candidateId = (int) $candidate['id'];
                     $cardsByPatient[$candidateId] = $this->repo->cardsOf($candidateId);
                     if (!$matcher->canMerge($r, [], $cardsByPatient[$candidateId])) {

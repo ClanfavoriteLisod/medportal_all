@@ -9,6 +9,7 @@ use yii\console\ExitCode;
 /**
  * Объединение персон (spec/PATIENT-MERGE.md, раздел 13.2).
  * `php yii patient-merge/preflight [--csv=файл]` — проверочный отчёт: только чтение. То же — страница кабинета «Проверка объединения».
+ * `php yii patient-merge/retry-review` — все карточки «на проверке» (личность, связь МИС) — на повтор.
  * CSV: итог, основание, подробно и о каждой персоне — id, ФИО, дата, пол, карточки «подразделение: MOID», тестовый.
  */
 class PatientMergeController extends Controller
@@ -19,6 +20,24 @@ class PatientMergeController extends Controller
     public function options($actionID)
     {
         return array_merge(parent::options($actionID), ['csv']);
+    }
+
+    /**
+     * Все карточки «на проверке» (личность не подтверждена, связь ведёт к другой персоне) — «Повторить» разом: после изменения правил
+     * сравнения (spec/PATIENT-MERGE.md, 4.2). Обрабатывает воркер mis-import; что снова не пройдёт — вернётся на проверку.
+     */
+    public function actionRetryReview(): int
+    {
+        $ids = (new \yii\db\Query())->select('id')->from('{{%patient_import_issue}}')->where([
+            'status' => \common\components\mis\PatientImportIssueStore::STATUS_MANUAL_REVIEW,
+            'issue_type' => [\common\components\mis\PatientImportIssueStore::TYPE_IDENTITY_CONFLICT, \common\components\mis\PatientImportIssueStore::TYPE_BRANCH_MOID_CONFLICT],
+        ])->column();
+        foreach ($ids as $id) {
+            \common\components\mis\PatientImportIssueActions::retry((int) $id, 'повтор после изменения правил сравнения');
+        }
+        $this->stdout('Поставлено на повтор: ' . count($ids) . ". Обработает воркер mis-import; что снова не пройдёт — вернётся на проверку.\n");
+
+        return ExitCode::OK;
     }
 
     public function actionPreflight(): int

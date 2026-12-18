@@ -122,7 +122,7 @@ final class PatientIdentityMatcher
 
     private static function normalize(string $fullname, ?string $dob, ?string $sex): ?array
     {
-        $fullname = trim(preg_replace('/\s+/u', ' ', $fullname) ?? '');
+        $fullname = self::cleanFullname($fullname);
         if ($fullname === '' || $dob === null || trim($dob) === '') {
             return null;
         }
@@ -145,6 +145,37 @@ final class PatientIdentityMatcher
 
         return ['surname' => $surname, 'name' => $name, 'patronymic' => $patronymic, 'dob' => $date, 'sex' => $normalizedSex,
             'nameLoose' => self::normalizeName($parts[1]), 'patronymicLoose' => isset($parts[2]) ? self::patronymicStem($parts[2]) : ''];
+    }
+
+    /** @var string|null мусорные символы из настройки (кэш на процесс) */
+    private static ?string $junk = null;
+
+    /**
+     * ФИО перед разбором на слова: без части в скобках (прежняя фамилия: «Терлецька (Веркаш)») и без мусорных символов
+     * (настройка mis.name_junk_chars: «Володимирівна&»), пробелы — по одному. Иначе слово в скобках или отдельный символ сдвигают имя и отчество.
+     */
+    public static function cleanFullname(string $fullname): string
+    {
+        $s = (string) preg_replace('/\([^)]*\)?/u', ' ', $fullname);
+        $junk = self::junkChars();
+        if ($junk !== '') {
+            $s = (string) preg_replace('/[' . preg_quote($junk, '/') . ']/u', ' ', $s);
+        }
+
+        return trim((string) preg_replace('/\s+/u', ' ', $s));
+    }
+
+    /** Мусорные символы ФИО (настройка mis.name_junk_chars; без приложения — значение по умолчанию). */
+    public static function junkChars(): string
+    {
+        if (self::$junk === null) {
+            $default = '&*#№"«»_.,;:!?+=/\\|<>~^%$@[]{}';
+            $v = class_exists('Yii', false) && \Yii::$app !== null && \Yii::$app->has('settings') ? \Yii::$app->settings->get('mis.name_junk_chars') : null;
+            self::$junk = $v === null ? $default : (string) $v;
+            self::$junk = str_replace(['-', "'", '’', 'ʼ', '`'], '', self::$junk); // дефис и апостроф — части слов
+        }
+
+        return self::$junk;
     }
 
     /** Имя или отчество как написано (строго): без регистра, ё = е, без апострофа. */
