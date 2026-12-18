@@ -28,9 +28,9 @@ $value = static function (string $field, ?string $v, int $branch) use ($changes)
     return \common\components\mis\CharsetFix::repairRuns($v);
 };
 ?>
-<details class="mt-2">
-    <summary class="small"><?= Yii::t('medadmin', 'История изменений из МИС ({n})', ['n' => count($changes['rows'])]) ?></summary>
-    <div class="table-responsive mt-1"><table class="table table-sm align-middle mb-0 small">
+<details class="border-top px-3 py-2">
+    <summary class="small text-muted"><?= Yii::t('medadmin', 'История изменений из МИС ({n})', ['n' => count($changes['rows'])]) ?></summary>
+    <div class="table-responsive mt-2"><table class="table table-sm align-middle mb-0 small">
         <tbody>
         <?php foreach ($changes['rows'] as $r): $b = $branches[(int) $r['branch_id']] ?? null; ?>
             <tr>

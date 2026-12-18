@@ -98,10 +98,10 @@ use yii\helpers\Html;
                     <?php endforeach; ?>
                     </tbody>
                 </table>
+                <?php if (!empty($cardChanges['rows'])): ?>
+                    <?= $this->render('_card-changes', ['changes' => $cardChanges, 'branches' => $branches]) ?>
+                <?php endif; ?>
             </div></div>
-            <?php if (!empty($cardChanges['rows'])): ?>
-                <?= $this->render('_card-changes', ['changes' => $cardChanges, 'branches' => $branches]) ?>
-            <?php endif; ?>
         </div>
     </div>
     </div>
