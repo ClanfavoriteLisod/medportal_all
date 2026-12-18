@@ -46,10 +46,13 @@ class Patient extends ActiveRecord
         return $this->hasMany(PatientMisCard::class, ['patient_id' => 'id'])->andOnCondition(PatientMisCard::current('{{%patient_mis_card}}.branch_id'));
     }
 
-    /** Карточки архивных МИС (старая МИС подразделения): только показ и связь для документов. */
+    /** Карточки архивных МИС (старая МИС подразделения) и объединённые в МИС в другую карточку: только показ (и связь для документов). */
     public function getArchiveCards()
     {
-        return $this->hasMany(PatientMisCard::class, ['patient_id' => 'id'])->andOnCondition(['in', '{{%patient_mis_card}}.branch_id', Branch::archiveIdsQuery()]);
+        return $this->hasMany(PatientMisCard::class, ['patient_id' => 'id'])->andOnCondition(['or',
+            ['in', '{{%patient_mis_card}}.branch_id', Branch::archiveIdsQuery()],
+            ['not', ['{{%patient_mis_card}}.merged_into' => null]],
+        ]);
     }
 
     /**

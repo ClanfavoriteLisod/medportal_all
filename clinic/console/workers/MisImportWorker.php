@@ -31,6 +31,7 @@ class MisImportWorker extends BaseWorker
     {
         $this->syncUsers();
         $this->processReadyIssues();
+        $this->processMisMerges();
         $settings = Yii::$app->settings;
         $hour = (int) date('G');
         if ($hour < (int) $settings->get('mis.import_window_start') || $hour > (int) $settings->get('mis.import_window_end')) {
@@ -44,11 +45,33 @@ class MisImportWorker extends BaseWorker
             }
             try {
                 $r = $service->run((int) $branch->id);
+                try { // объединения карточек в МИС (spec/PATIENT-MERGE.md, 16): после импорта — оставшаяся карточка уже прочитана
+                    $m = \common\components\mis\MisCardMergeSync::read($branch, $service->createSource($branch));
+                    if ($m > 0) {
+                        fwrite(STDOUT, sprintf("[%s] МИС «%s»: новых объединений карточек %d\n", date('c'), $branch->name, $m));
+                        $this->processMisMerges();
+                    }
+                } catch (Throwable $e) {
+                    fwrite(STDERR, sprintf("[%s] МИС «%s»: объединения карточек: %s\n", date('c'), $branch->name, \common\components\mis\CharsetFix::scrub($e->getMessage())));
+                }
                 fwrite(STDOUT, sprintf("[%s] МИС «%s»: %s, обработано %d, новых %d, слито %d, проблемных карт %d, ошибок %d\n", date('c'), $branch->name, $r['status'], $r['processed'], $r['created'], $r['merged'], $r['issues'] ?? 0, count($r['errors'])) . ($r['errors'] === [] ? '' : '    первая ошибка: ' . mb_strimwidth(\common\components\mis\CharsetFix::scrub((string) $r['errors'][0]), 0, 300, '…') . "\n"));
             } catch (Throwable $e) {
                 Yii::error("МИС «{$branch->name}»: " . $e->getMessage(), 'mis');
                 fwrite(STDERR, sprintf("[%s] МИС «%s»: ошибка %s\n", date('c'), $branch->name, \common\components\mis\CharsetFix::scrub($e->getMessage())));
             }
+        }
+    }
+
+    /** Объединения карточек в МИС: незавершённые (ожидание карточки, объединение персон) — на каждом проходе, МИС не читается. */
+    private function processMisMerges(): void
+    {
+        try {
+            $r = \common\components\mis\MisCardMergeSync::process();
+            if ($r !== [] && array_diff(array_keys($r), [\common\components\mis\MisCardMergeSync::MERGING, \common\components\mis\MisCardMergeSync::WAITING]) !== []) {
+                fwrite(STDOUT, sprintf("[%s] объединения карточек в МИС: %s\n", date('c'), json_encode($r)));
+            }
+        } catch (Throwable $e) {
+            fwrite(STDERR, sprintf("[%s] объединения карточек в МИС: %s\n", date('c'), $e->getMessage()));
         }
     }
 

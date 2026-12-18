@@ -24,6 +24,7 @@ use yii\console\ExitCode;
  *   php yii mis/users 2                  # обновить справочник пользователей МИС подразделения 2 (без номера — всех)
  *   php yii mis/users 2 --dry            # только прочитать и показать, ничего не писать
  *   php yii mis/state                    # состояние по подразделениям
+ *   php yii mis/merges [2]               # объединения карточек в МИС: прочитать новые и обработать (spec/PATIENT-MERGE.md, 16)
  *   php yii mis/repair-text --dry        # показать записи, где текст испорчен кодировкой («Òåðíîïiëüñüêà»), и во что они превратятся
  *   php yii mis/repair-text              # исправить их в базе (карточки в МИС и персоны); МИС при этом не читается
  *
@@ -293,6 +294,26 @@ class MisController extends Controller
         }
 
         return $this->done($failed ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK);
+    }
+
+    /** Объединения карточек в МИС (spec/PATIENT-MERGE.md, 16): прочитать новые (подразделения с Doctor Eleks) и обработать — как воркер mis-import. */
+    public function actionMerges(?int $branchId = null): int
+    {
+        $query = Branch::find()->where(['active' => 1, 'archive_of' => null])->andWhere(['<>', 'mis_type', 'none'])->orderBy('id');
+        if ($branchId !== null) {
+            $query->andWhere(['id' => $branchId]);
+        }
+        foreach ($query->all() as $branch) {
+            if ($branch->hasMisSource()) {
+                $n = \common\components\mis\MisCardMergeSync::read($branch, (new MisImportService())->createSource($branch));
+                $this->stdout("{$branch->name}: новых объединений из МИС: $n\n");
+            }
+        }
+        foreach (\common\components\mis\MisCardMergeSync::process() as $status => $n) {
+            $this->stdout("  $status: $n\n");
+        }
+
+        return $this->done(ExitCode::OK);
     }
 
     /** Исправляет в базе текст, испорченный кодировкой МИС (кириллица cp1251, прочитанная как Latin-1), в карточках и персонах. С --dry только показывает. */

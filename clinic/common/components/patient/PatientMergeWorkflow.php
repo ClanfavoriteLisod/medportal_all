@@ -23,7 +23,11 @@ use yii\db\Query;
 /** Clinic-side coordinator for the durable Clinic ↔ Portal PREPARE/COMMIT/ABORT/ACK protocol. */
 final class PatientMergeWorkflow
 {
-    public static function request(int $sourcePatientId, int $targetPatientId, string $currentPrimaryMoid): PatientMergeOperation
+    /**
+     * @param bool $misMerged карточки объединил сотрудник МИС (spec/PATIENT-MERGE.md, 16): МИС — источник правды, личность не сравнивается;
+     *                        остальные проверки (основная — старшая, обработчики, блокировки) — как всегда
+     */
+    public static function request(int $sourcePatientId, int $targetPatientId, string $currentPrimaryMoid, bool $misMerged = false): PatientMergeOperation
     {
         if (PortalServer::current() === null) {
             throw new RuntimeException('Портал не настроен: безопасно объединить данные двух БД невозможно.');
@@ -39,7 +43,7 @@ final class PatientMergeWorkflow
         $operation = $store->start($operation);
 
         try {
-            self::assertPatientsCanMerge($operation);
+            self::assertPatientsCanMerge($operation, !$misMerged);
             self::coordinator()->validate(self::context($operation));
         } catch (PatientMergeValidationException $exception) {
             $transaction = Yii::$app->db->beginTransaction();
@@ -440,16 +444,16 @@ final class PatientMergeWorkflow
      * Проверка без изменений (проверочный отчёт, spec/PATIENT-MERGE.md, 13.2): те же условия, что у request(), и validate() обработчиков клиники.
      * Операция не создаётся, персоны не блокируются. Не пройдена — PatientMergeValidationException.
      */
-    public static function preflight(int $sourcePatientId, int $targetPatientId, string $currentPrimaryMoid): void
+    public static function preflight(int $sourcePatientId, int $targetPatientId, string $currentPrimaryMoid, bool $misMerged = false): void
     {
         $operation = new PatientMergeOperation(PatientMergeOperation::newId(), $sourcePatientId, $targetPatientId, $currentPrimaryMoid);
-        self::assertPatientsCanMerge($operation);
+        self::assertPatientsCanMerge($operation, !$misMerged);
         static $coordinator = null; // в отчёте — много пар: обработчики и проверку схемы собираем один раз
         $coordinator ??= self::coordinator();
         $coordinator->validate(self::context($operation));
     }
 
-    private static function assertPatientsCanMerge(PatientMergeOperation $operation): void
+    private static function assertPatientsCanMerge(PatientMergeOperation $operation, bool $checkIdentity = true): void
     {
         $source = Patient::findOne($operation->sourcePatientId);
         $target = Patient::findOne($operation->targetPatientId);
@@ -467,6 +471,9 @@ final class PatientMergeWorkflow
             throw new PatientMergeValidationException('target_not_oldest', 'Основной должна быть персона, созданная раньше.');
         }
 
+        if (!$checkIdentity) {
+            return;
+        }
         $sourceCards = (new Query())->select(['fullname', 'dob', 'sex'])
             ->from('{{%patient_mis_card}}')
             ->where(['patient_id' => $operation->sourcePatientId])->andWhere(\common\models\PatientMisCard::current())

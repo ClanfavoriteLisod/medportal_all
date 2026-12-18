@@ -82,12 +82,12 @@ use yii\helpers\Html;
                     <?php endforeach; ?>
                     <?php foreach ($archiveCards ?? [] as $c): $b = $branches[$c->branch_id] ?? null; ?>
                         <tr class="text-muted">
-                            <td class="ps-3"><?= Html::encode($b !== null ? $b->name : $c->branch_id) ?><div class="small"><?= Yii::t('medadmin', 'архивная карточка старой МИС') ?></div></td>
+                            <td class="ps-3"><?= Html::encode($b !== null ? $b->name : $c->branch_id) ?><div class="small"><?= $c->isMergedInMis() ? Yii::t('medadmin', 'объединена в МИС в карточку № {id}', ['id' => Html::encode($c->merged_into)]) : Yii::t('medadmin', 'архивная карточка старой МИС') ?></div></td>
                             <td><code><?= Html::encode($c->moid) ?></code><div class="small">№ <?= Html::encode($c->mis_pt_id) ?></div></td>
                             <td>—</td>
                             <td class="small"><?= Html::encode(\common\components\mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
                             <td class="small"><?= Html::encode(substr((string) $c->dlc, 0, 19)) ?></td>
-                            <td class="pe-3"><span class="badge text-bg-light"><?= Yii::t('medadmin', 'архив') ?></span></td>
+                            <td class="pe-3"><span class="badge text-bg-light"><?= $c->isMergedInMis() ? Yii::t('medadmin', 'объединена') : Yii::t('medadmin', 'архив') ?></span></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

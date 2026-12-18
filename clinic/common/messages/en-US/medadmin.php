@@ -1669,4 +1669,7 @@ return [
     'решение по проблемной карточке' => 'decision on a problem card',
     'Телефон: только номер Украины в формате {example}.' => 'Phone: Ukrainian numbers only, in the format {example}.',
     'Только номер Украины: код +380 уже стоит, введите 9 цифр (например, 501234567).' => 'Ukrainian numbers only: the +380 code is already there, enter 9 digits (for example, 501234567).',
+    'объединена в МИС в карточку № {id}' => 'merged in MIS into card No. {id}',
+    'объединена' => 'merged',
+    'объединено в МИС: № {from} → № {to}' => 'merged in MIS: No. {from} → No. {to}',
 ];

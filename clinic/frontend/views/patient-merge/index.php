@@ -56,7 +56,7 @@ $who = static function (array $r, string $side) use ($moid): string {
                     <td><?= $who($r, 'source') ?><div class="small text-muted"><?= Yii::t('medadmin', 'создана {date}', ['date' => date('d.m.Y', (int) $r['source_created'])]) ?></div></td>
                     <td class="text-muted">→</td>
                     <td><?= $who($r, 'target') ?><?php if ($r['target_merged_into']): ?><div class="small text-danger"><?= Yii::t('medadmin', 'объединена в #{id}', ['id' => (int) $r['target_merged_into']]) ?></div><?php endif; ?></td>
-                    <td class="small"><?= !empty($r['operation_id']) ? Yii::t('medadmin', 'объединение персон') : Yii::t('medadmin', 'импорт МИС (до 16.12.2026)') ?></td>
+                    <td class="small"><?= !empty($r['mis_source']) ? Yii::t('medadmin', 'объединено в МИС: № {from} → № {to}', ['from' => Html::encode($r['mis_source']), 'to' => Html::encode($r['mis_target'])]) : (!empty($r['operation_id']) ? Yii::t('medadmin', 'объединение персон') : Yii::t('medadmin', 'импорт МИС (до 16.12.2026)')) ?></td>
                 <?php else: ?>
                     <td class="small"><?= Html::encode(date('d.m.Y H:i', (int) $r['created_at'])) ?><div class="text-muted"><?= Yii::t('medadmin', 'изменено {date}', ['date' => date('d.m.Y H:i', (int) $r['updated_at'])]) ?></div></td>
                     <td><?= $who($r, 'source') ?></td>
