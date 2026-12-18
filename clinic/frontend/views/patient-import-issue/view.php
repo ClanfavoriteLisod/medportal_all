@@ -32,8 +32,9 @@ $red = static fn (bool $bad, string $text): string => $bad ? '<span class="text-
 <div class="ma-page">
     <div class="card ma-head mb-3"><div class="card-body">
         <h1><?= Html::encode($this->title) ?> <span class="badge text-bg-<?= $st[1] ?> align-middle fs-6"><?= Html::encode($st[0]) ?></span></h1>
-        <div><?= Html::encode($labels['type'][$issue['issue_type']] ?? $issue['issue_type']) ?></div>
-        <?php foreach (\common\components\mis\PatientImportIssueView::differences($issue) as $d): ?><div class="text-warning"><?= Html::encode($d) ?></div><?php endforeach; ?>
+        <?php $diff = \common\components\mis\PatientImportIssueView::differences($issue); // что не совпало — вместо общей подписи причины ?>
+        <?php if ($diff === []): ?><div><?= Html::encode($labels['type'][$issue['issue_type']] ?? $issue['issue_type']) ?></div><?php endif; ?>
+        <?php foreach ($diff as $d): ?><div class="text-warning"><?= Html::encode($d) ?></div><?php endforeach; ?>
         <?php if ($issue['error_message']): ?><div class="small text-muted mt-1"><?= Html::encode((string) $issue['error_message']) ?></div><?php endif; ?>
         <?php if ($issue['decision']): ?>
             <div class="small mt-2"><?= Yii::t('medadmin', 'Решение: {decision}', ['decision' => Html::encode($labels['decision'][$issue['decision']] ?? $issue['decision'])]) ?>
