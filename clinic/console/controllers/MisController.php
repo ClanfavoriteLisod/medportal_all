@@ -25,6 +25,7 @@ use yii\console\ExitCode;
  *   php yii mis/users 2 --dry            # только прочитать и показать, ничего не писать
  *   php yii mis/state                    # состояние по подразделениям
  *   php yii mis/merges [2]               # объединения карточек в МИС: прочитать новые и обработать (spec/PATIENT-MERGE.md, 16)
+ *   php yii mis/merges --retry           # то же, и «не удалось» — заново
  *   php yii mis/repair-text --dry        # показать записи, где текст испорчен кодировкой («Òåðíîïiëüñüêà»), и во что они превратятся
  *   php yii mis/repair-text              # исправить их в базе (карточки в МИС и персоны); МИС при этом не читается
  *
@@ -49,6 +50,8 @@ class MisController extends Controller
     public $batch;
     /** @var bool только прочитать, не писать */
     public $dry = false;
+    /** @var bool merges: «не удалось» — заново */
+    public $retry = false;
     /** @var string|null doc-probe: таблица схема.имя */
     public $table;
     /** @var string|null doc-probe: ключ пациента в МИС */
@@ -62,6 +65,9 @@ class MisController extends Controller
 
     public function options($actionID)
     {
+        if ($actionID === 'merges') {
+            return array_merge(parent::options($actionID), ['retry']);
+        }
         if ($actionID === 'doc-probe') {
             return array_merge(parent::options($actionID), ['table', 'patient', 'card', 'where', 'limit', 'words']);
         }
@@ -299,6 +305,10 @@ class MisController extends Controller
     /** Объединения карточек в МИС (spec/PATIENT-MERGE.md, 16): прочитать новые (подразделения с Doctor Eleks) и обработать — как воркер mis-import. */
     public function actionMerges(?int $branchId = null): int
     {
+        if ($this->retry) { // «не удалось» — обработать заново (после исправления причины)
+            $n = Yii::$app->db->createCommand()->update('{{%mis_card_merge}}', ['status' => \common\components\mis\MisCardMergeSync::NEW, 'operation_id' => null, 'error' => null, 'updated_at' => time()], ['status' => \common\components\mis\MisCardMergeSync::FAILED])->execute();
+            $this->stdout("Заново: $n\n");
+        }
         $query = Branch::find()->where(['active' => 1, 'archive_of' => null])->andWhere(['<>', 'mis_type', 'none'])->orderBy('id');
         if ($branchId !== null) {
             $query->andWhere(['id' => $branchId]);

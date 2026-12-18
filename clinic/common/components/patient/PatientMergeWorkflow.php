@@ -41,6 +41,9 @@ final class PatientMergeWorkflow
         );
         $store = new PatientMergeOperationStore(Yii::$app->db);
         $operation = $store->start($operation);
+        if ($misMerged) { // и на следующих фазах (READY, восстановление) личность не сравнивается
+            Yii::$app->db->createCommand()->update('{{%patient_merge_operation}}', ['mis_merged' => 1], ['operation_id' => $operation->operationId])->execute();
+        }
 
         try {
             self::assertPatientsCanMerge($operation, !$misMerged);
@@ -131,7 +134,7 @@ final class PatientMergeWorkflow
                 }
 
                 if ($operation->status === PatientMergeOperationStatus::REQUESTED) {
-                    self::assertPatientsCanMerge($operation);
+                    self::assertPatientsCanMerge($operation, !self::misMerged($operation->operationId));
                     self::coordinator()->validate(self::context($operation));
                 }
 
@@ -229,10 +232,13 @@ final class PatientMergeWorkflow
             }
 
             try {
-                self::assertPatientsCanMerge($operation);
+                self::assertPatientsCanMerge($operation, !self::misMerged($operation->operationId));
                 self::coordinator()->execute(self::context($operation));
             } catch (PatientMergeValidationException $exception) {
                 $transaction->rollBack();
+                // настоящая причина: портал потом ответит общим clinic_validation_failed
+                Yii::$app->db->createCommand()->update('{{%patient_merge_operation}}', ['clinic_error_code' => substr($exception->errorCode, 0, 64)], ['operation_id' => $operation->operationId])->execute();
+                Yii::warning('Объединение ' . $operation->operationId . ' отклонено клиникой: ' . $exception->errorCode . ' — ' . $exception->getMessage(), 'patient-merge');
                 self::markAbortPending($store, $operation->operationId);
                 return;
             }
@@ -275,6 +281,10 @@ final class PatientMergeWorkflow
             throw new RuntimeException('Portal отклонил операцию после применения Clinic; требуется разбор состояния.');
         }
 
+        if ($code === 'clinic_validation_failed') {
+            $own = (new Query())->select('clinic_error_code')->from('{{%patient_merge_operation}}')->where(['operation_id' => $operation->operationId])->scalar();
+            $code = is_string($own) && $own !== '' ? $own : $code;
+        }
         $transaction = Yii::$app->db->beginTransaction();
         try {
             $rejected = self::rejected($operation, $code);
@@ -451,6 +461,16 @@ final class PatientMergeWorkflow
         static $coordinator = null; // в отчёте — много пар: обработчики и проверку схемы собираем один раз
         $coordinator ??= self::coordinator();
         $coordinator->validate(self::context($operation));
+    }
+
+    /** Операция по решению МИС (spec/PATIENT-MERGE.md, 16): личность не сравнивается ни на одной фазе. */
+    private static function misMerged(string $operationId): bool
+    {
+        try {
+            return (bool) (new Query())->select('mis_merged')->from('{{%patient_merge_operation}}')->where(['operation_id' => $operationId])->scalar();
+        } catch (\yii\db\Exception $e) {
+            return false; // миграция m261218_800001 ещё не применена
+        }
     }
 
     private static function assertPatientsCanMerge(PatientMergeOperation $operation, bool $checkIdentity = true): void
