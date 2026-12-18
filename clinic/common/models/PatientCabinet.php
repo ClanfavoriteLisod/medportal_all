@@ -97,8 +97,8 @@ class PatientCabinet extends ActiveRecord
         if ($raw === '') {
             return null;
         }
-        if (!\common\components\portal\PhoneNumber::isValid($raw)) {
-            throw new \InvalidArgumentException(Yii::t('medadmin', 'Телефон: только номер Украины в формате {example}.', ['example' => \common\components\portal\PhoneNumber::EXAMPLE]));
+        if (!\Medportal\Common\Portal\PhoneNumber::isValid($raw)) {
+            throw new \InvalidArgumentException(Yii::t('medadmin', 'Телефон: только номер Украины в формате {example}.', ['example' => \Medportal\Common\Portal\PhoneNumber::EXAMPLE]));
         }
 
         return $raw;

@@ -3,7 +3,7 @@
 // Письмо пациенту «на портале есть новое»: абзацы текста и кнопка со ссылкой на портал (если задана). Оболочка — layouts/html.php.
 // Кнопка: в Outlook — VML-прямоугольник со скруглением (у обычной ссылки он теряет отступы и скругление), в остальных клиентах — ссылка со стилем.
 
-use common\components\i18n\PortalLang;
+use Medportal\Common\I18n\PortalLang;
 use yii\helpers\Html;
 
 /** @var \yii\web\View $this */

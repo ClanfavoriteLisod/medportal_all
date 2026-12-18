@@ -3,8 +3,8 @@
 namespace frontend\modules\clinicapi\controllers;
 
 use Medportal\PortalLink\Sync\ClinicRequestGuard;
-use common\components\upload\UploadApi;
-use common\components\upload\UploadStatus;
+use Medportal\Common\Upload\UploadApi;
+use Medportal\Common\Upload\UploadStatus;
 use common\models\PatientUpload;
 use Yii;
 use yii\web\Controller;

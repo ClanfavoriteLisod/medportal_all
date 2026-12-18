@@ -1,7 +1,7 @@
 <?php
 // namespace frontend\views\patient
 
-use common\components\portal\PhoneNumber;
+use Medportal\Common\Portal\PhoneNumber;
 use common\models\PatientCabinet;
 use yii\helpers\Html;
 use yii\helpers\Url;

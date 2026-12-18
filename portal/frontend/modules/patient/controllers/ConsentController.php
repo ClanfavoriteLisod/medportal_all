@@ -12,8 +12,8 @@ class ConsentController extends SecuredController
     public function actionIndex()
     {
         return $this->render('index', [
-            'cookies' => \common\components\i18n\PortalText::setting('consent.cookies_text'),
-            'terms' => \common\components\i18n\PortalText::setting('consent.terms_text'),
+            'cookies' => \Medportal\Common\I18n\PortalText::setting('consent.cookies_text'),
+            'terms' => \Medportal\Common\I18n\PortalText::setting('consent.terms_text'),
         ]);
     }
 

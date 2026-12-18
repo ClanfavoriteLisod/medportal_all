@@ -6,8 +6,8 @@ namespace common\components\email;
 
 use common\components\mail\MailAccounts;
 use Medportal\PortalLink\Models\PortalServer;
-use common\components\i18n\PortalLang;
-use common\components\i18n\PortalText;
+use Medportal\Common\I18n\PortalLang;
+use Medportal\Common\I18n\PortalText;
 use common\models\Notification;
 use common\models\Patient;
 use Yii;

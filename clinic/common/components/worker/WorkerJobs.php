@@ -101,12 +101,12 @@ final class WorkerJobs
     private static function upload(int $id, string $op): string
     {
         $u = \Medportal\PortalIntake\File\Models\IntakeFile::findOne($id) ?? throw new \RuntimeException('Отправка #' . $id . ' не найдена.');
-        $stuck = in_array($u->status, [\common\components\upload\UploadStatus::UPLOADED, \common\components\upload\UploadStatus::CHECKING], true);
-        $failed = $u->status === \common\components\upload\UploadStatus::FAILED && (string) $u->storage_key !== '';
+        $stuck = in_array($u->status, [\Medportal\Common\Upload\UploadStatus::UPLOADED, \Medportal\Common\Upload\UploadStatus::CHECKING], true);
+        $failed = $u->status === \Medportal\Common\Upload\UploadStatus::FAILED && (string) $u->storage_key !== '';
         if ($op !== self::RETRY || !($stuck || $failed)) {
             throw new \RuntimeException('Отправка #' . $id . ' уже изменилась: действие недоступно.');
         }
-        $u->status = \common\components\upload\UploadStatus::CHECKING;
+        $u->status = \Medportal\Common\Upload\UploadStatus::CHECKING;
         $u->attempts = 0;
         $u->error = null;
         $u->reason = null;

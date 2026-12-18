@@ -119,7 +119,7 @@ class PortalActivity extends ActiveRecord
                 default => Yii::t('medadmin', 'Пациент убрал адрес для писем {email}', ['email' => (string) ($i['email'] ?? '')]),
             },
             'notify.prefs' => isset($i['language'])
-                ? Yii::t('medadmin', 'Пациент выбрал язык портала: {lang}', ['lang' => \common\components\i18n\PortalLang::LANGS[\common\components\i18n\PortalLang::of((string) $i['language'])]])
+                ? Yii::t('medadmin', 'Пациент выбрал язык портала: {lang}', ['lang' => \Medportal\Common\I18n\PortalLang::LANGS[\Medportal\Common\I18n\PortalLang::of((string) $i['language'])]])
                 : (array_key_exists('email', $i) // события прежнего портала несут и email (общей галочки email больше нет)
                     ? Yii::t('medadmin', 'Пациент изменил уведомления: SMS {sms}, email {email}', ['sms' => $yes(!empty($i['sms'])), 'email' => $yes(!empty($i['email']))])
                     : Yii::t('medadmin', 'Пациент изменил уведомления: SMS {sms}', ['sms' => $yes(!empty($i['sms']))])),

@@ -10,6 +10,7 @@ use common\models\PatientCabinet;
 use Medportal\PortalLink\Models\PortalEvent;
 use Medportal\PortalLink\Sync\EventApi;
 use Yii;
+use Medportal\Common\Portal\PhoneNumber;
 
 /**
  * Вход пациента на портал по телефону и паролю (ТЗ П-1, Б-2, Б-4). Отдельно от пользователей-сотрудников ядра: свои учётки (таблица patient), своя сессия.

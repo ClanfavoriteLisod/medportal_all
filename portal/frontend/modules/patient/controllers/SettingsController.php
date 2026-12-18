@@ -43,7 +43,7 @@ class SettingsController extends SecuredController
         $rawPhone = trim((string) \Yii::$app->request->post('phone', ''));
         // только номер Украины точно в виде +380501234567 (PhoneNumber::isValid)
         $phone = $rawPhone === '' ? null : $rawPhone;
-        if ($phone !== null && !\common\components\portal\PhoneNumber::isValid($phone)) {
+        if ($phone !== null && !\Medportal\Common\Portal\PhoneNumber::isValid($phone)) {
             return ['ok' => false, 'message' => Yii::t('portal', 'Номер телефона: только номер Украины в формате +380501234567.')];
         }
         $patient->updateAttributes(['notify_phone' => $phone, 'updated_at' => time()]);

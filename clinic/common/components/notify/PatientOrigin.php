@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\notify;
 
-use common\components\upload\UploadStatus;
+use Medportal\Common\Upload\UploadStatus;
 use Medportal\PortalIntake\File\Models\IntakeFile;
 
 /**

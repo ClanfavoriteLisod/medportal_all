@@ -12,6 +12,8 @@ use Medportal\Templates\Tpl\TplRenderer;
 use Medportal\Templates\Tpl\TplSource;
 use common\models\Patient;
 use Yii;
+use Medportal\Common\Guide\GuideCondition;
+use Medportal\Common\Guide\Guide;
 
 /**
  * Инструкция для пациента — документ конструктора (код `guide`): печать и письмо из карточки (GuideHandout), приложение к буклету входа, страница на портале.

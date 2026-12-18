@@ -13,7 +13,7 @@ BootstrapAsset::register($this);
 $this->registerCss((string) file_get_contents(__DIR__ . '/portal.css'));
 $patient = PatientAuth::current();
 $consentPending = $patient !== null && \common\components\portal\Consent::pending((int) $patient->id);
-$logo = \common\components\portal\Branding::url();
+$logo = \Medportal\Common\Portal\Branding::url();
 $phones = array_filter(array_map('trim', explode(',', (string) Yii::$app->settings->get('portal.phones'))));
 $route = (string) (Yii::$app->controller->route ?? '');
 $nav = [[Yii::t('portal', 'Мои исследования'), '/patient/default/index', 'patient/default'], [Yii::t('portal', 'Мои документы'), '/patient/document/index', 'patient/document']];
@@ -29,7 +29,7 @@ if (class_exists(\frontend\modules\patient\controllers\GuideController::class) &
 ?>
 <?php $this->beginPage() ?>
 <!DOCTYPE html>
-<html lang="<?= Html::encode(\common\components\i18n\PortalLang::short()) ?>">
+<html lang="<?= Html::encode(\Medportal\Common\I18n\PortalLang::short()) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

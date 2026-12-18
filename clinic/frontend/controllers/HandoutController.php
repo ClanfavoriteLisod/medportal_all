@@ -8,7 +8,7 @@ use common\components\handout\HandoutDoc;
 use Medportal\Templates\HandoutException;
 use common\components\handout\HandoutMail;
 use common\components\handout\HandoutPage;
-use common\components\i18n\PortalLang;
+use Medportal\Common\I18n\PortalLang;
 use Yii;
 use yii\web\ForbiddenHttpException;
 use yii\web\NotFoundHttpException;

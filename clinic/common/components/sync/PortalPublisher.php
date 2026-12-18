@@ -9,7 +9,7 @@ use common\models\Patient;
 use common\models\PatientCabinet;
 use common\models\PatientStudyApproval;
 use Medportal\PortalLink\Models\PortalOutbox;
-use common\components\portal\Branding;
+use Medportal\Common\Portal\Branding;
 use Medportal\Storage\Assignments;
 use Medportal\Storage\ProfileConfig;
 use Medportal\Storage\Models\StorageAccess;

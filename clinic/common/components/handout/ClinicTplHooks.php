@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\handout;
 
 use Medportal\Templates\Tpl\TplHooks;
-use common\components\portal\Branding;
+use Medportal\Common\Portal\Branding;
 
 /** Конструктору документов (пакет medportal/templates) — логотип портала и лист клиники (шапка с контактами, низ листа) для предпросмотра. */
 final class ClinicTplHooks extends TplHooks

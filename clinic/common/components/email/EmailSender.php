@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\email;
 
-use common\components\i18n\PortalLang;
+use Medportal\Common\I18n\PortalLang;
 use Yii;
 
 /** Отправка одного письма пациенту почтовым компонентом ядра (SMTP клиники). */

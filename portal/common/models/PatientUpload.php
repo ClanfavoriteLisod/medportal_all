@@ -2,7 +2,7 @@
 
 namespace common\models;
 
-use common\components\upload\UploadStatus;
+use Medportal\Common\Upload\UploadStatus;
 use yii\db\ActiveRecord;
 
 /**

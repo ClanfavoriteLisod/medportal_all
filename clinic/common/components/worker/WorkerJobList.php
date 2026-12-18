@@ -121,7 +121,7 @@ final class WorkerJobList
                     'active' => ['status' => ['uploaded', 'checking']],
                     'error' => ['or', ['status' => ['failed']], ['and', ['status' => ['uploaded', 'checking']], ['not', ['error' => null]]]],
                 ], static function (array $m) {
-                    $labels = \common\components\upload\UploadStatus::labelsRu();
+                    $labels = \Medportal\Common\Upload\UploadStatus::labelsRu();
                     $stuck = in_array($m['status'], ['uploaded', 'checking'], true) && (string) ($m['error'] ?? '') !== '';
                     $canRetry = $stuck || ($m['status'] === 'failed' && (string) $m['storage_key'] !== '');
                     $tone = ['failed' => 'danger', 'rejected' => 'danger', 'uploaded' => 'info', 'checking' => 'primary', 'review' => 'warning', 'accepted' => 'success', 'done' => 'success'][$m['status']] ?? 'secondary';

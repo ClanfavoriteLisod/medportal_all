@@ -116,7 +116,7 @@ final class StaffMailer
             try {
                 $patient = \common\models\Patient::findOne((int) $n->patient_id);
                 \common\components\cabinet\GuestLinks::ensure($patient, (string) $n->study_iuid);
-                $m = \common\components\cabinet\BookletSheet::study(\common\components\cabinet\StudyBooklet::context($patient, (string) $n->study_iuid), \common\components\i18n\PortalLang::of((string) Yii::$app->language));
+                $m = \common\components\cabinet\BookletSheet::study(\common\components\cabinet\StudyBooklet::context($patient, (string) $n->study_iuid), \Medportal\Common\I18n\PortalLang::of((string) Yii::$app->language));
                 $who = $mis !== '' ? $mis . ($name !== '' ? ' - ' . $name : '') : $name;
                 $m['title'] = $r['title'];
                 $m['name'] = $who;

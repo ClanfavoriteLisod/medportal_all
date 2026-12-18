@@ -7,8 +7,8 @@
 // Логотип — тот же, что в шапке портала (Оформление портала в клинике), вкладывается в письмо (cid), а не тянется по ссылке: внешние картинки почта блокирует.
 // Параметры из $this->params: mailTitle (заголовок), mailFooter (подпись; пустая строка — без подписи), mailWarn (плашка), mailContacts (список [подпись, значение]; по умолчанию — телефоны клиники).
 
-use common\components\i18n\PortalLang;
-use common\components\portal\Branding;
+use Medportal\Common\I18n\PortalLang;
+use Medportal\Common\Portal\Branding;
 use yii\helpers\Html;
 
 /** @var \yii\web\View $this */

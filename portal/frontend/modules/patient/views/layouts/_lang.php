@@ -1,7 +1,7 @@
 <?php
 // namespace frontend\modules\patient\views\layouts
 
-use common\components\i18n\PortalLang;
+use Medportal\Common\I18n\PortalLang;
 use yii\helpers\Html;
 use yii\helpers\Url;
 

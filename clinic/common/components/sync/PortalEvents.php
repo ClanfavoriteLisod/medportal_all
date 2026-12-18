@@ -301,10 +301,10 @@ class PortalEvents
             return;
         }
         $sms = !empty($data['sms']) ? 1 : 0;
-        $lang = isset($data['language']) && is_string($data['language']) ? \common\components\i18n\PortalLang::normalize($data['language']) : null;
+        $lang = isset($data['language']) && is_string($data['language']) ? \Medportal\Common\I18n\PortalLang::normalize($data['language']) : null;
         if ($lang !== null && (string) $patient->language !== $lang) { // язык писем и SMS: тот, что пациент выбрал на портале
             $patient->updateAttributes(['language' => $lang, 'updated_at' => time()]);
-            \common\models\PatientEvent::cabinet($patientId, 'notify_language', Tr::fmt('пациент на портале: язык {lang}', ['lang' => \common\components\i18n\PortalLang::LANGS[$lang]]));
+            \common\models\PatientEvent::cabinet($patientId, 'notify_language', Tr::fmt('пациент на портале: язык {lang}', ['lang' => \Medportal\Common\I18n\PortalLang::LANGS[$lang]]));
         }
         if ((int) $patient->sms_enabled === $sms) {
             return;

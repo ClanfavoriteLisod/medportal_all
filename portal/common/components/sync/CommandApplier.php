@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\sync;
 
 use common\components\security\SecretBox;
-use common\components\portal\PatientMergeInbox;
+use Medportal\Common\Portal\PatientMergeInbox;
 use common\models\Document;
 use common\models\Patient;
 use common\models\PatientCabinet;
@@ -78,13 +78,13 @@ final class CommandApplier
                     break;
                 case PortalCommand::BRANDING_UPSERT:
                     try {
-                        \common\components\portal\Branding::saveFromPayload($envelope['payload']);
+                        \Medportal\Common\Portal\Branding::saveFromPayload($envelope['payload']);
                     } catch (\InvalidArgumentException $e) {
                         throw new CommandException(422, 'invalid_logo', $e->getMessage());
                     }
                     break;
                 case PortalCommand::BRANDING_DELETE:
-                    \common\components\portal\Branding::delete();
+                    \Medportal\Common\Portal\Branding::delete();
                     break;
                 case PortalCommand::STORAGE_UPSERT:
                     $this->storageUpsert($envelope['payload']);
@@ -281,7 +281,7 @@ final class CommandApplier
             Yii::$app->settings->set($key, $value);
         }
         if (isset($p['modules'])) { // клиника старее — списка нет, портал считает включёнными все свои модули
-            \common\components\sync\ClinicModules::save($p['modules']);
+            \Medportal\Common\Sync\ClinicModules::save($p['modules']);
         }
     }
 

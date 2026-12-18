@@ -10,7 +10,7 @@ use common\components\cabinet\BookletSheet;
 use common\components\cabinet\CabinetActionException;
 use common\components\cabinet\CabinetMailTo;
 use common\components\email\EmailSender;
-use common\components\i18n\PortalLang;
+use Medportal\Common\I18n\PortalLang;
 use common\components\i18n\Tr;
 use common\models\Notification;
 use common\models\Patient;

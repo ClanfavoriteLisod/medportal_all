@@ -9,11 +9,11 @@ use yii\helpers\Html;
 
 BootstrapAsset::register($this);
 $this->registerCss((string) file_get_contents(__DIR__ . '/../../../patient/views/layouts/portal.css'));
-$logo = \common\components\portal\Branding::url();
+$logo = \Medportal\Common\Portal\Branding::url();
 ?>
 <?php $this->beginPage() ?>
 <!DOCTYPE html>
-<html lang="<?= Html::encode(\common\components\i18n\PortalLang::short()) ?>">
+<html lang="<?= Html::encode(\Medportal\Common\I18n\PortalLang::short()) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

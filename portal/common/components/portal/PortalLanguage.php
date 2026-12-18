@@ -2,7 +2,7 @@
 
 namespace common\components\portal;
 
-use common\components\i18n\PortalLang;
+use Medportal\Common\I18n\PortalLang;
 use Medportal\PortalLink\Sync\EventApi;
 use Medportal\PortalLink\Models\PortalEvent;
 use Yii;

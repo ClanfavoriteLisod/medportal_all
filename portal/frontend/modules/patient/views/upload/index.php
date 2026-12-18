@@ -1,8 +1,8 @@
 <?php
 // namespace frontend\modules\patient\views\upload
 
-use common\components\upload\UploadRules;
-use common\components\upload\UploadStatus;
+use Medportal\Common\Upload\UploadRules;
+use Medportal\Common\Upload\UploadStatus;
 use yii\helpers\Html;
 use yii\helpers\Url;
 use common\components\web\ViewScript;

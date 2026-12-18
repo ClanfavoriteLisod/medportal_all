@@ -3,7 +3,7 @@
 namespace console\controllers;
 
 use common\components\email\EmailSender;
-use common\components\i18n\PortalLang;
+use Medportal\Common\I18n\PortalLang;
 use Yii;
 use yii\console\Controller;
 use yii\console\ExitCode;

@@ -10,7 +10,7 @@ use common\components\handout\HandoutDoc;
 use Medportal\Templates\HandoutException;
 use common\components\handout\HandoutPdf;
 use Medportal\Templates\Tpl\TplDoc;
-use common\components\i18n\PortalLang;
+use Medportal\Common\I18n\PortalLang;
 use common\components\i18n\Tr;
 use common\models\Notification;
 use common\models\Patient;

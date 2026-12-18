@@ -18,7 +18,7 @@ return [
     // на портале нет: пакет medportal/ldap не ставится.
     'bootstrap' => ['mailConfig', 'loginThrottle', 'appName', 'viewAs', 'portalErrorPage', 'portalLanguage', 'noIndex'],
     'components' => array_merge($storage, [
-        'viewScriptHooks' => ['class' => \common\components\web\ScriptI18nHooks::class], // переводы pt()/mt() для JS
+        'viewScriptHooks' => ['class' => \Medportal\Common\Web\ScriptI18nHooks::class], // переводы pt()/mt() для JS
         'portalLinkHooks' => ['class' => \common\components\sync\PortalApplyHooks::class], // команды клиники применяет CommandApplier
         'settings' => [
             'class' => \common\components\settings\SettingsService::class,

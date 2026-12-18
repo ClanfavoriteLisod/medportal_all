@@ -92,7 +92,7 @@
 | `common/components/settings` | `SettingsService` — чтение/запись настроек |
 | `medportal/storage` (`Medportal\Storage\`, `src/`) | пакет — модуль «Хранилища»: хранилища, доступы, назначения (`Storage\Registry::for('study')`, `Storage\Purposes`, `Storage\Assignments`, `Storage\Usage` по `AppModule::storageRefs()`), драйверы (`Storage\Drivers\S3`, `Storage\Drivers\Local`, `Storage\Drivers\Remote` — портал → ссылки на файлы сервера клиники, драйвер `remote`; `Storage\Drivers\Memory`), `Storage\Tester`, `DataRoot`, `WorkDir`. У клиники — `ClinicStorageHooks` (изменения → `PortalPublisher::storages()`) и `common/config/storage-purposes.php` |
 | `common/components/sync` | `ClinicSignature` (подпись HMAC), `EventApi` (типы событий портала), `PortalCommand` (валидация команд), `AccessKey`, `LinkKeyBox` |
-| `common/components/upload` | `UploadRules`, `ZipInspector`, `DicomHeader`, `DocumentInspector`, `UploadApi`, `UploadStatus` |
+| `medportal/common` (`Medportal\Common\Upload\`) | `UploadRules`, `ZipInspector`, `DicomHeader`, `DocumentInspector`, `UploadApi`, `UploadStatus` |
 | `common/components/security` | `SecretBox` (шифрование секретов в БД), `LoginThrottle` |
 | `common/models` | `Setting`, `StorageProfile` |
 

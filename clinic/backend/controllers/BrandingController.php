@@ -2,7 +2,7 @@
 
 namespace backend\controllers;
 
-use common\components\portal\Branding;
+use Medportal\Common\Portal\Branding;
 use common\components\sync\PortalPublisher;
 use Yii;
 use yii\web\MethodNotAllowedHttpException;

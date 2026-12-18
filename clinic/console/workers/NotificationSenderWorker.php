@@ -3,7 +3,7 @@
 namespace console\workers;
 
 use common\components\email\EmailSender;
-use common\components\i18n\PortalLang;
+use Medportal\Common\I18n\PortalLang;
 use Medportal\Sms\Sender;
 use common\models\Notification;
 use common\models\Patient;

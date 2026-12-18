@@ -6,7 +6,7 @@ declare(strict_types=1);
 namespace common\components\handout;
 
 use common\components\cabinet\BookletSheet;
-use common\components\portal\Branding;
+use Medportal\Common\Portal\Branding;
 use common\models\Patient;
 use Yii;
 use yii\helpers\Html;
@@ -183,7 +183,7 @@ JS;
      */
     public static function draft(array $pages, string $foot, string $style, string $lang, bool $withHead = true): string
     {
-        $t = static fn (string $ru, array $p = []): string => \common\components\i18n\PortalLang::t($ru, $p, $lang);
+        $t = static fn (string $ru, array $p = []): string => \Medportal\Common\I18n\PortalLang::t($ru, $p, $lang);
         $phones = array_values(array_filter(array_map('trim', explode(',', (string) Yii::$app->settings->get('portal.phones')))));
         $head = self::headOf(BookletSheet::contacts(['phones' => $phones, 'admin' => ['name' => 'Петренко Олена', 'phone' => '+380 44 000 00 00']], $t));
         $sheets = '';

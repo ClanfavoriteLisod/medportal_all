@@ -1,6 +1,6 @@
 <?php
 
-use common\components\guide\Guide;
+use Medportal\Common\Guide\Guide;
 use yii\db\Migration;
 
 /**

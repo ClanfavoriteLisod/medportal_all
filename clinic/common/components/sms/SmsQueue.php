@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace common\components\sms;
 
-use common\components\i18n\PortalLang;
-use common\components\i18n\PortalText;
+use Medportal\Common\I18n\PortalLang;
+use Medportal\Common\I18n\PortalText;
 use common\models\Notification;
 use common\models\Patient;
 use Yii;

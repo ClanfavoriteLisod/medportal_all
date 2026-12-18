@@ -1,8 +1,8 @@
 <?php
 // namespace frontend\views\portal-intake-file
 
-use common\components\upload\UploadRules;
-use common\components\upload\UploadStatus;
+use Medportal\Common\Upload\UploadRules;
+use Medportal\Common\Upload\UploadStatus;
 use yii\bootstrap5\LinkPager;
 use yii\helpers\Html;
 

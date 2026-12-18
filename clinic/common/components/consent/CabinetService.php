@@ -109,7 +109,7 @@ final class CabinetService
         }
 
         // 4. Файлы, присланные пациентом: буфер в хранилище и проверенная копия на сервере клиники; записи остаются, незавершённые отменяются.
-        $open = [\common\components\upload\UploadStatus::CREATED, \common\components\upload\UploadStatus::UPLOADED, \common\components\upload\UploadStatus::CHECKING, \common\components\upload\UploadStatus::REVIEW, \common\components\upload\UploadStatus::ACCEPTED];
+        $open = [\Medportal\Common\Upload\UploadStatus::CREATED, \Medportal\Common\Upload\UploadStatus::UPLOADED, \Medportal\Common\Upload\UploadStatus::CHECKING, \Medportal\Common\Upload\UploadStatus::REVIEW, \Medportal\Common\Upload\UploadStatus::ACCEPTED];
         foreach (IntakeFile::find()->where(['patient_id' => $pid])->all() as $u) {
             self::dropObject($u->storage_key, $u->storage_code);
             $path = \Medportal\PortalIntake\File\Check::localPath($u);
@@ -117,7 +117,7 @@ final class CabinetService
                 @unlink($path);
             }
             if (in_array($u->status, $open, true)) {
-                $u->status = \common\components\upload\UploadStatus::CANCELLED;
+                $u->status = \Medportal\Common\Upload\UploadStatus::CANCELLED;
                 $u->reason = Tr::src('кабинет удалён');
                 $u->patient_reason = null;
             }

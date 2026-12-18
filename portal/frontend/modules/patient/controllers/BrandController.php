@@ -2,7 +2,7 @@
 
 namespace frontend\modules\patient\controllers;
 
-use common\components\portal\Branding;
+use Medportal\Common\Portal\Branding;
 use Yii;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;

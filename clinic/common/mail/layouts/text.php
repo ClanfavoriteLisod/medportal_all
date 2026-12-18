@@ -11,5 +11,5 @@ $this->beginBody();
 <?= $content ?>
 
 --
-<?= \common\components\i18n\PortalLang::t('Это автоматическое сообщение, отвечать на него не нужно.') ?>
+<?= \Medportal\Common\I18n\PortalLang::t('Это автоматическое сообщение, отвечать на него не нужно.') ?>
 <?php $this->endBody(); $this->endPage() ?>

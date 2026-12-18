@@ -10,7 +10,7 @@ use Medportal\PortalIntake\File\Actions;
 use Medportal\PortalIntake\File\Fetch;
 use Medportal\PortalIntake\File\Models\IntakeFile;
 use common\components\document\DocumentTargetRule;
-use common\components\upload\UploadStatus;
+use Medportal\Common\Upload\UploadStatus;
 use common\models\Patient;
 use Yii;
 use yii\data\ActiveDataProvider;

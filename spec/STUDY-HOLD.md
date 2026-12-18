@@ -103,7 +103,7 @@ src/ServiceAccount.php   JWT из ключа сервисного аккаунт
 src/SheetReader.php      values.get: лист + диапазон → строки; колонка по букве или заголовку
 src/SheetException.php   нет доступа / листа / колонки — понятным текстом
 ```
-**Модуль `study_hold` в пакете common** (`common/modules/study_hold/`): `StudyHoldModule.php` (права, действия кабинета, таблица, воркер), `settings.php` (`study_hold.*`).
+**Модуль `study_hold` в пакете common** (`src/StudyHold/`, `Medportal\Common\StudyHold\`): `Module.php` (права, действия кабинета, таблица, воркер), `settings.php` (`study_hold.*`).
 
 **Код в клинике** (`clinic/common/components/hold/`, имена по `spec/NAMING.md`):
 ```
