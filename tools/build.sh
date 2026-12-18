@@ -18,7 +18,7 @@
 # Берутся только файлы, отслеживаемые git (и новые, ещё не закоммиченные) — мусор рабочей копии в набор не попадает.
 # Рядом с app/: установщик из tools/installer/install-project.sh.tpl со значениями из tools/apps/<проект>/installer.conf,
 # tools/project-setup.php (ключи при установке, обновление установленного проекта), tools/apps/<проект>/scripts/.
-# Перед сборкой — проверки tools/i18n-check.py, tools/gen-codes.py --check (SKIP_CHECKS=1 — без них) и самостоятельности
+# Перед сборкой — проверки tools/i18n-check.py, tools/gen-codes.py --check, tools/class-check.php (SKIP_CHECKS=1 — без них) и самостоятельности
 # основы (tools/apps/empty = medportal-core сам по себе: tools/core-check.py, схема настроек, php -l).
 set -euo pipefail
 tools="$(cd "$(dirname "$0")" && pwd)"   # каталог tools/ (там же build.sh)
@@ -55,6 +55,10 @@ if [ "${SKIP_CHECKS:-0}" != 1 ]; then
   else
     echo "внимание: Python 3 не найден — проверки переводов и кодов пропущены." >&2
     echo "  Установите: winget install -e --id Python.Python.3.12 (или python.org, «Add python.exe to PATH»), затем bash tools/venv.sh" >&2
+  fi
+  # ссылки на классы: каждое имя класса в клинике, портале и пакетах находится (spec/NAMESPACES.md, 4.2)
+  if command -v php >/dev/null 2>&1; then
+    php "$tools/class-check.php" >/dev/null || { php "$tools/class-check.php" >&2; echo "сборка остановлена: ссылки на несуществующие классы (исключения — tools/class-check.ignore)" >&2; exit 1; }
   fi
 fi
 

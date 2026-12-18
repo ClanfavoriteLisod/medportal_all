@@ -2,6 +2,7 @@
 
 namespace frontend\controllers;
 
+use Yii;
 use common\models\Patient;
 use yii\web\NotFoundHttpException;
 

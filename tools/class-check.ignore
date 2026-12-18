@@ -1,0 +1,4 @@
+# Исключения для tools/class-check.php: «файл|класс» — ссылка, которая верна, хотя класс не находится описью или автозагрузкой.
+# Проверка требований сервера: класс подключается require, Imagick — необязательное расширение PHP, проверяется class_exists выше.
+vendor/medportal/core/app/requirements.php|YiiRequirementChecker
+vendor/medportal/core/app/requirements.php|Imagick
