@@ -11,12 +11,14 @@ use Medportal\PatientMerge\PatientMergeOperationStatus;
 use Medportal\PatientMerge\PatientMergeValidationException;
 use Yii;
 use yii\db\Query;
+use Medportal\Mis\SourceInterface;
+use Medportal\Mis\MergeSourceInterface;
 
 /**
  * Объединения карточек в МИС (spec/PATIENT-MERGE.md, раздел 16). Doctor Eleks объединяет дубли удалением исходной карточки;
  * МИС — источник правды: объединили там — объединяем и мы, без проверки личности.
  *
- * 1. read() — новые объединения из МИС (MisMergeSourceInterface) в mis_card_merge;
+ * 1. read() — новые объединения из МИС (MergeSourceInterface) в mis_card_merge;
  * 2. process() — по каждой: исходная карточка помечается «объединена в МИС» (на профиль больше не влияет), а если обе карточки
  *    у нас в разных персонах — объединение персон (PatientMergeWorkflow, основная — созданная раньше); итог операции — в строке.
  */
@@ -41,9 +43,9 @@ final class MisCardMergeSync
      *
      * @return int сколько новых
      */
-    public static function read(Branch $branch, MisSourceInterface $source): int
+    public static function read(Branch $branch, SourceInterface $source): int
     {
-        if (!$source instanceof MisMergeSourceInterface || !self::ready()) {
+        if (!$source instanceof MergeSourceInterface || !self::ready()) {
             return 0;
         }
         $after = (int) (new Query())->from(self::TABLE)->where(['branch_id' => (int) $branch->id])->max('merge_mark');

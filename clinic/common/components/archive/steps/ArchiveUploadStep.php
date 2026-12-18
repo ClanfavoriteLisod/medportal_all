@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\archive\steps;
 
 use Medportal\Tasks;
-use common\components\mis\CharsetFix;
+use Medportal\Mis\CharsetFix;
 use common\components\archive\ArchiveUpload;
 use Medportal\Pacs\PermanentFailure;
 use common\models\StudyArchive;

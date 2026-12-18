@@ -25,7 +25,7 @@ $value = static function (string $field, ?string $v, int $branch) use ($changes)
         return $changes['admins'][$branch . '|' . $v] ?? $v;
     }
 
-    return \common\components\mis\CharsetFix::repairRuns($v);
+    return \Medportal\Mis\CharsetFix::repairRuns($v);
 };
 ?>
 <details class="border-top px-3 py-2">

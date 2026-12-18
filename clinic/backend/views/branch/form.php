@@ -1,7 +1,7 @@
 <?php
 // namespace backend\views\branch
 
-use common\components\mis\MisTypes;
+use Medportal\Mis\Types;
 use yii\bootstrap5\ActiveForm;
 use yii\helpers\Html;
 use common\components\web\SecretField;
@@ -15,7 +15,7 @@ $this->params['breadcrumbs'][] = ['label' => 'Подразделения', 'url'
 $this->params['breadcrumbs'][] = $this->title;
 
 $hints = [];
-foreach (MisTypes::all() as $code => $type) {
+foreach (Types::all() as $code => $type) {
     $hints[$code] = ['dsn' => $type['dsnHint'], 'charset' => $type['charset']];
 }
 ?>
@@ -44,11 +44,11 @@ foreach (MisTypes::all() as $code => $type) {
     <div class="card mb-3"><div class="card-body">
         <h2 class="h6">Подключение к МИС (только чтение)</h2>
         <div class="row g-3">
-            <div class="col-md-4"><?= $form->field($model, 'mis_type')->dropDownList(MisTypes::labels(), ['id' => 'branch-mis_type']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'mis_type')->dropDownList(Types::labels(), ['id' => 'branch-mis_type']) ?></div>
             <div class="col-md-8"><?= $form->field($model, 'mis_dsn')->textInput(['maxlength' => true, 'id' => 'branch-mis_dsn'])->hint('<span id="dsn-hint"></span>') ?></div>
             <div class="col-md-4"><?= $form->field($model, 'mis_username')->textInput(['maxlength' => true, 'autocomplete' => 'off']) ?></div>
             <div class="col-md-4"><?= SecretField::render($this, $form, $model, 'newPassword', 'branch', 'mis_password') ?></div>
-            <div class="col-md-4"><?= $form->field($model, 'mis_charset')->dropDownList(MisTypes::charsets(), ['id' => 'branch-mis_charset']) ?></div>
+            <div class="col-md-4"><?= $form->field($model, 'mis_charset')->dropDownList(Types::charsets(), ['id' => 'branch-mis_charset']) ?></div>
             <div class="col-md-4"><?= $form->field($model, 'moid_external_suffix')->textInput(['maxlength' => true, 'placeholder' => 'например -P'])->hint('Хвост Patient ID в PACS для исследований, сделанных не в клинике (принесены пациентом): MOID + суффикс, 12345-P. Обычно задан только у главной клиники; у филиалов пусто.') ?></div>
             <div class="col-md-12"><?= $form->field($model, 'import_enabled')->checkbox()->hint('Воркер mis-import читает карточки этого подразделения.') ?></div>
         </div>

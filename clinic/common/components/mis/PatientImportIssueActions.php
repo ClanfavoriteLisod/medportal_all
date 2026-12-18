@@ -8,6 +8,7 @@ use common\components\i18n\Tr;
 use common\models\Branch;
 use common\models\PatientEvent;
 use Yii;
+use Medportal\Mis\PatientRecord;
 
 /**
  * Решения сотрудника по проблемной карточке МИС (spec/PATIENT-MERGE.md, 13.1; страница «Проблемные карточки МИС»).

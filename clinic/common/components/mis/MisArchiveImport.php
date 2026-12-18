@@ -6,6 +6,7 @@ namespace common\components\mis;
 
 use common\models\PatientMisCard;
 use yii\db\Query;
+use Medportal\Mis\PatientRecord;
 
 /**
  * Импорт архивной (старой) МИС подразделения (spec/MIS-ARCHIVE.md; spec/PATIENT-MERGE.md, 17). Тот же интерфейс, что PatientImporter::import(),

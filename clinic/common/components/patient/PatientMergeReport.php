@@ -185,7 +185,7 @@ final class PatientMergeReport
 
         return [
             $b['name'], $b['archive'] ? $yes : '', (string) $c['moid'], (string) ($c['mis_pt_id'] ?? ''), (string) ($c['branch_moid'] ?? ''),
-            \common\components\mis\CharsetFix::repairRuns(trim((string) ($c['fullname'] ?? ''))), (string) ($c['dob'] ?? ''), (string) ($c['sex'] ?? ''),
+            \Medportal\Mis\CharsetFix::repairRuns(trim((string) ($c['fullname'] ?? ''))), (string) ($c['dob'] ?? ''), (string) ($c['sex'] ?? ''),
             !empty($c['is_test']) ? $yes : '', isset($c['alive']) && !$c['alive'] ? $yes : '', (string) ($c['merged_into'] ?? ''), substr((string) ($c['dlc'] ?? ''), 0, 19),
         ];
     }

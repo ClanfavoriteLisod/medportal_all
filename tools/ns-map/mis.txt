@@ -1,0 +1,13 @@
+# Пакет medportal/mis (остаток) → Medportal\Mis\ (spec/NAMESPACES.md, шаг 8): повтор пакета убирается из имён (MisTypes → Types, MisPage → Page …);
+# каждая МИС — свой подкаталог (DoctorEleks\, Aria\), как у документов. Прочие переименования (Source → Patient\Finder) — по spec/NAMING.md отдельно.
+common\components\mis\BaseSource                     Medportal\Mis\BaseSource
+common\components\mis\CharsetFix                     Medportal\Mis\CharsetFix
+common\components\mis\MisMergeSourceInterface        Medportal\Mis\MergeSourceInterface
+common\components\mis\MisPage                        Medportal\Mis\Page
+common\components\mis\MisSourceInterface             Medportal\Mis\SourceInterface
+common\components\mis\MisTypes                       Medportal\Mis\Types
+common\components\mis\MisUserRecord                  Medportal\Mis\UserRecord
+common\components\mis\PatientRecord                  Medportal\Mis\PatientRecord
+common\components\mis\AriaSource                     Medportal\Mis\Aria\Source
+common\components\mis\DoctorEleksSource              Medportal\Mis\DoctorEleks\Source
+common\components\mis\MisDocProbe                    Medportal\Mis\DoctorEleks\DocProbe

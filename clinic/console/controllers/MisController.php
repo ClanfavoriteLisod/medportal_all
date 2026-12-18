@@ -150,13 +150,13 @@ class MisController extends Controller
         }
         $limit = $this->limit !== null ? (int) $this->limit : 5;
         try {
-            $probe = new \common\components\mis\MisDocProbe((new MisImportService())->queryFor($branch));
+            $probe = new \Medportal\Mis\DoctorEleks\DocProbe((new MisImportService())->queryFor($branch));
             if ($this->table !== null) {
                 $this->probeTable($probe, (string) $this->table, $limit, $patient);
 
                 return $this->done(ExitCode::OK);
             }
-            $words = $this->words !== null ? array_values(array_filter(array_map('trim', explode(',', (string) $this->words)))) : \common\components\mis\MisDocProbe::NAME_WORDS;
+            $words = $this->words !== null ? array_values(array_filter(array_map('trim', explode(',', (string) $this->words)))) : \Medportal\Mis\DoctorEleks\DocProbe::NAME_WORDS;
             $this->stdout("== Таблицы с похожими именами (" . implode(', ', $words) . ")\n");
             $tables = $probe->tables($words);
             foreach ($tables as $t) {
@@ -192,7 +192,7 @@ class MisController extends Controller
         return $this->done(ExitCode::OK);
     }
 
-    private function probeTable(\common\components\mis\MisDocProbe $probe, string $table, int $limit, ?string $patient): void
+    private function probeTable(\Medportal\Mis\DoctorEleks\DocProbe $probe, string $table, int $limit, ?string $patient): void
     {
         $this->stdout("== $table — поля\n");
         foreach ($probe->columns($table) as $c) {
@@ -203,7 +203,7 @@ class MisController extends Controller
         foreach ($s['rows'] as $i => $row) {
             $this->stdout('  --- ' . ($i + 1) . "\n");
             foreach ($row as $k => $v) {
-                $this->stdout(sprintf("    %-36s %s\n", $k, \common\components\mis\MisDocProbe::describe($v)));
+                $this->stdout(sprintf("    %-36s %s\n", $k, \Medportal\Mis\DoctorEleks\DocProbe::describe($v)));
             }
         }
     }
@@ -297,7 +297,7 @@ class MisController extends Controller
                 $this->stdout(sprintf("%s: пользователей %d (новых %d, изменено %d, выбыло %d, исключено %d); сопоставлено с учётками %d; администратор проставлен пациентам: %d.\n", $branch->name, $r['total'], $r['created'], $r['updated'], $r['deactivated'], $r['excluded'], $r['matched'], $r['admins']));
             } catch (\Throwable $e) {
                 $failed = true;
-                $this->stderr("{$branch->name}: ошибка: " . \common\components\mis\CharsetFix::scrub($e->getMessage()) . "\n");
+                $this->stderr("{$branch->name}: ошибка: " . \Medportal\Mis\CharsetFix::scrub($e->getMessage()) . "\n");
             }
         }
         if (!$found && $branchId !== null) {
@@ -398,7 +398,7 @@ class MisController extends Controller
     {
         $rows = (new \yii\db\Query())->from('{{%patient_mis_card}}')->where(['merged_into' => null])
             ->andWhere(['or', ['not regexp', 'moid', '^[A-Za-z0-9._-]*$'], ['not regexp', 'branch_moid', '^[A-Za-z0-9._-]*$']])->orderBy(['branch_id' => SORT_ASC, 'id' => SORT_ASC])->all();
-        $fix = static fn ($v): ?string => $v === null ? null : \common\components\mis\CharsetFix::moid((string) $v, \common\components\mis\CharsetFix::NONE);
+        $fix = static fn ($v): ?string => $v === null ? null : \Medportal\Mis\CharsetFix::moid((string) $v, \Medportal\Mis\CharsetFix::NONE);
         $done = $failed = 0;
         foreach ($rows as $c) {
             [$moid, $link] = [$fix($c['moid']) ?? (string) $c['moid'], $fix($c['branch_moid'])];
@@ -410,7 +410,7 @@ class MisController extends Controller
                 $done++;
                 continue;
             }
-            $record = new \common\components\mis\PatientRecord([
+            $record = new \Medportal\Mis\PatientRecord([
                 'branchId' => (int) $c['branch_id'], 'misPtId' => (string) $c['mis_pt_id'], 'misMoid' => $moid, 'branchMoid' => $link,
                 'fullname' => (string) $c['fullname'], 'dob' => $c['dob'], 'sex' => $c['sex'], 'country' => $c['country'], 'city' => $c['city'], 'county' => $c['county'],
                 'email' => $c['email'], 'providerRef' => $c['provider_ref'], 'alive' => (bool) $c['alive'], 'isTest' => (bool) $c['is_test'],
@@ -471,7 +471,7 @@ class MisController extends Controller
             foreach ((new \yii\db\Query())->select(array_merge(['id'], $cols))->from($table)->where($where)->each(500) as $row) {
                 $set = [];
                 foreach ($cols as $c) {
-                    $new = (string) $row[$c] === '' ? null : \common\components\mis\CharsetFix::repairRuns((string) $row[$c]);
+                    $new = (string) $row[$c] === '' ? null : \Medportal\Mis\CharsetFix::repairRuns((string) $row[$c]);
                     if ($new !== null && $new !== $row[$c]) {
                         $set[$c] = $new;
                         $this->stdout(sprintf("%s #%d %s: %s  →  %s\n", trim($table, '{}%'), $row['id'], $c, $row[$c], $new));

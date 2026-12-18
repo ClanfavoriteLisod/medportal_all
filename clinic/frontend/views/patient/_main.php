@@ -111,7 +111,7 @@ use yii\helpers\Html;
                                 : (!$isOld && ($ol = $oldLink($c)) !== ''
                                     ? '<code>' . Html::encode($ol) . '</code><div class="small text-muted">' . Yii::t('medadmin', 'по старой МИС') . '</div>'
                                     : '<span class="text-muted">' . ($isOld ? '—' : Yii::t('medadmin', 'первичная')) . '</span>') ?></td>
-                            <td class="small"><?= Html::encode(\common\components\mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
+                            <td class="small"><?= Html::encode(\Medportal\Mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
                             <td class="small"><?= Html::encode(substr((string) $c->dlc, 0, 19)) ?></td>
                             <td class="pe-3"><?= !$c->alive ? '<span class="badge text-bg-secondary">' . Yii::t('medadmin', 'умер') . '</span>' : '' ?></td>
                         </tr>
@@ -121,7 +121,7 @@ use yii\helpers\Html;
                             <td class="ps-3"><?= Html::encode($branches[$c->branch_id]->name ?? $c->branch_id) ?></td>
                             <td><code class="text-muted"><?= Html::encode($c->moid) ?></code></td>
                             <td class="small"><?= Yii::t('medadmin', 'объединена в МИС в') . ' ' . ($into !== null ? '<code>' . Html::encode($into->moid) . '</code>' : '№ ' . Html::encode($c->merged_into)) ?></td>
-                            <td class="small"><?= Html::encode(\common\components\mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
+                            <td class="small"><?= Html::encode(\Medportal\Mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
                             <td class="small"><?= Html::encode(substr((string) $c->dlc, 0, 19)) ?></td>
                             <td class="pe-3"></td>
                         </tr>

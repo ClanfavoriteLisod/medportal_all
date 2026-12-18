@@ -7,6 +7,8 @@ namespace common\components\mis;
 use Yii;
 use yii\db\Connection;
 use yii\db\Query;
+use Medportal\Mis\PatientRecord;
+use Medportal\Mis\CharsetFix;
 
 /**
  * Хранилище проблемных карточек импорта МИС.

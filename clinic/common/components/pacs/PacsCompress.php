@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\pacs;
 
-use common\components\mis\CharsetFix;
+use Medportal\Mis\CharsetFix;
 use Medportal\Pacs\Models\PacsServer;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;

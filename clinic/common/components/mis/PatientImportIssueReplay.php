@@ -7,6 +7,7 @@ namespace common\components\mis;
 use common\models\Branch;
 use Throwable;
 use Yii;
+use Medportal\Mis\CharsetFix;
 
 /**
  * Повторная обработка проблемных карточек «в очереди» (spec/PATIENT-MERGE.md, 13.1): «Повторить», завершённое объединение персон.

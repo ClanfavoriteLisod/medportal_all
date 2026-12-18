@@ -50,12 +50,12 @@ class MisImportWorker extends BaseWorker
                         $this->processMisMerges();
                     }
                 } catch (Throwable $e) {
-                    fwrite(STDERR, sprintf("[%s] МИС «%s»: объединения карточек: %s\n", date('c'), $branch->name, \common\components\mis\CharsetFix::scrub($e->getMessage())));
+                    fwrite(STDERR, sprintf("[%s] МИС «%s»: объединения карточек: %s\n", date('c'), $branch->name, \Medportal\Mis\CharsetFix::scrub($e->getMessage())));
                 }
-                fwrite(STDOUT, sprintf("[%s] МИС «%s»: %s, обработано %d, новых %d, слито %d, проблемных карт %d, ошибок %d\n", date('c'), $branch->name, $r['status'], $r['processed'], $r['created'], $r['merged'], $r['issues'] ?? 0, count($r['errors'])) . ($r['errors'] === [] ? '' : '    первая ошибка: ' . mb_strimwidth(\common\components\mis\CharsetFix::scrub((string) $r['errors'][0]), 0, 300, '…') . "\n"));
+                fwrite(STDOUT, sprintf("[%s] МИС «%s»: %s, обработано %d, новых %d, слито %d, проблемных карт %d, ошибок %d\n", date('c'), $branch->name, $r['status'], $r['processed'], $r['created'], $r['merged'], $r['issues'] ?? 0, count($r['errors'])) . ($r['errors'] === [] ? '' : '    первая ошибка: ' . mb_strimwidth(\Medportal\Mis\CharsetFix::scrub((string) $r['errors'][0]), 0, 300, '…') . "\n"));
             } catch (Throwable $e) {
                 Yii::error("МИС «{$branch->name}»: " . $e->getMessage(), 'mis');
-                fwrite(STDERR, sprintf("[%s] МИС «%s»: ошибка %s\n", date('c'), $branch->name, \common\components\mis\CharsetFix::scrub($e->getMessage())));
+                fwrite(STDERR, sprintf("[%s] МИС «%s»: ошибка %s\n", date('c'), $branch->name, \Medportal\Mis\CharsetFix::scrub($e->getMessage())));
             }
         }
     }
@@ -93,7 +93,7 @@ class MisImportWorker extends BaseWorker
                 fwrite(STDOUT, sprintf("[%s] МИС «%s»: пользователи — всего %d, новых %d, изменено %d, выбыло %d, сопоставлено %d, администраторов пациентам %d\n", date('c'), $branch->name, $r['total'], $r['created'], $r['updated'], $r['deactivated'], $r['matched'], $r['admins']));
             } catch (Throwable $e) {
                 Yii::error("МИС «{$branch->name}», пользователи: " . $e->getMessage(), 'mis');
-                fwrite(STDERR, sprintf("[%s] МИС «%s»: пользователи — ошибка %s\n", date('c'), $branch->name, \common\components\mis\CharsetFix::scrub($e->getMessage())));
+                fwrite(STDERR, sprintf("[%s] МИС «%s»: пользователи — ошибка %s\n", date('c'), $branch->name, \Medportal\Mis\CharsetFix::scrub($e->getMessage())));
             }
         }
     }

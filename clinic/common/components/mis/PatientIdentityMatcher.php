@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace common\components\mis;
 
+use Medportal\Mis\PatientRecord;
+
 /**
  * Строгая проверка идентичности перед автоматическим объединением персон.
  *

@@ -10,6 +10,7 @@ use common\models\MisUser;
 use common\models\StaffBranchId;
 use common\models\User;
 use Yii;
+use Medportal\Mis\SourceInterface;
 
 /**
  * Синхронизация справочника пользователей МИС подразделения (аналог прежней команды users-mo).
@@ -29,9 +30,9 @@ class MisUserSyncService
     }
 
     /**
-     * @param MisUserRecord[] $records
+     * @param UserRecord[] $records
      * @param string[] $exclude нижний регистр
-     * @return MisUserRecord[] без исключённых и без дублей ключа
+     * @return UserRecord[] без исключённых и без дублей ключа
      */
     public static function filter(array $records, array $exclude): array
     {
@@ -63,7 +64,7 @@ class MisUserSyncService
     /**
      * @return array{total:int,created:int,updated:int,deactivated:int,matched:int,admins:int,excluded:int}
      */
-    public function sync(Branch $branch, ?MisSourceInterface $source = null): array
+    public function sync(Branch $branch, ?SourceInterface $source = null): array
     {
         $state = MisImportState::forBranch((int) $branch->id);
         try {
@@ -90,7 +91,7 @@ class MisUserSyncService
         }
     }
 
-    /** @param MisUserRecord[] $records */
+    /** @param UserRecord[] $records */
     private function store(int $branchId, array $records): array
     {
         $now = time();

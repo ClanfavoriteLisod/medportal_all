@@ -1,7 +1,7 @@
 <?php
 // namespace frontend\views\patient-import-issue
 
-use common\components\mis\PatientRecord;
+use Medportal\Mis\PatientRecord;
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
