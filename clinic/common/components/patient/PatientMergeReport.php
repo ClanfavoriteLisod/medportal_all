@@ -31,7 +31,8 @@ final class PatientMergeReport
         foreach ($issues as $n => $r) {
             $why = $typeLabels[$r['issue_type']] ?? $r['issue_type'];
             $error = trim((string) $r['error_message']);
-            $lead = [$n + 1, $why . ($error !== '' && $error !== $why ? ' — ' . $error : ''), $statusLabels[$r['status']] ?? $r['status'], date('d.m.Y H:i', (int) $r['updated_at'])];
+            $diff = \common\components\mis\PatientImportIssueView::differences($r);
+            $lead = [$n + 1, $why . ($diff !== [] ? ': ' . implode('; ', $diff) : '') . ($error !== '' && $error !== $why ? ' — ' . $error : ''), $statusLabels[$r['status']] ?? $r['status'], date('d.m.Y H:i', (int) $r['updated_at'])];
             $p = json_decode((string) $r['payload'], true) ?: [];
             $rows[] = array_merge($lead, [Yii::t('medadmin', 'карточка из МИС'), '', ''], self::cardCells([
                 'branch_id' => $r['branch_id'], 'moid' => $p['misMoid'] ?? '', 'mis_pt_id' => $p['misPtId'] ?? $r['mis_pt_id'], 'branch_moid' => $p['branchMoid'] ?? '',

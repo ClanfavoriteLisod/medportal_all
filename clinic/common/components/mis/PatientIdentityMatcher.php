@@ -129,6 +129,49 @@ final class PatientIdentityMatcher
         return true;
     }
 
+    /**
+     * Чем расходятся карточки двух сторон по тем же правилам, что canMergeCards (для причины в «Проблемных карточках МИС»).
+     * Поля: surname, name, patronymic, dob, sex — значения как в карточках; missing — у стороны нет фамилии, имени или даты рождения.
+     *
+     * @return array<string, array{left:string, right:string}> поле => значения левой и правой стороны (через запятую, без повторов)
+     */
+    public static function differences(array $leftCards, array $rightCards, bool $loose = false): array
+    {
+        $side = static fn (array $cards): array => array_values(array_filter(array_map([self::class, 'fromCard'], $cards)));
+        [$left, $right] = [$side($leftCards), $side($rightCards)];
+        if ($left === [] || $right === []) {
+            return ['missing' => ['left' => $left === [] ? '!' : '', 'right' => $right === [] ? '!' : '']];
+        }
+        $n = $loose ? 'nameLoose' : 'name';
+        $pt = $loose ? 'patronymicLoose' : 'patronymic';
+        $out = [];
+        $add = static function (string $field, array $a, array $b) use (&$out): void {
+            $out[$field]['left'][$a['raw'][$field]] = true;
+            $out[$field]['right'][$b['raw'][$field]] = true;
+        };
+        foreach ($left as $a) {
+            foreach ($right as $b) {
+                if ($a['surname'] !== $b['surname']) {
+                    $add('surname', $a, $b);
+                }
+                if ($a[$n] !== $b[$n]) {
+                    $add('name', $a, $b);
+                }
+                if ($a[$pt] !== '' && $b[$pt] !== '' && $a[$pt] !== $b[$pt]) {
+                    $add('patronymic', $a, $b);
+                }
+                if ($a['dob'] !== $b['dob']) {
+                    $add('dob', $a, $b);
+                }
+                if ($a['sex'] !== null && $b['sex'] !== null && $a['sex'] !== $b['sex']) {
+                    $add('sex', $a, $b);
+                }
+            }
+        }
+
+        return array_map(static fn (array $v): array => ['left' => implode(', ', array_keys($v['left'])), 'right' => implode(', ', array_keys($v['right']))], $out);
+    }
+
     private static function fromRecord(PatientRecord $record): ?array
     {
         return self::normalize((string) $record->fullname, $record->dob, $record->sex);
@@ -167,7 +210,8 @@ final class PatientIdentityMatcher
         $normalizedSex = self::normalizeSex($sex);
 
         return ['surname' => $surname, 'name' => $name, 'patronymic' => $patronymic, 'dob' => $date, 'sex' => $normalizedSex,
-            'nameLoose' => self::normalizeName($parts[1]), 'patronymicLoose' => isset($parts[2]) ? self::patronymicStem($parts[2]) : ''];
+            'nameLoose' => self::normalizeName($parts[1]), 'patronymicLoose' => isset($parts[2]) ? self::patronymicStem($parts[2]) : '',
+            'raw' => ['surname' => $parts[0], 'name' => $parts[1], 'patronymic' => $parts[2] ?? '', 'dob' => $date, 'sex' => trim((string) $sex)]];
     }
 
     /** @var string|null мусорные символы из настройки (кэш на процесс) */

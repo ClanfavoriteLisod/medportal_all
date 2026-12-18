@@ -58,7 +58,7 @@ $person = static fn (?int $id): string => $id ? Html::a(Html::encode(($names[$id
             <tr>
                 <td><?= Html::encode($branches[$r['branch_id']] ?? '#' . $r['branch_id']) ?><div class="small text-muted">№ <?= Html::encode((string) ($c['misMoid'] ?? $r['mis_pt_id'])) ?></div></td>
                 <td><?= Html::encode(trim((string) ($c['fullname'] ?? ''))) ?: '—' ?><div class="small text-muted"><?= Html::encode(trim(($c['dob'] ?? '') . ' ' . ($c['sex'] ?? ''))) ?><?= !empty($c['isTest']) ? ' · ' . Yii::t('medadmin', 'тестовый') : '' ?></div></td>
-                <td class="small"><?= Html::encode($labels['type'][$r['issue_type']] ?? $r['issue_type']) ?></td>
+                <td class="small"><?= Html::encode($labels['type'][$r['issue_type']] ?? $r['issue_type']) ?><?php foreach (\common\components\mis\PatientImportIssueView::differences($r) as $d): ?><div class="text-warning"><?= Html::encode($d) ?></div><?php endforeach; ?></td>
                 <td class="small"><?= $person($r['patient_id'] !== null ? (int) $r['patient_id'] : null) ?><?= $r['conflicting_patient_id'] ? '<br>' . $person((int) $r['conflicting_patient_id']) : '' ?></td>
                 <td><span class="badge text-bg-<?= $st[1] ?>"><?= Html::encode($st[0]) ?></span><div class="small text-muted"><?= Html::encode(date('d.m.Y H:i', (int) $r['updated_at'])) ?></div></td>
                 <td class="text-end"><?= Html::a(Yii::t('medadmin', 'Открыть'), ['view', 'id' => $r['id']], ['class' => 'btn btn-sm btn-outline-primary']) ?></td>
