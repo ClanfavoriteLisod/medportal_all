@@ -8,12 +8,13 @@ namespace common\components\live;
 use common\components\export\StudyExportSteps;
 use common\components\worker\Steps;
 use common\models\StudyExport;
+use Medportal\Live\Topic;
 
 /**
  * Тема `export:<ИД выгрузки>` — ход выгрузки для описания по шагам (StudyExportSteps): проценты рисуются на странице сразу,
  * смена состояния (rev) — сигнал перечитать строку выгрузки. Пока выгрузка идёт — хаб следит часто.
  */
-final class ExportTopic implements LiveTopic
+final class ExportTopic implements Topic
 {
     public function permissions(): array
     {

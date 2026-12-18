@@ -1,0 +1,8 @@
+# Пакет medportal/live → Medportal\Live\ (spec/NAMESPACES.md, шаг 3): имена без повтора пакета.
+common\components\live\LiveHub            Medportal\Live\Hub
+common\components\live\LiveTickets        Medportal\Live\Tickets
+common\components\live\LiveTopic          Medportal\Live\Topic
+common\components\live\LiveTopicAccess    Medportal\Live\TopicAccess
+common\components\live\LiveTopics         Medportal\Live\Topics
+common\models\LiveTicket                  Medportal\Live\Models\Ticket
+console\workers\LiveHubWorker             Medportal\Live\Workers\HubWorker

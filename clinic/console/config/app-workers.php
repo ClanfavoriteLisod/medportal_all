@@ -21,7 +21,7 @@ return [
         'class' => \console\workers\MisImportWorker::class,
     ],
     'live-hub' => [
-        'class' => \console\workers\LiveHubWorker::class,
+        'class' => \Medportal\Live\Workers\HubWorker::class,
     ],
     'portal-sender' => [
         'class' => \console\workers\PortalSenderWorker::class,

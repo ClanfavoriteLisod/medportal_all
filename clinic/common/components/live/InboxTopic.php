@@ -6,9 +6,11 @@ declare(strict_types=1);
 namespace common\components\live;
 
 use common\models\StaffNotification;
+use Medportal\Live\Topic;
+use Medportal\Live\TopicAccess;
 
 /** Тема `inbox:<ИД сотрудника>` — число непрочитанных уведомлений для колокольчика. Только своя (LiveTopicAccess). */
-final class InboxTopic implements LiveTopic, LiveTopicAccess
+final class InboxTopic implements Topic, TopicAccess
 {
     public function permissions(): array
     {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace frontend\components;
 
-use common\components\live\LiveTickets;
+use Medportal\Live\Tickets;
 use Yii;
 use yii\base\Action;
 use yii\web\Response;
@@ -29,13 +29,13 @@ final class LiveTicketAction extends Action
             return ['enabled' => true, 'error' => Yii::t('medadmin', 'Нужен список topics.')];
         }
         try {
-            $ticket = LiveTickets::issue(Yii::$app->user->identity, $topics, null);
+            $ticket = Tickets::issue(Yii::$app->user->identity, $topics, null);
         } catch (\InvalidArgumentException $e) {
             $response->statusCode = 422;
 
             return ['enabled' => true, 'error' => $e->getMessage()];
         }
 
-        return ['enabled' => true, 'ticket' => $ticket, 'path' => LiveTickets::STREAM_PATH, 'expires_in' => LiveTickets::TTL];
+        return ['enabled' => true, 'ticket' => $ticket, 'path' => Tickets::STREAM_PATH, 'expires_in' => Tickets::TTL];
     }
 }

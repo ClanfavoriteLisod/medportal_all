@@ -7,6 +7,7 @@ namespace common\components\live;
 
 use common\components\worker\WorkerOverview;
 use common\components\worker\WorkerState;
+use Medportal\Live\Topic;
 
 /**
  * Тема `workers:board` — страница «Воркеры и очереди» (backend, только manageSystem). Подписчик получает:
@@ -16,7 +17,7 @@ use common\components\worker\WorkerState;
  * Подписи «5 с назад» страница пересчитывает сама по метке времени, поэтому от текущего времени rev не зависит (кроме здоровья воркера:
  * «нет сигнала» наступает со временем, и оно в rev входит). Следим часто, пока какой-то воркер выполняет задание, иначе — раз в 10 с.
  */
-final class WorkersTopic implements LiveTopic
+final class WorkersTopic implements Topic
 {
     /** Права, дающие доступ к теме. */
     public function permissions(): array

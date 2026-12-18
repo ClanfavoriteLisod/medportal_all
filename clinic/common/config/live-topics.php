@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Темы живых событий клиники (пакет medportal/live, LiveTopics): тип темы => класс, реализующий LiveTopic.
+ * Темы живых событий клиники (пакет medportal/live, `Medportal\Live\Topics`): тип темы => класс, реализующий `Medportal\Live\Topic`.
  * Новая тема — класс в common/components/live/ и строка здесь.
  */
 return [

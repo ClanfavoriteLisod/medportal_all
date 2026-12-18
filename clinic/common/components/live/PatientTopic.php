@@ -10,12 +10,13 @@ use common\models\Patient;
 use common\models\PatientCabinet;
 use common\models\PatientEvent;
 use common\models\PatientStudyApproval;
+use Medportal\Live\Topic;
 
 /**
  * Тема `patient:<ИД пациента>` — «версия» карточки пациента: данные пациента, кабинет, согласие, решения по исследованиям, предупреждение и журнал (число записей).
  * Подписчик получает `{rev}` и при смене перечитывает карточку (шапка, бейджи, блоки решений): так видны изменения, сделанные в другом окне или пациентом на портале.
  */
-final class PatientTopic implements LiveTopic
+final class PatientTopic implements Topic
 {
     /** Права, дающие доступ к теме. */
     public function permissions(): array

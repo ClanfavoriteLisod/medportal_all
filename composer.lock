@@ -1354,12 +1354,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-live.git",
-                "reference": "b581095eb0c7bd213ea35f8a83733317a890586c"
+                "reference": "b6b1521044dcebaea39785238b70ccb009f20ad7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-live/zipball/b581095eb0c7bd213ea35f8a83733317a890586c",
-                "reference": "b581095eb0c7bd213ea35f8a83733317a890586c",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-live/zipball/b6b1521044dcebaea39785238b70ccb009f20ad7",
+                "reference": "b6b1521044dcebaea39785238b70ccb009f20ad7",
                 "shasum": ""
             },
             "require": {

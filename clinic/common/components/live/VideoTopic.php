@@ -8,12 +8,13 @@ namespace common\components\live;
 use common\components\video\VideoSteps;
 use common\components\worker\Steps;
 use common\models\VideoRecord;
+use Medportal\Live\Topic;
 
 /**
  * Тема `video:<ИД записи>` — ход обработки видео процедуры по шагам (VideoSteps): проценты рисуются на странице сразу,
  * смена состояния (rev) — сигнал перечитать карточку видео. Пока запись в работе — хаб следит часто.
  */
-final class VideoTopic implements LiveTopic
+final class VideoTopic implements Topic
 {
     public function permissions(): array
     {

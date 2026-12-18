@@ -10,12 +10,13 @@ use common\models\Patient;
 use common\models\PatientEvent;
 use common\models\PatientStudyApproval;
 use common\models\StudyArchive;
+use Medportal\Live\Topic;
 
 /**
  * Тема `study:<ИД пациента>:<study_iuid>` — ход подготовки исследования (job, pipeline, archive), те же данные, что у GET /patients/{id}/studies/progress.
  * Активным считается исследование, пока подготовка идёт или ждёт очереди.
  */
-final class StudyTopic implements LiveTopic
+final class StudyTopic implements Topic
 {
     public function permissions(): array
     {

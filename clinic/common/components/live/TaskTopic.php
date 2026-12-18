@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace common\components\live;
 
 use Medportal\Tasks;
+use Medportal\Live\Topic;
 
 /**
  * Тема задач обработки (пакет medportal/tasks, spec/TASKS.md, раздел 6) — страницы backend «Задачи обработки» и «Задача #N»:
@@ -14,7 +15,7 @@ use Medportal\Tasks;
  * Смена rev — страница перечитывает свой блок; ход шагов страница задачи подставляет на месте без перечитывания.
  * Пока есть задачи в работе — хаб следит часто.
  */
-final class TaskTopic implements LiveTopic
+final class TaskTopic implements Topic
 {
     public function permissions(): array
     {

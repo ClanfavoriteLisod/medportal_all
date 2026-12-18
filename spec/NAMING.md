@@ -78,7 +78,7 @@
 | `consent/CabinetService` | `cabinet/CabinetRemoval` |
 | `mis/MisImportService`, `mis/MisUserSyncService` | `MisImport`, `MisUserSync` |
 | `document/DocumentService`, `misdoc/MisDocService` | по ролям при переделке документов (`spec/DOCUMENTS.md`) |
-| интерфейсы без `Interface`: пакет tasks — `Step`, `HandoffStep`, `StepLease`, `Template`; основа и пакеты — `CardBlock`, `DirectoryLogin`, `JobHandler`, `LiveTopic`, `LiveTopicAccess`, `NoDownloadLinks`, `PatientCardExtra`, `GuideCondition`, `HandoutDoc`, `HandoutOwnLayout`, `TplPublisher`, `TplSource`; клиника — `CabinetPortalTool`, `TaskMailStep`, `DocumentAddTool`, `DocumentRowTool`, `DocumentSourceHandler`, `MisDocSource` | `…Interface` (`StepInterface`, `CardBlockInterface` …); документы и МИС — уходят при переделке документов |
+| интерфейсы без `Interface`: пакет tasks — `Step`, `HandoffStep`, `StepLease`, `Template`; основа и пакеты — `CardBlock`, `DirectoryLogin`, `JobHandler`, `Medportal\Live\Topic`, `TopicAccess`, `NoDownloadLinks`, `PatientCardExtra`, `GuideCondition`, `HandoutDoc`, `HandoutOwnLayout`, `TplPublisher`, `TplSource`; клиника — `CabinetPortalTool`, `TaskMailStep`, `DocumentAddTool`, `DocumentRowTool`, `DocumentSourceHandler`, `MisDocSource` | `…Interface` (`StepInterface`, `CardBlockInterface` …); документы и МИС — уходят при переделке документов |
 
 ## 7. Сделано 2026-12-14: исследование, архив, PACS
 
