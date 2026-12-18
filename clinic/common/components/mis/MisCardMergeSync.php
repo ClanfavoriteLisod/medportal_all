@@ -28,6 +28,7 @@ final class MisCardMergeSync
     public const DONE = 'done';
     public const NOTHING = 'nothing';  // исходной карточки у нас нет — нечего объединять
     public const FAILED = 'failed';    // объединение персон отклонено — причина в error
+    public const UNKNOWN = 'unknown';  // в МИС не найдено, куда объединена исходная карточка
 
     private const TABLE = '{{%mis_card_merge}}';
     /** Временные причины отказа — повтор на следующем проходе. */
@@ -44,20 +45,21 @@ final class MisCardMergeSync
         if (!$source instanceof MisMergeSourceInterface || !self::ready()) {
             return 0;
         }
-        $after = (int) (new Query())->from(self::TABLE)->where(['branch_id' => (int) $branch->id])->max('history_id');
+        $after = (int) (new Query())->from(self::TABLE)->where(['branch_id' => (int) $branch->id])->max('merge_mark');
         $n = 0;
         do {
             $rows = $source->fetchMerges($after, self::PAGE);
             foreach ($rows as $r) {
                 $after = max($after, (int) $r['id']);
-                if ($r['source'] === $r['target']) {
-                    continue;
+                if ($r['source'] === $r['target']
+                    || (new Query())->from(self::TABLE)->where(['branch_id' => (int) $branch->id, 'source_pt_id' => (string) $r['source']])->exists()) {
+                    continue; // уже прочитана (строки одного объединения могли прийти на границе страниц)
                 }
                 $now = time();
                 Yii::$app->db->createCommand()->insert(self::TABLE, [
-                    'branch_id' => (int) $branch->id, 'history_id' => (int) $r['id'], 'source_pt_id' => (string) $r['source'],
-                    'target_pt_id' => (string) $r['target'], 'merged_mis_at' => $r['at'] !== null ? substr((string) $r['at'], 0, 32) : null,
-                    'status' => self::NEW, 'created_at' => $now, 'updated_at' => $now,
+                    'branch_id' => (int) $branch->id, 'merge_mark' => (int) $r['id'], 'source_pt_id' => (string) $r['source'],
+                    'target_pt_id' => $r['target'], 'merged_mis_at' => $r['at'] !== null ? substr((string) $r['at'], 0, 32) : null,
+                    'status' => $r['target'] === null ? self::UNKNOWN : self::NEW, 'created_at' => $now, 'updated_at' => $now,
                 ])->execute();
                 $n++;
             }
@@ -77,7 +79,7 @@ final class MisCardMergeSync
         if (!self::ready()) {
             return $out;
         }
-        $rows = (new Query())->from(self::TABLE)->where(['status' => [self::NEW, self::WAITING, self::MERGING]])->orderBy(['history_id' => SORT_ASC, 'id' => SORT_ASC])->limit($limit)->all();
+        $rows = (new Query())->from(self::TABLE)->where(['status' => [self::NEW, self::WAITING, self::MERGING]])->orderBy(['merge_mark' => SORT_ASC, 'id' => SORT_ASC])->limit($limit)->all();
         foreach ($rows as $row) {
             try {
                 $status = self::one($row);
