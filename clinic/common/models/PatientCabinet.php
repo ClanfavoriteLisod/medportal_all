@@ -88,20 +88,20 @@ class PatientCabinet extends ActiveRecord
     }
 
     /**
-     * Телефон из ввода: +380501234567 или null; пустой ввод — null (телефон необязателен). Правила — общие с порталом (PhoneNumber): 0501234567 → +380501234567.
-     * @throws \InvalidArgumentException если введено, но не телефон
+     * Телефон из ввода: только номер Украины точно в виде +380501234567 (PhoneNumber::isValid) или null; пустой ввод — null (телефон необязателен).
+     * @throws \InvalidArgumentException если введено не в этом виде
      */
     public static function normalizePhone(?string $raw): ?string
     {
-        if (trim((string) $raw) === '') {
+        $raw = trim((string) $raw);
+        if ($raw === '') {
             return null;
         }
-        $phone = \common\components\portal\PhoneNumber::normalize($raw);
-        if ($phone === null) {
-            throw new \InvalidArgumentException(Yii::t('medadmin', 'Телефон: формат {example} (можно 0501234567 или 380501234567).', ['example' => \common\components\portal\PhoneNumber::EXAMPLE]));
+        if (!\common\components\portal\PhoneNumber::isValid($raw)) {
+            throw new \InvalidArgumentException(Yii::t('medadmin', 'Телефон: только номер Украины в формате {example}.', ['example' => \common\components\portal\PhoneNumber::EXAMPLE]));
         }
 
-        return $phone;
+        return $raw;
     }
 
     /** Email для уведомлений из ввода: нормализованный адрес или null; пустой ввод — null (адрес необязателен). @throws \InvalidArgumentException если введено, но не адрес */

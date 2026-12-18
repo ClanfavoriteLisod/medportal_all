@@ -41,9 +41,10 @@ class SettingsController extends SecuredController
         \Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         $patient = PatientAuth::current();
         $rawPhone = trim((string) \Yii::$app->request->post('phone', ''));
-        $phone = \common\components\portal\PhoneNumber::normalize($rawPhone);
-        if ($rawPhone !== '' && $phone === null) {
-            return ['ok' => false, 'message' => Yii::t('portal', 'Номер телефона введён неправильно. Пример: +380501234567.')];
+        // только номер Украины точно в виде +380501234567 (PhoneNumber::isValid)
+        $phone = $rawPhone === '' ? null : $rawPhone;
+        if ($phone !== null && !\common\components\portal\PhoneNumber::isValid($phone)) {
+            return ['ok' => false, 'message' => Yii::t('portal', 'Номер телефона: только номер Украины в формате +380501234567.')];
         }
         $patient->updateAttributes(['notify_phone' => $phone, 'updated_at' => time()]);
         \common\models\PortalEvent::action(\common\components\sync\EventApi::TYPE_NOTIFY_CONTACTS, (int) $patient->id, null, ['phone' => $phone]);
