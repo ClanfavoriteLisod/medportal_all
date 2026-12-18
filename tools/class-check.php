@@ -27,6 +27,11 @@ if (is_file("$root/vendor/autoload.php")) {
 if (!class_exists('Yii', false) && is_file("$root/vendor/yiisoft/yii2/Yii.php")) {
     require "$root/vendor/yiisoft/yii2/Yii.php"; // класс Yii подключается файлом, не автозагрузкой
 }
+// библиотек vendor/ нет (сборка в CI до composer install) — проверяем только наши классы
+$thirdParty = class_exists('Yii', false);
+if (!$thirdParty) {
+    echo "внимание: нет vendor/ (composer install) — чужие классы (yii\\, Symfony\\ …) не проверяются, только наши\n";
+}
 
 require __DIR__ . '/lib/php-refs.php';
 
@@ -74,6 +79,9 @@ foreach ($sets as $app => $set) {
             $count++;
             $first = explode('\\', $class)[0];
             $ours = in_array($first, OURS, true);
+            if (!$ours && !$thirdParty) {
+                continue;
+            }
             $found = $ours ? (isset($index[strtolower($class)]) || (str_starts_with((string) ($ref[2] ?? ''), 'use') && isset($spaces[strtolower($class)])))
                 : (class_exists($class) || interface_exists($class) || trait_exists($class) || enum_exists($class));
             if ($found || isset($parsed[$f]['guarded'][$class]) || isset($ignore[$rel . '|' . $class])) {
