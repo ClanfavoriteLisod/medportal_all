@@ -75,8 +75,9 @@ class CabinetController extends PatientBaseController
 
         return $this->done($patient, static function () use ($patient, $cab, $req): string {
             $msgs = [];
-            $phone = (string) $req->post('phone');
-            $np = (string) $req->post('notify_phone');
+            // в полях — 9 цифр, код «+380» стоит перед полем (PhoneNumber::fromLocal собирает полный номер)
+            $phone = \common\components\portal\PhoneNumber::fromLocal((string) $req->post('phone'));
+            $np = \common\components\portal\PhoneNumber::fromLocal((string) $req->post('notify_phone'));
             if ($phone !== (string) $cab->phone) {
                 $msgs[] = CabinetActions::savePhone($patient, $phone);
             }
