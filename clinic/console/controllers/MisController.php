@@ -26,6 +26,8 @@ use yii\console\ExitCode;
  *   php yii mis/state                    # состояние по подразделениям
  *   php yii mis/merges [2]               # объединения карточек в МИС: прочитать новые и обработать (spec/PATIENT-MERGE.md, 16)
  *   php yii mis/merges --retry           # то же, и «не удалось» — заново
+ *   php yii mis/low-moid                 # служебные карточки главной клиники (MOID меньше mis.import_min_moid): что будет удалено
+ *   php yii mis/low-moid --delete        # удалить: персону целиком (кабинет, портал, файлы, записи); есть другие карточки — только эту карточку
  *   php yii mis/repair-text --dry        # показать записи, где текст испорчен кодировкой («Òåðíîïiëüñüêà»), и во что они превратятся
  *   php yii mis/repair-text              # исправить их в базе (карточки в МИС и персоны); МИС при этом не читается
  *
@@ -52,6 +54,8 @@ class MisController extends Controller
     public $dry = false;
     /** @var bool merges: «не удалось» — заново */
     public $retry = false;
+    /** @var bool low-moid: удалить (без него — только показать) */
+    public $delete = false;
     /** @var string|null doc-probe: таблица схема.имя */
     public $table;
     /** @var string|null doc-probe: ключ пациента в МИС */
@@ -65,6 +69,9 @@ class MisController extends Controller
 
     public function options($actionID)
     {
+        if ($actionID === 'low-moid') {
+            return array_merge(parent::options($actionID), ['delete']);
+        }
         if ($actionID === 'merges') {
             return array_merge(parent::options($actionID), ['retry']);
         }
@@ -300,6 +307,57 @@ class MisController extends Controller
         }
 
         return $this->done($failed ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK);
+    }
+
+    /**
+     * Служебные карточки главной клиники с числовым MOID меньше mis.import_min_moid (111, 7000…): импорт их больше не берёт, здесь — удалить
+     * уже импортированные (решение Максима 2026-12-18). Персона только с такими карточками удаляется целиком (PatientRemoval: кабинет и портал,
+     * файлы, все записи); есть другие карточки — удаляется только служебная карточка. Без --delete — только показать.
+     */
+    public function actionLowMoid(): int
+    {
+        $min = (int) Yii::$app->settings->get('mis.import_min_moid');
+        if ($min <= 0) {
+            $this->stdout("Порог mis.import_min_moid = 0: служебных карточек нет.\n");
+
+            return ExitCode::OK;
+        }
+        $cards = (new \yii\db\Query())->from('{{%patient_mis_card}}')->where(['branch_id' => Branch::mainIds()])->andWhere(['REGEXP', 'moid', '^[0-9]+$'])->all();
+        $cards = array_values(array_filter($cards, static fn ($c) => (int) $c['moid'] < $min));
+        $byPerson = [];
+        foreach ($cards as $c) {
+            $byPerson[(int) $c['patient_id']][] = $c;
+        }
+        $this->stdout(sprintf("Карточек главной клиники с MOID меньше %d: %d, персон: %d.%s\n", $min, count($cards), count($byPerson), $this->delete ? '' : ' Только показ — удалить: --delete.'));
+        $failed = 0;
+        foreach ($byPerson as $pid => $list) {
+            $patient = \common\models\Patient::findOne($pid);
+            $others = (int) (new \yii\db\Query())->from('{{%patient_mis_card}}')->where(['patient_id' => $pid])->andWhere(['not in', 'id', array_column($list, 'id')])->count();
+            $moids = implode(', ', array_column($list, 'moid'));
+            $what = $others > 0 ? "есть другие карточки ($others) — удаляется только карточка" : 'персона целиком';
+            $have = array_filter(\common\components\patient\PatientRemoval::summary($pid));
+            $this->stdout(sprintf("  #%d %s — MOID %s; %s%s\n", $pid, $patient?->sort_name ?? '?', $moids, $what,
+                $have !== [] ? '; есть: ' . implode(', ', array_map(static fn ($k, $v) => "$k $v", array_keys($have), $have)) : ''));
+            if (!$this->delete) {
+                continue;
+            }
+            try {
+                if ($others > 0) {
+                    Yii::$app->db->createCommand()->delete('{{%patient_mis_card_change}}', ['card_id' => array_column($list, 'id')])->execute();
+                    Yii::$app->db->createCommand()->delete('{{%patient_mis_card}}', ['id' => array_column($list, 'id')])->execute();
+                } elseif ($patient !== null) {
+                    \common\components\patient\PatientRemoval::remove($patient, 'служебная карточка МИС (MOID меньше ' . $min . ')');
+                }
+            } catch (\Throwable $e) {
+                $failed++;
+                $this->stderr("    не удалено: " . $e->getMessage() . "\n");
+            }
+        }
+        if ($this->delete) {
+            $this->stdout('Готово' . ($failed > 0 ? ", не удалось: $failed (повторите позже)" : '') . ".\n");
+        }
+
+        return $failed > 0 ? ExitCode::UNSPECIFIED_ERROR : ExitCode::OK;
     }
 
     /** Объединения карточек в МИС (spec/PATIENT-MERGE.md, 16): прочитать новые (подразделения с Doctor Eleks) и обработать — как воркер mis-import. */

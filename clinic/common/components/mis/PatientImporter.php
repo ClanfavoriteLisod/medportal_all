@@ -32,9 +32,23 @@ final class PatientImporter
     }
 
     /**
-     * @param PatientRecord[] $records
-     * @return array{created:int,updated:int,merged:int,issues:int,skipped:int,errors:array<int,string>,processed:int}
+     * Карточка главной клиники с числовым MOID меньше настройки mis.import_min_moid (служебные, тестовые: 111, 7000) — не импортируется
+     * и удаляется командой mis/low-moid. Филиалы (MOID с приставкой) не затрагиваются.
      */
+    public function excluded(PatientRecord $r): bool
+    {
+        return in_array((int) $r->branchId, $this->mainBranchIds, true) && self::lowMoid((string) $r->misMoid);
+    }
+
+    /** Числовой MOID меньше порога mis.import_min_moid (0 — порога нет). */
+    public static function lowMoid(string $moid): bool
+    {
+        $min = class_exists('Yii', false) && \Yii::$app !== null && \Yii::$app->has('settings') ? (int) \Yii::$app->settings->get('mis.import_min_moid') : 0;
+        $moid = trim($moid);
+
+        return $min > 0 && $moid !== '' && ctype_digit($moid) && (int) $moid < $min;
+    }
+
     /**
      * @param array{link?:int,separate?:int[]} $decision решение сотрудника по проблемной карточке (spec/PATIENT-MERGE.md, 13.1):
      *        link — привязать карточку к персоне; separate — создать отдельную персону и отметить «разные люди» с перечисленными
@@ -43,6 +57,11 @@ final class PatientImporter
     {
         $stats = ['created' => 0, 'updated' => 0, 'merged' => 0, 'issues' => 0, 'skipped' => 0, 'errors' => [], 'processed' => 0];
         foreach ($records as $record) {
+            if ($this->excluded($record)) { // служебная карточка главной клиники (MOID меньше порога) — не импортируется
+                $stats['skipped']++;
+                $stats['processed']++;
+                continue;
+            }
             try {
                 $this->repo->transaction(function () use ($record, &$stats, $replayIssue, $decision) {
                     $this->importOne($record, $stats, $replayIssue, $decision);
