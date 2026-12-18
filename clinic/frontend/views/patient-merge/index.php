@@ -56,13 +56,14 @@ $who = static function (array $r, string $side) use ($moid): string {
                     <td><?= $who($r, 'source') ?><div class="small text-muted"><?= Yii::t('medadmin', 'создана {date}', ['date' => date('d.m.Y', (int) $r['source_created'])]) ?></div></td>
                     <td class="text-muted">→</td>
                     <td><?= $who($r, 'target') ?><?php if ($r['target_merged_into']): ?><div class="small text-danger"><?= Yii::t('medadmin', 'объединена в #{id}', ['id' => (int) $r['target_merged_into']]) ?></div><?php endif; ?></td>
-                    <td class="small"><?= !empty($r['mis_source']) ? Yii::t('medadmin', 'объединено в МИС: № {from} → № {to}', ['from' => Html::encode($r['mis_source']), 'to' => Html::encode($r['mis_target'])]) : (!empty($r['operation_id']) ? Yii::t('medadmin', 'объединение персон') : Yii::t('medadmin', 'импорт МИС (до 16.12.2026)')) ?></td>
+                    <td class="small"><?= !empty($r['mis_source']) ? Yii::t('medadmin', 'объединено в МИС: № {from} → № {to}', ['from' => Html::encode($r['mis_source']), 'to' => Html::encode($r['mis_target'])])
+                        : (($r['basis'] ?? null) === 'archive_link' ? Yii::t('medadmin', 'связь в старой МИС') : (!empty($r['operation_id']) ? Yii::t('medadmin', 'объединение персон') : Yii::t('medadmin', 'импорт МИС (до 16.12.2026)'))) ?></td>
                 <?php else: ?>
                     <td class="small"><?= Html::encode(date('d.m.Y H:i', (int) $r['created_at'])) ?><div class="text-muted"><?= Yii::t('medadmin', 'изменено {date}', ['date' => date('d.m.Y H:i', (int) $r['updated_at'])]) ?></div></td>
                     <td><?= $who($r, 'source') ?></td>
                     <td class="text-muted">→</td>
                     <td><?= $who($r, 'target') ?></td>
-                    <td class="small"><?= Html::encode($labels['operation'][$r['status']] ?? (string) $r['status']) ?><?= $r['error_code'] ? '<div class="text-danger">' . Html::encode((string) $r['error_code']) . '</div>' : '' ?></td>
+                    <td class="small"><?= Html::encode($labels['operation'][$r['status']] ?? (string) $r['status']) ?><?= $r['error_code'] ? '<div class="text-danger">' . Html::encode((string) $r['error_code']) . '</div>' : '' ?><?= ($r['basis'] ?? null) === 'archive_link' ? '<div class="text-muted">' . Yii::t('medadmin', 'связь в старой МИС') . '</div>' : (($r['basis'] ?? null) === 'mis_merge' ? '<div class="text-muted">' . Yii::t('medadmin', 'объединено в МИС') . '</div>' : '') ?></td>
                 <?php endif; ?>
             </tr>
         <?php endforeach; ?>

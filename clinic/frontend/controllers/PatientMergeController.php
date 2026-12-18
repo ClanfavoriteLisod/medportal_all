@@ -37,6 +37,9 @@ class PatientMergeController extends StaffController
             if ($hasOps) {
                 $query->leftJoin(['o' => '{{%patient_merge_operation}}'], 'o.source_patient_id = s.id AND o.status = :done', [':done' => Op::COMPLETED])
                     ->addSelect(['operation_id' => 'o.operation_id', 'completed_at' => 'o.completed_at']);
+                if (Yii::$app->db->getTableSchema('{{%patient_merge_operation}}')?->getColumn('basis') !== null) {
+                    $query->addSelect(['basis' => 'o.basis']);
+                }
                 if (Yii::$app->db->getTableSchema('{{%mis_card_merge}}') !== null) { // основание: объединено в МИС (spec/PATIENT-MERGE.md, 16)
                     $query->leftJoin(['mm' => '{{%mis_card_merge}}'], 'mm.operation_id = o.operation_id')->addSelect(['mis_source' => 'mm.source_pt_id', 'mis_target' => 'mm.target_pt_id']);
                 }

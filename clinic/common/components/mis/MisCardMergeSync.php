@@ -142,7 +142,7 @@ final class MisCardMergeSync
             }
         }
         try { // отказ по существу — операция фиксирует его (страница «Объединённые персоны» → «отклонены»)
-            $op = PatientMergeWorkflow::request((int) $other->id, (int) $main->id, (string) $main->moid, true);
+            $op = PatientMergeWorkflow::request((int) $other->id, (int) $main->id, (string) $main->moid, true, 'mis_merge');
         } catch (PatientMergeValidationException $e) {
             return self::set($id, self::FAILED, ['error' => $e->getMessage()]);
         }

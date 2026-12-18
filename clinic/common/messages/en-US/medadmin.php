@@ -1673,6 +1673,8 @@ return [
     'объединена в МИС в' => 'merged in MIS into',
     'в старой МИС: {moid}' => 'in old MIS: {moid}',
     'в рабочей МИС этой связи нет' => 'this link is not in the current MIS',
-    'связь только в старой МИС' => 'link only in old MIS',
-    'Связь только в старой МИС (в рабочей МИС её нет): {n} — если это один человек, свяжите карточки в рабочей МИС.' => 'Link only in old MIS (not in the current MIS): {n} — if it is the same person, link the cards in the current MIS.',
+    'только в старой МИС' => 'only in old MIS',
+    'Из пар по связи — только в старой МИС (в рабочей МИС связи нет): {n}; объединяются так же, основание видно в столбце.' => 'Linked pairs only in old MIS (no link in the current MIS): {n}; merged the same way, the basis is shown in the column.',
+    'связь в старой МИС' => 'link in old MIS',
+    'объединено в МИС' => 'merged in MIS',
 ];

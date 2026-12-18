@@ -24,10 +24,11 @@ use yii\db\Query;
 final class PatientMergeWorkflow
 {
     /**
+     * @param string|null $basis основание для показа: mis_merge (объединено в МИС), archive_link (связь в старой МИС); null — связь в рабочей МИС
      * @param bool $misMerged карточки объединил сотрудник МИС (spec/PATIENT-MERGE.md, 16): МИС — источник правды, личность не сравнивается;
      *                        остальные проверки (основная — старшая, обработчики, блокировки) — как всегда
      */
-    public static function request(int $sourcePatientId, int $targetPatientId, string $currentPrimaryMoid, bool $misMerged = false): PatientMergeOperation
+    public static function request(int $sourcePatientId, int $targetPatientId, string $currentPrimaryMoid, bool $misMerged = false, ?string $basis = null): PatientMergeOperation
     {
         if (PortalServer::current() === null) {
             throw new RuntimeException('Портал не настроен: безопасно объединить данные двух БД невозможно.');
@@ -41,8 +42,8 @@ final class PatientMergeWorkflow
         );
         $store = new PatientMergeOperationStore(Yii::$app->db);
         $operation = $store->start($operation);
-        if ($misMerged) { // и на следующих фазах (READY, восстановление) личность не сравнивается
-            Yii::$app->db->createCommand()->update('{{%patient_merge_operation}}', ['mis_merged' => 1], ['operation_id' => $operation->operationId])->execute();
+        if ($misMerged || $basis !== null) { // mis_merged — и на следующих фазах (READY, восстановление) личность не сравнивается
+            Yii::$app->db->createCommand()->update('{{%patient_merge_operation}}', array_filter(['mis_merged' => $misMerged ? 1 : null, 'basis' => $basis], static fn ($v) => $v !== null), ['operation_id' => $operation->operationId])->execute();
         }
 
         try {
