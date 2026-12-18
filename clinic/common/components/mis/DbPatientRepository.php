@@ -147,18 +147,6 @@ final class DbPatientRepository implements PatientRepositoryInterface
         return (new Query())->from('{{%patient_mis_card}}')->where(['patient_id' => $patientId])->andWhere(\common\models\PatientMisCard::current())->all($this->db);
     }
 
-    public function mergePatients(int $fromId, int $intoId): void
-    {
-        $from = (new Query())->from('{{%patient}}')->where(['id' => $fromId])->one($this->db);
-        $this->db->createCommand()->update('{{%patient_mis_card}}', ['patient_id' => $intoId], ['patient_id' => $fromId])->execute();
-        // исходный ИД освобождается (он уникален), но остаётся в записи для истории
-        $this->db->createCommand()->update('{{%patient}}', [
-            'merged_into_id' => $intoId,
-            'moid' => mb_substr((string) $from['moid'], 0, 40) . '#merged' . $fromId,
-            'updated_at' => time(),
-        ], ['id' => $fromId])->execute();
-    }
-
     public function transaction(callable $fn)
     {
         return $this->db->transaction($fn);

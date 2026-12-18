@@ -353,6 +353,7 @@ final class PatientImporter
     private function storeCard(int $patientId, PatientRecord $r, ?array $card, string $cardMoid, ?string $linked, array &$stats): void
     {
         $now = time();
+        $before = $this->portalView($patientId);
         $this->repo->saveCard($patientId, [
             'branch_id' => $r->branchId,
             'mis_pt_id' => $r->misPtId,
@@ -378,6 +379,9 @@ final class PatientImporter
         ]);
 
         $this->refreshPerson($patientId, $stats);
+        if ($before !== null && $before !== $this->portalView($patientId)) {
+            $this->portalChanged($patientId);
+        }
         if ($card === null || (string) ($card['email'] ?? '') !== (string) $r->email) {
             $this->emailChanged($patientId);
         }
@@ -388,6 +392,33 @@ final class PatientImporter
     }
 
     /** Контакт администратора в кабинете пациента на портале (AdminContactSync: только если кабинет есть и контакт действительно другой). */
+    /** То, что о персоне видит портал из МИС (PortalPublisher::patientPayload): MOID, ФИО, дата рождения; null — нет модели (тесты без Yii). */
+    private function portalView(int $patientId): ?array
+    {
+        if (!class_exists(\common\models\Patient::class) || !isset(\Yii::$app)) {
+            return null;
+        }
+        $p = \common\models\Patient::findOne($patientId);
+
+        return $p === null ? [] : [(string) $p->moid, (string) $p->fullname, (string) $p->dob];
+    }
+
+    /** MOID, ФИО или дата рождения персоны изменились в МИС — портал получает актуальные данные (если персона на портале; spec/AUDIT-FIXES.md, 4.8). */
+    private function portalChanged(int $patientId): void
+    {
+        if (!class_exists(\common\components\sync\PortalPublisher::class)) {
+            return;
+        }
+        try {
+            $p = \common\models\Patient::findOne($patientId);
+            if ($p !== null && $p->merged_into_id === null) {
+                \common\components\sync\PortalPublisher::patientChanged($p);
+            }
+        } catch (\Throwable $e) {
+            \Yii::warning('Данные пациента ' . $patientId . ' → портал: ' . $e->getMessage(), 'mis');
+        }
+    }
+
     private function adminChanged(int $patientId): void
     {
         if (!class_exists(\common\components\sync\AdminContactSync::class)) {

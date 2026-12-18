@@ -34,9 +34,6 @@ interface PatientRepositoryInterface
     /** @return array[] карточки персоны */
     public function cardsOf(int $patientId): array;
 
-    /** Перенести карточки с одной персоны на другую и пометить исходную как слитую. */
-    public function mergePatients(int $fromId, int $intoId): void;
-
     /** Выполнить $fn в транзакции; исключение откатывает изменения. */
     public function transaction(callable $fn);
 }

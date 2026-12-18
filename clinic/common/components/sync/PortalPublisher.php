@@ -110,7 +110,8 @@ final class PortalPublisher
     /** Портал получал хранилище (последняя команда по нему — upsert): тогда его нужно убрать командой delete. */
     private static function portalHasStorage(string $code): bool
     {
-        $last = PortalOutbox::find()->select('type')->where(['entity_key' => 'storage:' . $code])->orderBy(['id' => SORT_DESC])->scalar();
+        // последняя доставленная или ожидающая команда; отклонённые порталом (dead) не изменили его состояние (spec/AUDIT-FIXES.md, 4.10)
+        $last = PortalOutbox::find()->select('type')->where(['entity_key' => 'storage:' . $code, 'status' => [PortalOutbox::SENT, PortalOutbox::QUEUED]])->orderBy(['id' => SORT_DESC])->scalar();
 
         return $last === PortalCommand::STORAGE_UPSERT;
     }

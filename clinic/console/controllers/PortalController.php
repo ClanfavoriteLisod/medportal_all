@@ -11,6 +11,7 @@ use common\models\PatientStudyApproval;
 use common\models\PortalOutbox;
 use common\models\PortalServer;
 use common\models\StudyArchive;
+use Yii;
 use yii\console\Controller;
 use yii\console\ExitCode;
 
@@ -22,17 +23,21 @@ use yii\console\ExitCode;
  *   php yii portal/queue [N]        # последние N команд очереди
  *   php yii portal/flush [--force]  # отправить очередь сейчас (без воркера); --force — не ждать накопившуюся паузу повтора
  *   php yii portal/retry <id|dead>  # вернуть отклонённую команду (или все отклонённые) в очередь
- *   php yii portal/resync           # заново поставить в очередь пациентов и подтверждённые исследования (после подключения портала или потери данных на нём)
+ *   php yii portal/resync [--credentials]  # заново поставить в очередь всё, что клиника считает актуальным: настройки, хранилища, пациентов с кабинетами,
+ *                                    исследования, ссылки, документы, видео (после подключения портала или потери данных на нём; spec/AUDIT-FIXES.md, 4.9);
+ *                                    --credentials — и вход: временные пароли и ссылки для входа (только после потери БД портала: ссылка закрывает сеансы)
  * Постоянная отправка: systemctl enable --now medportal-worker@portal-sender
  */
 class PortalController extends Controller
 {
     /** @var bool flush: сбросить паузу повтора у ожидающих команд и отправить сразу */
     public $force = false;
+    /** @var bool resync: передать и вход — временные пароли и ссылки для входа (после потери БД портала) */
+    public $credentials = false;
 
     public function options($actionID)
     {
-        return array_merge(parent::options($actionID), $actionID === 'flush' ? ['force'] : []);
+        return array_merge(parent::options($actionID), $actionID === 'flush' ? ['force'] : [], $actionID === 'resync' ? ['credentials'] : []);
     }
 
     public function actionPing(): int
@@ -124,13 +129,41 @@ class PortalController extends Controller
 
             return ExitCode::CONFIG;
         }
-        // данные пациентов с кабинетом (адреса для писем, телефон, администратор): и тех, у кого нет подтверждённых исследований
+        // 1. настройки, логотип, хранилища — без них портал не откроет файлы
+        $this->stdout('Настройки, логотип, хранилища: ' . PortalPublisher::syncAll() . " команд.\n");
+        // 2. пациенты с кабинетом и сами кабинеты (телефон для входа, открыт/закрыт); с --credentials — и вход
         $pt = 0;
+        $cred = 0;
+        $noPassword = 0;
         foreach (Patient::find()->innerJoinWith('cabinet', false)->orderBy('{{%patient}}.id')->each(200) as $patient) {
-            PortalPublisher::patientChanged($patient);
+            $cab = $patient->cabinet;
+            try {
+                PortalPublisher::cabinet($patient, $cab);
+            } catch (\InvalidArgumentException $e) { // неверные данные одного кабинета (например, телефон) не останавливают остальных
+                $this->stderr("Пациент #{$patient->id}: {$e->getMessage()}\n");
+                continue;
+            }
             $pt++;
+            if (!$this->credentials) {
+                continue;
+            }
+            $temp = $cab->tempPassword();
+            if ($temp !== null) {
+                PortalPublisher::credentials($patient, $cab, \common\components\sync\PortalPassword::hash($temp), true);
+                $cred++;
+            } elseif ($cab->password_changed_at !== null) {
+                $noPassword++; // пароль пациент сменил на портале — клинике он неизвестен
+            }
+            $key = $cab->linkKey();
+            if ($key !== null) {
+                PortalPublisher::accessLink($patient, $cab, \common\components\sync\AccessKey::hash($key));
+                $cred++;
+            }
         }
-        $this->stdout("В очередь поставлено пациентов: $pt.\n");
+        $this->stdout("В очередь поставлено пациентов с кабинетом: $pt.\n");
+        if ($this->credentials) {
+            $this->stdout("Вход (временные пароли и ссылки): $cred. Пароль сменён пациентом и клинике неизвестен — выдать новый в карточке: $noPassword.\n");
+        }
         $n = 0;
         foreach (PatientStudyApproval::find()->orderBy('id')->each(200) as $ap) {
             $patient = Patient::findOne($ap->patient_id);
@@ -151,6 +184,16 @@ class PortalController extends Controller
             }
             $n++;
         }
+        // документы, видимые пациенту — до видео (видео ссылается на документы) (скрытые портал хранит только как скрытые — после потери БД не нужны)
+        $dc = 0;
+        if (class_exists(\Medportal\Documents\Publication::class) && Yii::$app->db->getTableSchema('{{%document}}') !== null) {
+            foreach (\Medportal\Documents\Models\Document::alive()->andWhere(['visibility' => \Medportal\Documents\Models\Document::VISIBLE])->orderBy('id')->each(200) as $doc) {
+                if ($doc->inCloud() && \Medportal\Documents\Publication::send($doc, true)) {
+                    $dc++;
+                }
+            }
+        }
+        $this->stdout("В очередь поставлено документов: $dc.\n");
         $vd = 0; // видео на портале (опубликованные и скрытые): сведения заново, без уведомлений
         foreach (\common\models\VideoRecord::find()->where(['status' => [\common\models\VideoRecord::PUBLISHED, \common\models\VideoRecord::HIDDEN]])->orderBy('id')->each(200) as $vr) {
             if (PortalPublisher::video($vr)) {
