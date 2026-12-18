@@ -1727,12 +1727,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-templates.git",
-                "reference": "54f0df6d8da2852702f4c9bce45a2fc1ee199491"
+                "reference": "b165bcdf9a84bdc756effcc98a67d02fae87b931"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-templates/zipball/54f0df6d8da2852702f4c9bce45a2fc1ee199491",
-                "reference": "54f0df6d8da2852702f4c9bce45a2fc1ee199491",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-templates/zipball/b165bcdf9a84bdc756effcc98a67d02fae87b931",
+                "reference": "b165bcdf9a84bdc756effcc98a67d02fae87b931",
                 "shasum": ""
             },
             "require": {

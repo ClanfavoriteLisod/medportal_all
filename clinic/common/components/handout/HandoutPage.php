@@ -10,6 +10,7 @@ use common\components\portal\Branding;
 use common\models\Patient;
 use Yii;
 use yii\helpers\Html;
+use Medportal\Templates\HandoutException;
 
 /**
  * Вёрстка документов окна «Печать и отправка»: лист A4 (поля 14 мм) — шапка (логотип, телефоны клиники и личного администратора) на первом листе,

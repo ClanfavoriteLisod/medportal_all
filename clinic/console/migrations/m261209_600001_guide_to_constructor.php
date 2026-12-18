@@ -1,7 +1,7 @@
 <?php
 
 use common\components\guide\GuideDoc;
-use common\components\handout\tpl\Tpl;
+use Medportal\Templates\Tpl\Tpl;
 use yii\db\Migration;
 
 /**

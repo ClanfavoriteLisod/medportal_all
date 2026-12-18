@@ -5,8 +5,8 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
-use common\components\handout\tpl\Tpl;
-use common\components\handout\tpl\TplDoc;
+use Medportal\Templates\Tpl\Tpl;
+use Medportal\Templates\Tpl\TplDoc;
 
 /** Данные пациента для документов конструктора «Буклет входа» (cabinet-login) и «Буклет исследования» (study). */
 final class BookletDocs

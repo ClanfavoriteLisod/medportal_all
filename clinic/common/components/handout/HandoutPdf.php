@@ -9,6 +9,7 @@ use common\components\pdf\HtmlPdf;
 use common\components\pdf\PdfException;
 use common\models\Patient;
 use Yii;
+use Medportal\Templates\HandoutException;
 
 /**
  * Документ файлом для письма: PDF движком из настройки модуля (handout.pdf_engine: dompdf или Chromium) или JPG (страницы PDF одной картинкой).

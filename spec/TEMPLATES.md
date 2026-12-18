@@ -13,15 +13,15 @@
 | Что | Где правят | Где лежит |
 |---|---|---|
 | Документ — дерево блоков, тексты по языкам, тема письма | backend → Шаблоны документов → документ (конструктор, `handout-doc/edit`) | по умолчанию — JSON у модуля-владельца (`TplSource::defaultDocument()`); изменённый — `handout_document` |
-| Тип блока — поля + шаблоны Twig: печать и PDF, письмо, текст письма, CSS | backend → Шаблоны документов → Типы блоков (`handout-block/edit`) | встроенные — `clinic/common/components/handout/tpl/blocks/<код>/` (`block.json`, `print.twig`, `mail.twig`, `text.twig`, `style.css`); изменённые и свои — `handout_block_type` |
+| Тип блока — поля + шаблоны Twig: печать и PDF, письмо, текст письма, CSS | backend → Шаблоны документов → Типы блоков (`handout-block/edit`) | встроенные — `vendor/medportal/templates/src/Tpl/blocks/<код>/` (`block.json`, `print.twig`, `mail.twig`, `text.twig`, `style.css`); изменённые и свои — `handout_block_type` |
 | Оформление — цвета, шрифты, письмо, свой CSS | backend → Оформление (`handout-block/theme`) | `handout_document`, код `_theme`; по умолчанию — `Tpl::THEME_DEFAULT` |
-| Рамка документа (CSS листа, оболочка письма, текста) | тип блока `frame` | `tpl/blocks/frame/` |
+| Рамка документа (CSS листа, оболочка письма, текста) | тип блока `frame` | `src/Tpl/blocks/frame/` пакета |
 | Версии (всё, что сохраняли) | «Версии» на каждой странице | `handout_version` (`kind`: document, block, theme; `body` NULL — «вернули по умолчанию») |
 | Картинки | поле `image` блока, «Загрузить…» | `handout_asset` |
 
 Перенос между серверами: «Выгрузить файлом» / «Загрузить из файла» в конструкторе (документ + изменённые/свои типы блоков в нём + картинки).
 
-## Движок (`common\components\handout\tpl`)
+## Движок (`Medportal\Templates\Tpl\`, пакет `medportal/templates`)
 
 - `Tpl` — хранилище: типы, документы, оформление, версии, картинки; `sources()` — документы включённых модулей (точка `handout.document`).
 - `TplRenderer` — сборка: `print()` (листы, низ листа, CSS), `mail()` (письмо целиком), `text()`; Twig 3 в песочнице (`SecurityPolicy`: теги if/for/set/apply,

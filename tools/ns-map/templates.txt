@@ -1,0 +1,13 @@
+# Пакет medportal/templates → Medportal\Templates\ (spec/NAMESPACES.md, шаг 9): имена прежние (повтора «templates» в них нет).
+# Контроллеры — через ключ controllers в medportal.php (адреса те же), виды — views/backend/, миграции — migrations/, JS — assets/js/.
+common\components\handout\HandoutException       Medportal\Templates\HandoutException
+common\components\handout\tpl\Tpl                Medportal\Templates\Tpl\Tpl
+common\components\handout\tpl\TplDoc             Medportal\Templates\Tpl\TplDoc
+common\components\handout\tpl\TplExpr            Medportal\Templates\Tpl\TplExpr
+common\components\handout\tpl\TplFields          Medportal\Templates\Tpl\TplFields
+common\components\handout\tpl\TplHooks           Medportal\Templates\Tpl\TplHooks
+common\components\handout\tpl\TplPublisher       Medportal\Templates\Tpl\TplPublisher
+common\components\handout\tpl\TplRenderer        Medportal\Templates\Tpl\TplRenderer
+common\components\handout\tpl\TplSource          Medportal\Templates\Tpl\TplSource
+backend\controllers\HandoutBlockController       Medportal\Templates\Backend\HandoutBlockController
+backend\controllers\HandoutDocController         Medportal\Templates\Backend\HandoutDocController

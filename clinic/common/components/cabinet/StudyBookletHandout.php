@@ -6,9 +6,9 @@ declare(strict_types=1);
 namespace common\components\cabinet;
 
 use common\components\handout\HandoutDoc;
-use common\components\handout\HandoutException;
+use Medportal\Templates\HandoutException;
 use common\components\handout\HandoutOwnLayout;
-use common\components\handout\tpl\TplDoc;
+use Medportal\Templates\Tpl\TplDoc;
 use common\components\i18n\Tr;
 use common\models\Patient;
 use common\models\PatientEvent;

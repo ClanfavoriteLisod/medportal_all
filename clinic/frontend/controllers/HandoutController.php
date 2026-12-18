@@ -5,7 +5,7 @@ namespace frontend\controllers;
 use common\components\cabinet\CabinetMailTo;
 use common\components\handout\Handout;
 use common\components\handout\HandoutDoc;
-use common\components\handout\HandoutException;
+use Medportal\Templates\HandoutException;
 use common\components\handout\HandoutMail;
 use common\components\handout\HandoutPage;
 use common\components\i18n\PortalLang;

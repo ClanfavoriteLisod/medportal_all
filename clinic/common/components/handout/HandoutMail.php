@@ -15,6 +15,7 @@ use common\components\i18n\Tr;
 use common\models\Notification;
 use common\models\Patient;
 use Yii;
+use Medportal\Templates\HandoutException;
 
 /**
  * Отправка документа из окна «Печать и отправка»: письмо (шаблон и данные — от плагина) в общей оболочке писем клиники, по желанию — сам документ

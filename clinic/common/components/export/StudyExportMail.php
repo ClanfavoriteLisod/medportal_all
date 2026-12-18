@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace common\components\export;
 
-use common\components\handout\tpl\Tpl;
-use common\components\handout\tpl\TplDoc;
+use Medportal\Templates\Tpl\Tpl;
+use Medportal\Templates\Tpl\TplDoc;
 use common\components\mail\MailAccounts;
 use common\models\StudyExport;
 use common\models\StudyExportDocument;

@@ -22,8 +22,8 @@ return [
             // изменение настройки портала ставит передачу настроек порталу в очередь; выбран другой вариант документа (шаблона) — обновить его копии
             'on settingChanged' => static function (\common\components\settings\SettingChangedEvent $e): void {
                 \common\components\sync\PortalPublisher::settingsChanged($e->setting);
-                if (class_exists(\common\components\handout\tpl\Tpl::class)) {
-                    \common\components\handout\tpl\Tpl::settingChanged($e->setting);
+                if (class_exists(\Medportal\Templates\Tpl\Tpl::class)) {
+                    \Medportal\Templates\Tpl\Tpl::settingChanged($e->setting);
                 }
             },
         ],

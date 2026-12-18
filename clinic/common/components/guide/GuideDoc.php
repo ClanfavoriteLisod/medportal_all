@@ -5,11 +5,11 @@ declare(strict_types=1);
 
 namespace common\components\guide;
 
-use common\components\handout\tpl\Tpl;
-use common\components\handout\tpl\TplDoc;
-use common\components\handout\tpl\TplPublisher;
-use common\components\handout\tpl\TplRenderer;
-use common\components\handout\tpl\TplSource;
+use Medportal\Templates\Tpl\Tpl;
+use Medportal\Templates\Tpl\TplDoc;
+use Medportal\Templates\Tpl\TplPublisher;
+use Medportal\Templates\Tpl\TplRenderer;
+use Medportal\Templates\Tpl\TplSource;
 use common\models\Patient;
 use Yii;
 

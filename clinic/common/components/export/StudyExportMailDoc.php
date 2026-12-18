@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\export;
 
-use common\components\handout\tpl\TplSource;
+use Medportal\Templates\Tpl\TplSource;
 
 /**
  * Письмо «Исследования для описания» — документ конструктора (код `study-export-mail`; модуль «Печать и отправка» → Шаблоны документов):

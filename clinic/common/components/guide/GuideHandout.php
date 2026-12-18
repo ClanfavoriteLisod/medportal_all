@@ -6,7 +6,7 @@ declare(strict_types=1);
 namespace common\components\guide;
 
 use common\components\handout\HandoutDoc;
-use common\components\handout\tpl\TplDoc;
+use Medportal\Templates\Tpl\TplDoc;
 use common\components\i18n\Tr;
 use common\models\Patient;
 use common\models\PatientEvent;

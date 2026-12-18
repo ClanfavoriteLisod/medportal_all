@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
-use common\components\handout\tpl\TplSource;
+use Medportal\Templates\Tpl\TplSource;
 
 /** Буклет входа в кабинет — документ конструктора (код `cabinet-login`): окно «Печать и отправка», письмо, PDF/JPG, API. */
 final class LoginBookletDoc implements TplSource

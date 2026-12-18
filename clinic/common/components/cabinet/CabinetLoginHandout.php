@@ -6,8 +6,8 @@ declare(strict_types=1);
 namespace common\components\cabinet;
 
 use common\components\handout\HandoutDoc;
-use common\components\handout\tpl\TplDoc;
-use common\components\handout\HandoutException;
+use Medportal\Templates\Tpl\TplDoc;
+use Medportal\Templates\HandoutException;
 use common\components\i18n\PortalLang;
 use common\components\i18n\Tr;
 use common\models\Patient;

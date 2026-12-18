@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 namespace common\components\cabinet;
 
-use common\components\handout\tpl\TplSource;
+use Medportal\Templates\Tpl\TplSource;
 
 /** Буклет исследования — документ конструктора (код `study`): страница буклета, письмо «исследование готово», письмо из окна буклета, API. */
 final class StudyBookletDoc implements TplSource
