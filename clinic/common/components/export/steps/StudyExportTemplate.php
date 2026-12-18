@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\export\steps;
 
 use Medportal\Tasks;
-use common\components\pacs\RecompressFormat;
+use Medportal\Pacs\RecompressFormat;
 use common\models\StudyExport;
 use Yii;
 

@@ -7,7 +7,7 @@ use common\components\web\SecretField;
 use common\components\web\ViewScript;
 
 /** @var yii\web\View $this */
-/** @var common\models\PacsServer $model */
+/** @var \Medportal\Pacs\Models\PacsServer $model */
 
 $this->title = $model->isNewRecord ? 'Новый сервер PACS' : 'Сервер PACS: ' . $model->name;
 $this->params['breadcrumbs'][] = ['label' => 'PACS', 'url' => ['index']];

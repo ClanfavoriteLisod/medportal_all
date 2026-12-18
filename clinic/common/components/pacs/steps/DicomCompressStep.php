@@ -7,7 +7,7 @@ namespace common\components\pacs\steps;
 use Medportal\Tasks;
 use common\components\pacs\PacsCompress;
 use common\components\pacs\PacsDownload;
-use common\components\pacs\RecompressFormat;
+use Medportal\Pacs\RecompressFormat;
 use Yii;
 
 /**

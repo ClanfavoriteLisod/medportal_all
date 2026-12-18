@@ -2,7 +2,7 @@
 // namespace frontend\views\pacs-study
 
 use common\components\pacs\PacsStudySearch;
-use common\models\PacsServer;
+use Medportal\Pacs\Models\PacsServer;
 use common\components\web\ViewScript;
 use yii\helpers\Html;
 

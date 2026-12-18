@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace common\components\archive;
 
 use common\components\i18n\Tr;
-use common\components\pacs\PermanentFailure;
+use Medportal\Pacs\PermanentFailure;
 use common\components\storage\StorageException;
 use common\components\storage\StorageInterface;
 use common\components\study\StudyPublication;

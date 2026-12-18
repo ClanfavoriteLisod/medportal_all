@@ -4,7 +4,7 @@
 use yii\helpers\Html;
 
 /** @var yii\web\View $this */
-/** @var common\models\PacsServer[] $servers */
+/** @var \Medportal\Pacs\Models\PacsServer[] $servers */
 /** @var array<int,array{all:int,active:int}> $receivers серверы: число приёмников всего и включённых */
 
 $this->title = 'PACS';

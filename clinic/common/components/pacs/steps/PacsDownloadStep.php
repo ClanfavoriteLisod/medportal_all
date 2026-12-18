@@ -6,12 +6,12 @@ namespace common\components\pacs\steps;
 
 use Medportal\Tasks;
 use common\components\files\Dirs;
-use common\components\pacs\CountPending;
+use Medportal\Pacs\CountPending;
 use common\components\pacs\PacsDownload;
 use common\components\pacs\PacsStudyFinder;
-use common\components\pacs\PermanentFailure;
-use common\models\PacsReceiver;
-use common\models\PacsServer;
+use Medportal\Pacs\PermanentFailure;
+use Medportal\Pacs\Models\PacsReceiver;
+use Medportal\Pacs\Models\PacsServer;
 use Yii;
 
 /**

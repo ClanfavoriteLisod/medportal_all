@@ -7,7 +7,7 @@ namespace common\components\archive\steps;
 use Medportal\Tasks;
 use common\components\mis\CharsetFix;
 use common\components\archive\ArchiveUpload;
-use common\components\pacs\PermanentFailure;
+use Medportal\Pacs\PermanentFailure;
 use common\models\StudyArchive;
 use Yii;
 

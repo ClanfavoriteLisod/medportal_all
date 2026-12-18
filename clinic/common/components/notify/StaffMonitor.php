@@ -8,7 +8,7 @@ use common\components\worker\WorkerOverview;
 use common\components\worker\WorkerState;
 use common\models\Branch;
 use common\models\MisImportState;
-use common\models\PacsServer;
+use Medportal\Pacs\Models\PacsServer;
 use common\models\PortalOutbox;
 use common\models\StaffNotification;
 use common\models\StudyArchive;

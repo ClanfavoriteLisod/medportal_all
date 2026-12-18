@@ -9,7 +9,7 @@ use common\components\mis\CharsetFix;
 use common\components\archive\ArchivePack;
 use Medportal\Archive\PackerException;
 use common\components\pacs\PacsDownload;
-use common\components\pacs\PermanentFailure;
+use Medportal\Pacs\PermanentFailure;
 use common\models\StudyArchive;
 use Yii;
 

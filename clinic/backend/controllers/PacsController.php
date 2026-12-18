@@ -2,8 +2,8 @@
 
 namespace backend\controllers;
 
-use common\models\PacsReceiver;
-use common\models\PacsServer;
+use Medportal\Pacs\Models\PacsReceiver;
+use Medportal\Pacs\Models\PacsServer;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 use Yii;

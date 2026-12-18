@@ -7,7 +7,7 @@ declare(strict_types=1);
  * ключ => [модель, столбцы]. Основа сама знает свои (почтовые ящики, доступы хранилищ).
  */
 return [
-    'pacs' => [\common\models\PacsServer::class, ['password', 'web_password', 'web_token']],
+    'pacs' => [\Medportal\Pacs\Models\PacsServer::class, ['password', 'web_password', 'web_token']],
     'branch' => [\common\models\Branch::class, ['mis_password']],
     'portal' => [\common\models\PortalServer::class, ['secret']],
 ];

@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace common\components\pacs;
 
 use common\components\mis\CharsetFix;
-use common\models\PacsReceiver;
-use common\models\PacsServer;
+use Medportal\Pacs\Models\PacsReceiver;
+use Medportal\Pacs\Models\PacsServer;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 use Yii;
 use yii\db\Query;
+use Medportal\Pacs\Schema;
+use Medportal\Pacs\PyDicom;
+use Medportal\Pacs\DicomQuery;
+use Medportal\Pacs\CountPending;
 
 /**
  * Скачивание исследования из PACS для шага задачи pacs.download (spec/TASKS.md): данные исследования из базы PACS, скачивание (dicomtools)
@@ -29,7 +33,7 @@ final class PacsDownload
     /** Исследование и его ключи из PACS указанного сервера по study_iuid; null — не найдено. */
     public static function study(string $iuid, PacsServer $server): ?array
     {
-        $rows = PacsSchema::rows($server, PacsSchema::studyQuery($server)->where(['s.study_iuid' => $iuid])->limit(1));
+        $rows = Schema::rows($server, Schema::studyQuery($server)->where(['s.study_iuid' => $iuid])->limit(1));
 
         return $rows[0] ?? null;
     }
@@ -189,7 +193,7 @@ final class PacsDownload
         try {
             $q = (new Query())->select(['i.sop_iuid', 'i.sop_cuid', 'modality' => 'se.modality'])->from(['i' => 'instance'])
                 ->innerJoin(['se' => 'series'], 'se.pk = i.series_fk')->where(['se.study_fk' => $studyPk]);
-            if (PacsSchema::isV5($server)) {
+            if (Schema::isV5($server)) {
                 $q->andWhere(['<', 'se.rejection_state', 2]); // отклонённые серии не отдаются архивом — их снимков в папке и не должно быть
             }
             $rows = $q->all($server->db());

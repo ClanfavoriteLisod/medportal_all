@@ -6,7 +6,7 @@ namespace common\components\pacs\steps;
 
 use Medportal\Tasks;
 use common\components\pacs\PacsDownload;
-use common\components\pacs\PermanentFailure;
+use Medportal\Pacs\PermanentFailure;
 
 /** Общее у шагов обработки скачанного исследования (dicom.*): папка DICOM шага и перевод сбоев PACS-кода в сбои шага. */
 final class DicomStepSupport

@@ -1,0 +1,9 @@
+# Пакет medportal/pacs → Medportal\Pacs\ (spec/NAMESPACES.md, шаг 5): имена без повтора пакета; модели — прежние имена (имя формы ActiveRecord не меняется).
+common\components\pacs\PacsSchema        Medportal\Pacs\Schema
+common\components\pacs\DicomQuery        Medportal\Pacs\DicomQuery
+common\components\pacs\PyDicom           Medportal\Pacs\PyDicom
+common\components\pacs\RecompressFormat  Medportal\Pacs\RecompressFormat
+common\components\pacs\CountPending      Medportal\Pacs\CountPending
+common\components\pacs\PermanentFailure  Medportal\Pacs\PermanentFailure
+common\models\PacsServer                 Medportal\Pacs\Models\PacsServer
+common\models\PacsReceiver               Medportal\Pacs\Models\PacsReceiver

@@ -6,7 +6,7 @@ namespace common\components\worker;
 
 use common\components\mis\MisImportService;
 use common\components\storage\DataRoot;
-use common\models\PacsServer;
+use Medportal\Pacs\Models\PacsServer;
 use console\workers\BaseWorker;
 
 /**

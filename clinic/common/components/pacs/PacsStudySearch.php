@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace common\components\pacs;
 
 use common\components\patient\Moid;
-use common\models\PacsServer;
+use Medportal\Pacs\Models\PacsServer;
 use common\models\PatientMisCard;
 use Yii;
 use yii\db\Expression;
 use yii\db\Query;
 use Medportal\Archive\NameTranslit;
+use Medportal\Pacs\Schema;
 
 /**
  * Поиск исследований прямо в PACS по фильтрам (страница «Исследования в PACS»): ФИО, MOID, дата исследования, дата добавления в PACS, модальность.
@@ -76,7 +77,7 @@ final class PacsStudySearch
         foreach ($servers as $srv) {
             try {
                 $q = self::query($f, $srv);
-                $rows = $q === null ? [] : PacsSchema::rows($srv, $q->limit($need));
+                $rows = $q === null ? [] : Schema::rows($srv, $q->limit($need));
             } catch (\Throwable $e) {
                 $errors[(int) $srv->id] = mb_strimwidth($e->getMessage(), 0, 200, '…');
                 continue;
@@ -120,8 +121,8 @@ final class PacsStudySearch
     /** Запрос к одному серверу по фильтрам (без limit). */
     private static function query(array $f, PacsServer $srv): ?Query
     {
-        $q = PacsSchema::studyQuery($srv); // общие псевдонимы s, p; версия базы PACS учтена внутри
-        $pq = PacsSchema::patientQuery($srv); // отбор по имени и ИД — отдельным запросом по пациентам (см. patientQuery)
+        $q = Schema::studyQuery($srv); // общие псевдонимы s, p; версия базы PACS учтена внутри
+        $pq = Schema::patientQuery($srv); // отбор по имени и ИД — отдельным запросом по пациентам (см. patientQuery)
         if ($f['name'] !== '') {
             // каждое слово — отдельное условие (порядок «Фамилия Имя» не важен); в PACS имя чаще латиницей, поэтому кириллицу ищем и в транслитерации
             foreach (preg_split('/[\s^]+/u', $f['name'], -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
@@ -138,15 +139,15 @@ final class PacsStudySearch
             $pq->andWhere(Moid::pacsCondition('p.pat_id', [$f['pid']], null, 'pn'));
         }
         if ($f['name'] !== '' || $f['pid'] !== '') {
-            $keys = PacsSchema::patientKeys($srv, $pq);
+            $keys = Schema::patientKeys($srv, $pq);
             if ($keys === []) {
                 return null; // таких пациентов нет — исследования искать незачем
             }
             $q->andWhere(['s.patient_fk' => $keys]);
         }
-        PacsSchema::whereStudyDay($q, $srv, $f['study_date']);
+        Schema::whereStudyDay($q, $srv, $f['study_date']);
         self::range($q, 's.created_time', $f['added_from'], $f['added_to']);
-        PacsSchema::whereModality($q, $srv, $f['modality']);
+        Schema::whereModality($q, $srv, $f['modality']);
 
         return $q;
     }
@@ -224,7 +225,7 @@ final class PacsStudySearch
             try {
                 $db = (PacsServer::activeById($serverId) ?? throw new \RuntimeException('PACS выключен'))->db();
                 $srvRow = PacsServer::activeById($serverId);
-                $col = PacsSchema::sourceColumn($srvRow);
+                $col = Schema::sourceColumn($srvRow);
                 if (!in_array($col, PacsStudyFinder::seriesColumns($db), true)) {
                     continue;
                 }

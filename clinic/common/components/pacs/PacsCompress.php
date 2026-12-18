@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace common\components\pacs;
 
 use common\components\mis\CharsetFix;
-use common\models\PacsServer;
+use Medportal\Pacs\Models\PacsServer;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 use Yii;
+use Medportal\Pacs\PyDicom;
+use Medportal\Pacs\RecompressFormat;
 
 /**
  * Сжатие скачанных снимков без потерь (JPEG 2000, JPEG-LS или RLE) для шага задачи dicom.compress. Повторный запуск безопасен: уже сжатые файлы пропускаются.

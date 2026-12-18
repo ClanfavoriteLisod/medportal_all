@@ -6,7 +6,7 @@ namespace common\components\worker;
 
 use common\models\Branch;
 use common\models\MisImportState;
-use common\models\PacsReceiver;
+use Medportal\Pacs\Models\PacsReceiver;
 use common\models\PatientMisCard;
 use common\models\PortalOutbox;
 use common\models\StudyArchive;
@@ -194,7 +194,7 @@ final class WorkerOverview
             $q[$name] = self::taskQueue(substr($name, 5), $now);
         }
         if (isset($q['task-pacs'])) {
-            $serverName = \yii\helpers\ArrayHelper::map(\common\models\PacsServer::allOrdered(), 'id', 'name');
+            $serverName = \yii\helpers\ArrayHelper::map(\Medportal\Pacs\Models\PacsServer::allOrdered(), 'id', 'name');
             $multi = count($serverName) > 1; // при нескольких серверах приёмник показываем с названием сервера
             foreach (PacsReceiver::find()->orderBy(['server_id' => SORT_ASC, 'id' => SORT_ASC])->all() as $r) {
                 $label = ($multi && isset($serverName[(int) $r->server_id]) ? $serverName[(int) $r->server_id] . ': ' : '') . $r->aet . ':' . $r->port;

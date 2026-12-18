@@ -8,7 +8,7 @@ use yii\console\ExitCode;
 use yii\db\Connection;
 use yii\db\Expression;
 use yii\db\Query;
-use common\components\pacs\PacsSchema;
+use Medportal\Pacs\Schema;
 use common\components\patient\Moid;
 
 /**
@@ -47,7 +47,7 @@ class PacsController extends Controller
     private function db(): Connection
     {
         if ($this->dsn === null && $this->user === null) {
-            $srv = $this->server ? \common\models\PacsServer::activeById((int) $this->server) : (\common\models\PacsServer::actives()[0] ?? null);
+            $srv = $this->server ? \Medportal\Pacs\Models\PacsServer::activeById((int) $this->server) : (\Medportal\Pacs\Models\PacsServer::actives()[0] ?? null);
             if ($srv !== null) {
                 return $srv->db(); // настройки из backend (Интеграции → PACS); --server=<id> — не первый сервер
             }
@@ -134,7 +134,7 @@ class PacsController extends Controller
             if (in_array('study', $names, true)) {
                 $this->stdout("\n== Последние исследования ==\n");
                 $srv = $this->schemaServer($db);
-                $this->rows(PacsSchema::rows($srv, PacsSchema::studyQuery($srv)->limit(3), $db));
+                $this->rows(Schema::rows($srv, Schema::studyQuery($srv)->limit(3), $db));
             }
             foreach (['files', 'filesystem'] as $t) {
                 if (in_array($t, $names, true)) {
@@ -315,15 +315,15 @@ class PacsController extends Controller
             $db = $this->db();
             $v = (new Query())->select(new Expression('VERSION()'))->scalar($db);
             $srv = $this->schemaServer($db);
-            $bad = PacsSchema::mismatch($srv);
+            $bad = Schema::mismatch($srv);
             if ($bad !== null) {
                 throw new \RuntimeException($bad);
             }
             $n = (new Query())->from('study')->count('*', $db);
-            $last = PacsSchema::isV5($srv)
-                ? PacsSchema::rows($srv, PacsSchema::studyQuery($srv)->limit(1), $db)[0]['study_datetime'] ?? null
+            $last = Schema::isV5($srv)
+                ? Schema::rows($srv, Schema::studyQuery($srv)->limit(1), $db)[0]['study_datetime'] ?? null
                 : (new Query())->from('study')->max('study_datetime', $db);
-            $this->stdout('PACS ' . (PacsSchema::isV5($srv) ? 'dcm4chee-arc 5.x' : 'dcm4chee 2.x') . ", БД $v, исследований $n, последнее " . ($last ?: '—') . ".\n");
+            $this->stdout('PACS ' . (Schema::isV5($srv) ? 'dcm4chee-arc 5.x' : 'dcm4chee 2.x') . ", БД $v, исследований $n, последнее " . ($last ?: '—') . ".\n");
         } catch (\Throwable $e) {
             $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
 
@@ -481,7 +481,7 @@ class PacsController extends Controller
         try {
             $db = $this->db();
             $srv = $this->schemaServer($db);
-            $this->rows(PacsSchema::rows($srv, PacsSchema::studyQuery($srv)->where(['p.pat_id' => $patId]), $db));
+            $this->rows(Schema::rows($srv, Schema::studyQuery($srv)->where(['p.pat_id' => $patId]), $db));
         } catch (\Throwable $e) {
             $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
 
@@ -492,15 +492,15 @@ class PacsController extends Controller
     }
 
     /** Сервер PACS для выбора версии базы: выбранный (--server) или первый включённый; при ручном --dsn версия определяется по таблицам. */
-    private function schemaServer(Connection $db): \common\models\PacsServer
+    private function schemaServer(Connection $db): \Medportal\Pacs\Models\PacsServer
     {
         $srv = null;
         if ($this->dsn === null && $this->user === null) {
-            $srv = $this->server ? \common\models\PacsServer::activeById((int) $this->server) : (\common\models\PacsServer::actives()[0] ?? null);
+            $srv = $this->server ? \Medportal\Pacs\Models\PacsServer::activeById((int) $this->server) : (\Medportal\Pacs\Models\PacsServer::actives()[0] ?? null);
         }
         if ($srv === null) {
-            $srv = new \common\models\PacsServer();
-            $srv->db_schema = PacsSchema::detect($db);
+            $srv = new \Medportal\Pacs\Models\PacsServer();
+            $srv->db_schema = Schema::detect($db);
         }
 
         return $srv;

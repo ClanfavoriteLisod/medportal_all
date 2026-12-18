@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace common\components\pacs;
 
 use common\components\mis\CharsetFix;
-use common\models\PacsServer;
+use Medportal\Pacs\Models\PacsServer;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 use Yii;
+use Medportal\Pacs\PyDicom;
+use Medportal\Pacs\PermanentFailure;
 
 /**
  * DICOMDIR для шага задачи dicom.dicomdir (кадры браузерного просмотрщика — шаг dicom.viewer, ArchiveViewer).

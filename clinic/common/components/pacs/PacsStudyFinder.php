@@ -6,11 +6,12 @@ namespace common\components\pacs;
 
 use common\components\patient\Moid;
 use common\components\study\StudyProgress;
-use common\models\PacsServer;
+use Medportal\Pacs\Models\PacsServer;
 use common\models\Patient;
 use common\models\PatientMisCard;
 use Yii;
 use yii\db\Query;
+use Medportal\Pacs\Schema;
 
 /**
  * Список исследований пациента из PACS (dcm4chee 2.x, только чтение; подключение — backend → Система → PACS).
@@ -120,9 +121,9 @@ class PacsStudyFinder
         $byIuid = [];
         foreach ($servers as $srv) {
             try {
-                $pq = PacsSchema::patientQuery($srv)->andWhere($or); // пациенты — отдельным запросом (см. PacsSchema::patientQuery)
-                $keys = PacsSchema::patientKeys($srv, $pq, 500);
-                $rows = $keys === [] ? [] : PacsSchema::rows($srv, PacsSchema::studyQuery($srv)->andWhere(['s.patient_fk' => $keys])->limit($limit));
+                $pq = Schema::patientQuery($srv)->andWhere($or); // пациенты — отдельным запросом (см. Schema::patientQuery)
+                $keys = Schema::patientKeys($srv, $pq, 500);
+                $rows = $keys === [] ? [] : Schema::rows($srv, Schema::studyQuery($srv)->andWhere(['s.patient_fk' => $keys])->limit($limit));
             } catch (\Throwable $e) {
                 $errors[(int) $srv->id] = mb_strimwidth($e->getMessage(), 0, 200, '…');
                 continue;
@@ -225,7 +226,7 @@ class PacsStudyFinder
         $cols = self::seriesColumns($db);
         $queries = [];
         // added_by — «кем добавлено»: AE Title аппарата или станции, приславших серии (как в списке «Исследования в PACS»)
-        foreach (['institution' => 'institution', 'body_part' => 'body_part', 'added_by' => PacsSchema::sourceColumn($srv)] as $key => $col) {
+        foreach (['institution' => 'institution', 'body_part' => 'body_part', 'added_by' => Schema::sourceColumn($srv)] as $key => $col) {
             if (in_array($col, $cols, true)) {
                 $queries[$key] = (new Query())->select(['study_fk', 'v' => $col])->distinct()->from('series')->where(['study_fk' => $pks]);
             }
