@@ -2,6 +2,7 @@
 
 Перенесено из `STATE.md` дословно (в STATE — последние 30 записей). Новые — сверху.
 
+- 2026-12-16: **объединение персон, защита Portal Outbox**: `PortalHistoryMerge` блокирует PREPARE при неотправленных/отклонённых командах для source/target; `medportal/portal-link` обновлён до `fb1c081` — `PortalOutbox::enqueue()` запрещает создавать команды для персон, захваченных `patient_merge_lock`. Корневой `composer.lock` обновлён.
 - 2026-12-16: **CI fix**: удалены повторные импорты в шести модулях common; root composer.lock обновлён на `medportal/common@c1902fd0`. Предыдущая сборка `592b0e28` выявила именно дублирующиеся use; новый запуск ожидается.
 - 2026-12-16: **объединение персон, полный набор найденных обработчиков Clinic**: добавлены PACS download jobs, история архивов, уведомления сотрудников, документы МИС. Исправлен Query import в Portal profile handler; обновлены ссылки на актуальные common и portal-intake в composer.lock.
 - 2026-12-16: **объединение персон, разнесение Portal handlers по владельцам**: `medportal/common` обновлён до `312da02` — отдельные обработчики patient/cabinet/study/document/video/portal; удалён общий Portal handler. `medportal/portal-intake` обновлён до `b7e0d2` — исправлена регистрация Clinic intake handler (дублирующий ключ `clinic` ранее затирал merge extension). Согласия объединяются с null-safe timestamps; отсутствие исходного Portal-профиля не блокирует merge. Корневой `composer.lock` фиксирует оба коммита.

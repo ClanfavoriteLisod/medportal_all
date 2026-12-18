@@ -80,14 +80,17 @@ use yii\helpers\Html;
                             <td class="pe-3"><?= !$c->alive ? '<span class="badge text-bg-secondary">' . Yii::t('medadmin', 'умер') . '</span>' : '' ?></td>
                         </tr>
                     <?php endforeach; ?>
-                    <?php foreach ($archiveCards ?? [] as $c): $b = $branches[$c->branch_id] ?? null; ?>
+                    <?php $byPt = []; foreach ($cards as $x) { $byPt[$x->branch_id . ':' . $x->mis_pt_id] = $x; } ?>
+                    <?php foreach ($archiveCards ?? [] as $c): $b = $branches[$c->branch_id] ?? null; $into = $c->isMergedInMis() ? ($byPt[$c->branch_id . ':' . $c->merged_into] ?? null) : null; ?>
                         <tr class="text-muted">
-                            <td class="ps-3"><?= Html::encode($b !== null ? $b->name : $c->branch_id) ?><div class="small"><?= $c->isMergedInMis() ? Yii::t('medadmin', 'объединена в МИС в карточку № {id}', ['id' => Html::encode($c->merged_into)]) : Yii::t('medadmin', 'архивная карточка старой МИС') ?></div></td>
-                            <td><code><?= Html::encode($c->moid) ?></code><div class="small">№ <?= Html::encode($c->mis_pt_id) ?></div></td>
-                            <td>—</td>
+                            <td class="ps-3"><?= Html::encode($b !== null ? $b->name : $c->branch_id) ?><?= $c->isMergedInMis() ? '' : '<div class="small">' . Yii::t('medadmin', 'архивная карточка старой МИС') . '</div>' ?></td>
+                            <td><code class="text-muted"><?= Html::encode($c->moid) ?></code></td>
+                            <td class="small"><?= $c->isMergedInMis()
+                                ? Yii::t('medadmin', 'объединена в МИС в') . ' ' . ($into !== null ? '<code>' . Html::encode($into->moid) . '</code>' : '№ ' . Html::encode($c->merged_into))
+                                : '—' ?></td>
                             <td class="small"><?= Html::encode(\common\components\mis\CharsetFix::repairRuns(implode(' · ', array_filter([$c->fullname, $c->dob, $c->email, implode(', ', array_filter([$c->country, $c->county, $c->city]))]))) ?: '—') ?></td>
                             <td class="small"><?= Html::encode(substr((string) $c->dlc, 0, 19)) ?></td>
-                            <td class="pe-3"><span class="badge text-bg-light"><?= $c->isMergedInMis() ? Yii::t('medadmin', 'объединена') : Yii::t('medadmin', 'архив') ?></span></td>
+                            <td class="pe-3"><?= $c->isMergedInMis() ? '' : '<span class="badge text-bg-secondary">' . Yii::t('medadmin', 'архив') . '</span>' ?></td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

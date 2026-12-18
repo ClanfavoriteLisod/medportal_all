@@ -199,6 +199,9 @@ class PatientController extends PatientBaseController
     public function actionView(int $id)
     {
         $patient = $this->findPatient($id);
+        if ((int) $patient->id !== $id) { // персона объединена в другую — адрес основной (spec/PATIENT-MERGE.md, вопрос 9)
+            return $this->redirect(['view', 'id' => (int) $patient->id] + array_diff_key(Yii::$app->request->get(), ['id' => 1]));
+        }
         if (!Yii::$app->request->isAjax) { // фоновое обновление карточки — не «открытие»
             \common\components\patient\PatientRecent::touch((int) Yii::$app->user->id, (int) $patient->id);
         }
