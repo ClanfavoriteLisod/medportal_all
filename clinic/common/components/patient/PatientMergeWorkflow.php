@@ -516,7 +516,8 @@ final class PatientMergeWorkflow
             ->where(['patient_id' => $operation->targetPatientId])->andWhere(\common\models\PatientMisCard::current())
             ->all(Yii::$app->db);
 
-        if (!\common\components\mis\PatientIdentityMatcher::canMergeCards($sourceCards, $targetCards)) {
+        // объединение запрашивает только импорт по связи в МИС (рабочей или старой): ФИО — мягко, если включено (spec/PATIENT-MERGE.md, 4.2, 1д)
+        if (!\common\components\mis\PatientIdentityMatcher::canMergeCards($sourceCards, $targetCards, \common\components\mis\PatientIdentityMatcher::looseLinked())) {
             throw new PatientMergeValidationException(
                 'patient_identity_mismatch',
                 'Идентичность персон не подтверждена: необходимы совпадающие фамилия и дата рождения, пол не должен противоречить.'

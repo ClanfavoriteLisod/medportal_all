@@ -242,6 +242,7 @@ final class PatientImporter
                         <=> [(int) ($b['created_at'] ?? PHP_INT_MAX), (int) $b['id']];
                 });
                 $matcher = new PatientIdentityMatcher();
+                $loose = PatientIdentityMatcher::looseLinked(); // связь есть — ФИО мягко (настройка)
                 $cardsByPatient = [];
 
                 // Даже привязка к одной найденной персоне требует подтверждения личности:
@@ -252,7 +253,7 @@ final class PatientImporter
                 foreach ($alreadyHere ? [] : $candidates as $candidate) {
                     $candidateId = (int) $candidate['id'];
                     $cardsByPatient[$candidateId] = $this->repo->cardsOf($candidateId);
-                    if (!$matcher->canMerge($r, [], $cardsByPatient[$candidateId])) {
+                    if (!$matcher->canMerge($r, [], $cardsByPatient[$candidateId], $loose)) {
                         (new PatientImportIssueStore())->record(
                             $r,
                             $linked !== null
@@ -277,7 +278,8 @@ final class PatientImporter
                 foreach (array_slice($candidates, 1) as $conflict) {
                     if (!PatientIdentityMatcher::canMergeCards(
                         $primaryCards,
-                        $cardsByPatient[(int) $conflict['id']]
+                        $cardsByPatient[(int) $conflict['id']],
+                        $loose
                     )) {
                         (new PatientImportIssueStore())->record(
                             $r,
@@ -351,7 +353,7 @@ final class PatientImporter
             if ($patient === null || $patient['merged_into_id'] !== null) {
                 throw new \RuntimeException(\Yii::t('medadmin', 'Персона не найдена или уже объединена с другой.'));
             }
-            if (!(new PatientIdentityMatcher())->canMerge($r, [], $this->repo->cardsOf((int) $patient['id']))) {
+            if (!(new PatientIdentityMatcher())->canMerge($r, [], $this->repo->cardsOf((int) $patient['id']), $linked !== null && PatientIdentityMatcher::looseLinked())) {
                 throw new \RuntimeException(\Yii::t('medadmin', 'Проверка личности не пройдена: фамилия, имя, дата рождения и отчество (если есть в обеих карточках) должны совпадать, пол не должен противоречить.'));
             }
             $stats['updated']++;

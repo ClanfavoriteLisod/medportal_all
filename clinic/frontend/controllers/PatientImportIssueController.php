@@ -69,7 +69,7 @@ class PatientImportIssueController extends StaffController
             $persons[$pid] = self::person($pid);
             // «Привязать» показываем, только если проверка личности с этой персоной пройдена
             $persons[$pid]['canLink'] = !$archive && $persons[$pid]['row'] !== null && !$persons[$pid]['row']['merged_into_id'] && (string) $issue['record']->misMoid !== ''
-                && (new PatientIdentityMatcher())->canMerge($issue['record'], [], $persons[$pid]['cards']);
+                && (new PatientIdentityMatcher())->canMerge($issue['record'], [], $persons[$pid]['cards'], (string) $issue['record']->branchMoid !== '' && PatientIdentityMatcher::looseLinked());
         }
         $operation = $issue['merge_operation_id'] ? (new Query())->from('{{%patient_merge_operation}}')->where(['operation_id' => $issue['merge_operation_id']])->one() : null;
 

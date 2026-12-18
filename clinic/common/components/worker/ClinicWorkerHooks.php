@@ -41,6 +41,7 @@ class ClinicWorkerHooks extends WorkerHooks
     public function tickEnd(BaseWorker $worker, ?string $error): void
     {
         PacsServer::closeAll(); // между проходами подключений к базам PACS не держим
+        \common\components\mis\PatientIdentityMatcher::reset(); // настройки проверки личности (мусорные символы, мягко при связи) — со следующего прохода
         if (class_exists(\common\components\storage\StorageRegistry::class)) {
             \common\components\storage\StorageRegistry::reset(); // правка хранилища или доступа — со следующего прохода, без перезапуска (spec/AUDIT-FIXES.md 4.24)
         }

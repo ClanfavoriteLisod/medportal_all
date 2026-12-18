@@ -113,7 +113,7 @@ final class MisArchiveImport
             $a = $this->repo->findPatient($p);
             $b = $this->repo->findPatient($q);
             [$main, $other] = [(int) $a['created_at'], (int) $a['id']] <= [(int) $b['created_at'], (int) $b['id']] ? [$a, $b] : [$b, $a];
-            if (!PatientIdentityMatcher::canMergeCards($this->repo->cardsOf((int) $main['id']), $this->repo->cardsOf((int) $other['id']))) {
+            if (!PatientIdentityMatcher::canMergeCards($this->repo->cardsOf((int) $main['id']), $this->repo->cardsOf((int) $other['id']), PatientIdentityMatcher::looseLinked())) {
                 $issues->record($r, PatientImportIssueStore::TYPE_BRANCH_MOID_CONFLICT, PatientImportIssueStore::STATUS_MANUAL_REVIEW, $p, $q, null,
                     'Связь в старой МИС: не подтверждена идентичность персон — фамилия, имя, дата рождения и отчество должны совпадать, пол не должен противоречить.');
                 $stats['issues']++;

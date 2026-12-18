@@ -153,7 +153,7 @@ final class PatientMergeCandidateFinder
                 $branchesOf = static fn (int $id): array => array_unique(array_map(static fn (array $c): int => (int) $c['branch_id'], $cards[$id] ?? []));
                 $result = ($patients[$target]['test'] || $patients[$source]['test'] || self::anyTest($cards[$target] ?? []) || self::anyTest($cards[$source] ?? [])) ? self::DATA_TEST
                     : (array_intersect($branchesOf($target), $branchesOf($source)) !== [] ? self::DATA_SAME : self::DATA);
-            } elseif (!PatientIdentityMatcher::canMergeCards($cards[$source] ?? [], $cards[$target] ?? [])) {
+            } elseif (!PatientIdentityMatcher::canMergeCards($cards[$source] ?? [], $cards[$target] ?? [], PatientIdentityMatcher::looseLinked())) {
                 $result = self::REVIEW;
             } else {
                 try {

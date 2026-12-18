@@ -20,7 +20,7 @@ final class PatientIdentityMatcher
      * @param array[] $candidateCards карточки уже существующей персоны
      * @param array[] $otherCards карточки второй персоны
      */
-    public function canMerge(PatientRecord $incoming, array $candidateCards, array $otherCards): bool
+    public function canMerge(PatientRecord $incoming, array $candidateCards, array $otherCards, bool $loose = false): bool
     {
         $incomingIdentity = self::fromRecord($incoming);
         if ($incomingIdentity === null) {
@@ -47,7 +47,7 @@ final class PatientIdentityMatcher
             return false;
         }
 
-        return self::compatibleSets($left, $right);
+        return self::compatibleSets($left, $right, $loose);
     }
 
     /**
@@ -72,6 +72,29 @@ final class PatientIdentityMatcher
         }
 
         return $left !== [] && $right !== [] && self::compatibleSets($left, $right, $loose);
+    }
+
+    /**
+     * Есть связь в МИС (рабочей или старой) — сравнивать ФИО мягко (Іван = Иван, Григорьевна = Григорівна)? Настройка
+     * mis.loose_identity_linked (spec/PATIENT-MERGE.md, 4.2, 1д); фамилия, дата рождения и пол — как всегда. Без связи — строго.
+     */
+    public static function looseLinked(): bool
+    {
+        if (self::$looseLinked === null) {
+            $v = class_exists('Yii', false) && \Yii::$app !== null && \Yii::$app->has('settings') ? \Yii::$app->settings->get('mis.loose_identity_linked') : null;
+            self::$looseLinked = $v === null ? true : (bool) $v;
+        }
+
+        return self::$looseLinked;
+    }
+
+    private static ?bool $looseLinked = null;
+
+    /** Перечитать настройки (воркер — после каждого прохода). */
+    public static function reset(): void
+    {
+        self::$looseLinked = null;
+        self::$junk = null;
     }
 
     /** Ключ «фамилия|имя (мягко)|дата рождения» карточки (для поиска возможных дублей); неполная карточка — null. */
