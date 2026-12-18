@@ -22,6 +22,9 @@ final class PatientImportIssueActions
     public static function link(int $id, int $patientId, ?string $note): void
     {
         $issue = self::open($id);
+        if (\common\models\Branch::findOne((int) $issue['branch_id'])?->archive_of !== null) {
+            throw new \RuntimeException(Yii::t('medadmin', 'Карточку старой МИС нельзя привязать к другой персоне: исправьте данные в МИС и нажмите «Повторить».'));
+        }
         self::apply($issue, ['link' => $patientId]);
         self::decide($id, PatientImportIssueStore::DECISION_LINK, PatientImportIssueStore::STATUS_RESOLVED, self::OPEN, $note);
         PatientEvent::log($patientId, 'patient', (string) $patientId, 'mis_card_link', Tr::fmt('карточка МИС {card} привязана вручную', ['card' => self::cardLabel($issue)]));

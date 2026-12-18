@@ -1703,4 +1703,5 @@ return [
     'персона карточки' => 'card person',
     'персона связанного MOID' => 'linked MOID person',
     '№' => 'No.',
+    'Карточку старой МИС нельзя привязать к другой персоне: исправьте данные в МИС и нажмите «Повторить».' => 'An old MIS card cannot be linked to another person: fix the data in the MIS and click "Retry".',
 ];

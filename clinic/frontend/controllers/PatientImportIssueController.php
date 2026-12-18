@@ -63,10 +63,12 @@ class PatientImportIssueController extends StaffController
             throw new NotFoundHttpException(Yii::t('medadmin', 'Проблемная карточка не найдена.'));
         }
         $persons = [];
+        // карточка старой МИС принадлежит персоне со своим MOID: «Привязать» её к другой персоне нельзя (spec/MIS-ARCHIVE.md), только объединение после исправления в МИС
+        $archive = Branch::findOne((int) $issue['branch_id'])?->archive_of !== null;
         foreach (array_unique(array_filter([(int) $issue['patient_id'], (int) $issue['conflicting_patient_id']])) as $pid) {
             $persons[$pid] = self::person($pid);
             // «Привязать» показываем, только если проверка личности с этой персоной пройдена
-            $persons[$pid]['canLink'] = $persons[$pid]['row'] !== null && !$persons[$pid]['row']['merged_into_id'] && (string) $issue['record']->misMoid !== ''
+            $persons[$pid]['canLink'] = !$archive && $persons[$pid]['row'] !== null && !$persons[$pid]['row']['merged_into_id'] && (string) $issue['record']->misMoid !== ''
                 && (new PatientIdentityMatcher())->canMerge($issue['record'], [], $persons[$pid]['cards']);
         }
         $operation = $issue['merge_operation_id'] ? (new Query())->from('{{%patient_merge_operation}}')->where(['operation_id' => $issue['merge_operation_id']])->one() : null;
