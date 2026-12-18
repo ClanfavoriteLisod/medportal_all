@@ -3,8 +3,8 @@
 namespace console\controllers;
 
 use common\components\i18n\PortalLang;
-use common\components\sms\SmsAddress;
-use common\components\sms\SmsSender;
+use Medportal\Sms\Address;
+use Medportal\Sms\Sender;
 use Yii;
 use yii\console\Controller;
 use yii\console\ExitCode;
@@ -22,8 +22,8 @@ class SmsController extends Controller
     {
         $s = Yii::$app->settings;
         $this->stdout(sprintf("Шлюз: %s, отправитель: %s, вид номера: %s\n", $s->get('sms.gateway_domain') ?: '—', \common\components\mail\MailAccounts::sender('sms.sender', 'sms.mail_account') ?: '—', $s->get('sms.phone_format')));
-        $this->stdout('Почта SMS: ' . SmsSender::mailerLabel() . "\n");
-        $r = SmsSender::send($phone, PortalLang::t('Тест SMS из клиники.', [], PortalLang::DEFAULT));
+        $this->stdout('Почта SMS: ' . Sender::mailerLabel() . "\n");
+        $r = Sender::send($phone, PortalLang::t('Тест SMS из клиники.', [], PortalLang::DEFAULT));
         $this->stdout('Адрес письма: ' . ($r['address'] ?? '—') . "\n");
         if (!$r['ok']) {
             $this->stderr('Ошибка: ' . $r['error'] . "\n");
@@ -38,11 +38,11 @@ class SmsController extends Controller
     public function actionStatus(): int
     {
         $s = Yii::$app->settings;
-        $this->stdout(sprintf("SMS: %s; шлюз %s; отправитель %s; почта: %s\n", $s->get('sms.enabled') ? 'ВКЛЮЧЕНЫ' : 'выключены (глобально)', $s->get('sms.gateway_domain') ?: '—', \common\components\mail\MailAccounts::sender('sms.sender', 'sms.mail_account') ?: '—', SmsSender::mailerLabel()));
+        $this->stdout(sprintf("SMS: %s; шлюз %s; отправитель %s; почта: %s\n", $s->get('sms.enabled') ? 'ВКЛЮЧЕНЫ' : 'выключены (глобально)', $s->get('sms.gateway_domain') ?: '—', \common\components\mail\MailAccounts::sender('sms.sender', 'sms.mail_account') ?: '—', Sender::mailerLabel()));
         foreach (['queued' => 'в очереди', 'sent' => 'отправлено', 'failed' => 'не удалось'] as $st => $label) {
             $this->stdout(sprintf("  %-12s %d\n", $label, (int) Yii::$app->db->createCommand("SELECT COUNT(*) FROM {{%notification}} WHERE channel = 'sms' AND status = :s", [':s' => $st])->queryScalar()));
         }
-        $this->stdout('  Пример адреса для +380501234567: ' . (SmsAddress::build('+380501234567', (string) $s->get('sms.gateway_domain'), (string) $s->get('sms.phone_format')) ?? '— (задайте sms.gateway_domain)') . "\n");
+        $this->stdout('  Пример адреса для +380501234567: ' . (Address::build('+380501234567', (string) $s->get('sms.gateway_domain'), (string) $s->get('sms.phone_format')) ?? '— (задайте sms.gateway_domain)') . "\n");
 
         return ExitCode::OK;
     }

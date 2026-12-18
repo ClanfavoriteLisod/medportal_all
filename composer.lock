@@ -1616,12 +1616,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-sms.git",
-                "reference": "68813bdb6ac5a50b107f6fac447f3fcbb328945e"
+                "reference": "2777e8da538859c218f940ee727d289026d1f155"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-sms/zipball/68813bdb6ac5a50b107f6fac447f3fcbb328945e",
-                "reference": "68813bdb6ac5a50b107f6fac447f3fcbb328945e",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-sms/zipball/2777e8da538859c218f940ee727d289026d1f155",
+                "reference": "2777e8da538859c218f940ee727d289026d1f155",
                 "shasum": ""
             },
             "require": {

@@ -312,8 +312,17 @@ $cj = json_decode((string) file_get_contents("$pkgDir/composer.json"), true);
 $psr = (array) ($cj['autoload']['psr-4'] ?? []);
 $psr = [$prefix . '\\' => 'src/'] + $psr;
 foreach ($psr as $ns => $dir) {
-    if ($ns !== $prefix . '\\' && !is_dir($pkgDir . '/' . rtrim((string) $dir, '/'))) {
+    $d = $pkgDir . '/' . rtrim((string) $dir, '/');
+    if ($ns === $prefix . '\\') {
+        continue;
+    }
+    $left = is_dir($d) ? phpFiles($d) : [];
+    if ($left === []) {
         unset($psr[$ns]);
+    } else {
+        foreach ($left as $l) { // файлы без класса (settings.php модуля и т. п.) — перенести вручную рядом с новым местом
+            echo '  ВРУЧНУЮ: остался ' . substr($l, strlen($root) + 1) . " (старый префикс $ns в composer.json оставлен)\n";
+        }
     }
 }
 $cj['autoload']['psr-4'] = $psr;

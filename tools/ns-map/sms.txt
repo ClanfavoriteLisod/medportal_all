@@ -1,0 +1,4 @@
+# Пакет medportal/sms → Medportal\Sms\ (spec/NAMESPACES.md, шаг 2): имена без повтора пакета. settings.php модуля — рядом с Module (src/).
+common\modules\sms\SmsModule        Medportal\Sms\Module
+common\components\sms\SmsSender     Medportal\Sms\Sender
+common\components\sms\SmsAddress    Medportal\Sms\Address

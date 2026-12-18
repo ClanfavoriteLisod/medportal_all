@@ -9,6 +9,7 @@ use common\components\i18n\PortalText;
 use common\models\Notification;
 use common\models\Patient;
 use Yii;
+use Medportal\Sms\Address;
 
 /**
  * Постановка SMS в очередь клиники (ТЗ А-10, А-18): когда исследование стало «готово» для пациента или опубликован новый документ. SMS не ставится, если
@@ -42,7 +43,7 @@ final class SmsQueue
         if (!(bool) $settings->get('sms.enabled') || !(int) $p->sms_enabled || $cabinet === null || !$cabinet->isActive() || (string) $cabinet->notify_phone === '') {
             return false;
         }
-        $text = SmsAddress::cleanText(PortalText::setting(match (true) { str_starts_with($kind, 'document') => 'sms.text_document', str_starts_with($kind, 'video') => 'sms.text_video', default => 'sms.text_study' }, PortalLang::of($p->language)));
+        $text = Address::cleanText(PortalText::setting(match (true) { str_starts_with($kind, 'document') => 'sms.text_document', str_starts_with($kind, 'video') => 'sms.text_video', default => 'sms.text_study' }, PortalLang::of($p->language)));
         if ($text === '') {
             return false;
         }

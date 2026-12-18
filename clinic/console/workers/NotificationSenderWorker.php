@@ -4,7 +4,7 @@ namespace console\workers;
 
 use common\components\email\EmailSender;
 use common\components\i18n\PortalLang;
-use common\components\sms\SmsSender;
+use Medportal\Sms\Sender;
 use common\models\Notification;
 use common\models\Patient;
 use Yii;
@@ -55,7 +55,7 @@ class NotificationSenderWorker extends BaseWorker
         if ($n->kind === Notification::TASK) { // письмо сотруднику — шаг задачи: письмо собирает вид шага (TaskMail)
             $r = \common\components\notify\TaskMail::deliver($n);
         } elseif ($sms) {
-            $r = SmsSender::send((string) $n->address, (string) $n->text);
+            $r = Sender::send((string) $n->address, (string) $n->text);
         } elseif (str_starts_with((string) $n->kind, 'ready')) { // исследование готово — письмом уходит буклет исследования с гостевой ссылкой (шаблон — модуль «Кабинет пациента»)
             $r = \common\components\cabinet\BookletMail::studyNotice($n)
                 ?? ['ok' => false, 'error' => 'буклет исследования не собрать: ссылки на исследование ещё нет (или срок хранения вышел) — повтор позже', 'fileTransport' => false];
