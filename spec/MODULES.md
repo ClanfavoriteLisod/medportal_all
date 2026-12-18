@@ -74,7 +74,7 @@ final class VideoModule extends AppModule
 | Модуль | Настройки (группа страницы) | Шт. |
 |---|---|---|
 | `system` | `app.name`, `auth.lockout_*` (general, security) | 3 |
-| `ldap` | `ldap.mail_attribute`; с 2026-12-01 — все параметры подключения и входа (`ldap.source`, `ldap.host` … `ldap.sso_*`, ещё 20) | 21 |
+| `ldap` | `ldap.mail_attribute`; с 2026-12-01 — все параметры подключения и входа (`ldap.host` … `ldap.sso_*`, ещё 19; `ldap.source` — режим «из файла» убран 2026-12-18) | 20 |
 | `api` | `api.*` (security) | 5 |
 | `live` | `live.port` | 1 |
 | `patient` | `medadmin.refresh_seconds` | 1 |
