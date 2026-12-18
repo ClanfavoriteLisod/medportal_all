@@ -1538,12 +1538,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-portal-intake.git",
-                "reference": "1894c759991808467a04000b6a0896cc6630e7cf"
+                "reference": "a0a5885f0b6527dc8005d8daf36b17b524263655"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/1894c759991808467a04000b6a0896cc6630e7cf",
-                "reference": "1894c759991808467a04000b6a0896cc6630e7cf",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-portal-intake/zipball/a0a5885f0b6527dc8005d8daf36b17b524263655",
+                "reference": "a0a5885f0b6527dc8005d8daf36b17b524263655",
                 "shasum": ""
             },
             "require": {

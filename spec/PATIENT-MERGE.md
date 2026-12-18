@@ -327,6 +327,38 @@ Preflight проверяет существование обеих персон,
 16. Проверка полноты находит модуль без обработчика или обоснованного `no-op`.
 17. Сборки Clinic и Portal проходят проверку зависимостей пакетов.
 
+## 15. Опись ссылок на персону (2026-12-18, `spec/AUDIT-FIXES.md` 9.1)
+
+Проверено на тестовых базах клиники (89 таблиц) и портала (стенд из набора портала: только его пакеты), все миграции `dev`. Искались столбцы `*patient*` и ссылочные (`target_id`, `ref_id`, `owner_id`, `entity_id`, `entity_key`), текстовые и JSON-поля — по коду записи.
+
+**Клиника — таблицы с `patient_id` (у каждой есть обработчик):**
+
+| Таблица | Модуль | Обработчик |
+| --- | --- | --- |
+| `patient_mis_card`, `patient_mis_card_change`, `patient_distinct` (`patient_a`, `patient_b`), `patient_import_issue` (+ `conflicting_patient_id`) | mis | `mis.patient-cards` |
+| `patient_event` (+ `entity_key`), `patient_recent` | patient | `patient.history` |
+| `patient_cabinet`, `cabinet_patient` | cabinet | `cabinet.clinic-data` |
+| `study_archive`, `study_password`, `patient_study_approval`, `history_worker_archive` | study | `study.clinic-data` |
+| `study_hold` | study_hold | `study-hold.patient-data` |
+| `study_export` | study_export | `study-export.patient-data` |
+| `video_record` | video | `video.clinic-data` |
+| `document` | document | `document.patient-data` |
+| `mis_document`, `mis_document_log` | mis_document | `mis.documents` |
+| `portal_intake_file` | portal_intake | `portal-intake.clinic-files` |
+| `task` | tasks | `tasks.patient-data` |
+| `notification` | notify | `notify.history` |
+| `staff_notification` | staff | `staff.patient-notifications` |
+| `retention_request` | retention | `retention.requests` |
+| `portal_share`, `portal_activity`, `portal_outbox` (`entity_key`, содержимое) | portal | `portal.history-and-shares` (неотправленные команды персон — объединение ждёт) |
+
+**Портал — таблицы с `patient_id`:** `patient` (`patient.profile`), `patient_cabinet`, `patient_consent` (`cabinet.patient-data`), `study`, `study_share` (`study.patient-data`), `document` (`document.patient-data`), `video_record` (`video.patient-data`), `patient_upload` (`portal-intake.patient-upload`), `portal_event` (`portal.events`); все — и `portal.patient-cleanup`.
+
+**Ссылки не на персону (обработчик не нужен):** `audit_log.entity_id` (записей о пациенте журнал аудита не пишет), `list_item.ref_id` (списки пользователей и строк), `document_link.target_id` (исследование, видео, выгрузка), `storage_removal.owner_id` (документ, архив, видео, выгрузка, файл), `task.ref_id` (объект задачи; персона — `task.patient_id`), `live_ticket.topics` (живут 60 с); служебные `patient_merge_*` — сам механизм объединения. Персону в JSON-полях (`task.params`/`data`, `staff_notification.params`, `patient_import_issue.payload`) код не хранит; `portal_outbox.payload` — см. выше.
+
+**Найдено:**
+1. Проверка полноты (`PatientMergeHandlers::assertPatientTablesCovered`) — по модулю, а не по таблице: новая таблица модуля, у которого уже есть обработчик, пройдёт незамеченной. Предложено: проверка по таблицам — каждый обработчик называет свои таблицы (не сделано, к согласованию).
+2. На портале `ModuleRegistry::extensions()` падал: модуль `portal-intake` собирал ветку клиники (шаги задач) и автозагрузка искала интерфейс пакета `tasks`, которого на портале нет. Затрагивало всё, что читает точки расширения на портале: условия инструкции пациента (`guide.condition`) и обработчики объединения. Исправлено: ветка клиники на портале не собирается.
+
 ## Что не меняется
 
 - Внутренний `patient.id` основной персоны постоянен.
