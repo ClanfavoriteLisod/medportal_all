@@ -2,11 +2,9 @@
 
 namespace console\workers;
 
-use common\components\mis\DbPatientRepository;
 use common\components\mis\MisImportService;
 use common\components\mis\MisUserSyncService;
-use common\components\mis\PatientImporter;
-use common\components\mis\PatientImportIssueStore;
+use common\components\mis\PatientImportIssueReplay;
 use common\models\MisImportState;
 use common\models\Branch;
 use Throwable;
@@ -75,60 +73,10 @@ class MisImportWorker extends BaseWorker
         }
     }
 
-    /**
-     * Повторно обрабатывает карты, для которых merge уже завершился.
-     * Работает вне временного окна импорта: внешний источник МИС повторно не читается.
-     */
+    /** Проблемные карточки «в очереди» (Повторить, завершённое объединение) — PatientImportIssueReplay; МИС не читается, вне окна импорта тоже. */
     private function processReadyIssues(): void
     {
-        $store = new PatientImportIssueStore();
-        $store->reconcileOperationStates();
-        $store->recoverStaleProcessing(900, 5);
-        $ids = $store->claimReady(20);
-        if ($ids === []) {
-            return;
-        }
-
-        Branch::resetMainIdsCache();
-        $importer = new PatientImporter(new DbPatientRepository(), Branch::mainIds());
-        foreach ($ids as $id) {
-            $issue = null;
-            try {
-                $issue = $store->find($id);
-                if ($issue === null) {
-                    continue;
-                }
-
-                $result = $importer->import([$issue['record']], true);
-                if ($result['errors'] !== []) {
-                    $message = (string) $result['errors'][0];
-                    if ((int) $issue['attempts'] >= 5) {
-                        if (!$store->markFailed($id, $message, (string) ($issue['source_dlc'] ?? ''))) {
-                        $store->releaseForRetry($id, 'Карта МИС обновилась во время обработки; запланирован повтор.');
-                    }
-                    } else {
-                        $store->releaseForRetry($id, $message);
-                    }
-                    continue;
-                }
-
-                // Если импорт повторно открыл проблему, статус уже не processing.
-                if (!$store->markResolved($id, (string) $issue['source_dlc'])) {
-                    // Источник успел обновить карту во время replay — повторим уже новый снимок.
-                    $store->releaseForRetry($id, 'Карта МИС обновилась во время повторной обработки; запланирован повтор.');
-                }
-            } catch (Throwable $e) {
-                $message = \common\components\mis\CharsetFix::scrub($e->getMessage());
-                if ((int) ($issue['attempts'] ?? 0) >= 5) {
-                    if (!$store->markFailed($id, $message, (string) $issue['source_dlc'])) {
-                            $store->releaseForRetry($id, 'Карта МИС обновилась во время обработки; запланирован повтор.');
-                        }
-                } else {
-                    $store->releaseForRetry($id, $message);
-                }
-                Yii::error('Повторный импорт проблемной карты #' . $id . ': ' . $message, 'mis');
-            }
-        }
+        PatientImportIssueReplay::run();
     }
 
     /** Раз в сутки (после часа mis.users_sync_hour) обновляет справочник пользователей МИС каждого подразделения; не зависит от окна импорта карточек. */

@@ -24,7 +24,7 @@ class PatientMergeController extends Controller
 
     /**
      * Все карточки «на проверке» (личность не подтверждена, связь ведёт к другой персоне) — «Повторить» разом: после изменения правил
-     * сравнения (spec/PATIENT-MERGE.md, 4.2). Обрабатывает воркер mis-import; что снова не пройдёт — вернётся на проверку.
+     * сравнения (spec/PATIENT-MERGE.md, 4.2). Обрабатывает сразу (заодно — всю очередь «в очереди»); что снова не пройдёт — вернётся на проверку.
      */
     public function actionRetryReview(): int
     {
@@ -35,7 +35,14 @@ class PatientMergeController extends Controller
         foreach ($ids as $id) {
             \common\components\mis\PatientImportIssueActions::retry((int) $id, 'повтор после изменения правил сравнения');
         }
-        $this->stdout('Поставлено на повтор: ' . count($ids) . ". Обработает воркер mis-import; что снова не пройдёт — вернётся на проверку.\n");
+        $done = 0; // сразу, не дожидаясь прохода воркера mis-import
+        for ($i = 0; $i < 1000 && ($n = \common\components\mis\PatientImportIssueReplay::run(100)) > 0; $i++) {
+            $done += $n;
+        }
+        $left = (new \yii\db\Query())->from('{{%patient_import_issue}}')->where([
+            'id' => $ids, 'status' => \common\components\mis\PatientImportIssueStore::STATUS_MANUAL_REVIEW,
+        ])->count();
+        $this->stdout('Поставлено на повтор: ' . count($ids) . ", обработано: $done; снова на проверке: $left.\n");
 
         return ExitCode::OK;
     }
