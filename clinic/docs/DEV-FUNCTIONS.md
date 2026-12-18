@@ -60,7 +60,7 @@
 | `pacs.download` | `task-pacs` | `PacsDownloadStep` → `PacsDownload::fetchInto` → `PyDicom`, `DicomQuery`, приёмник `PacsReceiver` | DICOM в `tasks/task_<id>/study_1/DICOM`; проверка «файлов = экземпляров» |
 | `dicom.compress` | `task-compress` | `DicomCompressStep` → `PacsCompress::compressDir` | нет шага, если `archive.recompress` выключено |
 | `dicom.dicomdir`, `dicom.viewer` | `task-prepare` | `DicomdirStep`, `DicomViewerStep` → `ArchiveViewer` (пакет medportal/viewer) | `DICOMDIR`, кадры JPEG, `VIEWER.html` (по настройкам) |
-| `archive.pack` | `task-archive` | `ArchivePackStep` → `ArchivePack::pack` → `ArchivePacker`, `SevenZip`, `ArchivePassword`, `ArchiveNamer` (пакет medportal/archive) | ZIP с паролем 6–8 цифр + проверка `7z t`; папка исследования удаляется |
+| `archive.pack` | `task-archive` | `ArchivePackStep` → `ArchivePack::pack` → `Packer`, `SevenZip`, `Password`, `Namer` (пакет medportal/archive, `Medportal\Archive\`) | ZIP с паролем 6–8 цифр + проверка `7z t`; папка исследования удаляется |
 | `archive.upload` | `task-cloud` | `ArchiveUploadStep` → `ArchiveUpload::upload` → `StorageRegistry` | объект в S3/на диске, сверка размера, срок хранения |
 | `archive.portal` | `task-cloud` | `ArchivePortalStep` → `ArchiveUpload::announce` (`PortalPublisher::archiveReady`, `SmsQueue`/`EmailQueue::studyReady`) | команда порталу; шаг готов, когда портал её принял |
 

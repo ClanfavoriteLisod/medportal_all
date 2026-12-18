@@ -7,7 +7,7 @@ namespace common\components\archive\steps;
 use Medportal\Tasks;
 use common\components\mis\CharsetFix;
 use common\components\archive\ArchivePack;
-use common\components\pacs\ArchivePackerException;
+use Medportal\Archive\PackerException;
 use common\components\pacs\PacsDownload;
 use common\components\pacs\PermanentFailure;
 use common\models\StudyArchive;
@@ -65,7 +65,7 @@ final class ArchivePackStep implements Tasks\Step, Tasks\StepUnitsInterface
                 }
             }, $file);
         } catch (\Throwable $e) {
-            if ($e instanceof ArchivePackerException) {
+            if ($e instanceof PackerException) {
                 $log .= $e->log();
             }
             if ($file !== null && is_file($file)) {

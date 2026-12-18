@@ -6,7 +6,7 @@ namespace common\components\study;
 
 use common\components\archive\steps\StudyArchiveReuploadTemplate;
 use common\components\archive\steps\StudyArchiveTemplate;
-use common\components\pacs\ArchivePassword;
+use Medportal\Archive\Password;
 use common\models\Patient;
 use common\models\StudyArchive;
 use Medportal\Tasks;
@@ -57,7 +57,7 @@ final class StudyTasks
                 'job_id' => null, 'patient_id' => (int) $patient->id, 'study_iuid' => $iuid,
                 'status' => StudyArchive::QUEUED, 'attempts' => 0, 'created_at' => time(),
             ]);
-            $a->password = \common\models\StudyPassword::encryptedFor((int) $patient->id, $iuid, static fn (): string => ArchivePassword::generate((int) Yii::$app->settings->get('archive.password_length'))); // пароль пары постоянный (spec/GUEST-LINKS.md)
+            $a->password = \common\models\StudyPassword::encryptedFor((int) $patient->id, $iuid, static fn (): string => Password::generate((int) Yii::$app->settings->get('archive.password_length'))); // пароль пары постоянный (spec/GUEST-LINKS.md)
             $a->save(false);
             // исследование группы «ждать разрешения» (spec/STUDY-HOLD.md): первый шаг задачи — ожидание разрешения врача
             $params = (new StudyArchiveTemplate())->params() + ['hold' => \common\components\hold\StudyHoldActions::holdFor($patient, $st, $userId)];

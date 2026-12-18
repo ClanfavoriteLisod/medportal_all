@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace common\components\archive;
 
 use common\components\i18n\Tr;
-use common\components\pacs\ArchiveNamer;
-use common\components\pacs\ArchivePacker;
+use Medportal\Archive\Namer;
+use Medportal\Archive\Packer;
 use common\components\pacs\PacsDownload;
 use common\components\pacs\PermanentFailure;
-use common\components\pacs\SevenZip;
+use Medportal\Archive\SevenZip;
 use common\models\PacsServer;
 use common\models\PatientStudyApproval;
 use common\models\StudyArchive;
@@ -52,7 +52,7 @@ final class ArchivePack
             $a->save(false);
         }
         $file = $dir . '/' . $a->name . '.zip';
-        $packer = new ArchivePacker($bin, $timeout);
+        $packer = new Packer($bin, $timeout);
         StudyArchive::updateAll(['progress' => 0], ['id' => $a->id]);
         $log = $packer->pack($srcDir, $file, $password, $enc, $level, $threads, $onProgress);
         $log .= (bool) $settings->get('archive.verify') ? $packer->verify($file, $password) : "Проверка архива отключена (archive.verify).\n";
@@ -91,7 +91,7 @@ final class ArchivePack
     private function uniqueName(array $study, string $dir, string $template): string
     {
         for ($i = 0; $i < 10; $i++) {
-            $name = ArchiveNamer::name($study, null, $template);
+            $name = Namer::name($study, null, $template);
             if (!is_file($dir . '/' . $name . '.zip') && !StudyArchive::find()->where(['name' => $name])->exists()) {
                 return $name;
             }

@@ -2,7 +2,7 @@
 
 namespace common\models;
 
-use common\components\pacs\ArchivePassword;
+use Medportal\Archive\Password;
 use common\components\security\SecretBox;
 use yii\db\ActiveRecord;
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace common\components\hold;
 
-use common\components\pacs\NameTranslit;
+use Medportal\Archive\NameTranslit;
 use common\models\Patient;
 use common\models\StudyHold;
 use common\models\StudyHoldSheet;

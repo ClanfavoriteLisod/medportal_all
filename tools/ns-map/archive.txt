@@ -1,0 +1,7 @@
+# Пакет medportal/archive → Medportal\Archive\ (spec/NAMESPACES.md, шаг 4): имена без повтора пакета.
+common\components\pacs\ArchivePacker           Medportal\Archive\Packer
+common\components\pacs\ArchivePackerException  Medportal\Archive\PackerException
+common\components\pacs\ArchiveNamer            Medportal\Archive\Namer
+common\components\pacs\ArchivePassword         Medportal\Archive\Password
+common\components\pacs\SevenZip                Medportal\Archive\SevenZip
+common\components\pacs\NameTranslit            Medportal\Archive\NameTranslit

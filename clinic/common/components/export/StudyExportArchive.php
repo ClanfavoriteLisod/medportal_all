@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace common\components\export;
 
 use common\components\files\Dirs;
-use common\components\pacs\ArchivePacker;
-use common\components\pacs\SevenZip;
+use Medportal\Archive\Packer;
+use Medportal\Archive\SevenZip;
 use common\models\Patient;
 use common\models\StudyExport;
 use common\models\StudyExportItem;
@@ -14,7 +14,7 @@ use Yii;
 
 /**
  * Архив выгрузки для шага задачи export.pack: папка на исследование (жёсткие ссылки на файлы исследований задачи), упаковка общим упаковщиком
- * (ArchivePacker::packAs, без пароля, формат — study_export.format). Куда отправить архив — не его дело.
+ * (Packer::packAs, без пароля, формат — study_export.format). Куда отправить архив — не его дело.
  */
 final class StudyExportArchive
 {
@@ -48,7 +48,7 @@ final class StudyExportArchive
                 Dirs::linkTree($docsDir, $stage . '/' . self::docsFolder());
             }
             $bin = SevenZip::binary((string) $s->get('archive.7z_path')) ?? throw new \RuntimeException('Не найден 7-Zip (7zz, 7z или 7za).');
-            $packer = new ArchivePacker($bin, max(60, 60 * (int) $s->get('archive.timeout_min')));
+            $packer = new Packer($bin, max(60, 60 * (int) $s->get('archive.timeout_min')));
             $log = $packer->packAs($stage, $file, $fmt, 1, 0, '', 'aes256', $onProgress);
         } finally {
             Dirs::remove($stage);

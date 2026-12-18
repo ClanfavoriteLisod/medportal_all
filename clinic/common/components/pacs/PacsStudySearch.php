@@ -10,6 +10,7 @@ use common\models\PatientMisCard;
 use Yii;
 use yii\db\Expression;
 use yii\db\Query;
+use Medportal\Archive\NameTranslit;
 
 /**
  * Поиск исследований прямо в PACS по фильтрам (страница «Исследования в PACS»): ФИО, MOID, дата исследования, дата добавления в PACS, модальность.

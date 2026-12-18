@@ -338,33 +338,33 @@ class PacsController extends Controller
     {
         $tmp = sys_get_temp_dir() . '/pacs-archive-test-' . getmypid();
         try {
-            $bin = \common\components\pacs\SevenZip::binary((string) Yii::$app->settings->get('archive.7z_path')) ?? throw new \RuntimeException('Не найден 7-Zip (7zz, 7z или 7za): apt install 7zip (или p7zip-full).');
+            $bin = \Medportal\Archive\SevenZip::binary((string) Yii::$app->settings->get('archive.7z_path')) ?? throw new \RuntimeException('Не найден 7-Zip (7zz, 7z или 7za): apt install 7zip (или p7zip-full).');
             @mkdir($tmp . '/DICOM', 0775, true);
             file_put_contents($tmp . '/DICOM/a.dcm', str_repeat('x', 100000));
             file_put_contents($tmp . '/DICOMDIR', 'dir');
             file_put_contents($tmp . '/Автозапуск ёЁ.txt', 'кириллица в имени файла');
             $enc = (string) Yii::$app->settings->get('archive.encryption') === 'zipcrypto' ? 'zipcrypto' : 'aes256';
-            $pwd = \common\components\pacs\ArchivePassword::generate((int) Yii::$app->settings->get('archive.password_length'));
+            $pwd = \Medportal\Archive\Password::generate((int) Yii::$app->settings->get('archive.password_length'));
             $zip = $tmp . '.zip';
             $entries = array_values(array_diff(scandir($tmp), ['.', '..']));
-            $add = \common\components\pacs\SevenZip::addCommand($bin, $zip, $entries, $pwd, $enc, (int) Yii::$app->settings->get('archive.compression_level'));
-            $this->stdout('7-Zip: ' . $bin . "\n$ " . \common\components\pacs\SevenZip::printable($add) . "\n");
+            $add = \Medportal\Archive\SevenZip::addCommand($bin, $zip, $entries, $pwd, $enc, (int) Yii::$app->settings->get('archive.compression_level'));
+            $this->stdout('7-Zip: ' . $bin . "\n$ " . \Medportal\Archive\SevenZip::printable($add) . "\n");
             $p = new \Symfony\Component\Process\Process($add, $tmp, null, null, 120);
             $p->run();
             $out = trim($p->getOutput() . "\n" . $p->getErrorOutput());
-            if (!\common\components\pacs\SevenZip::isOk($out, $p->getExitCode())) {
+            if (!\Medportal\Archive\SevenZip::isOk($out, $p->getExitCode())) {
                 throw new \RuntimeException('Не удалось создать архив (код ' . $p->getExitCode() . '): ' . mb_strimwidth($out, 0, 600, '…'));
             }
-            $t = new \Symfony\Component\Process\Process(\common\components\pacs\SevenZip::testCommand($bin, $zip, $pwd), null, null, null, 120);
+            $t = new \Symfony\Component\Process\Process(\Medportal\Archive\SevenZip::testCommand($bin, $zip, $pwd), null, null, null, 120);
             $t->run();
             $tout = trim($t->getOutput() . "\n" . $t->getErrorOutput());
-            if (!\common\components\pacs\SevenZip::isOk($tout, $t->getExitCode())) {
+            if (!\Medportal\Archive\SevenZip::isOk($tout, $t->getExitCode())) {
                 throw new \RuntimeException('Проверка архива не пройдена (код ' . $t->getExitCode() . '): ' . mb_strimwidth($tout, 0, 600, '…'));
             }
-            $wrong = new \Symfony\Component\Process\Process(\common\components\pacs\SevenZip::testCommand($bin, $zip, '000000'), null, null, null, 120);
+            $wrong = new \Symfony\Component\Process\Process(\Medportal\Archive\SevenZip::testCommand($bin, $zip, '000000'), null, null, null, 120);
             $wrong->run();
-            $this->stdout(sprintf("OK: архив создан и проверен (%s, %d байт), шифрование %s. С неверным паролем проверка %s.\n", basename($zip), filesize($zip), $enc, \common\components\pacs\SevenZip::isOk($wrong->getOutput(), $wrong->getExitCode()) ? 'ПРОШЛА (пароль не защищает — проверьте режим)' : 'не проходит (как и должно быть)'));
-            $this->stdout('Пример имени: ' . \common\components\pacs\ArchiveNamer::name(['mods_in_study' => 'PT\\CT', 'study_datetime' => '2026-11-02 16:10:58', 'study_desc' => 'ОГК']) . ".zip\n");
+            $this->stdout(sprintf("OK: архив создан и проверен (%s, %d байт), шифрование %s. С неверным паролем проверка %s.\n", basename($zip), filesize($zip), $enc, \Medportal\Archive\SevenZip::isOk($wrong->getOutput(), $wrong->getExitCode()) ? 'ПРОШЛА (пароль не защищает — проверьте режим)' : 'не проходит (как и должно быть)'));
+            $this->stdout('Пример имени: ' . \Medportal\Archive\Namer::name(['mods_in_study' => 'PT\\CT', 'study_datetime' => '2026-11-02 16:10:58', 'study_desc' => 'ОГК']) . ".zip\n");
         } catch (\Throwable $e) {
             $this->stderr('Ошибка: ' . $e->getMessage() . "\n");
 
@@ -386,7 +386,7 @@ class PacsController extends Controller
     {
         $tmp = sys_get_temp_dir() . '/pacs-archive-bench-' . getmypid();
         try {
-            $bin = \common\components\pacs\SevenZip::binary((string) Yii::$app->settings->get('archive.7z_path')) ?? throw new \RuntimeException('Не найден 7-Zip (7zz, 7z или 7za): apt install 7zip (или p7zip-full).');
+            $bin = \Medportal\Archive\SevenZip::binary((string) Yii::$app->settings->get('archive.7z_path')) ?? throw new \RuntimeException('Не найден 7-Zip (7zz, 7z или 7za): apt install 7zip (или p7zip-full).');
             if ($source === null || !is_dir($source)) {
                 throw new \RuntimeException('Укажите папку с DICOM-файлами: php yii pacs/archive-bench /путь/к/DICOM.');
             }
@@ -424,12 +424,12 @@ class PacsController extends Controller
             foreach ($variants as [$label, $level, $enc, $threads]) {
                 $out = $tmp . '/v.zip';
                 @unlink($out);
-                $argv = \common\components\pacs\SevenZip::addCommand($bin, $out, $entries, $pwd, $enc, $level, $threads);
+                $argv = \Medportal\Archive\SevenZip::addCommand($bin, $out, $entries, $pwd, $enc, $level, $threads);
                 $t = microtime(true);
                 $p = new \Symfony\Component\Process\Process($argv, $tmp . '/data', null, null, 900);
                 $p->run();
                 $sec = microtime(true) - $t;
-                if (!\common\components\pacs\SevenZip::isOk($p->getOutput(), $p->getExitCode())) {
+                if (!\Medportal\Archive\SevenZip::isOk($p->getOutput(), $p->getExitCode())) {
                     $this->stdout(sprintf("%-34s ОШИБКА: %s\n", $label, mb_strimwidth(trim($p->getErrorOutput() . $p->getOutput()), 0, 120, '…')));
                     continue;
                 }
