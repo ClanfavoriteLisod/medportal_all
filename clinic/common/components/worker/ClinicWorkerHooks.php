@@ -41,6 +41,9 @@ class ClinicWorkerHooks extends WorkerHooks
     public function tickEnd(BaseWorker $worker, ?string $error): void
     {
         PacsServer::closeAll(); // между проходами подключений к базам PACS не держим
+        if (class_exists(\common\components\storage\StorageRegistry::class)) {
+            \common\components\storage\StorageRegistry::reset(); // правка хранилища или доступа — со следующего прохода, без перезапуска (spec/AUDIT-FIXES.md 4.24)
+        }
         WorkerState::tickEnd((string) $worker->name, $error, $worker->interval());
     }
 

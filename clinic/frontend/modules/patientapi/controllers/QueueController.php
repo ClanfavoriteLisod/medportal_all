@@ -11,6 +11,7 @@ use yii\web\HttpException;
 /**
  * Очередь исследований от пациентов для внешней программы загрузки в PACS (см. PacsQueue и docs/QUEUE-API.md).
  * GET /queue/uploads — список (?patient=ИД в МИС — только этого пациента); GET …/<id>/file — архив; POST …/<id>/claim | release | done | fail — взять, вернуть, готово, ошибка.
+ * claim выдаёт номер закрепления; release / done / fail — только с ним (X-Claim), spec/AUDIT-FIXES.md 4.22.
  * Ключ patient_api.token обязателен (пустая настройка закрывает адрес).
  */
 class QueueController extends SecuredController
@@ -48,16 +49,16 @@ class QueueController extends SecuredController
     {
         return $this->run_(function () use ($id) {
             $u = PacsQueue::find($id);
-            PacsQueue::claim($u, $this->client());
+            $claim = PacsQueue::claim($u, $this->client(), $this->claim());
 
-            return PacsQueue::item($u);
+            return PacsQueue::item($u) + ['claim' => $claim]; // номер закрепления: done / fail / release — только с ним
         });
     }
 
     public function actionRelease(int $id)
     {
         return $this->run_(function () use ($id) {
-            PacsQueue::release(PacsQueue::find($id), $this->client());
+            PacsQueue::release(PacsQueue::find($id), $this->claim());
 
             return ['ok' => true];
         });
@@ -67,7 +68,7 @@ class QueueController extends SecuredController
     {
         return $this->run_(function () use ($id) {
             $sent = array_values(array_filter(array_map('strval', (array) Yii::$app->request->post('sent_uids', []))));
-            PacsQueue::done(PacsQueue::find($id), $this->client(), $sent);
+            PacsQueue::done(PacsQueue::find($id), $this->claim(), $this->client(), $sent);
 
             return ['ok' => true, 'status' => 'done'];
         });
@@ -76,13 +77,21 @@ class QueueController extends SecuredController
     public function actionFail(int $id)
     {
         return $this->run_(function () use ($id) {
-            PacsQueue::fail(PacsQueue::find($id), $this->client(), (string) Yii::$app->request->post('error', ''));
+            PacsQueue::fail(PacsQueue::find($id), $this->claim(), $this->client(), (string) Yii::$app->request->post('error', ''));
 
             return ['ok' => true, 'status' => 'accepted'];
         });
     }
 
-    /** Имя программы/компьютера: заголовок X-Client (или параметр client), до 64 знаков; без него — «unknown». */
+    /** Номер закрепления из claim: заголовок X-Claim (или параметр claim), 32 hex; иначе пусто. */
+    private function claim(): string
+    {
+        $c = strtolower(trim((string) Yii::$app->request->headers->get('X-Claim', Yii::$app->request->post('claim', Yii::$app->request->get('claim', '')))));
+
+        return preg_match('/^[0-9a-f]{32}$/', $c) === 1 ? $c : '';
+    }
+
+    /** Имя программы/компьютера (для журнала и карточки): заголовок X-Client (или параметр client), до 64 знаков; без него — «unknown». */
     private function client(): string
     {
         $c = trim((string) Yii::$app->request->headers->get('X-Client', Yii::$app->request->post('client', Yii::$app->request->get('client', ''))));
