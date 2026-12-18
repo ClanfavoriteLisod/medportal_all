@@ -35,7 +35,7 @@ $person = static fn (array $p): string => Html::a(Html::encode($p['name'] !== ''
         <?= Html::beginForm(['check'], 'get', ['class' => 'd-flex flex-wrap gap-2 align-items-center']) ?>
             <?= Html::dropDownList('result', $result, ['' => Yii::t('medadmin', 'Все пары')] + $labels, ['class' => 'form-select form-select-sm w-auto', 'onchange' => 'this.form.submit()']) ?>
             <?= Html::dropDownList('test', $test, ['' => Yii::t('medadmin', 'С тестовыми'), 'no' => Yii::t('medadmin', 'Без тестовых'), 'only' => Yii::t('medadmin', 'Только тестовые')], ['class' => 'form-select form-select-sm w-auto', 'onchange' => 'this.form.submit()']) ?>
-            <?= Html::a(Yii::t('medadmin', 'Скачать CSV'), ['check-csv', 'result' => $result ?: null, 'test' => $test ?: null], ['class' => 'btn btn-sm btn-outline-primary']) ?>
+            <?= Html::a(Yii::t('medadmin', 'Скачать Excel'), ['check-xlsx', 'result' => $result ?: null, 'test' => $test ?: null], ['class' => 'btn btn-sm btn-outline-primary']) ?>
             <span class="small text-muted"><?= Yii::t('medadmin', 'построено за {s} с', ['s' => $summary['seconds']]) ?></span>
         <?= Html::endForm() ?>
     </div></div>

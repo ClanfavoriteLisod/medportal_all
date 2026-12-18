@@ -32,6 +32,7 @@ $person = static fn (?int $id): string => $id ? Html::a(Html::encode(($names[$id
                 <?= Html::dropDownList('branch', $branch ?: null, $branches, ['prompt' => Yii::t('medadmin', 'Все подразделения'), 'class' => 'form-select form-select-sm d-inline-block w-auto', 'onchange' => 'this.form.submit()']) ?>
                 <?= Html::endForm() ?>
             <?php endif; ?>
+            <?= Html::a(Yii::t('medadmin', 'Скачать Excel'), ['xlsx', 'filter' => $filter, 'branch' => $branch ?: null], ['class' => 'btn btn-sm btn-outline-primary ms-2', 'title' => Yii::t('medadmin', 'Список этого фильтра: причина и все карточки (из МИС и найденных персон)')]) ?>
         </div>
     </div></div>
 

@@ -34,6 +34,7 @@ $who = static function (array $r, string $side) use ($moid): string {
             <?= Html::hiddenInput('filter', $filter) ?>
             <?= Html::textInput('q', $q, ['class' => 'form-control form-control-sm d-inline-block w-auto', 'placeholder' => Yii::t('medadmin', 'ФИО, MOID или #')]) ?>
             <?= Html::endForm() ?>
+            <?= Html::a(Yii::t('medadmin', 'Связь только в старой МИС — Excel'), ['archive-xlsx'], ['class' => 'btn btn-sm btn-outline-primary ms-2', 'title' => Yii::t('medadmin', 'Карточки старой МИС, связь которых не повторена в рабочей МИС: все карточки обеих персон и объединены ли они')]) ?>
         </div>
     </div></div>
 

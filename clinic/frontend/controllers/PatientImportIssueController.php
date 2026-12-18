@@ -45,6 +45,17 @@ class PatientImportIssueController extends StaffController
         ]);
     }
 
+    /** Список текущего фильтра в Excel: причина и все карточки (карточка из МИС и карточки найденных персон). */
+    public function actionXlsx(string $filter = 'review', int $branch = 0)
+    {
+        $filter = isset(PatientImportIssueStore::FILTERS[$filter]) ? $filter : 'review';
+        $labels = require Yii::getAlias('@frontend/views/patient-import-issue/_labels.php');
+        $table = \common\components\patient\PatientMergeReport::issues(PatientImportIssueStore::FILTERS[$filter], $branch, $labels['type'],
+            array_map(static fn (array $s): string => $s[0], $labels['status']));
+
+        return PatientMergeController::xlsx(Yii::t('medadmin', 'Проблемные карточки МИС'), $table, 'mis-problem-cards');
+    }
+
     public function actionView(int $id)
     {
         $issue = (new PatientImportIssueStore())->find($id);

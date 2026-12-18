@@ -13,7 +13,8 @@ use yii\db\Query;
  * Объединение персон в кабинете (spec/PATIENT-MERGE.md, 13), только просмотр:
  * «Объединённые персоны» (index, право patient.merge.list, 13.3) — кого с кем объединили и как: старым импортом (до 2026-12-16, только пометка
  * merged_into_id) или общим механизмом (операция patient_merge_operation); идущие и отклонённые объединения;
- * «Проверка объединения» (check, check-csv, право patient.merge.check, 13.2) — проверочный отчёт, как `php yii patient-merge/preflight`.
+ * «Проверка объединения» (check, check-xlsx, право patient.merge.check, 13.2) — проверочный отчёт, как `php yii patient-merge/preflight`;
+ * archive-xlsx (право patient.merge.list) — связи только в старой МИС в Excel.
  */
 class PatientMergeController extends StaffController
 {
@@ -87,11 +88,23 @@ class PatientMergeController extends StaffController
         ]);
     }
 
-    public function actionCheckCsv(string $result = '', string $test = '')
+    public function actionCheckXlsx(string $result = '', string $test = '')
     {
         $rows = self::filter(Finder::run()['rows'], $result, $test);
 
-        return Yii::$app->response->sendContentAsFile(Finder::csv($rows), 'patient-merge-check-' . date('Y-m-d') . '.csv', ['mimeType' => 'text/csv']);
+        return self::xlsx(Yii::t('medadmin', 'Проверка объединения'), \common\components\patient\PatientMergeReport::check($rows), 'patient-merge-check');
+    }
+
+    /** Связи, которые есть только в старой МИС (spec/MIS-ARCHIVE.md): объединены ли персоны. */
+    public function actionArchiveXlsx()
+    {
+        return self::xlsx(Yii::t('medadmin', 'Связь только в старой МИС'), \common\components\patient\PatientMergeReport::archiveOnly(), 'patient-merge-archive-links');
+    }
+
+    public static function xlsx(string $sheet, array $table, string $file)
+    {
+        return Yii::$app->response->sendContentAsFile(\common\components\xlsx\XlsxBuild::make([$sheet => $table]), $file . '-' . date('Y-m-d') . '.xlsx',
+            ['mimeType' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     private static function filter(array $rows, string $result, string $test): array

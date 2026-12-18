@@ -1130,12 +1130,12 @@
             "source": {
                 "type": "git",
                 "url": "git@github.com:ClanfavoriteLisod/medportal-common.git",
-                "reference": "9617f113f1f49152e030528ae930192a1674db22"
+                "reference": "0379d2b7fac3e2e7f65f3b43590ed533494306cd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/9617f113f1f49152e030528ae930192a1674db22",
-                "reference": "9617f113f1f49152e030528ae930192a1674db22",
+                "url": "https://api.github.com/repos/ClanfavoriteLisod/medportal-common/zipball/0379d2b7fac3e2e7f65f3b43590ed533494306cd",
+                "reference": "0379d2b7fac3e2e7f65f3b43590ed533494306cd",
                 "shasum": ""
             },
             "require": {
